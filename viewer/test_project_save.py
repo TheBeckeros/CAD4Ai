@@ -79,6 +79,18 @@ with tempfile.TemporaryDirectory() as t:
     assert state(new)["mark"] == 3 and state(root)["mark"] == 2
     assert S.current()["path"] == os.path.join(new, "model", "part.stl")
     assert os.path.isdir(os.path.join(new, "history", "older-version"))  # earlier history comes along
+
+    # the whole viewer state comes back when the project opens (another PC): pins, scene, camera
+    full = {"id": "42", "storage": {"views": [{"name": "A"}]}, "params": {"pins": ["LID_T"], "orig": {"LID_T": 4}},
+            "scene": {"parts": {"lid": {"v": False, "t": True, "m": ""}}, "explode": 0.5, "joints": {"lid": 30}},
+            "camera": {"position": [1, 2, 3], "target": [0, 0, 0], "up": [0, 0, 1], "ortho": False}}
+    save(state=full)
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+    c.request("GET", "/api/project-state")
+    back = json.loads(c.getresponse().read())
+    c.close()
+    for k, v in full.items():
+        assert back[k] == v, (k, back.get(k))
     srv.shutdown()
     srv.server_close()
 print("test_project_save: ok")

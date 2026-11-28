@@ -333,6 +333,7 @@ async function loadModel(info, keepCamera) {
   anaState.thick.clear(); anaState.colliding = null;
   applyExplode(); applyDisplay();
   if (!tabLoaded(info, keepCamera) && !keepCamera) setView('iso', false);
+  if (pendingScene) { const s = pendingScene; pendingScene = null; applySceneState(keepCamera ? { scene: s.scene } : s); }
   updateSection(true);
   $('overlay').style.display = 'none';
   const vol = model.parts.reduce((s, p) => s + p.an.volume, 0);
@@ -2894,12 +2895,39 @@ function composeShot() {
 // What only this browser keeps (dimensions, saved views, paint, markers) goes along in viewer-state.json and is
 // loaded back the first time the saved project is opened.
 const STATE_KEYS = ['meas', 'views', 'paint', 'markers'];
+// The scene as it is on screen: hidden / transparent parts and their edge mode, explode, joint positions and
+// the Display menu (part colours go with the paint). Applied back when a saved project opens.
+function sceneState() {
+  const parts = {};
+  for (const p of model.parts) if (!p.visible || p.transp || p.mode) parts[p.name] = { v: p.visible, t: p.transp, m: p.mode };
+  return { parts, explode, joints: { ...motion.values }, display: { ...display, axes: undefined } };
+}
+let pendingScene = null;   // {scene, camera} from a project's viewer-state.json, applied once its model is built
+function applySceneState({ scene, camera: cam }) {
+  if (scene?.display) { const { axes: _, ...d } = scene.display; Object.assign(display, d); applyDisplay(); }
+  for (const p of model.parts) {
+    const s = scene?.parts?.[p.name];
+    if (s) { p.visible = s.v !== false; p.transp = !!s.t; p.mode = s.m || ''; applyPartLook(p); }
+  }
+  if (typeof scene?.explode === 'number') { explode = scene.explode; $('explode').value = explode; $('explodeV').textContent = Math.round(explode / 1.5 * 100) + ' %'; applyExplode(); }
+  if (scene?.joints) motion.seed = scene.joints;   // loadMotion() puts them on the joints
+  if (cam?.position && cam?.target) {
+    setOrtho(!!cam.ortho);
+    if (cam.ortho && cam.zoom) { ortho.zoom = cam.zoom; ortho.updateProjectionMatrix(); }
+    flyTo(new THREE.Vector3(...cam.position), new THREE.Vector3(...cam.target), new THREE.Vector3(...(cam.up || [0, 0, 1])), false);
+  }
+  renderParts(); updateSection();
+}
 async function saveProject(saveAs) {
   if (!model.info) return toast('No model is loaded.', true);
   if ($('bProject').disabled) return;
   const storage = {};
   for (const k of STATE_KEYS) { try { const v = localStorage.getItem(`cadp.${k}:${model.info.path}`); if (v) storage[k] = JSON.parse(v); } catch { /* skip */ } }
-  const state = { storage, camera: { position: arr(camera.position), target: arr(controls.target), up: arr(camera.up), ortho: camera === ortho } };
+  const state = {
+    id: String(Date.now()), storage, scene: sceneState(),
+    params: { pins: [...paramPins], orig: paramOrig },
+    camera: { position: arr(camera.position), target: arr(controls.target), up: arr(camera.up), ortho: camera === ortho, zoom: ortho.zoom },
+  };
   $('bProject').disabled = $('bProjectAs').disabled = true;
   const shown = paramPreview;   // a preview on screen is what gets saved
   if (shown) { paramBusy = true; updateParamButtons(); renderParamsState('Saving…'); }
@@ -2908,6 +2936,8 @@ async function saveProject(saveAs) {
   try {
     if (shown) await checkLatest();   // the preview is on screen before it is saved
     const r = await api('/api/project/save', { state, as: saveAs });
+    // this browser already shows what was saved: do not apply it again on the next reload
+    if (!r.cancelled && r.mode !== 'current') try { localStorage.setItem('cadp.seeded:' + model.info.path, state.id); } catch { /* ignore */ }
     if (r.cancelled) toast('Saving the project was cancelled.');
     else if (r.changes) {   // saved in place: the geometry on screen stays, no reload
       const info = await api('/api/latest');
@@ -2944,16 +2974,32 @@ async function openFile() {
   } catch (e) { toast('Could not open the file: ' + e.message, true); }
   finally { $('bOpen').disabled = false; }
 }
+// A saved project carries what the viewer keeps for its model. Each save has an id: a save this browser
+// has not seen yet (first open, or saved on another PC) replaces what this browser kept for the model;
+// what it already saw is left alone, so later work here is not undone on reload.
 async function seedProjectState(info) {
   const flag = 'cadp.seeded:' + info.path;
-  try { if (localStorage.getItem(flag)) return; } catch { return; }
+  let seen = null;
+  try { seen = localStorage.getItem(flag); } catch { return; }
   let st = {};
   try { st = await api('/api/project-state'); } catch { return; }
-  for (const k of STATE_KEYS) {
-    const key = `cadp.${k}:${info.path}`, v = st.storage?.[k];
-    try { if (v && !localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(v)); } catch { /* per-viewer convenience */ }
+  if (!st.storage && !st.scene) return;   // not a saved project
+  const id = st.id || st.saved || '1';
+  if (seen === id || (seen && !st.id)) return;   // seen already (older projects without an id: once)
+  const replace = !!st.id;
+  const put = (key, v) => {
+    try {
+      if (v === undefined || v === null) { if (replace) localStorage.removeItem(key); }
+      else if (replace || !localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(v));
+    } catch { /* per-viewer convenience */ }
+  };
+  for (const k of STATE_KEYS) put(`cadp.${k}:${info.path}`, st.storage?.[k]);
+  if (info.script && st.params) {
+    put(`cadp.paramPins:${info.script}`, st.params.pins);
+    put(`cadp.paramOrig:${info.script}`, st.params.orig);
   }
-  try { localStorage.setItem(flag, '1'); } catch { /* ignore */ }
+  pendingScene = { scene: st.scene, camera: st.camera };
+  try { localStorage.setItem(flag, id); } catch { /* ignore */ }
 }
 async function saveShot() {
   const c = composeShot();
@@ -3323,7 +3369,8 @@ function setMotionDef(def, error, keep) {
   motion.playing = false;
   motion.def = def && Array.isArray(def.joints) && def.joints.length ? def : null;
   motion.error = error || (def && !motion.def ? 'motion.json has no joints' : '');
-  const old = keep ? motion.values : {};
+  const old = motion.seed ?? (keep ? motion.values : {});   // seed: joint positions from a saved project
+  motion.seed = null;
   const oldLoose = keep ? motion.loose : {};
   motion.byName = {}; motion.values = {}; motion.loose = {};
   for (const j of motion.def?.joints ?? []) {
