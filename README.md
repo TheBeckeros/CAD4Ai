@@ -6,7 +6,7 @@
 Claude writes parametric CadQuery models; you inspect, measure, cut, tweak and annotate them in a real B-rep viewer
 next to the chat, and your notes go straight back to Claude with the exact geometry attached.
 
-[![Version](https://img.shields.io/badge/version-0.34.1-d97757)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.35.0-d97757)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-8a63d2)
 ![CadQuery](https://img.shields.io/badge/CadQuery-STEP-4c8bf5)
@@ -98,7 +98,8 @@ B-rep topology.
 
 - **Parameters panel**: every `UPPER_CASE = value  # comment [unit] min..max` line of the model script
   becomes a slider. Groups come from `# --- Name ---` lines, and you can search, pin and reset them.
-  A warm CadQuery process rebuilds small models in about 0.2 s.
+  A warm CadQuery process rebuilds small models in about 0.2 s. A change is only a preview: the files stay as
+  they are until **Save changes** (or **Save**) writes what is on screen, and **Discard** goes back.
 - **Versions**: every rebuild or export is kept (STEP and script) and can be compared in 3D or restored.
 - **Design variants**: export `part@A-light.step`, `part@B-ribbed.step`, … and the viewer shows a switcher.
   You pick one, and Claude continues with it.

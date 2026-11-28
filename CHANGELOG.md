@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-11-28
+
+### Added
+- Viewer: parameter changes are a **preview** until you save them. **Preview** (or Live) shows the model with the
+  new values while the script and every file it writes (STEP, reports, tables, drawings) stay untouched.
+
+### Changed
+- Viewer: the Parameters buttons are now **Discard**, **Preview** and **Save changes** (before: Revert, Apply).
+- Viewer: **Save**, **Ctrl+S** and **Save changes** write exactly what is on screen, without a second rebuild.
+  A model outside a project is saved in place, with no folder dialog; **Save As…** puts the preview into the new
+  project and leaves the original alone.
+
 ## [0.34.1] - 2026-11-28
 
 ### Added
@@ -192,7 +204,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - First public version as `cad-preview`: STEP / STL viewer pane for Claude Code with parts panel,
   navigation, measurement and a marketplace manifest.
 
-[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.34.1...HEAD
+[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.35.0...HEAD
+[0.35.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.35.0
 [0.34.1]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.34.1
 [0.34.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.34.0
 [0.33.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.33.0
