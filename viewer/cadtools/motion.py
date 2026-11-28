@@ -5,9 +5,12 @@
               "LID":   {"motion": "hinge"},                 # door / lid: swing until it hits something
               "DRAWER":{"motion": "slide"},                 # drawer, carriage: free travel along a rail
               "DOOR":  {"motion": {"type": "door", "home": 80, "with": ["DOOR_"]}},
-              "WHEEL": {"motion": {"type": "rotate", "range": [-90, 90], "on": "ARM"}}}
+              "WHEEL": {"motion": {"type": "rotate", "range": [-90, 90], "on": "ARM"}},
+              "BALL":  {"motion": "free"}}                   # loose part, not held at all: drag and turn it freely
 
-Kinds: press|button, rotate|knob|wheel|spin, hinge|door|lid|lever, slide|drawer|rail.
+Kinds: press|button, rotate|knob|wheel|spin, hinge|door|lid|lever, slide|drawer|rail, free|loose.
+Fasteners (screws, nuts, rivets, pins) never get a joint of their own when the key reaches them only as a name
+prefix: they move with what they hold ("with" / subassembly) or stay put.
 Optional dict keys (override what is detected): axis ("X", "-Z" or [x,y,z]), origin [x,y,z], range [min,max]
 (used as is, no collision search), max (furthest opening / travel to search), travel (mm, press),
 home (joint value of the STEP pose, e.g. a door exported 80 deg open), with [names or name prefixes] (parts
@@ -43,7 +46,8 @@ from . import core
 KINDS = {"press": "press", "button": "press", "push": "press",
          "rotate": "rotate", "knob": "rotate", "wheel": "rotate", "spin": "rotate", "dial": "rotate",
          "hinge": "hinge", "door": "hinge", "lid": "hinge", "lever": "hinge", "flap": "hinge",
-         "slide": "slide", "drawer": "slide", "rail": "slide", "slider": "slide"}
+         "slide": "slide", "drawer": "slide", "rail": "slide", "slider": "slide",
+         "free": "free", "loose": "free"}
 AX = {"X": (1, 0, 0), "Y": (0, 1, 0), "Z": (0, 0, 1), "-X": (-1, 0, 0), "-Y": (0, -1, 0), "-Z": (0, 0, -1)}
 TOL = 0.5  # mm3 of new overlap that counts as a collision
 PIN_WORD = re.compile(r"pin|cep|čep|axle|shaft|hinge|pant|osa|osick|osičk|pivot|knuckle|bolzen|achse", re.I)
@@ -85,6 +89,9 @@ def specs(step):
         if isinstance(m, str):
             m = {"type": m}
         kind = KINDS.get(str(m.get("type", "")).lower())
+        key = _key_for(info, i.owner)
+        if kind and i.type == "fastener" and key not in (i.owner, _base(i.owner)):
+            continue  # "KNOB" must not spin the KNOB_SCREW_M3 that holds it
         if kind:
             g = groups.setdefault(i.owner, [[], dict(m, type=kind), _key_for(info, i.owner)])
             g[0].append(i)
@@ -448,6 +455,14 @@ def build(step):
         if carried:
             how.append(f"carries {len(carried)} solid(s) ({'; '.join(why)})")
         j = {"name": main.owner, "parts": [i.name for i in group]}
+        if kind == "free":  # loose part: the viewer drags and turns it, nothing to compute
+            j.update(type="free", origin=[round(float(x), 3) + 0.0 for x in center],
+                     note="auto (free): drag to move, right-drag to turn", _group="Free")
+            if sp.get("on"):
+                j["parent"] = sp["on"]
+            joints.append(j)
+            notes.append(f"{j['name']}: free" + (f" ({'; '.join(how)})" if how else ""))
+            continue
         if kind in ("rotate", "hinge"):
             j["type"] = "revolute"
             src = None
@@ -615,7 +630,7 @@ def build(step):
 def _animations(joints):
     anims, groups = [], {}
     for j in joints:
-        if "drive" not in j:
+        if "drive" not in j and j["type"] != "free":
             groups.setdefault(j["_group"], []).append(j)
 
     def h(j):

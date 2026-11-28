@@ -40,7 +40,10 @@ Keep modelling natively: a Python CadQuery script that exports STEP. These tools
   write only what cannot be guessed (material, special types).
 - Moving parts: put one word in parts.json while modelling, nothing else:
   `"BTN_": {"motion": "press"}`, `"KNOB": {"motion": "rotate"}`, `"LID": {"motion": "hinge"}`,
-  `"DRAWER": {"motion": "slide"}` (keys are name prefixes, so one line covers all buttons).
+  `"DRAWER": {"motion": "slide"}`, `"BALL": {"motion": "free"}` for a loose part held by nothing (keys are name
+  prefixes, so one line covers all buttons). Only parts that move against the rest of the product in use:
+  never screws, nuts, rivets, pins, welded or fixed parts; a door's screws go in its `"with"` list.
+  In the viewer the user drags a part along its joint (left button) and turns a free part (right button).
   The PC derives axis, pivot, stroke and limits from the geometry and writes `<model>.motion.json` after every
   rebuild (also when the user changes a parameter in the viewer): no motion file to write, no tokens.
   Optional overrides in a dict: `axis` ("X"/"-Z"/[x,y,z]), `origin`, `range` [min,max], `travel`, `max`, `on`

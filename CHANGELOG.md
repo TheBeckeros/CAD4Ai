@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-11-28
+
+### Added
+- Viewer: **drag parts with the mouse** (Select tool, hand cursor) as in SolidWorks: a part with a joint moves
+  along it (turns about a hinge or knob axis, slides along a rail) and stops at the joint limits; a driven part
+  moves its driver. Motion › Home puts everything back.
+- `"motion": "free"` in parts.json for a loose part held by nothing: left-drag moves it, right-drag turns it
+  about its centre.
+
+### Changed
+- Modelling rule: motion keys only for parts that move against the rest of the product in use, never for
+  screws, nuts, rivets, pins or fixed parts. The motion generator never gives a fastener a joint of its own
+  when a motion key reaches it only as a name prefix.
+
 ## [0.33.0] - 2026-11-28
 
 ### Added
@@ -172,7 +186,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - First public version as `cad-preview`: STEP / STL viewer pane for Claude Code with parts panel,
   navigation, measurement and a marketplace manifest.
 
-[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.33.0...HEAD
+[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.34.0...HEAD
+[0.34.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.34.0
 [0.33.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.33.0
 [0.32.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.32.0
 [0.31.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.31.0

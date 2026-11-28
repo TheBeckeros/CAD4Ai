@@ -12,7 +12,8 @@ design; it costs a lot of tokens, so wait for a clear yes. `<model>.motion.json`
 the viewer's **Motion** tab joint sliders, Play / Pause, scrubbing and the joint axes.
 
 **Cheapest first:** buttons, knobs, wheels, lids/doors and drawers need no motion file. Add
-`"motion": "press" | "rotate" | "hinge" | "slide"` to those parts in `<model>.parts.json`; the PC
+`"motion": "press" | "rotate" | "hinge" | "slide" | "free"` (free = a loose part held by nothing) to those
+parts in `<model>.parts.json`, never to screws, nuts, rivets, pins or fixed parts; the PC
 generates `<model>.motion.json` (axes, strokes, collision limits, animations) and regenerates it after every
 rebuild (`cad4ai motion M.step` runs it at once). A door that moves with its hinge leaf, lock and screws:
 `{"motion": {"type": "door", "with": ["DOOR_"], "home": 80}}` (`home` = the angle the STEP was exported at;

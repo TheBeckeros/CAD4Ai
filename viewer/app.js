@@ -130,7 +130,7 @@ const display = { edges: true, wire: false, grid: false, axes: false, look: 'sha
 let explode = 0;
 const xplan = { def: null, error: '', mode: 'radial', s: 0, playing: false, last: 0, modelPath: '', trails: new THREE.Group() };
 scene.add(xplan.trails);
-const motion = { def: null, error: '', byName: {}, values: {}, anims: [], anim: 0, playing: false, t: 0, last: 0, axes: new THREE.Group(), modelPath: '' };
+const motion = { def: null, error: '', byName: {}, values: {}, loose: {}, anims: [], anim: 0, playing: false, t: 0, last: 0, axes: new THREE.Group(), modelPath: '' };
 let notes = [];
 let noteFilter = 'all';
 let activePin = null;
@@ -2536,13 +2536,18 @@ const cvs = renderer.domElement;
 // middle drag rotates, right drag and Ctrl + middle drag pan. Set before TrackballControls reads the press.
 // Pans (right drag, Ctrl + middle drag) are handled here (startPan / movePan), so the controls get no button for them.
 cvs.addEventListener('pointerdown', ev => {
+  if (model.parts.length && startPartDrag(ev)) {
+    controls.mouseButtons = { LEFT: -1, MIDDLE: -1, RIGHT: -1 };
+    if (ev.button === 2) rightDownAt = { x: ev.clientX, y: ev.clientY };
+    return;
+  }
   const pan = (ev.button === 1 && ev.ctrlKey) || ev.button === 2;
   controls.mouseButtons = pan ? { LEFT: -1, MIDDLE: -1, RIGHT: -1 } : { LEFT: 1, MIDDLE: -1, RIGHT: -1 };
   if (pan && controls.enabled && model.parts.length) startPan(ev);
 }, true);
-cvs.addEventListener('pointermove', ev => { if (movePan(ev)) ev.stopImmediatePropagation(); }, true);
-cvs.addEventListener('pointerup', ev => endPan(ev), true);
-cvs.addEventListener('pointercancel', ev => endPan(ev), true);
+cvs.addEventListener('pointermove', ev => { if (movePartDrag(ev) || movePan(ev)) ev.stopImmediatePropagation(); }, true);
+cvs.addEventListener('pointerup', ev => { endPartDrag(ev); endPan(ev); }, true);
+cvs.addEventListener('pointercancel', ev => { endPartDrag(ev); endPan(ev); }, true);
 // middle-drag pivot (as in SolidWorks): TrackballControls rotates about controls.target; after each rotation step shift
 // camera and target by (I - q)(pivot - target), which turns that into the same rotation about the pivot (no jump).
 // Pivot = the surface point under the cursor. Over empty space: the point on the cursor ray at the depth of the last
@@ -2674,6 +2679,7 @@ cvs.addEventListener('pointermove', ev => {
     if (measPicks.length || measPrev.length) measPreview(pk, e);
     const h = pk || faceHit(e);
     if (h?.world) lastHitDepth = viewDepth(h.world);
+    if (h && tool === 'select' && jointOfPart(h.part)) cvs.style.cursor = 'grab';
     if (pk) { const inf = entityInfo(pk); $('hover').textContent = `${inf.title}: ${inf.desc} · point ${fmtv(pk.local)}`; }
     else if (h) $('hover').textContent = `point ${fmtv(h.local)} · ${model.parts.length > 1 ? model.parts[h.part].name + ' · ' : ''}face #${h.faceId}${anaReadout(h)}`;
     else $('hover').textContent = '';
@@ -3268,16 +3274,19 @@ async function loadMotion() {
 const jMin = j => j.min ?? (j.type === 'prismatic' ? 0 : -180);
 const jMax = j => j.max ?? (j.type === 'prismatic' ? 10 : 180);
 const jHome = j => j.home ?? 0;
-const isFree = j => !j.drive;
+const isLoose = j => j.type === 'free';           // a part held by nothing: dragged and turned freely
+const isFree = j => !j.drive && !isLoose(j);      // a joint with its own slider (not driven by another)
 function setMotionDef(def, error, keep) {
   const had = !!motion.def;
   motion.playing = false;
   motion.def = def && Array.isArray(def.joints) && def.joints.length ? def : null;
   motion.error = error || (def && !motion.def ? 'motion.json has no joints' : '');
   const old = keep ? motion.values : {};
-  motion.byName = {}; motion.values = {};
+  const oldLoose = keep ? motion.loose : {};
+  motion.byName = {}; motion.values = {}; motion.loose = {};
   for (const j of motion.def?.joints ?? []) {
     motion.byName[j.name] = j;
+    if (isLoose(j)) { motion.loose[j.name] = oldLoose[j.name] ?? new THREE.Matrix4(); continue; }
     const v = old[j.name];
     motion.values[j.name] = v !== undefined && v >= jMin(j) && v <= jMax(j) ? v : jHome(j);
   }
@@ -3322,9 +3331,9 @@ function jointValue(j, depth = 0) {
 }
 function jointMatrix(j, cache, depth = 0) {
   if (cache.has(j.name)) return cache.get(j.name);
-  const d = jointValue(j) - jHome(j);
+  const d = isLoose(j) ? 0 : jointValue(j) - jHome(j);
   const o = new THREE.Vector3(...(j.origin ?? [0, 0, 0])), a = new THREE.Vector3(...(j.axis ?? [0, 0, 1])).normalize();
-  const m = j.type === 'prismatic'
+  const m = isLoose(j) ? (motion.loose[j.name] ?? new THREE.Matrix4()).clone() : j.type === 'prismatic'
     ? new THREE.Matrix4().makeTranslation(a.x * d, a.y * d, a.z * d)
     : new THREE.Matrix4().makeTranslation(o.x, o.y, o.z)
       .multiply(new THREE.Matrix4().makeRotationAxis(a, THREE.MathUtils.degToRad(d)))
@@ -3351,7 +3360,7 @@ function applyMotion() {
   for (const c of [...motion.axes.children]) { c.geometry.dispose(); c.material.dispose(); motion.axes.remove(c); }
   if (motion.def && $('motionAxes').checked) {
     const L = model.radius * 0.5;
-    for (const j of motion.def.joints) {
+    for (const j of motion.def.joints.filter(q => !isLoose(q))) {
       const o = new THREE.Vector3(...(j.origin ?? [0, 0, 0])), a = new THREE.Vector3(...(j.axis ?? [0, 0, 1])).normalize();
       const pm = j.parent && motion.byName[j.parent] ? jointMatrix(motion.byName[j.parent], cache) : new THREE.Matrix4();
       const ends = j.type === 'prismatic' ? [jMin(j) - jHome(j), jMax(j) - jHome(j)] : [-L, L];
@@ -3362,10 +3371,113 @@ function applyMotion() {
   renderJointValues();
   onPoseChange();
 }
-function motionAtHome() { return (motion.def?.joints ?? []).every(j => Math.abs((motion.values[j.name] ?? 0) - jHome(j)) < 1e-9); }
+
+// ---- dragging parts in the view (Select tool), as in SolidWorks: left-drag moves a part along its joint
+// (revolute: turns about the axis, prismatic: slides, both stopped at the joint limits; a driven part moves its
+// driver); a free part (parts.json "free") follows the cursor and turns with a right-drag.
+let partDrag = null;
+function jointOfPart(i) {
+  if (!motion.def || tool !== 'select') return null;
+  const name = model.parts[i]?.name;
+  return motion.def.joints.find(j => (j.parts ?? []).some(r => findPart(r)?.name === name)) ?? null;
+}
+function dragTarget(j) {   // the joint that really moves, and how much of it reaches the dragged part
+  let ratio = 1;
+  for (let k = 0; j?.drive && k < 16 && motion.byName[j.drive.joint]; k++) { ratio *= j.drive.ratio ?? 1; j = motion.byName[j.drive.joint]; }
+  return { j, ratio: ratio || 1 };
+}
+function parentMatrix(j) { return j.parent && motion.byName[j.parent] ? jointMatrix(motion.byName[j.parent], new Map()) : new THREE.Matrix4(); }
+function startPartDrag(ev) {
+  if (!(ev.button === 0 || ev.button === 2) || cubeDir(ev)) return false;
+  const h = faceHit(ev);
+  const j0 = h && jointOfPart(h.part);
+  if (!j0) return false;
+  if (ev.button === 2 && !isLoose(j0)) return false;   // right-drag over a jointed part pans as before
+  const { j, ratio } = dragTarget(j0);
+  const pm = parentMatrix(j);
+  partDrag = { j, ratio, button: ev.button, id: ev.pointerId, x: ev.clientX, y: ev.clientY, on: false, grab: h.world.clone(),
+    v0: motion.values[j.name] ?? jHome(j), m0: (motion.loose[j.name] ?? new THREE.Matrix4()).clone(),
+    o: new THREE.Vector3(...(j.origin ?? [0, 0, 0])).applyMatrix4(pm),
+    a: new THREE.Vector3(...(j.axis ?? [0, 0, 1])).transformDirection(pm), turned: 0, prev: null };
+  if (!isLoose(j) && j.type !== 'prismatic') {
+    // grabbed on the axis (a knob's face) or the axis seen edge-on: a sideways drag turns it instead
+    const p = planeHit(ev, partDrag.o, partDrag.a);
+    if (p && p.distanceTo(partDrag.o) > model.radius * 0.04) partDrag.prev = p; else partDrag.linear = true;
+  }
+  return true;
+}
+function planeHit(ev, o, a) {   // cursor ray on the plane through o normal to a; null when it runs almost along it
+  const px = eventPx(ev);
+  ndc.set((px.x / px.w) * 2 - 1, -(px.y / px.h) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const r = raycaster.ray, dn = r.direction.dot(a);
+  if (Math.abs(dn) < 0.25) return null;
+  return r.origin.clone().addScaledVector(r.direction, o.clone().sub(r.origin).dot(a) / dn);
+}
+function movePartDrag(ev) {
+  const d = partDrag;
+  if (!d || ev.pointerId !== d.id) return false;
+  const dx = ev.clientX - d.x, dy = ev.clientY - d.y;
+  if (!d.on) {
+    if (Math.hypot(dx, dy) <= 5) return true;
+    d.on = true; d.ctl = controls.enabled; controls.enabled = false; motion.playing = false; renderMotionTransport();
+    cvs.style.cursor = 'grabbing';
+    try { cvs.setPointerCapture(ev.pointerId); } catch { /* synthetic pointer */ }
+  }
+  const j = d.j;
+  if (isLoose(j)) {
+    let m;
+    if (d.button === 0) {   // the grabbed point stays under the cursor, at its depth
+      const off = rayPointAt(ev, viewDepth(d.grab)).sub(d.grab);
+      m = new THREE.Matrix4().makeTranslation(off.x, off.y, off.z).multiply(d.m0);
+    } else {                // turn about the part's centre: sideways about the screen's up, up/down about its right
+      const c = d.o.clone().applyMatrix4(d.m0), up = camera.up.clone().applyQuaternion(camera.quaternion).normalize();
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
+      const q = new THREE.Quaternion().setFromAxisAngle(up, dx * 0.01).multiply(new THREE.Quaternion().setFromAxisAngle(right, dy * 0.01));
+      m = new THREE.Matrix4().makeTranslation(c.x, c.y, c.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(q))
+        .multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z)).multiply(d.m0);
+    }
+    motion.loose[j.name] = m;
+  } else {
+    let delta;
+    if (j.type === 'prismatic') {   // cursor travel along the axis as drawn on the screen
+      const px = eventPx(ev), L = Math.max(1e-3, model.radius * 0.1);
+      const s0 = toScreen(d.o, px), s1 = toScreen(d.o.clone().addScaledVector(d.a, L), px);
+      const sx = (s1.x - s0.x) / L, sy = (s1.y - s0.y) / L, s2 = sx * sx + sy * sy;
+      delta = s2 > 0.01 ? (dx * sx + dy * sy) / s2 : -dy * model.radius / 300;   // axis towards the eye: up = out
+    } else if (d.linear) {
+      delta = (dx - dy) * 0.6;      // right or up = positive turn
+    } else {                        // angle swept about the axis by the cursor on the plane of rotation
+      const p = planeHit(ev, d.o, d.a);
+      if (p && d.prev) {
+        const v0 = d.prev.clone().sub(d.o), v1 = p.clone().sub(d.o);
+        d.turned += THREE.MathUtils.radToDeg(Math.atan2(v0.clone().cross(v1).dot(d.a), v0.dot(v1)));
+      } else if (!p) d.turned += (ev.movementX || 0) * 0.5;   // axis edge-on: sideways drag turns it
+      d.prev = p;
+      delta = d.turned;
+    }
+    motion.values[j.name] = THREE.MathUtils.clamp(d.v0 + delta / d.ratio, jMin(j), jMax(j));
+  }
+  applyMotion();
+  return true;
+}
+function endPartDrag(ev) {
+  const d = partDrag;
+  if (!d || (ev && ev.pointerId !== d.id)) return false;
+  partDrag = null;
+  if (d.on) {
+    controls.enabled = d.ctl; cvs.style.cursor = 'grab';
+    if (d.button === 2) rightDownAt = null;   // no context menu after a turn
+  }
+  return d.on;
+}
+function motionAtHome() {
+  return (motion.def?.joints ?? []).every(j => isLoose(j) ? motion.loose[j.name]?.equals(new THREE.Matrix4()) ?? true
+    : Math.abs((motion.values[j.name] ?? 0) - jHome(j)) < 1e-9);
+}
 function motionHome() {
   motion.playing = false; motion.t = 0;
-  for (const j of motion.def?.joints ?? []) motion.values[j.name] = jHome(j);
+  for (const j of motion.def?.joints ?? []) { if (isLoose(j)) motion.loose[j.name] = new THREE.Matrix4(); else motion.values[j.name] = jHome(j); }
   applyMotion(); renderMotionTransport();
 }
 function setMotionT(t) {
@@ -3394,6 +3506,7 @@ function renderMotion() {
   $('jointList').innerHTML = joints.map(j => {
     const unit = j.type === 'prismatic' ? 'mm' : '°';
     const head = `<span class="nm">${esc(j.name)}</span><span class="mono" data-jv="${esc(j.name)}"></span>`;
+    if (isLoose(j)) return `<div class="param"><span class="nm">${esc(j.name)}</span><span class="cm">free part ${esc((j.parts ?? []).join(', '))} · drag it in the view, right-drag turns it · Home puts it back</span></div>`;
     const what = `${j.type === 'prismatic' ? 'slides' : 'rotates'} ${esc((j.parts ?? []).join(', '))}${j.parent ? ` · on ${esc(j.parent)}` : ''}${j.note ? ' · ' + esc(j.note) : ''}`;
     if (!isFree(j)) return `<div class="param">${head}<span class="cm">${what} · follows ${esc(j.drive.joint)} × ${j.drive.ratio ?? 1}${j.drive.offset ? ` + ${j.drive.offset}` : ''}</span></div>`;
     return `<div class="param">${head}<input type="range" data-j="${esc(j.name)}" min="${jMin(j)}" max="${jMax(j)}" step="${j.type === 'prismatic' ? 0.1 : 0.5}">
@@ -3405,7 +3518,7 @@ function renderMotion() {
   renderJointValues(); renderMotionTransport();
 }
 function renderJointValues() {
-  for (const j of motion.def?.joints ?? []) {
+  for (const j of (motion.def?.joints ?? []).filter(q => !isLoose(q))) {
     const el = $('jointList').querySelector(`[data-jv="${CSS.escape(j.name)}"]`);
     if (el) el.textContent = `${fmtn(jointValue(j), j.type === 'prismatic' ? 2 : 1)} ${j.type === 'prismatic' ? 'mm' : '°'}`;
     const r = $('jointList').querySelector(`input[data-j="${CSS.escape(j.name)}"]`);

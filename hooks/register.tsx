@@ -479,8 +479,11 @@ const openHint = (): string =>
   `assemblies, and keep the names stable between versions (motion and explode files refer to them). Next to the .step write ` +
   `<name>.parts.json: {"parts": {"<part name>": {"type": "custom|fastener|bearing|seal|spring|purchased|electrical|other", ` +
   `"subassembly": "Frame/Cover", "standard": "ISO 4017 M5x16", "material": "S235"}}} (only the keys you know); the viewer ` +
-  `groups its parts tree by it. A part that plainly moves (button, knob/wheel, lid/door/lever, drawer/carriage) also gets ` +
-  `"motion": "press|rotate|hinge|slide" there from the first export, unasked (keys are name prefixes, e.g. "BTN_"); the PC ` +
+  `groups its parts tree by it. A part that moves against the rest of the product in use (button, knob/wheel, ` +
+  `lid/door/lever, drawer/carriage; a loose part not held at all: "free") also gets ` +
+  `"motion": "press|rotate|hinge|slide|free" there from the first export, unasked (keys are name prefixes, e.g. "BTN_"); never ` +
+  `on screws, nuts, rivets, pins or anything fixed (a door's screws go in its "with"); the user drags these parts along ` +
+  `their motion in the viewer; the PC ` +
   `derives axis, stroke and limits from the geometry and keeps <name>.motion.json in sync after every rebuild, at no token ` +
   `cost. Model scripts: sizes as UPPER_CASE parameters at the top, one per line with a comment ` +
   `("LID_T = 4.0  # lid thickness [mm] 1..10": unit in brackets, optional range), grouped under "# --- Lid ---" lines; ` +

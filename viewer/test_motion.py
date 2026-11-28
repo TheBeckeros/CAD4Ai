@@ -131,6 +131,17 @@ with tempfile.TemporaryDirectory() as d:
     vals = [k["values"]["DOOR"] for k in kf]
     assert vals[0] == 60 and vals[-1] == 60 and min(vals) == 0 and max(vals) > 85, vals
 
+    # free: a loose part is a "free" joint at its centre, out of the animations; the screw that holds the knob
+    # matches the "KNOB" prefix but never spins on its own
+    kb = knob_button_model()
+    kb.add(cq.Workplane().circle(1.5).extrude(10), name="KNOB_SCREW_M3x10", loc=cq.Location(cq.Vector(-50, 0, -10)))
+    kb.add(cq.Workplane().sphere(5), name="BALL", loc=cq.Location(cq.Vector(0, 60, 20)))
+    js, notes, step = run(d, "free", kb, {"KNOB": {"motion": "knob"}, "BALL": {"motion": "free"}})
+    assert set(js) == {"KNOB", "BALL"}, list(js)
+    assert js["BALL"]["type"] == "free" and np.allclose(js["BALL"]["origin"], (0, 60, 20), atol=0.01), js["BALL"]
+    data = json.load(open(M.generate(step)["file"], encoding="utf-8"))
+    assert all("BALL" not in k["values"] for a in data["animations"] for k in a["keyframes"]), data["animations"]
+
 print("synthetic: ok")
 
 if os.path.isfile(PANEL):
