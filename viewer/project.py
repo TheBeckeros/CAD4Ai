@@ -4,7 +4,7 @@
       model/              the .step (+ variants, .stl), the parametric script and its local modules,
                           parts.json / motion.json / explode.json: everything the viewer reads side by side
       exports/            STL of the model (needs CadQuery)
-      history/            the versions kept by the viewer
+      history/            the versions kept by the viewer: script.py + meta.json each (no STEP; the script rebuilds it)
       notes/              notes sent to Claude (JSON + screenshots)
       viewer/             a copy of the CAD4Ai viewer with its libraries, runs without Claude and offline
       viewer-state.json   dimensions, saved views, paint and markers from the browser
@@ -161,8 +161,10 @@ def save(cur, dest_parent, history, notes, state, log):
             log.append(f"exports: STL skipped ({e})")
 
     if history and os.path.isdir(history):
-        shutil.copytree(history, os.path.join(root, "history"))
-        log.append(f"history: {len([n for n in os.listdir(history) if not n.endswith('.json')]) or len(os.listdir(history))} entries")
+        # scripts and meta only: a STEP per version is tens of MB, and the script rebuilds it
+        shutil.copytree(history, os.path.join(root, "history"),
+                        ignore=lambda d, names: [n for n in names if n.lower().startswith("model.")])
+        log.append(f"history: {len([n for n in os.listdir(history) if not n.endswith('.json')]) or len(os.listdir(history))} entries (scripts)")
 
     if notes:
         ndir = os.path.join(root, "notes")
@@ -217,7 +219,7 @@ CAD4Ai project saved {time.strftime('%Y-%m-%d %H:%M')}.
 |---|---|
 | `model/` | `{os.path.basename(model_rel)}` (exact B-rep){', the parametric script `' + os.path.basename(cur['script']) + '`' if cur.get('script') else ''}, variants and side files (`*.parts.json` part types, `*.motion.json` joints, `*.explode.json` disassembly) |
 | `exports/` | the model as STL |
-| `history/` | earlier versions kept by the viewer (`.step` / `.stl` + `index.json`) |
+| `history/` | earlier versions kept by the viewer: the script (`script.py`) and `meta.json` of each; to go back to a version, copy its script over the one in `model/` and rebuild |
 | `notes/` | notes sent to Claude from the viewer, with screenshots |
 | `viewer/` | the CAD4Ai viewer{' with its libraries (works offline)' if offline else ' (loads its libraries from the internet)'} |
 | `viewer-state.json` | dimensions, saved views, paint and markers; loaded the first time the project opens |
