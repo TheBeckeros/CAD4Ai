@@ -2904,7 +2904,7 @@ async function saveProject(saveAs) {
   const shown = paramPreview;   // a preview on screen is what gets saved
   if (shown) { paramBusy = true; updateParamButtons(); renderParamsState('Saving…'); }
   toast(saveAs ? 'Choose a folder for the project (the dialog may open behind this window)…'
-    : shown ? 'Saving…' : 'Saving… (a model not in a project yet asks for a folder, maybe behind this window)');
+    : 'Saving…');
   try {
     if (shown) await checkLatest();   // the preview is on screen before it is saved
     const r = await api('/api/project/save', { state, as: saveAs });
@@ -2916,6 +2916,8 @@ async function saveProject(saveAs) {
       renderParamsState(`Saved: ${r.changes.join(', ')}${failed}`, !!failed);
       toast(`Saved: ${r.changes.join(', ')}${r.mode === 'updated' ? ` · project updated` : ''}${failed}`, !!failed);
       loadVersions(); afterRebuildChecks();
+    } else if (r.mode === 'current') {
+      toast('Saved. This model is not in a project folder; Save As… makes one (with dimensions, views and paint).');
     } else {
       const warn = (r.log || []).some(l => l.startsWith('WARNING'));
       toast(`Project ${r.mode === 'updated' ? 'updated' : 'saved'}: ${r.path} · ${(r.log || []).join(' · ')}`, warn);

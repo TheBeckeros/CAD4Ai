@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.35.1] - 2026-11-28
+
+### Changed
+- Viewer: **Save** never asks for a folder: it saves what is open (and updates its project). Only **Save As…** asks.
+
 ## [0.35.0] - 2026-11-28
 
 ### Added
@@ -204,7 +209,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - First public version as `cad-preview`: STEP / STL viewer pane for Claude Code with parts panel,
   navigation, measurement and a marketplace manifest.
 
-[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.35.0...HEAD
+[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.35.1...HEAD
+[0.35.1]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.35.1
 [0.35.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.35.0
 [0.34.1]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.34.1
 [0.34.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.34.0

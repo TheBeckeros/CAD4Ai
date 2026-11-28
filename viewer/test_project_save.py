@@ -1,4 +1,4 @@
-"""python viewer/test_project_save.py : Save updates the open project in place, Save As makes a new one and switches to it."""
+"""python viewer/test_project_save.py : Save updates what is open and never asks for a folder, Save As makes a new project."""
 import http.client
 import json
 import os
@@ -44,7 +44,19 @@ with tempfile.TemporaryDirectory() as t:
     def projects(folder):
         return sorted(os.listdir(folder))
 
-    # first Save of a loose model: there is nothing to update, so it creates a project and moves to it
+    # Save of a loose model: no folder dialog, nothing is copied or moved
+    real_run = S.subprocess.run
+
+    def no_dialog(cmd, *a, **k):
+        assert "--ask" not in cmd, "Save must not ask for a folder"
+        return real_run(cmd, *a, **k)
+    S.subprocess.run = no_dialog
+    r = save(state={"mark": 0})
+    assert r["mode"] == "current" and r["path"] == model, r
+    assert S.current()["path"] == model and os.listdir(work) == ["part.stl"]
+    S.subprocess.run = real_run
+
+    # Save As (here with the folder given): a project is created and work moves to it
     r = save(dest=first, state={"mark": 1})
     root = os.path.join(first, "part-project")
     assert r["mode"] == "created" and r["path"] == root, r

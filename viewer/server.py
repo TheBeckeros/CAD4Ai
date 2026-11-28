@@ -28,8 +28,9 @@ API:
   POST /api/variants/choose {path}  marks the chosen variant, adds a message for Claude
   GET  /api/export/formats          formats the Export menu offers
   POST /api/export {format, quality} converts the model, asks where to save (native dialog)
-  POST /api/project/save {state, as?, dest?} updates the open project; with "as" (or no project yet) saves model,
-                                      script, exports, history, notes and a viewer copy into a new folder and opens it
+  POST /api/project/save {state, as?, dest?} saves a parameter preview in place and updates the open project; with
+                                      "as" (or dest) saves model, script, exports, history, notes and a viewer
+                                      copy into a new folder and opens it
   GET  /api/project-state           viewer-state.json of a saved project (dimensions, views, paint, markers)
   GET  /vendor/...                  viewer libraries saved with a project (offline)
   GET  /canvas                      AI construction canvas (canvas.html, canvas.js, geo.js); API /api/canvas* is in canvas.py
@@ -1655,7 +1656,7 @@ class Handler(BaseHTTPRequestHandler):
                     if not applied or not applied["ok"]:
                         return self._send(500, {"error": (applied or {}).get("error", "the preview is gone")})
                     cur, pv = current(), None
-                    # a loose model (no project folder) or a tablet: done, no folder dialog
+                    # a loose model (no project folder) or a tablet: done
                     if not local or not PROJ.project_root(cur["path"]):
                         return self._send(200, {**applied, "mode": "applied", "path": cur["path"], "log": []})
                 if not local:  # writes folders: only from this PC, not a tablet
@@ -1667,7 +1668,9 @@ class Handler(BaseHTTPRequestHandler):
                     state = body.get("state") if isinstance(body.get("state"), dict) else {}
                     importlib.reload(PROJ)  # a running viewer picks up project.py changes without a restart
                     dest = body.get("dest")
-                    if not body.get("as") and not dest and PROJ.project_root(cur["path"]):
+                    if not body.get("as") and not dest:  # Save never asks for a folder, that is Save As
+                        if not PROJ.project_root(cur["path"]):  # a loose model: its files are where they are
+                            return self._send(200, {"ok": True, "mode": "current", "path": cur["path"], "log": log})
                         root = PROJ.update(cur, history_dir(cur["path"]), annotations_for(cur["path"]), state, log)
                         return self._send(200, {**(applied or {}), "ok": True, "mode": "updated", "path": root, "log": log})
                     if not dest:
