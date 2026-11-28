@@ -47,6 +47,7 @@ import ast
 import base64
 import contextlib
 import hashlib
+import importlib
 import io
 import json
 import math
@@ -1518,6 +1519,7 @@ class Handler(BaseHTTPRequestHandler):
                         return self._send(400, {"error": f"folder does not exist: {dest}"})
                     log = []
                     state = body.get("state") if isinstance(body.get("state"), dict) else {}
+                    importlib.reload(PROJ)  # a running viewer picks up project.py changes without a restart
                     root = PROJ.save(cur, dest, history_dir(cur["path"]), annotations_for(cur["path"]), state, log)
                     return self._send(200, {"ok": True, "path": root, "log": log})
                 except Exception as e:  # noqa: BLE001
