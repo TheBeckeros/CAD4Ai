@@ -108,6 +108,10 @@ kbd{font:11px ui-monospace,Consolas,monospace;background:var(--bg2);border:1px s
 #pside{width:320px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
 #pside.hidden{display:none}
 #pbody{flex:1;overflow:auto;padding:8px 12px 14px}
+/* controls above / below a long list stay in view while the list scrolls (offsets = the scroller's padding) */
+.stick{position:sticky;z-index:3;background:var(--panel)}
+.stick.top{top:-8px;margin:-8px -12px 0;padding:8px 12px 4px;border-bottom:1px solid var(--line)}
+.stick.bot{bottom:-14px;margin:0 -12px;padding:6px 12px 14px;border-top:1px solid var(--line)}
 .pico{position:relative;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;min-width:0;border:1px solid transparent;border-radius:6px;background:none;color:var(--faint);cursor:pointer;flex:none;transition:background .12s,color .12s,border-color .12s}
 .pico:hover{background:var(--hov);color:var(--text)}
 .pico.on{color:var(--on)}
@@ -415,10 +419,12 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--accent);outline-
       <div id="pbody">
         <!-- PARTS (left panel) -->
         <div id="tab-parts">
+          <div class="stick top">
           <div class="row"><button id="partsShowAll" class="ghost">Show all</button><button id="partsReset" class="ghost">Default colours</button></div>
           <div class="alpha"><label for="partsAlpha">Transparency</label><input type="range" id="partsAlpha" min="0" max="90" step="1" value="60" class="grow" style="width:auto;flex:1"><span id="partsAlphaV" class="mono">60 %</span></div>
           <div class="row" id="partsGroupRow"><span class="muted">Group by</span><span class="seg" id="partsGroup"><button data-m="asm" title="Sub-assemblies from the STEP file or parts.json">Assembly</button><button data-m="type" title="Part type: custom parts, fasteners, bearings…">Type</button><button data-m="flat" title="One flat list">Flat</button></span></div>
           <div class="row"><input type="text" id="partsFilter" placeholder="Filter parts, types, groups…" style="width:auto;flex:1;min-width:0"><button id="partsExpand" class="ghost icon" title="Expand all part properties">⊞</button><button id="partsCollapse" class="ghost icon" title="Collapse all part properties">⊟</button></div>
+          </div>
           <div class="d muted">Right-click a part in the view, or hover it and press <kbd>H</kbd> hide · <kbd>T</kbd> transparent · <kbd>I</kbd> isolate.</div>
           <div id="partList"></div>
           <h4>Exploded view</h4>
@@ -559,13 +565,15 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--accent);outline-
         </div>
         <!-- PARAMETERS -->
         <div class="tab" id="tab-params">
+          <div class="stick top">
           <div id="paramHead" class="muted">Loading parameters…</div>
           <div id="paramTools">
             <div class="row"><input type="text" id="paramSearch" placeholder="Search name, comment, group…" style="width:auto;flex:1;min-width:0"></div>
             <div class="row"><span class="seg" id="paramFilter"><button data-f="all" class="on">All</button><button data-f="changed" title="Changed from the value first seen, or not applied yet">Changed</button><button data-f="pinned">★ Pinned</button></span></div>
           </div>
+          </div>
           <div id="paramList"></div>
-          <div class="row">
+          <div class="row stick bot">
             <label><input type="checkbox" id="paramLive"> Live (after 0.8 s)</label>
             <span class="grow"></span>
             <button id="paramRevert" class="ghost">Revert</button>
