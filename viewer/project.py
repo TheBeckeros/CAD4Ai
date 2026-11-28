@@ -1,4 +1,4 @@
-"""Save a whole CAD4Ai project into one folder (the viewer's "Save project" button).
+"""Save a whole CAD4Ai project into one folder (the viewer's Save / Save As buttons).
 
     <dest>/<model>-project/
       model/              the .step (+ variants, .stl), the parametric script and its local modules,
@@ -120,6 +120,63 @@ def copy(src, dst_dir, name=None):
     return dst
 
 
+def project_root(path):
+    """The saved project a model belongs to (<root>/model/<file> next to <root>/viewer-state.json), or None."""
+    mdir = os.path.dirname(os.path.abspath(path))
+    root = os.path.dirname(mdir)
+    if os.path.basename(mdir).lower() == "model" and os.path.isfile(os.path.join(root, "viewer-state.json")):
+        return root
+    return None
+
+
+def write_data(root, cur, model_rel, history, notes, state, log):
+    """What changes between saves: the STL export, history, notes and what the browser keeps."""
+    base = os.path.splitext(os.path.basename(cur["path"]))[0].split("@", 1)[0]
+    # exports: an STL next to the exact STEP (CadQuery needed; skipped otherwise)
+    if cur.get("step"):
+        try:
+            out = os.path.join(root, "exports", base + ".stl")
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            r = subprocess.run([sys.executable, os.path.join(HERE, "export.py"), cur["step"], "stl", "--out", out],
+                               capture_output=True, text=True, timeout=600, creationflags=NOWIN)
+            log.append("exports: STL" if r.returncode == 0 and os.path.isfile(out)
+                       else f"exports: STL skipped ({(r.stderr or r.stdout).strip()[-120:]})")
+        except Exception as e:  # noqa: BLE001
+            log.append(f"exports: STL skipped ({e})")
+
+    if history and os.path.isdir(history):
+        # scripts and meta only: a STEP per version is tens of MB, and the script rebuilds it.
+        # Merged: versions the project already has (pruned here or from another PC) stay.
+        shutil.copytree(history, os.path.join(root, "history"), dirs_exist_ok=True,
+                        ignore=lambda d, names: [n for n in names if n.lower().startswith("model.")])
+        log.append(f"history: {len([n for n in os.listdir(history) if not n.endswith('.json')])} entries (scripts)")
+
+    if notes:
+        ndir = os.path.join(root, "notes")
+        os.makedirs(ndir, exist_ok=True)
+        for a in notes:
+            a = dict(a)
+            shot = a.get("screenshot")
+            if shot and os.path.isfile(shot):
+                a["screenshot"] = "notes/" + os.path.basename(copy(shot, ndir))
+            with open(os.path.join(ndir, f"{a.get('id', 'note')}.json"), "w", encoding="utf-8") as f:
+                json.dump(a, f, ensure_ascii=False, indent=1)
+        log.append(f"notes: {len(notes)}")
+
+    tmp = os.path.join(root, "viewer-state.json.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"version": 1, "model": model_rel, "saved": time.strftime("%Y-%m-%d %H:%M"), **(state or {})},
+                  f, ensure_ascii=False, indent=1)
+    os.replace(tmp, os.path.join(root, "viewer-state.json"))
+
+
+def update(cur, history, notes, state, log):
+    """Save into the project the model is already in (model and script are there, edited in place)."""
+    root = project_root(cur["path"])
+    write_data(root, cur, "model/" + os.path.basename(cur.get("step") or cur["path"]), history, notes, state, log)
+    return root
+
+
 def save(cur, dest_parent, history, notes, state, log):
     """Write the project; returns its folder. cur: the server's current(); history: its version folder;
     notes: annotations_for(model); state: what the browser keeps for this model."""
@@ -149,38 +206,11 @@ def save(cur, dest_parent, history, notes, state, log):
     log.append(f"model: {len(files)} files")
     model_rel = "model/" + os.path.basename(cur.get("step") or path)
 
-    # exports: an STL next to the exact STEP (CadQuery needed; skipped otherwise)
-    if cur.get("step"):
-        try:
-            out = os.path.join(root, "exports", base + ".stl")
-            os.makedirs(os.path.dirname(out), exist_ok=True)
-            r = subprocess.run([sys.executable, os.path.join(HERE, "export.py"), cur["step"], "stl", "--out", out],
-                               capture_output=True, text=True, timeout=600, creationflags=NOWIN)
-            log.append("exports: STL" if os.path.isfile(out) else f"exports: STL skipped ({(r.stderr or r.stdout).strip()[-120:]})")
-        except Exception as e:  # noqa: BLE001
-            log.append(f"exports: STL skipped ({e})")
-
-    if history and os.path.isdir(history):
-        # scripts and meta only: a STEP per version is tens of MB, and the script rebuilds it
-        shutil.copytree(history, os.path.join(root, "history"),
-                        ignore=lambda d, names: [n for n in names if n.lower().startswith("model.")])
-        log.append(f"history: {len([n for n in os.listdir(history) if not n.endswith('.json')]) or len(os.listdir(history))} entries (scripts)")
-
-    if notes:
-        ndir = os.path.join(root, "notes")
-        os.makedirs(ndir)
-        for a in notes:
-            a = dict(a)
-            shot = a.get("screenshot")
-            if shot and os.path.isfile(shot):
-                a["screenshot"] = "notes/" + os.path.basename(copy(shot, ndir))
-            with open(os.path.join(ndir, f"{a.get('id', 'note')}.json"), "w", encoding="utf-8") as f:
-                json.dump(a, f, ensure_ascii=False, indent=1)
-        log.append(f"notes: {len(notes)}")
-
-    with open(os.path.join(root, "viewer-state.json"), "w", encoding="utf-8") as f:
-        json.dump({"version": 1, "model": model_rel, "saved": time.strftime("%Y-%m-%d %H:%M"), **(state or {})},
-                  f, ensure_ascii=False, indent=1)
+    old = project_root(path)  # Save As of a project: versions and notes only it holds come along
+    for sub in ("history", "notes"):
+        if old and os.path.isdir(os.path.join(old, sub)):
+            shutil.copytree(os.path.join(old, sub), os.path.join(root, sub))
+    write_data(root, cur, model_rel, history, notes, state, log)
 
     # the viewer itself, with its libraries when they can be downloaded (then it also runs offline)
     vdir = os.path.join(root, "viewer")

@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- Viewer: **Save As…** (Ctrl+Shift+S) saves the project into a chosen folder and continues there; the original stays.
+- Viewer: the active CAD4Ai version in the toolbar; a warning when a newer install waits for a restart.
+- Settings: button that updates the plugin.
+
+### Changed
+- Viewer: **Save** (Ctrl+S) updates the open project in place instead of creating another copy.
+- Viewer toolbar regrouped: Open and Save highlighted on the right, Fit to screen first in View, undo and clear
+  next to the tools.
+
+### Removed
+- Viewer: the Reload toolbar button (the R key still reloads the model).
+
+### Security
+- The viewer server refuses POST requests that come from another web page (foreign Origin).
+
 ## [0.32.0] - 2026-11-28
 
 ### Added

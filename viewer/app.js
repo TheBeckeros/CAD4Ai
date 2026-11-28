@@ -2869,19 +2869,24 @@ function composeShot() {
 // What only this browser keeps (dimensions, saved views, paint, markers) goes along in viewer-state.json and is
 // loaded back the first time the saved project is opened.
 const STATE_KEYS = ['meas', 'views', 'paint', 'markers'];
-async function saveProject() {
+async function saveProject(saveAs) {
   if (!model.info) return toast('No model is loaded.', true);
+  if ($('bProject').disabled) return;
   const storage = {};
   for (const k of STATE_KEYS) { try { const v = localStorage.getItem(`cadp.${k}:${model.info.path}`); if (v) storage[k] = JSON.parse(v); } catch { /* skip */ } }
   const state = { storage, camera: { position: arr(camera.position), target: arr(controls.target), up: arr(camera.up), ortho: camera === ortho } };
-  $('bProject').disabled = true;
-  toast('Choose a folder for the project (the dialog may open behind this window)…');
+  $('bProject').disabled = $('bProjectAs').disabled = true;
+  toast(saveAs ? 'Choose a folder for the project (the dialog may open behind this window)…'
+    : 'Saving… (a model not in a project yet asks for a folder, maybe behind this window)');
   try {
-    const r = await api('/api/project/save', { state });
+    const r = await api('/api/project/save', { state, as: saveAs });
     if (r.cancelled) toast('Saving the project was cancelled.');
-    else toast(`Project saved: ${r.path} · ${(r.log || []).join(' · ')}`);
+    else {
+      const warn = (r.log || []).some(l => l.startsWith('WARNING'));
+      toast(`Project ${r.mode === 'updated' ? 'updated' : 'saved'}: ${r.path} · ${(r.log || []).join(' · ')}`, warn);
+    }
   } catch (e) { toast('Saving the project failed: ' + e.message, true); }
-  finally { $('bProject').disabled = false; }
+  finally { $('bProject').disabled = $('bProjectAs').disabled = false; }
 }
 async function openFile() {
   $('bOpen').disabled = true;
@@ -2909,12 +2914,11 @@ async function saveShot() {
   toast('Screenshot saved: ' + r.path.split(/[\\/]/).pop());
   return r.path;
 }
-/** Reload button: geometry again from disk, clip planes fitted to where the camera is now (a long zoom
+/** Reload (R key): geometry again from disk, clip planes fitted to where the camera is now (a long zoom
  *  session leaves a tiny near plane and a huge far plane, the depth buffer runs out and faces flicker
  *  black), shadow map and AO buffers rebuilt. Camera, visibility and colours stay. */
 async function reloadModel() {
   if (!model.info) return;
-  $('bReload').disabled = true;
   try {
     const info = await api('/api/latest').catch(() => model.info);
     await loadModel(info.path ? info : model.info, true);
@@ -2930,11 +2934,15 @@ async function reloadModel() {
     renderer.setSize(view.clientWidth, view.clientHeight, false);
     toast('Model reloaded');
   } catch (e) { toast('Could not reload the model: ' + e.message, true); }
-  finally { $('bReload').disabled = false; }
 }
-$('bReload').onclick = reloadModel;
 $('bOpen').onclick = openFile;
-$('bProject').onclick = saveProject;
+$('bProject').onclick = () => saveProject(false);
+$('bProjectAs').onclick = () => saveProject(true);
+addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.code !== 'KeyS') return;
+  e.preventDefault();   // not the browser's "save page"
+  saveProject(e.shiftKey);
+});
 $('bShot').onclick = () => saveShot().catch(e => toast('Could not save the screenshot: ' + e.message, true));
 $('bFit').onclick = () => setView('', true, camera.position.clone().sub(controls.target).normalize().toArray());
 const DISP = [['dEdges', 'edges'], ['dWire', 'wire'], ['dGrid', 'grid'], ['dAxes', 'axes'], ['dShadow', 'shadow'], ['dAO', 'ao'], ['dCube', 'cube'], ['dTriad', 'triad'], ['dPivot', 'pivot']];
@@ -2953,6 +2961,16 @@ document.querySelectorAll('#lookSeg button').forEach(b => b.onclick = () => { di
 $('bUndo').onclick = undoStroke;
 $('bClear').onclick = () => { clearStrokes(); clearSelection(); };
 $('bNote').onclick = () => openNote();
+
+// active version at the right end of the toolbar; a warning colour when a newer install waits for a restart
+api('/api/system').then(s => {
+  if (!s.running_version) return;
+  const b = $('bVersion'), stale = s.installed_version && s.installed_version !== s.running_version;
+  b.textContent = 'v' + s.running_version + (stale ? ' ⚠' : '');
+  b.classList.toggle('stale', !!stale);
+  if (stale) b.title = `Running ${s.running_version}, installed ${s.installed_version} · restart the viewer · opens System`;
+}).catch(() => { $('bVersion').textContent = '?'; });
+$('bVersion').onclick = () => showWin('system');
 $('bSide').onclick = () => { $('side').classList.toggle('hidden'); };
 $('bParts').onclick = () => { $('pside').classList.toggle('hidden'); };
 if (innerWidth < 640) $('side').classList.add('hidden');
@@ -3108,7 +3126,7 @@ addEventListener('keydown', e => {
   else if ((k === 'delete' || k === 'backspace') && markSel >= 0) deleteMarker(markSel);
   else if ((k === 'delete' || k === 'backspace') && measSel !== null) removeMeasurement(measSel);
   else if (k === 'f') $('bFit').click();
-  else if (k === 'r') $('bReload').click();
+  else if (k === 'r') reloadModel();
   else if (k === 'p') setOrtho(camera !== ortho);
   else if (k === 'x') setSectionOn(!section.on);
   else if (k === 'enter' && markDraft?.type === 'area') finishMarkDraft();
@@ -3725,7 +3743,16 @@ function renderSettings() {
     saveSetting(o.k, o.bool ? c.checked : o.num ? Math.max(o.num[0], Math.min(o.num[1], Math.round(+c.value || 0))) : c.value).then(renderSettings);
   });
 }
-$('bSettings').onclick = async () => { await loadSettings(); renderSettings(); $('settings').classList.add('open'); };
+$('bSettings').onclick = async () => { await loadSettings(); renderSettings(); $('settings').classList.add('open'); loadCatalog().catch(() => {}); };
+$('plUpdate').onclick = async () => {
+  const b = $('plUpdate'), o = $('plUpdateOut');
+  b.disabled = true; o.style.display = ''; o.textContent = 'Aktualizuji…';
+  try {
+    const r = await api('/api/plugin/action', { action: 'update' });
+    o.textContent = r.ok ? r.output + '\n\nNová verze se načte po /reload-plugins nebo v nové session; potom restartuj viewer.' : 'Chyba: ' + r.error;
+  } catch (e) { o.textContent = 'Chyba: ' + e.message; }
+  b.disabled = false;
+};
 
 // ---- Settings tabs: everything the plugin contains (libraries, candidates, rules, tools, skills, data)
 let plugCat = null, libSel = null;

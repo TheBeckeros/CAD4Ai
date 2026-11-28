@@ -12,7 +12,8 @@
   btn.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M8 1.5l6 3-6 3-6-3z"/><path d="M2 8l6 3 6-3M2 11.5l6 3 6-3"/></svg>';
   const grp = el('div', { className: 'grp' }, el('span', { className: 'cap', textContent: 'Projekty' }), el('div', { className: 'tb', style: 'display:flex;align-items:center' }, btn));
   if (!document.querySelector('#bar .cap')) grp.querySelector('.cap').remove(); // the viewer toolbar has no captions
-  bar.insertBefore(grp, sp || null);
+  const slot = document.getElementById('libSlot'); // the viewer keeps the button in its Project group
+  if (slot) { btn.className = 'icon'; slot.replaceWith(btn); } else bar.insertBefore(grp, sp || null);
 
   const menu = el('div', { id: 'menuLib', style: 'position:fixed;z-index:70;display:none;width:min(360px,calc(100vw - 16px));max-height:calc(100vh - 80px);overflow:auto;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:10px;box-shadow:0 12px 32px rgba(0,0,0,.45);font-size:12px;color:var(--text)' });
   document.body.append(menu);

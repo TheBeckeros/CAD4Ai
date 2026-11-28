@@ -57,6 +57,17 @@ kbd{font:11px ui-monospace,Consolas,monospace;background:var(--bg2);border:1px s
 #bar .cap{font-size:9.5px;line-height:1.3;letter-spacing:.07em;text-transform:uppercase;color:var(--faint);padding:0 3px 1px;white-space:nowrap}
 #bar .tb{display:flex;align-items:center;gap:2px;min-height:30px}
 @media (max-width:980px),(max-height:560px){#bar .cap{display:none}}
+#bar .grp.ver{border-right:0}
+#bar #bFit{background:var(--accent);border-color:var(--accent);color:#fff}
+#bar #bFit:hover{filter:brightness(1.1)}
+#bar #fileGrp{margin-left:auto}   /* stays at the right edge when the toolbar wraps */
+#bar .vsep{width:1px;height:18px;background:var(--line);margin:0 3px}
+#bar #fileGrp button.file{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+#bar #fileGrp button.file:hover{filter:brightness(1.1)}
+#bar #fileGrp button.file svg{width:18px;height:18px;stroke:currentColor}
+#fileGrp .menu{left:auto;right:0}
+#bVersion{font-size:11.5px;color:var(--dim)}
+#bVersion.stale{color:var(--warn)}
 .ctx{display:none;align-items:center;gap:4px}.ctx.on{display:flex}
 .sw{width:18px;height:18px;border-radius:50%;padding:0;border:2px solid transparent;min-width:0}
 .sw.on{border-color:var(--text)}
@@ -334,6 +345,9 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--accent);outline-
       <button id="tPen" title="Draw over the view (D)"><svg viewBox="0 0 16 16"><path d="M2 14l1-4 8-8 3 3-8 8z"/><path d="M9.5 3.5l3 3"/></svg><span class="lab">Draw</span></button>
       <button id="tMark" title="Markers with a note: point, line A–B, area (K)"><svg viewBox="0 0 16 16"><path d="M8 14.5s-4.5-4.6-4.5-8a4.5 4.5 0 0 1 9 0c0 3.4-4.5 8-4.5 8z"/><circle cx="8" cy="6.5" r="1.6"/></svg><span class="lab">Markers</span></button>
       <button id="tPaint" title="Paint faces or whole parts (B) · Alt+click picks a colour"><svg viewBox="0 0 16 16"><path d="M9.5 2.5l4 4-5.5 5.5-4-4z"/><path d="M4 8l-1.6 1.6c-.8.8-.8 2 0 2.8l1.2 1.2c.8.8 2 .8 2.8 0L8 12"/><path d="M11.5 4.5l1.5-1.5"/></svg><span class="lab">Paint</span></button>
+      <span class="vsep"></span>
+      <button id="bUndo" class="icon" title="Undo last stroke (Ctrl+Z)"><svg viewBox="0 0 16 16"><path d="M5 3L2 6l3 3"/><path d="M2 6h7.5a4 4 0 0 1 0 8H6"/></svg></button>
+      <button id="bClear" class="icon" title="Clear drawing and selection"><svg viewBox="0 0 16 16"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.8 10h6.4L12 4"/></svg></button>
     </div></div>
     <div class="grp" id="ctxGrp"><span class="cap">Options</span><div class="tb">
       <span class="ctx" id="ctxSelect"><select id="selFilter" title="What to select">
@@ -356,7 +370,8 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--accent);outline-
         <option value="point">Point</option><option value="line">Line A–B</option><option value="area">Area</option>
       </select></span>
     </div></div>
-    <div class="grp"><span class="cap">View &amp; export</span><div class="tb">
+    <div class="grp"><span class="cap">View</span><div class="tb">
+      <button id="bFit" class="icon" title="Fit model (F)"><svg viewBox="0 0 16 16"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg></button>
       <div class="dd"><button id="bViewMenu" title="Standard and saved views"><svg viewBox="0 0 16 16"><path d="M8 1.5l6 3.2v6.6L8 14.5l-6-3.2V4.7z"/><path d="M2 4.7l6 3.3 6-3.3M8 8v6.5"/></svg><span class="lab">View</span> ▾</button>
         <div class="menu" id="menuView" style="width:260px">
           <h4>Standard</h4>
@@ -370,8 +385,6 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--accent);outline-
         </div>
       </div>
       <button id="bOrtho" title="Orthographic / perspective (P)">Ortho</button>
-      <button id="bFit" class="icon" title="Fit model (F)"><svg viewBox="0 0 16 16"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg></button>
-      <button id="bReload" class="icon" title="Reload the model from disk and redraw (R) · use it when the display glitches"><svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 1.5v3h-3"/></svg></button>
       <div class="dd"><button id="bDispMenu" title="Display and look"><svg viewBox="0 0 16 16"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2"/></svg><span class="lab">Display</span> ▾</button>
         <div class="menu" id="menuDisp" style="width:240px">
           <h4>Look</h4>
@@ -388,6 +401,17 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--accent);outline-
           <label class="ck"><input type="checkbox" id="dPivot"> Orbit centre marker</label>
         </div>
       </div>
+    </div></div>
+    <div class="grp"><span class="cap">Claude</span><div class="tb">
+      <button id="bNote" title="Create a note for Claude (Enter)"><svg viewBox="0 0 16 16"><path d="M2 3h12v8.5H7L4 14v-2.5H2z"/><path d="M5 6h6M5 8.5h4"/></svg><span class="lab">Note for Claude</span></button>
+      <button id="bMarkSend" style="display:none" title="Send the markers with a screenshot to Claude (the same dialog as Note for Claude)">Send markers</button>
+    </div></div>
+    <span class="sp"></span>
+    <div class="grp end" id="fileGrp"><span class="cap">Project</span><div class="tb">
+      <button id="bOpen" class="file" title="Open a STEP or STL file from this computer"><svg viewBox="0 0 16 16"><path d="M1.5 13V3h5L8 4.5h5V7"/><path d="M1.5 13L4 7h11l-2.5 6z"/></svg><span class="lab">Open</span></button>
+      <button id="bProject" class="file" title="Save: update the open project (dimensions, views, paint, markers, notes, history, STL) · a model not in a project yet asks for a folder (Ctrl+S)"><svg viewBox="0 0 16 16"><path d="M2.5 2.5h9l2 2v9h-11z"/><path d="M5 2.5v3.5h5V2.5M4.5 13.5V9h7v4.5"/></svg><span class="lab">Save</span></button>
+      <button id="bProjectAs" class="file" title="Save project as… choose a folder; work continues in the new copy, the original stays (Ctrl+Shift+S)"><svg viewBox="0 0 16 16"><path d="M7 13.5H2.5v-11h9l2 2V7"/><path d="M5 2.5v3.5h5V2.5M12 9v5M9.500 11.500h5"/></svg><span class="lab">Save As…</span></button>
+      <span id="libSlot"></span>
       <div class="dd"><button id="bExportMenu" title="Export the model to another 3D format (Save as…)"><svg viewBox="0 0 16 16"><path d="M8 2v8M4.5 6.5L8 10l3.5-3.5"/><path d="M2 11v3h12v-3"/></svg><span class="lab">Export</span> ▾</button>
         <div class="menu" id="menuExport" style="width:290px">
           <h4>Mesh quality</h4>
@@ -396,23 +420,13 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--accent);outline-
           <div id="expList" class="muted">Loading…</div>
         </div>
       </div>
-      <button id="bOpen" title="Open a STEP or STL file from this computer"><svg viewBox="0 0 16 16"><path d="M1.5 13V3h5L8 4.5h5V7"/><path d="M1.5 13L4 7h11l-2.5 6z"/></svg><span class="lab">Open</span></button>
-      <button id="bProject" class="icon" title="Save project: model, script, exports, history, notes and an offline viewer into one folder"><svg viewBox="0 0 16 16"><path d="M1.5 4.5v8.5h13V6H8L6.5 4h-5z"/><path d="M8 7.5v4M6.2 9.8L8 11.6l1.8-1.8"/></svg></button>
       <button id="bShot" class="icon" title="Save a PNG screenshot"><svg viewBox="0 0 16 16"><path d="M1.5 5h3l1.5-2h4l1.5 2h3v8.5h-13z"/><circle cx="8" cy="9" r="2.5"/></svg></button>
     </div></div>
-    <div class="grp"><span class="cap">Edit</span><div class="tb">
-      <button id="bUndo" class="icon" title="Undo last stroke (Ctrl+Z)"><svg viewBox="0 0 16 16"><path d="M5 3L2 6l3 3"/><path d="M2 6h7.5a4 4 0 0 1 0 8H6"/></svg></button>
-      <button id="bClear" class="icon" title="Clear drawing and selection"><svg viewBox="0 0 16 16"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.8 10h6.4L12 4"/></svg></button>
-    </div></div>
-    <div class="grp"><span class="cap">Claude</span><div class="tb">
-      <button id="bNote" class="primary" title="Create a note for Claude (Enter)">Note for Claude</button>
-      <button id="bMarkSend" class="primary" style="display:none" title="Send the markers with a screenshot to Claude (the same dialog as Note for Claude)">Send markers</button>
-    </div></div>
-    <span class="sp"></span>
-    <div class="grp end"><span class="cap">Panel</span><div class="tb">
+    <div class="grp"><span class="cap">Panel</span><div class="tb">
       <button id="bParts" class="icon" title="Parts panel (left)"><svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M5.5 2.5v11"/></svg></button>
       <button id="bSide" class="icon" title="Side panel"><svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M10 2.5v11"/></svg></button>
     </div></div>
+    <div class="grp ver"><span class="cap">CAD4Ai</span><div class="tb"><button id="bVersion" class="ghost" title="Active CAD4Ai version · opens System">…</button></div></div>
   </div>
   <div id="main">
     <div id="pside">
@@ -628,7 +642,8 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--accent);outline-
 </div>
 <div id="settings">
   <div class="card" id="setCard">
-    <div class="row" style="margin:0"><h3 style="margin:0">Settings</h3><span class="muted" id="plVersion" style="margin-left:8px"></span><span class="grow"></span><button class="icon" id="setClose" aria-label="Close">✕</button></div>
+    <div class="row" style="margin:0"><h3 style="margin:0">Settings</h3><span class="muted" id="plVersion" style="margin-left:8px"></span><button class="ghost" id="plUpdate" style="margin-left:8px" title="claude plugin marketplace update + claude plugin update">⟳ Aktualizovat plugin</button><span class="grow"></span><button class="icon" id="setClose" aria-label="Close">✕</button></div>
+    <pre class="muted" id="plUpdateOut" style="display:none;white-space:pre-wrap;max-height:120px;overflow:auto;margin:6px 0 0"></pre>
     <div class="stabs" id="setTabs">
       <button data-st="presets" class="on">Presets</button>
       <button data-st="libs">Libraries</button>
@@ -679,6 +694,7 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--accent);outline-
       <kbd>D</kbd><span>Draw over the view</span>
       <kbd>B</kbd><span>Paint faces or parts · Alt+click picks a colour · Ctrl+Z undo</span>
       <kbd>K</kbd><span>Markers: click = point / line / area with a note · Delete = remove the selected one</span>
+      <kbd>Ctrl+S</kbd><span>Save the project · with Shift: Save As…</span>
       <kbd>Enter</kbd><span>Note for Claude</span>
       <kbd>H</kbd><span>Hide the part under the cursor (or the selected parts)</span>
       <kbd>Shift+H</kbd><span>Show all parts</span>

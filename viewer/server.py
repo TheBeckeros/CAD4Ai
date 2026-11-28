@@ -25,7 +25,8 @@ API:
   POST /api/variants/choose {path}  marks the chosen variant, adds a message for Claude
   GET  /api/export/formats          formats the Export menu offers
   POST /api/export {format, quality} converts the model, asks where to save (native dialog)
-  POST /api/project/save {state, dest?} saves model, script, exports, history, notes and a viewer copy into one folder
+  POST /api/project/save {state, as?, dest?} updates the open project; with "as" (or no project yet) saves model,
+                                      script, exports, history, notes and a viewer copy into a new folder and opens it
   GET  /api/project-state           viewer-state.json of a saved project (dimensions, views, paint, markers)
   GET  /vendor/...                  viewer libraries saved with a project (offline)
   GET  /canvas                      AI construction canvas (canvas.html, canvas.js, geo.js); API /api/canvas* is in canvas.py
@@ -281,10 +282,29 @@ def _script_path(raw):
     return os.path.abspath(m.group(1) if m else raw)
 
 
+def plugin_update():
+    """Refresh the marketplace, then update the plugin, with the claude CLI of this computer (fixed commands)."""
+    exe = shutil.which("claude")
+    if not exe:
+        exe = os.path.join(os.path.expanduser("~"), ".local", "bin", "claude.exe" if os.name == "nt" else "claude")
+        if not os.path.isfile(exe):
+            return {"ok": False, "error": "claude command not found on this computer"}
+    output = []
+    for args in (["plugin", "marketplace", "update", "CAD4Ai"], ["plugin", "update", "CAD4Ai@CAD4Ai"]):
+        r = subprocess.run([exe, *args], capture_output=True, encoding="utf-8", errors="replace", timeout=120,
+                           stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        output.append((r.stdout + r.stderr).strip())
+        if r.returncode:
+            return {"ok": False, "error": "\n".join(output)}
+    return {"ok": True, "output": "\n".join(output)}
+
+
 def plugin_action(body, local):
     """Actions of the Settings tabs (libraries, candidates, data)."""
     act = body.get("action")
     try:
+        if act == "update":
+            return plugin_update() if local else {"ok": False, "error": "only on this computer"}
         if act == "open-part":  # a library part as a model tab (STEP cached in ~/.CAD4Ai/cache/std)
             from cadtools import std
             p = std.step_file(str(body.get("code") or ""))
@@ -1409,6 +1429,11 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         if self._lan_denied(url):
             return
+        # Any web page can send a "simple" POST to 127.0.0.1; browsers always put its Origin on it.
+        # Our own pages match Host; curl, hooks and scripts send no Origin.
+        origin = self.headers.get("Origin")
+        if origin and urlparse(origin).netloc != self.headers.get("Host"):
+            return self._send(403, {"error": "foreign origin"})
         try:
             body = self._json_body()
         except Exception as exc:  # noqa: BLE001
@@ -1508,7 +1533,13 @@ class Handler(BaseHTTPRequestHandler):
                 if not EXPORT_LOCK.acquire(blocking=False):
                     return self._send(409, {"error": "an export or save is already running (is a dialog open?)"})
                 try:
+                    log = []
+                    state = body.get("state") if isinstance(body.get("state"), dict) else {}
+                    importlib.reload(PROJ)  # a running viewer picks up project.py changes without a restart
                     dest = body.get("dest")
+                    if not body.get("as") and not dest and PROJ.project_root(cur["path"]):
+                        root = PROJ.update(cur, history_dir(cur["path"]), annotations_for(cur["path"]), state, log)
+                        return self._send(200, {"ok": True, "mode": "updated", "path": root, "log": log})
                     if not dest:
                         r = subprocess.run([sys.executable, "-B", os.path.join(HERE, "project.py"), "--ask"], capture_output=True,
                                            text=True, timeout=900, creationflags=0x08000000 if os.name == "nt" else 0)
@@ -1517,11 +1548,20 @@ class Handler(BaseHTTPRequestHandler):
                         return self._send(200, {"cancelled": True})
                     if not os.path.isdir(dest):
                         return self._send(400, {"error": f"folder does not exist: {dest}"})
-                    log = []
-                    state = body.get("state") if isinstance(body.get("state"), dict) else {}
-                    importlib.reload(PROJ)  # a running viewer picks up project.py changes without a restart
                     root = PROJ.save(cur, dest, history_dir(cur["path"]), annotations_for(cur["path"]), state, log)
-                    return self._send(200, {"ok": True, "path": root, "log": log})
+                    # work goes on in the new project; the original stays where it was
+                    model = os.path.join(root, "model", os.path.basename(cur["path"]))
+                    if not os.path.isfile(model):
+                        model = os.path.join(root, "model", os.path.basename(cur["step"]))
+                    if os.path.isdir(history_dir(cur["path"])):
+                        shutil.copytree(history_dir(cur["path"]), history_dir(model), dirs_exist_ok=True)
+                    if cur.get("script"):
+                        with open(cur["script"], encoding="utf-8", errors="replace") as f:
+                            text = f.read().replace("\\\\", "/").replace("\\", "/").lower()
+                        if os.path.dirname(cur["path"]).replace("\\", "/").lower() in text:
+                            log.append("WARNING: the script contains the old folder path, it may still export there")
+                    open_model(model)
+                    return self._send(200, {"ok": True, "mode": "created", "path": root, "log": log})
                 except Exception as e:  # noqa: BLE001
                     return self._send(500, {"ok": False, "error": str(e)[:500]})
                 finally:
