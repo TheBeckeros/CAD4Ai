@@ -2909,6 +2909,30 @@ async function saveShot() {
   toast('Screenshot saved: ' + r.path.split(/[\\/]/).pop());
   return r.path;
 }
+/** Reload button: geometry again from disk, clip planes fitted to where the camera is now (a long zoom
+ *  session leaves a tiny near plane and a huge far plane, the depth buffer runs out and faces flicker
+ *  black), shadow map and AO buffers rebuilt. Camera, visibility and colours stay. */
+async function reloadModel() {
+  if (!model.info) return;
+  $('bReload').disabled = true;
+  try {
+    const info = await api('/api/latest').catch(() => model.info);
+    await loadModel(info.path ? info : model.info, true);
+    const s = visibleSphere(), d = camera.position.distanceTo(s.center);
+    persp.near = Math.max(1e-5, Math.max(d - s.radius, d / 50) / 1000);
+    persp.far = d + s.radius * 4; persp.updateProjectionMatrix();
+    fitNear = Math.max(persp.near, s.radius * 2.5 / 1000);
+    if (camera === ortho) updateOrthoFrustum();
+    const od = ortho.position.distanceTo(s.center) + s.radius * 4;   // ±1e6 by default: depth steps of ~0.1 mm
+    ortho.near = -od; ortho.far = od; ortho.updateProjectionMatrix();
+    if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+    composer?.dispose(); gtao?.dispose(); composer = null;
+    renderer.setSize(view.clientWidth, view.clientHeight, false);
+    toast('Model reloaded');
+  } catch (e) { toast('Could not reload the model: ' + e.message, true); }
+  finally { $('bReload').disabled = false; }
+}
+$('bReload').onclick = reloadModel;
 $('bOpen').onclick = openFile;
 $('bProject').onclick = saveProject;
 $('bShot').onclick = () => saveShot().catch(e => toast('Could not save the screenshot: ' + e.message, true));
@@ -3084,6 +3108,7 @@ addEventListener('keydown', e => {
   else if ((k === 'delete' || k === 'backspace') && markSel >= 0) deleteMarker(markSel);
   else if ((k === 'delete' || k === 'backspace') && measSel !== null) removeMeasurement(measSel);
   else if (k === 'f') $('bFit').click();
+  else if (k === 'r') $('bReload').click();
   else if (k === 'p') setOrtho(camera !== ortho);
   else if (k === 'x') setSectionOn(!section.on);
   else if (k === 'enter' && markDraft?.type === 'area') finishMarkDraft();
