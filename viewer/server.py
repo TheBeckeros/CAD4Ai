@@ -410,15 +410,22 @@ def sibling_step(stl):
     return None
 
 
+_EXPORT_CALL = re.compile(r"exporters\.export|export_?step|exportStep|\.save\(|\.export\(", re.I)
+
+
 def find_script(stl):
-    """Script that exports the model: a .py in the same folder that mentions the file name."""
+    """Script that builds the model: a .py in the same folder that mentions the file name.
+    Several scripts may mention it (a motion or report script that reads panel.step next to the panel.py
+    that writes it), so the builder wins: same name as the model, an export call, not a reader of another
+    candidate script; the newest file only breaks ties."""
     folder = os.path.dirname(stl)
     stem = os.path.splitext(os.path.basename(stl))[0]
-    best = None
+    base = stem.split("@", 1)[0]  # variants bracket@A-light.step come from bracket.py
     try:
         names = os.listdir(folder)
     except OSError:
         return None
+    found = {}
     for n in names:
         if not n.endswith(".py") or n.startswith(".cad4ai_"):  # sandbox copies of doctor/optimize runs
             continue
@@ -428,11 +435,17 @@ def find_script(stl):
                 src = f.read()
         except OSError:
             continue
-        if stem + ".stl" in src or stem + ".step" in src or f'"{stem}' in src or f"'{stem}" in src:
-            m = os.path.getmtime(p)
-            if best is None or m > best[0]:
-                best = (m, p)
-    return best[1] if best else None
+        if any(s + ".stl" in src or s + ".step" in src or f'"{s}' in src or f"'{s}" in src for s in {stem, base}):
+            found[n] = (p, src)
+    if not found:
+        return None
+
+    def rank(n):
+        p, src = found[n]
+        reads_other = any(o != n and o in src for o in found)  # panel_motion.py opens panel.py for its values
+        return (os.path.splitext(n)[0] in (stem, base), not reads_other, bool(_EXPORT_CALL.search(src)),
+                os.path.getmtime(p))
+    return found[max(found, key=rank)][0]
 
 
 def open_model(path):

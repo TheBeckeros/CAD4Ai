@@ -41,4 +41,19 @@ with tempfile.TemporaryDirectory() as d:
     assert r["ok"] and "built 7.0" in r["stdout"], "the same runner picks up the new value"
     S.RUNNER.stop()
 
+
+# the Parameters tab follows the script that builds the model, not a newer one that only reads it
+with tempfile.TemporaryDirectory() as d:
+    def w(name, text):
+        with open(os.path.join(d, name), "w", encoding="utf-8") as f:
+            f.write(text)
+    w("panel.step", "x")
+    w("panel.py", 'OUT_NAME = "panel"  # name\nasm.save(os.path.join(HERE, OUT_NAME + ".step"), "STEP")\n')
+    w("panel_motion.py", 'STEP = "panel.step"\nsrc = open("panel.py").read()\n')
+    os.utime(os.path.join(d, "panel.py"), (1, 1))  # the reader is newer
+    assert os.path.basename(S.find_script(os.path.join(d, "panel.step"))) == "panel.py"
+    w("bracket@A-light.step", "x")
+    w("bracket.py", 'cq.exporters.export(a, "bracket@A-light.step")\n')
+    assert os.path.basename(S.find_script(os.path.join(d, "bracket@A-light.step"))) == "bracket.py"
+
 print("test_params.py: ok")
