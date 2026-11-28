@@ -161,10 +161,18 @@ def _run_cli(args, timeout=150):
         return None
 
 
+CQ_IMPORT = re.compile(r"^(import\s+cadquery\b|from\s+cadquery\b)", re.M)  # top level: tools import it in functions
+
+
 def _is_cq(path):
+    """A CadQuery model script: imports CadQuery (a file that only mentions it, like a test or a tool, is not),
+    and is not a test."""
+    n = os.path.basename(path).lower()
+    if n.startswith("test_") or n.endswith("_test.py"):
+        return False
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
-            return "cadquery" in f.read()
+            return bool(CQ_IMPORT.search(f.read()))
     except OSError:
         return False
 
@@ -192,6 +200,19 @@ def _failed_script(ev, cwd):
         if os.path.isfile(p) and not os.path.basename(p).startswith((".cad4ai_", "cad4ai", "cc_hook")) and _is_cq(p):
             return p, text
     return None
+
+
+def _script_dirs(ev, cwd):
+    """Folders of the CadQuery scripts a shell command ran."""
+    cmd = str((ev.get("tool_input") or {}).get("command", ""))
+    out = []
+    for m in PY_IN_CMD.finditer(cmd):
+        p = next(g for g in m.groups() if g)
+        p = p if os.path.isabs(p) else os.path.join(cwd, p)
+        d = os.path.dirname(os.path.abspath(p))
+        if d not in out and os.path.isfile(p) and _is_cq(p):
+            out.append(d)
+    return out
 
 
 def _doctor_text(script, tb=None):
@@ -252,6 +273,12 @@ def post(ev):
         since = time.time() - 120
     now = time.time()
     steps = _recent_steps(cwd, since)
+    # a model script run from elsewhere (python "D:\\work\\panel\\panel.py"): its folder counts too
+    below = lambda p, d: os.path.normcase(p).startswith(os.path.normcase(d) + os.sep)  # noqa: E731
+    for d in _script_dirs(ev, cwd):
+        if not below(d, cwd) and os.path.normcase(d) != os.path.normcase(cwd):
+            steps += [p for p in _recent_steps(d, since, limit=500) if p not in steps]
+    steps.sort(key=os.path.getmtime, reverse=True)
     os.makedirs(os.path.dirname(sf), exist_ok=True)
     with open(sf, "w", encoding="utf-8") as f:
         json.dump({"t": now}, f)

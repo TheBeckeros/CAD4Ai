@@ -16,6 +16,53 @@ import shutil
 PATH_KW = ("path", "fileName", "fname")
 
 
+_TRACE = []   # the open trace() lists; the audit hook (installed once, it cannot be removed) appends to them
+_HOOKED = []
+
+
+def _audit(event, args):
+    if not _TRACE:
+        return
+    if event == "open" and args and isinstance(args[0], (str, bytes, os.PathLike)):
+        mode = args[1] if len(args) > 1 and isinstance(args[1], str) else "r"
+        if not any(c in mode for c in "wax+"):
+            for t in _TRACE:
+                t.add(os.path.abspath(os.fsdecode(args[0])))
+
+
+@contextlib.contextmanager
+def trace():
+    """Every file the code inside reads: Python opens (audit hook) and CadQuery imports of STEP / BREP / DXF / SVG
+    (read in C++, so patched). Modules are not in it (the caller takes them from sys.modules)."""
+    import sys
+    if not _HOOKED:
+        sys.addaudithook(_audit)
+        _HOOKED.append(True)
+    seen = set()
+    _TRACE.append(seen)
+    undo = []
+    with contextlib.suppress(ImportError):
+        from cadquery import importers
+        mods = [importers] + [m for m in (getattr(importers, n, None) for n in ("importers",)) if m]
+        for mod in mods:
+            for n in ("importStep", "importBrep", "importDXF", "importSvg", "importStepAssembly", "importBin"):
+                f = mod.__dict__.get(n)
+                if callable(f):
+                    def g(*a, _f=f, **k):
+                        p = a[0] if a else k.get("fileName") or k.get("path")
+                        if isinstance(p, (str, bytes, os.PathLike)):
+                            seen.add(os.path.abspath(os.fsdecode(p)))
+                        return _f(*a, **k)
+                    undo.append((mod, n, f))
+                    setattr(mod, n, g)
+    try:
+        yield seen
+    finally:
+        for mod, n, f in undo:
+            setattr(mod, n, f)
+        _TRACE.remove(seen)
+
+
 @contextlib.contextmanager
 def redirect(root, out):
     root, out = os.path.abspath(root), os.path.abspath(out)

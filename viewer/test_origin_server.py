@@ -39,6 +39,16 @@ with tempfile.TemporaryDirectory() as t:
 
     # no Origin (curl, hooks, scripts)
     assert post("/api/claudemd", {"text": "curl"}) == 200 and md() == "curl"
+    # DNS rebinding: a foreign name pointed at 127.0.0.1 is "same origin" but still names itself in Host
+    for h in (f"evil.example:{port}", f"rebind.attacker.test:{port}"):
+        assert post("/api/claudemd", {"text": "OWNED"}, Host=h, Origin=f"http://{h}") == 403, h
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        c.request("GET", "/api/claudemd", headers={"Host": h})
+        assert c.getresponse().status == 403, h
+        c.close()
+    assert md() == "curl"
+    for h in ("127.0.0.1", "[::1]:80", "localhost", "10.0.0.5:8080"):
+        assert S.host_ok(h), h
     # the viewer's own pages: Origin matches Host, on this PC, under "localhost", or a tablet's LAN address
     for h in (host, f"localhost:{port}", f"192.168.1.20:{port}"):
         assert post("/api/claudemd", {"text": h}, Host=h, Origin=f"http://{h}") == 200 and md() == h, h

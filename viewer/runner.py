@@ -13,6 +13,7 @@ import io
 import json
 import os
 import runpy
+import tempfile
 import sys
 
 sys.dont_write_bytecode = True  # no __pycache__ inside the app folder
@@ -28,6 +29,22 @@ except Exception:  # noqa: BLE001 - a script without CadQuery still runs
     pass
 
 _out = sys.stdout
+LAST_MODULES = []   # files of the script's own modules imported by the last run
+
+
+def _below(p, folder):
+    return os.path.normcase(p).startswith(os.path.normcase(folder) + os.sep)
+
+
+# Python itself, installed packages, the plugin and ~/.CAD4Ai: never the script's own files, even when the script
+# sits in a folder above them (a model in the home folder must not re-import CadQuery on every run)
+_FOREIGN = [os.path.normcase(os.path.abspath(p)) for p in (sys.prefix, sys.base_prefix, os.path.dirname(os.path.abspath(__file__)),
+                                                           os.path.join(os.path.expanduser("~"), ".CAD4Ai"))]
+
+
+def _foreign(p):
+    n = os.path.normcase(p)
+    return "site-packages" in n or any(n == f or n.startswith(f + os.sep) for f in _FOREIGN)
 
 
 def run(script):
@@ -57,11 +74,15 @@ def run(script):
         sys.argv = argv
         with contextlib.suppress(ValueError):
             sys.path.remove(folder)
-        # helper modules next to the script are imported fresh next time, so edits to them count
+        # helper modules next to the script or in its subfolders (lib/) are imported fresh next time, so edits
+        # to them count; their files are the script's own modules (a saved project needs them)
+        mods = []
         for name, mod in list(sys.modules.items()):
             f = getattr(mod, "__file__", None)
-            if f and os.path.dirname(os.path.abspath(f)) == folder:
+            if f and _below(os.path.abspath(f), folder) and not _foreign(os.path.abspath(f)):
+                mods.append(os.path.abspath(f))
                 del sys.modules[name]
+        LAST_MODULES[:] = mods
     return {"ok": code == 0, "code": code, "stdout": out.getvalue()[-4000:], "stderr": err.getvalue()[-4000:],
             "ms": int((time.time() - t0) * 1000), "warm": True}
 
@@ -91,7 +112,33 @@ def run_preview(script, values, out):
             os.remove(copy)
 
 
+def run_trace(script, out):
+    """Build once without touching the model's files (writes go to `out`) and list what the build read:
+    files and the script's own modules, below its folder (`deps`) or elsewhere (`outside`). A saved project
+    copies the deps, so it rebuilds the same on another PC."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from cadtools import preview
+    folder = os.path.dirname(os.path.abspath(script))
+    with preview.trace() as read:
+        res = run_preview(script, {}, out)
+    deps, outside = set(LAST_MODULES), set()
+    for p in read:
+        if not os.path.isfile(p) or os.path.basename(p).startswith(".cad4ai_") or "__pycache__" in p \
+                or _foreign(p) or _below(p, os.path.abspath(out)):
+            continue
+        if _below(p, folder):
+            deps.add(p)
+        elif not _below(p, tempfile.gettempdir()):  # temp files of libraries are no inputs
+            outside.add(p)
+    deps.discard(os.path.abspath(script))
+    res.pop("files", None)
+    res.update(deps=sorted(deps), outside=sorted(outside))
+    return res
+
+
 def handle(req):
+    if req.get("trace"):
+        return run_trace(req["script"], req["trace"]["out"])
     pv = req.get("preview")
     return run_preview(req["script"], pv["values"], pv["out"]) if pv else run(req["script"])
 

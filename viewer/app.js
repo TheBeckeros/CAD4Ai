@@ -163,9 +163,84 @@ function occt() {
   return occtPromise;
 }
 
+// STEP reading runs in a worker (stepworker.js): a large assembly takes tens of seconds and the page stays usable.
+// If the worker cannot start (old browser, blocked), the page reads it itself as before.
+let stepWorker = null, stepJobs = new Map(), stepSeq = 0;
+function stepInWorker(buf) {
+  if (stepWorker === false) return null;
+  try {
+    if (!stepWorker) {
+      stepWorker = new Worker('/stepworker.js');
+      stepWorker.onmessage = e => { const j = stepJobs.get(e.data.id); stepJobs.delete(e.data.id); if (j) e.data.error ? j.no(new Error(e.data.error)) : j.ok(e.data.parts); };
+      stepWorker.onerror = e => { e.preventDefault?.(); for (const j of stepJobs.values()) j.no(new Error('worker')); stepJobs.clear(); stepWorker?.terminate(); stepWorker = false; };
+    }
+  } catch { stepWorker = false; return null; }
+  const id = ++stepSeq;
+  return new Promise((ok, no) => { stepJobs.set(id, { ok, no }); stepWorker.postMessage({ id, buf }, [buf]); });
+}
+/** STEP bytes -> parts with plain [r, g, b] colours (stepparse.js), in the worker when possible. */
+async function parseStepRaw(arrayBuf) {
+  const copy = arrayBuf.slice(0);   // the worker takes its buffer; the copy is the fallback's
+  const w = stepInWorker(arrayBuf);
+  if (w) {
+    try { return await w; } catch (e) { if (e.message !== 'worker') throw e; }
+  }
+  if (!window.cad4aiParseStep) throw new Error('the viewer server is older than this page: restart it (open /CAD4Ai again in a new chat)');
+  return window.cad4aiParseStep((await occt()).ReadStepFile(new Uint8Array(copy), window.CAD4AI_STEP_PARAMS));
+}
+const toThreeParts = raw => raw.map(p => ({
+  ...p, color: p.color ? stepColor(p.color) : null,
+  faceRanges: p.faceRanges.map(f => ({ first: f.first, last: f.last, color: f.color ? stepColor(f.color) : null })),
+}));
+
+// Mesh cache on the server (~/.CAD4Ai/cache/mesh): the parts of a STEP file version, read once. Reloading,
+// switching tabs or variants, a new chat or a tablet then skip reading the STEP again. Same parts byte for byte.
+function packMesh(raw) {
+  const head = { v: 1, parts: raw.map(p => ({ name: p.name, path: p.path, color: p.color, fr: p.faceRanges.map(f => [f.first, f.last, f.color]),
+    np: p.positions.length, nn: p.normals ? p.normals.length : -1, ni: p.index.length })) };
+  const hb = new TextEncoder().encode(JSON.stringify(head)), hl = (hb.length + 3) & ~3;
+  let n = 4 + hl;
+  for (const p of raw) n += 4 * (p.positions.length + (p.normals ? p.normals.length : 0) + p.index.length);
+  const out = new ArrayBuffer(n), dv = new DataView(out);
+  dv.setUint32(0, hb.length, true); new Uint8Array(out, 4, hb.length).set(hb);
+  let o = 4 + hl;
+  for (const p of raw) {
+    new Float32Array(out, o, p.positions.length).set(p.positions); o += 4 * p.positions.length;
+    if (p.normals) { new Float32Array(out, o, p.normals.length).set(p.normals); o += 4 * p.normals.length; }
+    new Uint32Array(out, o, p.index.length).set(p.index); o += 4 * p.index.length;
+  }
+  return out;
+}
+function unpackMesh(buf) {
+  const dv = new DataView(buf), hlen = dv.getUint32(0, true);
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hlen)));
+  if (head.v !== 1) throw new Error('mesh cache version');
+  let o = 4 + ((hlen + 3) & ~3);
+  return head.parts.map(h => {
+    const positions = new Float32Array(buf, o, h.np); o += 4 * h.np;
+    let normals = null;
+    if (h.nn >= 0) { normals = new Float32Array(buf, o, h.nn); o += 4 * h.nn; }
+    const index = new Uint32Array(buf, o, h.ni); o += 4 * h.ni;
+    return { name: h.name, path: h.path, color: h.color, positions, normals, index, faceRanges: h.fr.map(([first, last, color]) => ({ first, last, color })) };
+  });
+}
+async function readStepParts(path) {
+  const q = '?path=' + encodeURIComponent(path);
+  let key = null;
+  try {
+    const r = await fetch('/api/meshcache' + q, { cache: 'no-store' });
+    if (r.ok) return unpackMesh(await r.arrayBuffer());
+    key = (await r.json().catch(() => ({}))).key || null;
+  } catch { /* no cache: read the STEP */ }
+  const raw = await parseStepRaw(await (await fetch('/api/file' + q, { cache: 'no-store' })).arrayBuffer());
+  // stored only if the file is still the version the key was made for (the server checks)
+  if (key) fetch(`/api/meshcache${q}&key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: packMesh(raw) }).catch(() => {});
+  return raw;
+}
+
 async function readStep(path) {
   const colP = fetch('/api/stepcolors?path=' + encodeURIComponent(path)).then(r => r.ok ? r.json() : {}).catch(() => ({}));
-  const parts = await parseStep(await (await fetch('/api/file?path=' + encodeURIComponent(path), { cache: 'no-store' })).arrayBuffer());
+  const parts = toThreeParts(await readStepParts(path));
   // occt-import-js drops colours set on instances or on the solids of a multi-solid part: fill them in from the server's XCAF read
   if (parts.some(p => !p.color && !p.faceRanges?.some(f => f.color))) {
     const cols = (await colP).colors || {};
@@ -179,36 +254,7 @@ async function readStep(path) {
 // occt-import-js hands colours over already linear (OCCT converts the STEP sRGB values), which is three's working space
 const stepColor = c => new THREE.Color(c[0], c[1], c[2]);
 async function parseStep(arrayBuf) {
-  const buf = new Uint8Array(arrayBuf);
-  const o = await occt();
-  const res = o.ReadStepFile(buf, { linearUnit: 'millimeter', linearDeflectionType: 'bounding_box_ratio', linearDeflection: 0.0015, angularDeflection: 0.3 });
-  if (!res || !res.success || !res.meshes.length) throw new Error('Could not load the STEP file');
-  // names and the assembly chain above every mesh (["testasm", "podsestava_vika"] for the lid in a sub-assembly)
-  const names = new Map(), chains = new Map();
-  (function walk(node, prefix, chain) {
-    const nm = node.name || prefix;
-    const here = node.name ? [...chain, node.name] : chain;
-    for (const mi of node.meshes || []) { names.set(mi, nm); chains.set(mi, here); }
-    for (const ch of node.children || []) walk(ch, ch.name || nm, here);
-  })(res.root, '', []);
-  const partName = (m, i) => m.name || names.get(i) || `Part ${i + 1}`;
-  const paths = res.meshes.map((m, i) => {
-    const c = [...(chains.get(i) || [])];
-    if (c[c.length - 1] === partName(m, i)) c.pop();   // the part's own node is not a group
-    return c;
-  });
-  // the top assembly every part sits in is no group either: drop the prefix all parts share
-  while (paths.length > 1 && paths.every(p => p.length && p[0] === paths[0][0])) paths.forEach(p => p.shift());
-  if (paths.length === 1) paths[0] = [];
-  return res.meshes.map((m, i) => ({
-    name: partName(m, i), path: paths[i],
-    positions: Float32Array.from(m.attributes.position.array),
-    normals: m.attributes.normal ? Float32Array.from(m.attributes.normal.array) : null,
-    index: Uint32Array.from(m.index.array),
-    // per-face STEP colours (SolidWorks and others often colour faces, not bodies)
-    faceRanges: m.brep_faces.map(f => ({ first: f.first, last: f.last, color: f.color ? stepColor(f.color) : null })),
-    color: m.color ? stepColor(m.color) : null,
-  }));
+  return toThreeParts(await parseStepRaw(arrayBuf));
 }
 
 async function readStl(path) {
@@ -343,6 +389,7 @@ async function loadModel(info, keepCamera) {
   renderParts(); renderSelection(); loadParams(); loadVersions(); loadNotes(true); loadMotion(); loadVariants(); loadExplode(); loadMarkers(); loadPartsMeta();
   if (ghost.id) loadGhost(ghost.id);
   renderSavedViews(); restoreMeas(); restorePaint();
+  invalidate(1500);
   if (paramT) {
     const tot = (performance.now() - paramT.t0 + paramT.script) / 1000;
     renderParamsState(`${paramT.preview ? 'Preview, not saved. ' : ''}Done in ${tot.toFixed(1)} s (script ${(paramT.script / 1000).toFixed(2)} s${paramT.warm === false ? ', cold start' : ''}, model reload ${((performance.now() - paramT.t0) / 1000).toFixed(1)} s): ${paramT.changes.join(', ')}`);
@@ -487,6 +534,22 @@ function fitTo(sphere) {
 
 // ============================================================== rendering
 let needOutline = false;
+// Frames are drawn while something can change: the camera moves, an animation runs, the user touches the page
+// (and a moment after), a request comes back, or a part changes (invalidate()). An idle viewer draws a few frames
+// a second instead of every frame (a 700-part assembly kept the GPU busy all the time); IDLE_FRAME_MS is also
+// the most a change nobody announced can wait.
+const IDLE_FRAME_MS = 250;
+let renderUntil = 0, lastFrame = 0;
+const lastCamM = new THREE.Matrix4(), lastProjM = new THREE.Matrix4();
+function invalidate(ms = 500) { renderUntil = Math.max(renderUntil, performance.now() + ms); }
+for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'keyup', 'input', 'change', 'click', 'resize', 'focus', 'visibilitychange'])
+  addEventListener(ev, () => invalidate(1000), { capture: true, passive: true });
+{
+  const realFetch = window.fetch.bind(window);
+  // the polls (every second or so) change the view only through loadModel / apply… which invalidate themselves
+  const POLL = /\/api\/(latest|annotations|variants|history|job)\b/;
+  window.fetch = (...a) => realFetch(...a).finally(() => { if (!POLL.test(String(a[0]?.url ?? a[0]))) invalidate(800); });
+}
 (function loop() {
   requestAnimationFrame(loop);
   if (anim) {
@@ -496,9 +559,16 @@ let needOutline = false;
     camera.up.lerpVectors(anim.u0, anim.u1, e).normalize();
     if (k >= 1) anim = null;
     updateOrthoFrustum();
+    invalidate(100);
   }
   tickMotion();
   controls.update();
+  camera.updateMatrixWorld();
+  const now = performance.now();
+  const camMoved = !lastCamM.equals(camera.matrixWorld) || !lastProjM.equals(camera.projectionMatrix);
+  if (!(camMoved || needOutline || measDirty || motion.playing || xplan.playing || now < renderUntil || now - lastFrame >= IDLE_FRAME_MS)) return;
+  lastFrame = now; lastCamM.copy(camera.matrixWorld); lastProjM.copy(camera.projectionMatrix);
+  if (camMoved) invalidate(200);   // trackball inertia and labels settle
   if (needOutline) { needOutline = false; buildOutline(); }
   if (anim) measDirty = true;
   if (measDirty) { measDirty = false; for (const m of measurements) drawMeasurement(m); }
@@ -1419,6 +1489,7 @@ function sectionRange(n) {
   return [lo, hi];
 }
 function updateSection(fromModel) {
+  invalidate();
   const n = sectionNormal();
   const [lo, hi] = sectionRange(n);
   if (fromModel && section.mode !== 'face') section.d = lo + section.t * (hi - lo);
@@ -1515,6 +1586,7 @@ function resetVertexColors(p) {
   p.geo.attributes.color.needsUpdate = true;
 }
 function applyPartLook(p) {
+  invalidate();
   p.mat = p.mats[display.look]; p.mesh.material = p.mat;
   // part colour or paint changed: rebuild the vertex colours (a part colour replaces the STEP face colours, paint stays on top)
   if (!anaState.kind && !ghost.geo && p.vSig !== paintSig(p)) resetVertexColors(p);
@@ -1532,6 +1604,7 @@ function applyPartLook(p) {
 }
 function setPartsVisible(fn) { for (const q of model.parts) { q.visible = fn(q); applyPartLook(q); } renderParts(); updateSection(); }
 function applyExplode() {
+  invalidate();
   const c = model.center;
   if (xplan.mode !== 'radial' && xplan.def) applyPlan();
   else for (const p of model.parts) p.group.position.copy(p.center.clone().sub(c).multiplyScalar(explode * 1.2));
@@ -1683,6 +1756,26 @@ function groupHtml(g, q) {
       <button class="pico ${tr ? 'act' : ''}" data-a="gtr" title="Group transparent: ${tr ? 'yes' : 'no'}">${PI.trans(tr)}</button></span></div></div>
     <div class="pgkids">${[...g.kids.values()].map(k => groupHtml(k, q)).join('')}${g.parts.map(p => partRowHtml(p, q)).join('')}</div></div>`;
 }
+let partGroupEls = [];   // [{head, parts}] of the group rows renderParts() drew
+/** After an eye / transparency click: only those rows' icons, the group heads and the mass change. Redrawing the
+ *  whole tree took ~175 ms for 700 parts. */
+function refreshPartIcons(changed) {
+  const el = $('partList');
+  for (const p of changed) {
+    const it = el.querySelector(`.item[data-i="${p.index}"]`);
+    if (!it) continue;
+    const v = it.querySelector('[data-a=vis]'), t = it.querySelector('[data-a=tr]');
+    v.classList.toggle('off', !p.visible); v.title = p.visible ? 'Hide' : 'Show'; v.innerHTML = p.visible ? PI.eye : PI.eyeOff;
+    t.classList.toggle('act', p.transp); t.title = `Transparent: ${p.transp ? 'yes' : 'no'}`; t.innerHTML = PI.trans(p.transp);
+  }
+  for (const { head, parts } of partGroupEls) {
+    const vis = parts.some(p => p.visible), tr = parts.length > 0 && parts.every(p => p.transp);
+    const v = head.querySelector('[data-a=gvis]'), t = head.querySelector('[data-a=gtr]');
+    v.classList.toggle('off', !vis); v.title = vis ? 'Hide the group' : 'Show the group'; v.innerHTML = vis ? PI.eye : PI.eyeOff;
+    t.classList.toggle('act', tr); t.title = `Group transparent: ${tr ? 'yes' : 'no'}`; t.innerHTML = PI.trans(tr);
+  }
+  renderMass();
+}
 function renderParts() {
   const el = $('partList');
   if (partOpenModel !== model.info?.path) { partOpenModel = model.info?.path; partOpen.clear(); if (model.parts.length === 1) partOpen.add(model.parts[0].name); }
@@ -1694,19 +1787,21 @@ function renderParts() {
   el.innerHTML = `<div class="ptree">${[...tree.kids.values()].map(g => groupHtml(g, q)).join('')}${tree.parts.map(p => partRowHtml(p, q)).join('')}</div>`;
   el.querySelectorAll('.item[data-i]').forEach(it => {
     const p = model.parts[+it.dataset.i];
-    it.querySelector('[data-a=vis]').onclick = () => { p.visible = !p.visible; applyPartLook(p); updateSection(); renderParts(); };
+    it.querySelector('[data-a=vis]').onclick = () => { p.visible = !p.visible; applyPartLook(p); updateSection(); refreshPartIcons([p]); };
     it.querySelector('[data-a=disp]').onclick = e => showDispMenu(p, e.currentTarget);
     it.querySelector('[data-a=col]').onclick = e => showColorMenu(p, e.currentTarget);
-    it.querySelector('[data-a=tr]').onclick = () => { p.transp = !p.transp; applyPartLook(p); renderParts(); };
+    it.querySelector('[data-a=tr]').onclick = () => { p.transp = !p.transp; applyPartLook(p); refreshPartIcons([p]); };
     it.querySelectorAll('[data-a=tog]').forEach(t => t.onclick = () => { if (it.classList.toggle('open')) partOpen.add(p.name); else partOpen.delete(p.name); });
   });
   const groups = new Map();
   (function index(g) { for (const k of g.kids.values()) { groups.set(k.key, k); index(k); } })(tree);
+  partGroupEls = [];
   el.querySelectorAll('.pgrp').forEach(gEl => {
     const g = groups.get(gEl.dataset.g), parts = groupParts(g), head = gEl.querySelector(':scope > .ghead');
+    partGroupEls.push({ head, parts });
     head.querySelector('[data-a=gtog]').onclick = () => { if (partGrpClosed.has(g.key)) partGrpClosed.delete(g.key); else partGrpClosed.add(g.key); gEl.classList.toggle('open'); fitPartRows(); };
-    head.querySelector('[data-a=gvis]').onclick = () => { const v = !parts.some(p => p.visible); for (const p of parts) { p.visible = v; applyPartLook(p); } updateSection(); renderParts(); };
-    head.querySelector('[data-a=gtr]').onclick = () => { const t = !parts.every(p => p.transp); for (const p of parts) { p.transp = t; applyPartLook(p); } renderParts(); };
+    head.querySelector('[data-a=gvis]').onclick = () => { const v = !parts.some(p => p.visible); for (const p of parts) { p.visible = v; applyPartLook(p); } updateSection(); refreshPartIcons(parts); };
+    head.querySelector('[data-a=gtr]').onclick = () => { const t = !parts.every(p => p.transp); for (const p of parts) { p.transp = t; applyPartLook(p); } refreshPartIcons(parts); };
   });
   fitPartRows();
   const size = model.bbox ? model.bbox.getSize(new THREE.Vector3()) : null;
@@ -3000,6 +3095,9 @@ async function seedProjectState(info) {
   }
   pendingScene = { scene: st.scene, camera: st.camera };
   try { localStorage.setItem(flag, id); } catch { /* ignore */ }
+  // scripts use the plugin's helpers (~/.CAD4Ai/lib): another version may build the model a little differently
+  if (st.plugin && st.runningPlugin && st.plugin !== st.runningPlugin)
+    setTimeout(() => toast(`This project was saved with CAD4Ai ${st.plugin}, this is ${st.runningPlugin}. A rebuild may differ slightly.`), 1500);
 }
 async function saveShot() {
   const c = composeShot();
@@ -3040,6 +3138,7 @@ $('bShot').onclick = () => saveShot().catch(e => toast('Could not save the scree
 $('bFit').onclick = () => setView('', true, camera.position.clone().sub(controls.target).normalize().toArray());
 const DISP = [['dEdges', 'edges'], ['dWire', 'wire'], ['dGrid', 'grid'], ['dAxes', 'axes'], ['dShadow', 'shadow'], ['dAO', 'ao'], ['dCube', 'cube'], ['dTriad', 'triad'], ['dPivot', 'pivot']];
 function applyDisplay() {
+  invalidate();
   renderer.shadowMap.enabled = display.shadow; sunLight.castShadow = display.shadow; sunLight.intensity = display.shadow ? 1.7 : 0;
   camLight.intensity = camLight2.intensity = display.shadow ? 0.6 : 1.5;   // the sun takes over so its shadows read
   ground.visible = display.shadow; ground.material.needsUpdate = true;
@@ -3438,6 +3537,7 @@ function findPart(ref) {
   return model.parts.find(p => p.name === ref) ?? model.parts.find(p => p.name.toLowerCase() === s);
 }
 function applyMotion() {
+  invalidate();
   const cache = new Map();
   for (const p of model.parts) p.pose.matrix.identity();
   for (const j of motion.def?.joints ?? []) {

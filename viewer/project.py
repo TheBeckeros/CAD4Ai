@@ -30,7 +30,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 CDN = "https://cdn.jsdelivr.net/npm/"
 VENDOR = os.path.join(HERE, "vendor")
-VIEWER_FILES = ["viewer.html", "app.js", "geom.js", "analysis.js", "lib.js", "sketch.html", "sketch.js", "ink.js",
+VIEWER_FILES = ["viewer.html", "app.js", "geom.js", "analysis.js", "lib.js", "stepworker.js", "stepparse.js", "sketch.html", "sketch.js", "ink.js",
                 "canvas.html", "canvas.js", "geo.js", "server.py", "canvas.py", "export.py", "runner.py", "project.py"]
 ROOTS = ["three@0.160.0/build/three.module.js", "three-mesh-bvh@0.7.6/build/index.module.js",
          "occt-import-js@0.0.23/dist/occt-import-js.js", "occt-import-js@0.0.23/dist/occt-import-js.wasm"]
@@ -96,28 +96,88 @@ def unique_dir(path):
     return out
 
 
+def _const_path(node, folder):
+    """os.path.join(HERE, "lib", "x.step") / "parts/x.step" with only string constants after the first argument:
+    the path below the script's folder, or None."""
+    parts = None
+    if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "join" and node.args:
+        parts = node.args[1:] if not isinstance(node.args[0], ast.Constant) else node.args
+    elif isinstance(node, ast.Constant):
+        parts = [node]
+    if not parts or not all(isinstance(a, ast.Constant) and isinstance(a.value, str) for a in parts):
+        return None
+    p = os.path.normpath(os.path.join(folder, *[a.value for a in parts]))
+    return p if os.path.normcase(p).startswith(os.path.normcase(folder) + os.sep) and os.path.exists(p) else None
+
+
 def local_modules(script):
-    """Modules next to the script that it imports (import helpers / from helpers import x)."""
-    folder, out = os.path.dirname(script), []
-    try:
-        with open(script, encoding="utf-8") as f:
-            tree = ast.parse(f.read())
-    except (OSError, SyntaxError):
-        return out
-    for node in ast.walk(tree):
-        names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
-            [node.module] if isinstance(node, ast.ImportFrom) and node.module and not node.level else []
-        for n in names:
-            p = os.path.join(folder, n.split(".")[0] + ".py")
-            if os.path.isfile(p) and p not in out:
-                out.append(p)
+    """What the script needs from its own folder, read from its source (the fallback when it cannot be traced):
+    modules it imports, also from folders it puts on sys.path (sys.path.insert(0, os.path.join(HERE, "lib"))) and
+    those modules' imports, plus files named by constant paths below the folder (os.path.join(HERE, "parts", "x.step"))."""
+    folder = os.path.dirname(os.path.abspath(script))
+    dirs, out, todo, seen = [folder], [], [os.path.abspath(script)], set()
+    while todo:
+        src = todo.pop()
+        if src in seen:
+            continue
+        seen.add(src)
+        try:
+            with open(src, encoding="utf-8") as f:
+                tree = ast.parse(f.read())
+        except (OSError, SyntaxError, UnicodeDecodeError):
+            continue
+        for node in ast.walk(tree):  # sys.path.insert(0, <dir>) / sys.path.append(<dir>)
+            if isinstance(node, ast.Call) and getattr(node.func, "attr", "") in ("insert", "append") and node.args:
+                d = _const_path(node.args[-1], folder)
+                if d and os.path.isdir(d) and d not in dirs:
+                    dirs.append(d)
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Call, ast.Constant)):
+                p = _const_path(node, folder)
+                if p and os.path.isfile(p) and p not in out and p != os.path.abspath(script):
+                    out.append(p)
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
+                [node.module] if isinstance(node, ast.ImportFrom) and node.module and not node.level else []
+            for n in names:
+                for d in dirs:
+                    top = os.path.join(d, n.split(".")[0])
+                    for p in (top + ".py", os.path.join(top, "__init__.py")):
+                        if os.path.isfile(p):
+                            if p not in out:
+                                out.append(p)
+                            todo.append(p)
     return out
+
+
+def copy_deps(deps, folder, mdir, log):
+    """The script's own files (modules, data it reads) into the model folder, at the same relative paths."""
+    n = 0
+    for p in deps:
+        rel = os.path.relpath(p, folder)
+        if rel.startswith(".."):
+            continue
+        dst = os.path.join(mdir, rel)
+        if os.path.exists(dst):
+            continue
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copy2(p, dst)
+        n += 1
+    return n
+
+
+def plugin_version():
+    try:
+        with open(os.path.join(os.path.dirname(HERE), ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
+            return json.load(f).get("version")
+    except (OSError, ValueError):
+        return None
 
 
 def copy(src, dst_dir, name=None):
     os.makedirs(dst_dir, exist_ok=True)
     dst = os.path.join(dst_dir, name or os.path.basename(src))
-    shutil.copy2(src, dst)
+    if os.path.normcase(os.path.abspath(src)) != os.path.normcase(os.path.abspath(dst)):  # a project's own note
+        shutil.copy2(src, dst)
     return dst
 
 
@@ -133,10 +193,12 @@ def project_root(path):
 def write_data(root, cur, model_rel, history, notes, state, log):
     """What changes between saves: the STL export, history, notes and what the browser keeps."""
     base = os.path.splitext(os.path.basename(cur["path"]))[0].split("@", 1)[0]
-    # exports: an STL next to the exact STEP (CadQuery needed; skipped otherwise)
-    if cur.get("step"):
+    # exports: an STL next to the exact STEP (CadQuery needed; skipped otherwise, and when the STEP has not changed)
+    out = os.path.join(root, "exports", base + ".stl")
+    if cur.get("step") and os.path.isfile(out) and os.path.getmtime(out) >= os.path.getmtime(cur["step"]):
+        log.append("exports: STL up to date")
+    elif cur.get("step"):
         try:
-            out = os.path.join(root, "exports", base + ".stl")
             os.makedirs(os.path.dirname(out), exist_ok=True)
             r = subprocess.run([sys.executable, os.path.join(HERE, "export.py"), cur["step"], "stl", "--out", out],
                                capture_output=True, text=True, timeout=600, creationflags=NOWIN)
@@ -166,7 +228,8 @@ def write_data(root, cur, model_rel, history, notes, state, log):
 
     tmp = os.path.join(root, "viewer-state.json.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump({"version": 1, "model": model_rel, "saved": time.strftime("%Y-%m-%d %H:%M"), **(state or {})},
+        json.dump({"version": 1, "model": model_rel, "saved": time.strftime("%Y-%m-%d %H:%M"), "plugin": plugin_version(),
+                   **(state or {})},
                   f, ensure_ascii=False, indent=1)
     os.replace(tmp, os.path.join(root, "viewer-state.json"))
 
@@ -178,9 +241,10 @@ def update(cur, history, notes, state, log):
     return root
 
 
-def save(cur, dest_parent, history, notes, state, log):
+def save(cur, dest_parent, history, notes, state, log, trace=None):
     """Write the project; returns its folder. cur: the server's current(); history: its version folder;
-    notes: annotations_for(model); state: what the browser keeps for this model."""
+    notes: annotations_for(model); state: what the browser keeps for this model; trace: what one build of the
+    script read (runner.run_trace: deps below its folder, outside), or None when it could not be traced."""
     path = cur["path"]
     folder, name = os.path.dirname(path), os.path.basename(path)
     stem = os.path.splitext(name)[0]
@@ -200,11 +264,27 @@ def save(cur, dest_parent, history, notes, state, log):
     for k in ("step", "script"):
         if cur.get(k):
             files.add(cur[k])
-    if cur.get("script"):
-        files.update(local_modules(cur["script"]))
     for f in sorted(files):
         copy(f, mdir)
     log.append(f"model: {len(files)} files")
+    if cur.get("script"):
+        # what the script needs to rebuild the same on another PC: its modules (also in lib/ folders) and the files it
+        # reads (imported STEP parts...), at the same relative paths. A traced build knows them; the source is the fallback.
+        sfolder = os.path.dirname(os.path.abspath(cur["script"]))
+        deps = set(local_modules(cur["script"]))
+        if trace and trace.get("ok"):
+            deps |= set(trace.get("deps") or [])
+        else:
+            log.append("WARNING: the script did not build for the dependency check"
+                       + (f" ({(trace or {}).get('stderr', '').strip().splitlines()[-1][:200]})" if (trace or {}).get("stderr", "").strip() else "")
+                       + "; its files were taken from its source only")
+        n = copy_deps(sorted(deps), sfolder, mdir, log)
+        if n:
+            log.append(f"script files: {n} (modules, data it reads)")
+        outside = (trace or {}).get("outside") or []
+        if outside:
+            log.append("WARNING: the script reads files outside its folder, the project does not carry them: "
+                       + ", ".join(outside[:5]) + (" …" if len(outside) > 5 else ""))
     model_rel = "model/" + os.path.basename(cur.get("step") or path)
 
     old = project_root(path)  # Save As of a project: versions and notes only it holds come along
@@ -225,7 +305,7 @@ def save(cur, dest_parent, history, notes, state, log):
     except Exception as e:  # noqa: BLE001
         log.append(f"viewer libraries not downloaded ({e}); the copy loads them from the internet")
     if offline:
-        for n in ("viewer.html", "app.js"):
+        for n in ("viewer.html", "app.js", "stepworker.js"):
             p = os.path.join(vdir, n)
             with open(p, encoding="utf-8") as f:
                 text = f.read()

@@ -78,10 +78,12 @@ import canvas as CV
 import project as PROJ
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-IDLE_LIMIT = 8 * 3600
+IDLE_LIMIT = 30 * 60   # no request for this long (no viewer open, no chat prompt): the server exits; the next prompt restarts it
+RUNNER_IDLE = 15 * 60  # the warm runner (several hundred MB with CadQuery) stops after this long without a rebuild
 STATIC = {"/": "viewer.html", "/index.html": "viewer.html", "/app.js": "app.js", "/geom.js": "geom.js", "/analysis.js": "analysis.js",
           "/sketch": "sketch.html", "/sketch.js": "sketch.js", "/ink.js": "ink.js",
-          "/canvas": "canvas.html", "/canvas.js": "canvas.js", "/geo.js": "geo.js", "/lib.js": "lib.js"}
+          "/canvas": "canvas.html", "/canvas.js": "canvas.js", "/geo.js": "geo.js", "/lib.js": "lib.js",
+          "/stepworker.js": "stepworker.js", "/stepparse.js": "stepparse.js"}
 MODEL_EXT = (".stl", ".step", ".stp")
 STATE = {"data": None, "last": time.time(), "pending_label": None}
 LOCK = threading.RLock()
@@ -757,6 +759,35 @@ from cadtools.params import PARAM_NAME, SECTION, RANGE, parse_params, fmt_value,
 COLOR_CACHE = {}
 
 
+MESH_VER = "occt-import-js@0.0.23|bbr0.0015|a0.3|v1"   # reader + settings of stepparse.js: change together
+MESH_MAX = 512 * 1024 * 1024
+MESH_KEEP_MB = 1500
+
+
+def mesh_dir():
+    return os.path.join(assist.APP_HOME, "cache", "mesh")
+
+
+def mesh_key(path):
+    st = os.stat(path)
+    return hashlib.sha1(f"{os.path.normcase(os.path.abspath(path))}|{st.st_mtime_ns}|{st.st_size}|{MESH_VER}".encode()).hexdigest()[:24]
+
+
+def prune_mesh_cache():
+    """Keep the mesh cache under MESH_KEEP_MB, the least recently used files go first."""
+    try:
+        fs = [os.path.join(mesh_dir(), n) for n in os.listdir(mesh_dir()) if n.endswith((".bin", ".tmp"))]
+        fs = sorted(((os.path.getmtime(f), os.path.getsize(f), f) for f in fs), reverse=True)
+    except OSError:
+        return
+    total = 0
+    for t, size, f in fs:
+        total += size
+        if total > MESH_KEEP_MB * 1024 * 1024 or (f.endswith(".tmp") and time.time() - t > 3600):
+            with contextlib.suppress(OSError):
+                os.remove(f)
+
+
 def step_colors(path):
     """Part colours read with OCCT XCAF (instance and per-solid colours the browser loader misses)."""
     key = (os.path.abspath(path), os.path.getmtime(path))
@@ -791,6 +822,16 @@ class Runner:
 
     def __init__(self):
         self.proc, self.lines, self.runs, self.lock = None, None, 0, threading.Lock()
+        self.used = time.time()
+
+    def stop_if_idle(self):
+        """Free the memory of a runner nobody has used for RUNNER_IDLE seconds (it restarts on the next run)."""
+        if self.proc and time.time() - self.used > RUNNER_IDLE and self.lock.acquire(blocking=False):
+            try:
+                if time.time() - self.used > RUNNER_IDLE:
+                    self.stop()
+            finally:
+                self.lock.release()
 
     def _start(self):
         import queue
@@ -823,6 +864,8 @@ class Runner:
 
     def warm(self):
         """Start the runner in the background so the first rebuild is already fast."""
+        self.used = time.time()
+
         def go():
             with self.lock:
                 if not self.proc or self.proc.poll() is not None:
@@ -833,8 +876,9 @@ class Runner:
                         self.stop()
         threading.Thread(target=go, daemon=True).start()
 
-    def run(self, script, timeout=600, preview=None):
-        req = {"script": script, **({"preview": preview} if preview else {})}
+    def run(self, script, timeout=600, preview=None, trace=None):
+        req = {"script": script, **({"preview": preview} if preview else {}), **({"trace": trace} if trace else {})}
+        self.used = time.time()
         with self.lock:
             try:
                 if not self.proc or self.proc.poll() is not None or self.runs >= self.MAX_RUNS:
@@ -851,7 +895,7 @@ class Runner:
                 return res
             except Exception:  # noqa: BLE001 - fall back to a fresh process
                 self.stop()
-        return run_preview_cold(req) if preview else run_script_cold(script)
+        return run_preview_cold(req) if preview or trace else run_script_cold(script)
 
 
 RUNNER = Runner()
@@ -942,6 +986,19 @@ def make_preview(cur, values):
     return res
 
 
+def trace_build(cur):
+    """One build of the model's script that writes nothing into its folder, to learn what it reads (Save As copies
+    that into the project). None without a script or while another run holds the runner."""
+    if not cur.get("script") or not RUN_LOCK.acquire(blocking=False):
+        return None
+    out = tempfile.mkdtemp(prefix="cad4ai_tr_")
+    try:
+        return RUNNER.run(cur["script"], timeout=900, trace={"out": out})
+    finally:
+        RUN_LOCK.release()
+        shutil.rmtree(out, ignore_errors=True)
+
+
 def save_preview(cur):
     """Copy the previewed files over the real ones (model first) and write the values into the script."""
     pv = active_preview(cur)
@@ -966,6 +1023,25 @@ def save_preview(cur):
 
 # ---------------------------------------------------------------- notes
 
+def project_notes(model):
+    """Notes a saved project carries (<root>/notes/*.json): the notes of this model from wherever it was saved,
+    also on another PC. Their screenshots are inside the project."""
+    root = PROJ.project_root(model) if model else None
+    ndir = os.path.join(root, "notes") if root else ""
+    out = []
+    for n in sorted(os.listdir(ndir)) if ndir and os.path.isdir(ndir) else []:
+        a = read_json(os.path.join(ndir, n), None) if n.endswith(".json") else None
+        if not isinstance(a, dict):
+            continue
+        a["id"] = a.get("id") or n[:-5]
+        shot = a.get("screenshot")
+        if shot and not os.path.isabs(shot):
+            a["screenshot"] = os.path.join(root, *shot.split("/"))
+        a["model"] = model
+        out.append(a)
+    return out
+
+
 def annotations_for(model):
     inbox = os.path.join(data_dir(), "inbox")
     status = read_json(os.path.join(data_dir(), "status.json"), {})
@@ -973,7 +1049,7 @@ def annotations_for(model):
     try:
         names = sorted(n for n in os.listdir(inbox) if n.endswith(".json"))
     except OSError:
-        return out
+        names = []
     norm = os.path.normcase(os.path.abspath(model)) if model else None
     for n in names:
         a = read_json(os.path.join(inbox, n), None)
@@ -982,13 +1058,45 @@ def annotations_for(model):
         a["id"] = a.get("id") or n[:-5]
         if norm and os.path.normcase(os.path.abspath(a.get("model") or "")) != norm:
             continue
+        out.append(a)
+    for a in out:
         s = status.get(a["id"], {})
         a["status"] = s.get("status", "open")
         a["statusNote"] = s.get("note", "")
+    have = {a["id"] for a in out}
+    for a in project_notes(model):
+        if a["id"] in have:
+            continue
+        s = status.get(a["id"])   # a note from the project keeps the status it was saved with until changed here
+        if s or "status" not in a:
+            a["status"] = (s or {}).get("status", "open")
+            a["statusNote"] = (s or {}).get("note", "")
         out.append(a)
+    out.sort(key=lambda a: str(a["id"]))
     for i, a in enumerate(out, 1):
         a["number"] = i
     return out
+
+
+def import_project_history(model):
+    """Versions a saved project carries (<root>/history) join the app's history of this model, so the Versions tab
+    shows them on another PC too. Only versions not there yet; runs once per model and server."""
+    key = os.path.normcase(os.path.abspath(model))
+    if key in _HIST_IMPORTED:
+        return
+    _HIST_IMPORTED.add(key)
+    root = PROJ.project_root(model)
+    src = os.path.join(root, "history") if root else ""
+    if not src or not os.path.isdir(src):
+        return
+    dst = history_dir(model)
+    for vid in os.listdir(src):
+        if os.path.isdir(os.path.join(src, vid)) and not os.path.exists(os.path.join(dst, vid)):
+            with contextlib.suppress(OSError):
+                shutil.copytree(os.path.join(src, vid), os.path.join(dst, vid))
+
+
+_HIST_IMPORTED = set()
 
 
 MARK_POINTS = {"point": (1, 1), "line": (2, 2), "area": (3, 200)}
@@ -1354,8 +1462,18 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("too large")
         return json.loads(self.rfile.read(n).decode("utf-8") or "{}")
 
+    def _host_denied(self):
+        """DNS rebinding: a foreign site whose name later points at 127.0.0.1 becomes "same origin" and passes the
+        Origin check. Such a request still carries that name in Host, so only IP addresses and localhost are served."""
+        if host_ok(self.headers.get("Host")):
+            return False
+        self._send(403, {"error": "unknown host name"})
+        return True
+
     def _lan_denied(self, url):
         """Other machines (CAD4AI_LAN=1) need the token from <data>/lan-token, sent once as ?t= and kept in a cookie."""
+        if self._host_denied():
+            return True
         if self.client_address[0] in ("127.0.0.1", "::1"):
             return False
         tok = lan_token()
@@ -1365,6 +1483,25 @@ class Handler(BaseHTTPRequestHandler):
             return False
         self._send(403, {"error": "token required"})
         return True
+
+    def _mesh_store(self, url):
+        """Store the parts the viewer read from a STEP file, if the file is still the version `key` was made for."""
+        q = parse_qs(url.query)
+        path, key = (q.get("path") or [""])[0], (q.get("key") or [""])[0]
+        n = int(self.headers.get("Content-Length") or 0)
+        if not 4 < n <= MESH_MAX:
+            return self._send(400, {"error": "bad size"})
+        data = self.rfile.read(n)
+        if not path.lower().endswith((".step", ".stp")) or not os.path.isfile(path) or key != mesh_key(path):
+            return self._send(409, {"error": "the file changed"})
+        d = mesh_dir()
+        os.makedirs(d, exist_ok=True)
+        tmp = os.path.join(d, f"{key}.{secrets.token_hex(3)}.tmp")
+        with open(tmp, "wb") as f:
+            f.write(data)
+        os.replace(tmp, os.path.join(d, key + ".bin"))
+        prune_mesh_cache()
+        return self._send(200, {"ok": True})
 
     def do_GET(self):  # noqa: C901
         STATE["last"] = time.time()
@@ -1376,6 +1513,9 @@ class Handler(BaseHTTPRequestHandler):
             if url.path in STATIC:
                 name = STATIC[url.path]
                 ctype = "text/html; charset=utf-8" if name.endswith(".html") else "text/javascript; charset=utf-8"
+                if STATE.get("vendor_ok") and name in ("viewer.html", "app.js", "stepworker.js"):  # libraries from this PC: works offline
+                    with open(os.path.join(HERE, name), encoding="utf-8") as f:
+                        return self._send(200, f.read().replace(PROJ.CDN, "/vendor/"), ctype)
                 return self._file(os.path.join(HERE, name), ctype)
             if url.path.startswith("/vendor/"):  # the CDN libraries, copied next to a saved project's viewer
                 rel = os.path.normpath(url.path[len("/vendor/"):])
@@ -1387,7 +1527,10 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/project-state":  # viewer-state.json of a saved project, next to its model folder
                 cur = current()
                 st = os.path.join(os.path.dirname(os.path.dirname(cur["path"])), "viewer-state.json") if cur else ""
-                return self._send(200, read_json(st, {}) if st and os.path.isfile(st) else {})
+                data = read_json(st, {}) if st and os.path.isfile(st) else {}
+                if data:
+                    data["runningPlugin"] = PROJ.plugin_version()  # the viewer warns when it differs from the saving one
+                return self._send(200, data)
             if url.path.startswith("/api/canvas"):
                 res = CV.route("GET", url.path, q, None, STATE["data"])
                 if res:
@@ -1461,6 +1604,17 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, assist.check_model(step))
                 except (subprocess.SubprocessError, OSError) as e:
                     return self._send(200, {"ok": False, "error": str(e)})
+            if url.path == "/api/meshcache":  # the viewer's parts of a STEP version, read once (see app.js readStepParts)
+                path = (q.get("path") or [""])[0]
+                if not path.lower().endswith((".step", ".stp")) or not os.path.isfile(path):
+                    return self._send(404, {"error": "not found"})
+                key = mesh_key(path)
+                f = os.path.join(mesh_dir(), key + ".bin")
+                if os.path.isfile(f):
+                    with contextlib.suppress(OSError):
+                        os.utime(f)  # recently used: pruned last
+                    return self._file(f)
+                return self._send(404, {"key": key})
             if url.path == "/api/stepcolors":
                 path = (q.get("path") or [""])[0]
                 if not path.lower().endswith((".step", ".stp")) or not os.path.isfile(path):
@@ -1492,6 +1646,7 @@ class Handler(BaseHTTPRequestHandler):
                 cur = current()
                 if not cur:
                     return self._send(200, [])
+                import_project_history(cur["path"])
                 hdir = history_dir(cur["path"])
                 items = []
                 if os.path.isdir(hdir):
@@ -1548,6 +1703,8 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if origin and urlparse(origin).netloc != self.headers.get("Host"):
             return self._send(403, {"error": "foreign origin"})
+        if url.path == "/api/meshcache":
+            return self._mesh_store(url)
         try:
             body = self._json_body()
         except Exception as exc:  # noqa: BLE001
@@ -1681,7 +1838,8 @@ class Handler(BaseHTTPRequestHandler):
                         return self._send(200, {"cancelled": True})
                     if not os.path.isdir(dest):
                         return self._send(400, {"error": f"folder does not exist: {dest}"})
-                    root = PROJ.save(cur, dest, history_dir(cur["path"]), annotations_for(cur["path"]), state, log)
+                    root = PROJ.save(cur, dest, history_dir(cur["path"]), annotations_for(cur["path"]), state, log,
+                                     trace=trace_build(cur))
                     # work goes on in the new project; the original stays where it was
                     model = os.path.join(root, "model", os.path.basename(cur["path"]))
                     if not os.path.isfile(model):
@@ -1936,6 +2094,26 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(404, {"error": "not found"})
 
 
+def host_ok(host):
+    """Host header of a request we serve: an IP address (this PC, a tablet on the LAN) or localhost, any port.
+    No Host at all (HTTP/1.0 tools) is fine too; a host name is not (DNS rebinding)."""
+    if not host:
+        return True
+    import ipaddress  # noqa: PLC0415
+    h = host.strip().lower()
+    if h.startswith("["):  # [::1]:port
+        h = h[1:h.find("]")] if "]" in h else h[1:]
+    elif h.count(":") == 1:
+        h = h.rsplit(":", 1)[0]
+    if h in ("localhost", "localhost.") or h.endswith(".localhost"):
+        return True
+    try:
+        ipaddress.ip_address(h)
+        return True
+    except ValueError:
+        return False
+
+
 LAN_FLAG = os.path.join(os.path.expanduser("~"), ".CAD4Ai-lan")
 
 
@@ -1976,6 +2154,17 @@ def lan_token():
         with open(p, "w") as f:
             f.write(secrets.token_urlsafe(16))
     return open(p).read().strip()
+
+
+def fetch_vendor():
+    """The viewer's libraries (three.js, the STEP reader) into viewer/vendor once; from then on the viewer loads them
+    from this PC and works without internet. Already there: nothing is downloaded. Offline at the first start: the
+    viewer keeps loading them from the CDN."""
+    try:
+        PROJ.vendor([])
+        STATE["vendor_ok"] = True
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def hand_over(port, data):
@@ -2024,6 +2213,7 @@ def main():
     STATE["data"] = a.data
     clean_app_folder()
     housekeep(a.data)
+    threading.Thread(target=fetch_vendor, daemon=True).start()
     try:
         srv = ThreadingHTTPServer(("0.0.0.0" if lan_on() else "127.0.0.1", a.port), Handler)
     except OSError:
@@ -2032,6 +2222,8 @@ def main():
     srv.timeout = 30
     while time.time() - STATE["last"] < IDLE_LIMIT:
         srv.handle_request()
+        RUNNER.stop_if_idle()
+    RUNNER.stop()
 
 
 if __name__ == "__main__":

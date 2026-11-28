@@ -6,6 +6,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- Projects open the same on another PC: **Save As…** builds the model once without touching its files and copies
+  everything the build reads into the project (modules in folders like `lib/`, imported STEP parts, data files),
+  at the same relative paths. Files the script reads from outside its folder are named in a warning.
+- A saved project carries the whole viewer state (pinned parameters, hidden and transparent parts, explode, joint
+  positions, display, camera, besides dimensions, views, paint and markers); it is applied when the project opens
+  after a save this browser has not seen. Its notes and versions show up there too, and a different plugin version
+  is pointed out.
+- The viewer's libraries are downloaded once into `viewer/vendor`; from then on the viewer works without internet.
+- Tests run on GitHub (Windows and Linux) for every push.
+
+### Changed
+- STEP files are read in a background worker: the page no longer freezes while a large assembly loads (a 700-part
+  console froze it for 26 s). The parts read are kept in a mesh cache (`~/.CAD4Ai/cache/mesh`): reloading,
+  switching tabs or variants, a new chat or a tablet show that version in under a second instead of ~28 s.
+- The viewer draws frames only while something changes (a few per second when idle instead of every frame).
+- Showing / hiding a part or a group updates only its icons (6 ms instead of ~175 ms for 700 parts).
+- A chat starts its viewer server with its first prompt (pre-warmed sessions start none); an unused server stops
+  after 30 minutes and the warm script runner after 15 (the next prompt or rebuild starts them again).
+- Hooks: a model script run from another folder gets its export shown and checked; the script check (doctor, lint)
+  runs only for files that import CadQuery at the top and are not tests.
+
+### Fixed
+- Edits to helper modules in a subfolder of the script (`lib/`) are now picked up by parameter rebuilds (the warm
+  runner kept the old module).
+- Security: the server answers only requests addressed to an IP address or localhost, so a web page cannot reach it
+  through DNS rebinding (it could read and overwrite `~/.claude/CLAUDE.md`).
+
 ## [0.35.1] - 2026-11-28
 
 ### Changed

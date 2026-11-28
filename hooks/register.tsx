@@ -341,9 +341,24 @@ function render(loaded: Loaded, v: View, W: number, H: number): { svg: string; s
 
 type Found = { path: string; mtimeMs: number; size: number }
 
-async function newestModel($: any, extra?: string): Promise<Found | undefined> {
+// folders of the .py scripts a shell command runs: a model script run from elsewhere exports next to itself
+const PY_IN_CMD = /"([^"]+\.py)"|'([^']+\.py)'|(\S+\.py)\b/g
+function scriptDirs(command: unknown, cwd: string): string[] {
+  if (typeof command !== 'string') return []
+  const out: string[] = []
+  for (const m of command.matchAll(PY_IN_CMD)) {
+    const p = m[1] ?? m[2] ?? m[3]
+    if (!p) continue
+    const abs = /^([A-Za-z]:[\\/]|[\\/])/.test(p) ? p : joinPath(cwd, p)
+    const dir = abs.replace(/[\\/][^\\/]*$/, '')
+    if (dir && !out.includes(dir)) out.push(dir)
+  }
+  return out
+}
+
+async function newestModel($: any, extra?: string, extraDirs: string[] = []): Promise<Found | undefined> {
   const root: string = await $.session.cwd()
-  const dirs = [root]
+  const dirs = [root, ...extraDirs.filter(d => d !== root)]
   try {
     for (const ent of await $.fs.list(root)) {
       if (ent.kind === 'dir' && !SKIP_DIRS.test(ent.name)) dirs.push(joinPath(root, ent.name))
@@ -368,8 +383,10 @@ async function newestModel($: any, extra?: string): Promise<Found | undefined> {
 
 // ---------------------------------------------- interactive viewer ----
 
-// Every chat gets its own viewer server (free random port) and its own data folder, so a model
-// opened in one chat never shows up in another. shortcut: history/notes are per chat, not per project.
+// Every chat gets its own viewer server (free random port) and its own data folder, so a model opened in one
+// chat never shows up in another. The server starts with the chat's first prompt and stops by itself when
+// nothing has used it for a while (server.py IDLE_LIMIT); the next prompt starts it again on the same port.
+// Versions are kept per model for the whole app; notes per chat, and in the project when it is saved.
 let PORT = 8766
 let VIEWER_URL = `http://127.0.0.1:${PORT}/`
 const MODEL_RE = /\.(step|stp|stl)$/i
@@ -409,9 +426,8 @@ async function getDataDir($: any): Promise<string> {
 
 const PYTHONS: string[][] = [['python'], ['py', '-3'], ['python3']]
 
-// One viewer server is shared by all sessions; notes go to the data folder it currently serves.
-// The session the user actually works in takes it over (on each prompt and model export), so a
-// session merely started in the background (another project, a pre-warmed spare) never steals notes.
+// On each prompt and model export the chat makes sure its server runs and serves its data folder (notes go
+// there). A session merely started in the background (a pre-warmed spare) does nothing until it is used.
 async function claimViewer($: any): Promise<void> {
   const dir = await getDataDir($)
   const r = await $.http
@@ -439,11 +455,6 @@ async function adoptDataDir(r: any): Promise<void> {
   } catch {
     // older server without the field: keep the folder we asked for
   }
-}
-
-async function viewerRunning($: any): Promise<boolean> {
-  const r = await $.http.fetch(`${VIEWER_URL}api/ping`).catch(() => undefined)
-  return !!r?.ok
 }
 
 async function ensureServer($: any): Promise<void> {
@@ -768,9 +779,9 @@ export const register: Register = on => {
       argumentHint: '[path.step]',
     })
     try {
+      // no server yet: it starts with the first prompt, /CAD4Ai or model export (claimViewer). A session started
+      // ahead of time and never used (a pre-warmed spare) then costs no Python process.
       await getDataDir($)
-      // start the server if nobody runs it, but do not take it over from a session in use
-      if (!(await viewerRunning($))) await ensureServer($)
     } catch (err) {
       note($, 'server', err)
     }
@@ -814,10 +825,11 @@ export const register: Register = on => {
 
     const writes = (e as { file_path?: unknown }).file_path
     const target = typeof writes === 'string' ? writes : undefined
-    const before = await newestModel($).catch(() => undefined)
+    const extraDirs = scriptDirs((e as { command?: unknown }).command, await $.session.cwd())
+    const before = await newestModel($, undefined, extraDirs).catch(() => undefined)
     const ran = await next(e)
     try {
-      const after = await newestModel($, target)
+      const after = await newestModel($, target, extraDirs)
       if (after && (!before || after.path !== before.path || after.mtimeMs > before.mtimeMs)) await show($, after)
     } catch {
       // the preview must never break the tool call itself
