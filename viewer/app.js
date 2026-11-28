@@ -337,16 +337,16 @@ async function loadModel(info, keepCamera) {
   $('overlay').style.display = 'none';
   const vol = model.parts.reduce((s, p) => s + p.an.volume, 0);
   $('title').innerHTML = `<b>${esc(info.name)}</b><div class="d">${fmtn(size.x)} × ${fmtn(size.y)} × ${fmtn(size.z)} mm · volume ${fmtn(vol, 1)} mm³${model.parts.length > 1 ? ` · ${model.parts.length} parts` : ''}</div>`;
-  $('src').textContent = source;
+  $('src').textContent = (info.preview ? 'PREVIEW, not saved · ' : '') + source;
   $('loading').classList.remove('on');
   renderParts(); renderSelection(); loadParams(); loadVersions(); loadNotes(true); loadMotion(); loadVariants(); loadExplode(); loadMarkers(); loadPartsMeta();
   if (ghost.id) loadGhost(ghost.id);
   renderSavedViews(); restoreMeas(); restorePaint();
   if (paramT) {
     const tot = (performance.now() - paramT.t0 + paramT.script) / 1000;
-    renderParamsState(`Done in ${tot.toFixed(1)} s (script ${(paramT.script / 1000).toFixed(2)} s${paramT.warm === false ? ', cold start' : ''}, model reload ${((performance.now() - paramT.t0) / 1000).toFixed(1)} s): ${paramT.changes.join(', ')}`);
+    renderParamsState(`${paramT.preview ? 'Preview, not saved. ' : ''}Done in ${tot.toFixed(1)} s (script ${(paramT.script / 1000).toFixed(2)} s${paramT.warm === false ? ', cold start' : ''}, model reload ${((performance.now() - paramT.t0) / 1000).toFixed(1)} s): ${paramT.changes.join(', ')}`);
+    if (!paramT.preview) afterRebuildChecks();   // the checks read the saved files
     paramT = null;
-    afterRebuildChecks();
   }
   if (anaState.kind === 'collide') runCollisions(); else if (anaState.kind) runAnalysis();
 }
@@ -2251,11 +2251,13 @@ const pKey = k => `cadp.param${k}:${paramScript}`;
 const pLoad = (k, d) => { try { return JSON.parse(localStorage.getItem(pKey(k)) || 'null') ?? d; } catch { return d; } };
 const pSave = (k, v) => { try { localStorage.setItem(pKey(k), JSON.stringify(v)); } catch { /* per-viewer convenience */ } };
 let paramOrig = {}, paramPins = new Set();
+let paramPreview = null;   // values of the preview on screen (not saved), or null
 async function loadParams() {
   let res;
   try { res = await api('/api/params'); } catch { res = { params: [] }; }
   if (res.script !== paramScript) relState = null;
-  params = res.params || []; paramEdits = {};
+  paramPreview = res.preview || null;
+  params = res.params || []; paramEdits = { ...(paramPreview || {}) };
   paramScript = res.script || '';
   paramOrig = pLoad('Orig', {}); paramPins = new Set(pLoad('Pins', []));
   let added = false;
@@ -2340,8 +2342,12 @@ function renderParams() {
 }
 function updateParamButtons() {
   const dirty = Object.keys(paramEdits).some(k => paramEdits[k] !== params.find(p => p.name === k)?.value);
-  $('paramApply').disabled = !dirty || paramBusy;
-  $('paramRevert').disabled = !dirty || paramBusy;
+  // the fields differ from what is on screen (the preview, else the saved model)
+  const stale = params.some(p => paramCur(p) !== (paramPreview?.[p.name] ?? p.value));
+  $('paramApply').disabled = !stale || paramBusy;
+  $('paramSave').disabled = !paramPreview || paramBusy;
+  $('paramRevert').disabled = (!dirty && !paramPreview) || paramBusy;
+  $('paramUnsaved').style.display = paramPreview ? '' : 'none';
 }
 function setEdit(p, val, srcEl) {
   paramEdits[p.name] = val;
@@ -2351,30 +2357,43 @@ function setEdit(p, val, srcEl) {
   updateParamButtons();
   if ($('paramLive').checked) { clearTimeout(liveT); liveT = setTimeout(applyParams, 800); }
 }
+/** Preview: the model is rebuilt with the values in the fields; the files stay until Save changes. */
 async function applyParams() {
   if (paramBusy) { clearTimeout(liveT); liveT = setTimeout(applyParams, 600); return; }
   const values = {};
   for (const [k, v] of Object.entries(paramEdits)) if (v !== params.find(p => p.name === k)?.value) values[k] = v;
-  if (!Object.keys(values).length) return;
-  paramBusy = true; renderParamsState('Rebuilding the model…');
-  $('paramApply').disabled = true;
+  if (!Object.keys(values).length && !paramPreview) return;
+  paramBusy = true; renderParamsState('Building the preview…');
+  updateParamButtons();
+  const sent = { ...paramEdits };
   try {
-    const r = await api('/api/params', { values });
+    const r = await api('/api/params/preview', { values });
     const log = $('paramLog');
     log.style.display = (r.stderr || !r.ok) ? 'block' : 'none';
     log.classList.toggle('err', !r.ok);
     log.textContent = (r.stdout || '') + (r.stderr ? '\n' + r.stderr : '');
-    if (r.ok && r.changes?.length) { paramT = { t0: performance.now(), script: r.ms, warm: r.warm, changes: r.changes }; checkLatest(); }
-    renderParamsState(r.ok ? `Script ${(r.ms / 1000).toFixed(2)} s${r.warm === false ? ' (cold start)' : ''}, loading the model…: ${r.changes.join(', ')}` : `The script failed (exit code ${r.code}). The new values stay in the file; use Restore in the Versions tab to undo them.`, !r.ok);
+    if (r.ok && r.changes?.length) paramT = { t0: performance.now(), script: r.ms, warm: r.warm, changes: r.changes, preview: true };
+    renderParamsState(r.ok ? (r.changes?.length ? `Script ${(r.ms / 1000).toFixed(2)} s, loading the preview…` : 'Back to the saved model.')
+      : `The script failed (exit code ${r.code}). Nothing was changed.`, !r.ok);
+    if (r.ok) checkLatest();
   } catch (e) {
     renderParamsState('Error: ' + e.message, true);
   } finally {
     paramBusy = false;
-    const keepEdits = { ...paramEdits };
+    const edited = { ...paramEdits };
     await loadParams();
-    for (const [k, v] of Object.entries(keepEdits)) if (params.find(p => p.name === k)?.value !== v) paramEdits[k] = v;
+    // keep what is in the fields, also values typed while the script ran
+    paramEdits = Object.keys(sent).length || Object.keys(edited).length ? { ...sent, ...edited } : paramEdits;
     renderParams();
   }
+}
+async function discardParams() {
+  paramEdits = {};
+  if (!paramPreview) { renderParams(); return; }
+  try { await api('/api/params/discard', {}); } catch (e) { renderParamsState('Error: ' + e.message, true); return; }
+  renderParamsState('Preview discarded.');
+  await loadParams();
+  checkLatest();
 }
 function renderParamsState(t, err) { const s = $('paramState'); s.textContent = t; s.style.color = err ? 'var(--bad)' : ''; }
 
@@ -2882,17 +2901,37 @@ async function saveProject(saveAs) {
   for (const k of STATE_KEYS) { try { const v = localStorage.getItem(`cadp.${k}:${model.info.path}`); if (v) storage[k] = JSON.parse(v); } catch { /* skip */ } }
   const state = { storage, camera: { position: arr(camera.position), target: arr(controls.target), up: arr(camera.up), ortho: camera === ortho } };
   $('bProject').disabled = $('bProjectAs').disabled = true;
+  const shown = paramPreview;   // a preview on screen is what gets saved
+  if (shown) { paramBusy = true; updateParamButtons(); renderParamsState('Saving…'); }
   toast(saveAs ? 'Choose a folder for the project (the dialog may open behind this window)…'
-    : 'Saving… (a model not in a project yet asks for a folder, maybe behind this window)');
+    : shown ? 'Saving…' : 'Saving… (a model not in a project yet asks for a folder, maybe behind this window)');
   try {
+    if (shown) await checkLatest();   // the preview is on screen before it is saved
     const r = await api('/api/project/save', { state, as: saveAs });
     if (r.cancelled) toast('Saving the project was cancelled.');
-    else {
+    else if (r.changes) {   // saved in place: the geometry on screen stays, no reload
+      const info = await api('/api/latest');
+      if (model.info && info.path === model.info.path) { model.info = info; $('src').textContent = model.source; }
+      const failed = r.failed?.length ? `. Not written (open in another program?): ${r.failed.join(', ')}` : '';
+      renderParamsState(`Saved: ${r.changes.join(', ')}${failed}`, !!failed);
+      toast(`Saved: ${r.changes.join(', ')}${r.mode === 'updated' ? ` · project updated` : ''}${failed}`, !!failed);
+      loadVersions(); afterRebuildChecks();
+    } else {
       const warn = (r.log || []).some(l => l.startsWith('WARNING'));
       toast(`Project ${r.mode === 'updated' ? 'updated' : 'saved'}: ${r.path} · ${(r.log || []).join(' · ')}`, warn);
     }
   } catch (e) { toast('Saving the project failed: ' + e.message, true); }
-  finally { $('bProject').disabled = $('bProjectAs').disabled = false; }
+  finally {
+    $('bProject').disabled = $('bProjectAs').disabled = false;
+    if (shown) {
+      // values typed but not previewed yet stay in their fields
+      const typed = Object.entries(paramEdits).filter(([k, v]) => v !== shown[k]);
+      paramBusy = false;
+      await loadParams();
+      for (const [k, v] of typed) if (params.find(p => p.name === k)?.value !== v) paramEdits[k] = v;
+      renderParams();
+    }
+  }
 }
 async function openFile() {
   $('bOpen').disabled = true;
@@ -3095,7 +3134,8 @@ $('pinsOn').onchange = renderPins;
 $('paramSearch').oninput = () => renderParams();
 document.querySelectorAll('#paramFilter button').forEach(b => b.onclick = () => { paramFilter = b.dataset.f; renderParams(); });
 $('paramApply').onclick = applyParams;
-$('paramRevert').onclick = () => { paramEdits = {}; renderParams(); };
+$('paramRevert').onclick = discardParams;
+$('paramSave').onclick = () => saveProject(false);
 
 // --- modal
 $('mCancel').onclick = closeNote;
@@ -4382,7 +4422,7 @@ async function renderComputeWin() {
       $('oOut').innerHTML = `<div class="muted">${r.runs} runs (${r.failed_runs} failed) · ${r.feasible ? 'all conditions met' : '<b>no variant met every condition</b> – best compromise shown'}</div>
         <table class="ptable"><thead><tr><th>Parameters</th><th>${esc(r.objective)}</th></tr></thead><tbody>${r.top5.map(t => `<tr><td class="mono">${esc(Object.entries(t.params).map(([k, v]) => `${k} = ${v}`).join(', '))}</td><td>${Object.values(t).slice(-1)[0]}</td></tr>`).join('')}</tbody></table>
         <pre class="wpre">${esc(JSON.stringify(r.best.metrics, null, 1))}</pre><div class="row"><button class="primary" id="oApply">Apply the best values and rebuild</button></div>`;
-      $('oApply').onclick = async () => { try { await api('/api/params', { values: r.best.params }); toast('Applied – the model is rebuilding.'); back3d(); } catch (e) { toast(e.message, true); } };
+      $('oApply').onclick = async () => { try { await api('/api/params/preview', { values: r.best.params }); toast('Preview ready – Save changes in Parameters to keep it.'); back3d(); } catch (e) { toast(e.message, true); } };
     } catch (e) { $('oOut').innerHTML = `<div class="muted">${esc(e.message)}</div>`; }
   };
 }

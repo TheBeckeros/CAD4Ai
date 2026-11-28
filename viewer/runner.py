@@ -3,7 +3,8 @@
 The viewer server keeps one of these processes alive: CadQuery (and OCP) are imported once, so a
 parameter change only runs the model script itself instead of paying the 2-10 s import every time.
 
-Protocol: one JSON request per stdin line {"script": "<abs path>"}; the reply is one line on stdout
+Protocol: one JSON request per stdin line {"script": "<abs path>"} (optionally "preview": {values, out}: run
+a temporary copy with those parameter values, all writes into `out`, reply has files {target: preview}); the reply is one line on stdout
 starting with RESULT followed by JSON {ok, code, stdout, stderr, ms}. Anything else the script or
 OpenCascade writes straight to the file descriptor arrives as other lines and is ignored by the server.
 """
@@ -17,6 +18,7 @@ import sys
 sys.dont_write_bytecode = True  # no __pycache__ inside the app folder
 import time
 import traceback
+import uuid
 
 RESULT = "\x1eCAD4AI-RESULT "
 
@@ -64,13 +66,47 @@ def run(script):
             "ms": int((time.time() - t0) * 1000), "warm": True}
 
 
+def run_preview(script, values, out):
+    """The script with other values, as a temporary copy next to it; the real files are not touched."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from cadtools import preview
+    from cadtools.params import set_in_source
+
+    folder = os.path.dirname(os.path.abspath(script))
+    copy = os.path.join(folder, f".cad4ai_{uuid.uuid4().hex[:8]}.py")
+    try:
+        with open(script, encoding="utf-8") as f:
+            src = set_in_source(f.read(), values)
+        with open(copy, "w", encoding="utf-8") as f:
+            f.write(src)
+        with preview.redirect(folder, out) as files:
+            res = run(copy)
+        res["stderr"] = res["stderr"].replace(copy, os.path.abspath(script))
+        res["files"] = dict(files)
+        return res
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "code": 1, "stdout": "", "stderr": f"preview: {e}", "ms": 0, "warm": True, "files": {}}
+    finally:
+        with contextlib.suppress(OSError):
+            os.remove(copy)
+
+
+def handle(req):
+    pv = req.get("preview")
+    return run_preview(req["script"], pv["values"], pv["out"]) if pv else run(req["script"])
+
+
 def main():
+    if sys.argv[1:2] == ["--once"]:  # one request in a fresh process (the warm runner failed)
+        res = handle(json.loads(sys.argv[2]))
+        _out.write(RESULT + json.dumps(res) + "\n")
+        return
     _out.write(RESULT + json.dumps({"ready": True}) + "\n")
     _out.flush()
     for line in sys.stdin:
         try:
             req = json.loads(line)
-            res = run(req["script"])
+            res = handle(req)
         except Exception as e:  # noqa: BLE001
             res = {"ok": False, "code": 1, "stdout": "", "stderr": f"runner: {e}", "ms": 0, "warm": True}
         _out.write(RESULT + json.dumps(res) + "\n")

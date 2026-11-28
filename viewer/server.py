@@ -10,6 +10,9 @@ API:
   GET  /api/explode                 disassembly steps from <model>.explode.json
   GET  /api/parts                   part attributes (type, group, subassembly) from <model>.parts.json
   POST /api/params {values}         writes values, runs the script, returns its output
+  POST /api/params/preview {values} runs a copy with these values; the files stay, the viewer shows the result
+  POST /api/params/save             writes the previewed values and files (no rebuild)
+  POST /api/params/discard          drops the preview
   GET  /api/history                 versions of the current model
   GET  /api/history/file?id=&kind=  stl|step of a version
   POST /api/history/restore {id}    restores a version (model + script)
@@ -57,6 +60,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import tokenize
@@ -828,7 +832,8 @@ class Runner:
                         self.stop()
         threading.Thread(target=go, daemon=True).start()
 
-    def run(self, script, timeout=600):
+    def run(self, script, timeout=600, preview=None):
+        req = {"script": script, **({"preview": preview} if preview else {})}
         with self.lock:
             try:
                 if not self.proc or self.proc.poll() is not None or self.runs >= self.MAX_RUNS:
@@ -836,7 +841,7 @@ class Runner:
                     self._start()
                     if not (self._read(120) or {}).get("ready"):
                         raise RuntimeError("runner did not start")
-                self.proc.stdin.write(json.dumps({"script": script}) + "\n")
+                self.proc.stdin.write(json.dumps(req) + "\n")
                 self.proc.stdin.flush()
                 res = self._read(timeout)
                 if res is None:
@@ -845,7 +850,7 @@ class Runner:
                 return res
             except Exception:  # noqa: BLE001 - fall back to a fresh process
                 self.stop()
-        return run_script_cold(script)
+        return run_preview_cold(req) if preview else run_script_cold(script)
 
 
 RUNNER = Runner()
@@ -853,6 +858,109 @@ RUNNER = Runner()
 
 def run_script(script):
     return RUNNER.run(script)
+
+
+def run_preview_cold(req):
+    try:
+        r = subprocess.run([sys.executable, "-B", os.path.join(HERE, "runner.py"), "--once", json.dumps(req)],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600,
+                           creationflags=0x08000000 if os.name == "nt" else 0)
+        line = next(x for x in r.stdout.split("\n") if x.startswith(Runner.RESULT))
+        return dict(json.loads(line[len(Runner.RESULT):]), warm=False)
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "code": 1, "stdout": "", "stderr": f"preview: {e}", "ms": 0, "warm": False, "files": {}}
+
+
+# ---------------------------------------------------------------- parameter preview
+# STATE["preview"]: the model as it would be with other parameter values. Nothing is written to the model's
+# folder until it is saved; a change of the script or the model by anyone else drops it.
+
+def _norm(p):
+    return os.path.normcase(os.path.abspath(p))
+
+
+def drop_preview():
+    pv = STATE.pop("preview", None)
+    if pv:
+        shutil.rmtree(pv["out"], ignore_errors=True)
+
+
+def active_preview(cur):
+    """The preview of the model shown now, or None."""
+    pv = STATE.get("preview")
+    if not pv or not cur or not cur.get("script") or _norm(pv["script"]) != _norm(cur["script"]) \
+            or _norm(pv["target"]) != _norm(cur.get("step") or cur["path"]):
+        return None
+    try:
+        if (os.path.getmtime(pv["script"]), os.path.getmtime(pv["target"])) == pv["stamp"]:
+            return pv
+    except OSError:
+        pass
+    drop_preview()
+    return None
+
+
+def overlay_preview(pv, model_dir):
+    """Save As: put the previewed files and values into the copy in model_dir; the original stays."""
+    src = os.path.dirname(os.path.abspath(pv["script"]))
+    for target, q in pv["files"].items():
+        rel = os.path.relpath(target, src) if os.path.splitdrive(target)[0] == os.path.splitdrive(src)[0] else ".."
+        if rel.startswith(".."):
+            continue  # written outside the model's folder: not part of the project
+        dst = os.path.join(model_dir, rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(q, dst)
+    write_params(os.path.join(model_dir, os.path.basename(pv["script"])), pv["values"])
+
+
+def make_preview(cur, values):
+    script, target = cur["script"], cur.get("step") or cur["path"]
+    known = {p["name"]: p for p in parse_params(script)}
+
+    def text(k, v):
+        return fmt_value(v, known[k]["type"])
+
+    values = {k: v for k, v in values.items() if k in known and text(k, v) != text(k, known[k]["value"])}
+    if not values:
+        drop_preview()
+        return {"ok": True, "changes": [], "skipped": True}
+    stamps = (os.path.getmtime(script), os.path.getmtime(target))
+    out = tempfile.mkdtemp(prefix="cad4ai_pv_")
+    res = RUNNER.run(script, preview={"values": values, "out": out})
+    files = res.pop("files", {})
+    step = next((q for p, q in files.items() if _norm(p) == _norm(target)), None)
+    if res["ok"] and not step:
+        res.update(ok=False, stderr=res["stderr"] + f"\nThe script did not export {os.path.basename(target)}.")
+    if not res["ok"]:
+        shutil.rmtree(out, ignore_errors=True)
+        return res
+    drop_preview()
+    STATE["preview"] = {"script": script, "target": target, "values": values, "out": out, "files": files,
+                        "step": step, "stamp": stamps}
+    res["changes"] = [f"{k} {text(k, known[k]['value'])}\u2192{text(k, v)}" for k, v in values.items()]
+    return res
+
+
+def save_preview(cur):
+    """Copy the previewed files over the real ones (model first) and write the values into the script."""
+    pv = active_preview(cur)
+    if not pv:
+        return None
+    snapshot_if_changed(cur)  # keep the original state as a version
+    failed = []
+    for target, q in sorted(pv["files"].items(), key=lambda kv: _norm(kv[0]) != _norm(pv["target"])):
+        try:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            shutil.copyfile(q, target)
+        except OSError as e:
+            if _norm(target) == _norm(pv["target"]):
+                return {"ok": False, "error": f"cannot write {os.path.basename(target)}: {e}"}
+            failed.append(os.path.basename(target))  # e.g. a table open in Excel
+    changes = write_params(pv["script"], pv["values"])
+    STATE["pending_label"] = "parameters: " + ", ".join(changes)
+    drop_preview()
+    snapshot_if_changed(current())
+    return {"ok": True, "changes": changes, "failed": failed}
 
 
 # ---------------------------------------------------------------- notes
@@ -1293,6 +1401,9 @@ class Handler(BaseHTTPRequestHandler):
                 cur = current()
                 if cur:
                     cur["version"] = snapshot_if_changed(cur)
+                    pv = active_preview(cur)
+                    if pv:  # show the preview STEP; path and side files stay those of the model
+                        cur.update(step=pv["step"], stepMtimeMs=os.path.getmtime(pv["step"]) * 1000, preview=True)
                 return self._send(200, cur)
             if url.path == "/api/file":
                 path = (q.get("path") or [""])[0]
@@ -1371,7 +1482,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, {"script": None, "params": []})
                 RUNNER.warm()  # the Parameters tab is open: get CadQuery imported before the first change
                 try:
-                    return self._send(200, {"script": cur["script"], "params": parse_params(cur["script"])})
+                    pv = active_preview(cur)
+                    return self._send(200, {"script": cur["script"], "params": parse_params(cur["script"]),
+                                            "preview": pv and pv["values"]})
                 except SyntaxError as exc:
                     return self._send(200, {"script": cur["script"], "params": [], "error": str(exc)})
             if url.path == "/api/history":
@@ -1525,11 +1638,28 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200 if res.get("ok") or res.get("cancelled") else 500, res)
 
             if url.path == "/api/project/save":
-                if self.client_address[0] not in ("127.0.0.1", "::1"):  # writes folders: only from this PC, not a tablet
-                    return self._send(403, {"error": "save the project from this computer"})
                 cur = current()
                 if not cur:
                     return self._send(400, {"error": "no model"})
+                local = self.client_address[0] in ("127.0.0.1", "::1")
+                pv = active_preview(cur)
+                applied = None
+                # Save with a preview on screen: what is shown goes into the model's files first
+                if pv and not body.get("as") and not body.get("dest"):
+                    if not RUN_LOCK.acquire(blocking=False):
+                        return self._send(409, {"error": "script is already running"})
+                    try:
+                        applied = save_preview(cur)
+                    finally:
+                        RUN_LOCK.release()
+                    if not applied or not applied["ok"]:
+                        return self._send(500, {"error": (applied or {}).get("error", "the preview is gone")})
+                    cur, pv = current(), None
+                    # a loose model (no project folder) or a tablet: done, no folder dialog
+                    if not local or not PROJ.project_root(cur["path"]):
+                        return self._send(200, {**applied, "mode": "applied", "path": cur["path"], "log": []})
+                if not local:  # writes folders: only from this PC, not a tablet
+                    return self._send(403, {"error": "save the project from this computer"})
                 if not EXPORT_LOCK.acquire(blocking=False):
                     return self._send(409, {"error": "an export or save is already running (is a dialog open?)"})
                 try:
@@ -1539,7 +1669,7 @@ class Handler(BaseHTTPRequestHandler):
                     dest = body.get("dest")
                     if not body.get("as") and not dest and PROJ.project_root(cur["path"]):
                         root = PROJ.update(cur, history_dir(cur["path"]), annotations_for(cur["path"]), state, log)
-                        return self._send(200, {"ok": True, "mode": "updated", "path": root, "log": log})
+                        return self._send(200, {**(applied or {}), "ok": True, "mode": "updated", "path": root, "log": log})
                     if not dest:
                         r = subprocess.run([sys.executable, "-B", os.path.join(HERE, "project.py"), "--ask"], capture_output=True,
                                            text=True, timeout=900, creationflags=0x08000000 if os.name == "nt" else 0)
@@ -1561,6 +1691,11 @@ class Handler(BaseHTTPRequestHandler):
                         if os.path.dirname(cur["path"]).replace("\\", "/").lower() in text:
                             log.append("WARNING: the script contains the old folder path, it may still export there")
                     open_model(model)
+                    if pv:  # Save As with a preview: the new project holds what was on screen
+                        overlay_preview(pv, os.path.dirname(model))
+                        drop_preview()
+                        PROJ.update(current(), history_dir(model), annotations_for(model), state, log)
+                        snapshot_if_changed(current())
                     return self._send(200, {"ok": True, "mode": "created", "path": root, "log": log})
                 except Exception as e:  # noqa: BLE001
                     return self._send(500, {"ok": False, "error": str(e)[:500]})
@@ -1746,6 +1881,25 @@ class Handler(BaseHTTPRequestHandler):
                         snapshot_if_changed(current())
                     else:
                         STATE["pending_label"] = None
+                    return self._send(200, res)
+                finally:
+                    RUN_LOCK.release()
+
+            if url.path in ("/api/params/preview", "/api/params/save", "/api/params/discard"):
+                cur = current()
+                if not cur.get("script"):
+                    return self._send(400, {"error": "no script found for the model"})
+                if not RUN_LOCK.acquire(blocking=False):
+                    return self._send(409, {"error": "script is already running"})
+                try:
+                    if url.path.endswith("/preview"):
+                        return self._send(200, make_preview(cur, body.get("values") or {}))
+                    if url.path.endswith("/discard"):
+                        drop_preview()
+                        return self._send(200, {"ok": True})
+                    res = save_preview(cur)
+                    if res is None:
+                        return self._send(409, {"error": "no preview to save (the model or script changed?)"})
                     return self._send(200, res)
                 finally:
                     RUN_LOCK.release()
