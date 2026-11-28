@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.34.1] - 2026-11-28
+
+### Added
+- Viewer: **Reset parts** button right after Fit (orange, circular arrow) puts every dragged or turned part back
+  where the model has it; shown for models with moving parts, greyed out until something moves.
+
 ## [0.34.0] - 2026-11-28
 
 ### Added
@@ -186,7 +192,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - First public version as `cad-preview`: STEP / STL viewer pane for Claude Code with parts panel,
   navigation, measurement and a marketplace manifest.
 
-[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.34.0...HEAD
+[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.34.1...HEAD
+[0.34.1]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.34.1
 [0.34.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.34.0
 [0.33.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.33.0
 [0.32.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.32.0

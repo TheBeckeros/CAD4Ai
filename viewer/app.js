@@ -3369,6 +3369,8 @@ function applyMotion() {
     }
   }
   renderJointValues();
+  $('bPoseReset').style.display = motion.def ? '' : 'none';   // toolbar Home: lit only when something moved
+  $('bPoseReset').disabled = !motion.def || motionAtHome();
   onPoseChange();
 }
 
@@ -3539,6 +3541,7 @@ $('motionPlay').onclick = () => {
 $('motionT').oninput = e => { motion.playing = false; setMotionT(+e.target.value); };
 $('motionAnim').onchange = e => { motion.anim = +e.target.value; motion.playing = false; setMotionT(0); };
 $('motionHome').onclick = motionHome;
+$('bPoseReset').onclick = motionHome;
 $('motionCreate').onclick = async () => {
   if (!model.info) return;
   try {
