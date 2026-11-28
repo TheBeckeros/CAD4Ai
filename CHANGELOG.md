@@ -6,18 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-11-28
+
 ### Added
 - Viewer: **Save As…** (Ctrl+Shift+S) saves the project into a chosen folder and continues there; the original stays.
 - Viewer: the active CAD4Ai version in the toolbar; a warning when a newer install waits for a restart.
 - Settings: button that updates the plugin.
+- The `/cad-open` and `/canvas-open` commands ship with the plugin.
 
 ### Changed
 - Viewer: **Save** (Ctrl+S) updates the open project in place instead of creating another copy.
 - Viewer toolbar regrouped: Open and Save highlighted on the right, Fit to screen first in View, undo and clear
   next to the tools.
 
-### Removed
-- Viewer: the Reload toolbar button (the R key still reloads the model).
+### Fixed
+- Parameters follow the script that builds the model, not one that only reads it.
+- Parts and parameter controls stay in view while long lists scroll.
+- The R key reloads the model from disk and refits the depth range.
+- Saved projects keep only scripts and metadata in `history/`, not a STEP per version.
 
 ### Security
 - The viewer server refuses POST requests that come from another web page (foreign Origin).
@@ -166,7 +172,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - First public version as `cad-preview`: STEP / STL viewer pane for Claude Code with parts panel,
   navigation, measurement and a marketplace manifest.
 
-[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.32.0...HEAD
+[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.33.0...HEAD
+[0.33.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.33.0
 [0.32.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.32.0
 [0.31.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.31.0
 [0.30.0]: https://github.com/TheBeckeros/CAD4Ai/commit/95c8958
