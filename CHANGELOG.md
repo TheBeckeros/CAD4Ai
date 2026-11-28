@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-11-28
+
 ### Added
 - Projects open the same on another PC: **Save As…** builds the model once without touching its files and copies
   everything the build reads into the project (modules in folders like `lib/`, imported STEP parts, data files),
@@ -237,7 +239,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - First public version as `cad-preview`: STEP / STL viewer pane for Claude Code with parts panel,
   navigation, measurement and a marketplace manifest.
 
-[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.35.1...HEAD
+[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.36.0...HEAD
+[0.36.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.36.0
 [0.35.1]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.35.1
 [0.35.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.35.0
 [0.34.1]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.34.1
