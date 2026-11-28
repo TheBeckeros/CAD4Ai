@@ -292,6 +292,7 @@ session data aimed here is redirected to `~/.CAD4Ai/sessions`, leftovers are mov
 .claude-plugin/   plugin and marketplace manifests
 hooks/            Claude Code hooks and the viewer pane mod (register.tsx)
 skills/           cad-annotate, cad-tools, cad-motion, cad-explode, cad-sketch, cad-canvas
+commands/         /cad-open and /canvas-open: open the viewer or canvas in the browser pane, with the tablet address
 viewer/           viewer server (server.py), web app (viewer.html, app.js), sketch pad and canvas,
                   cad4ai.py CLI and the cadtools package (checks, FEM, library, motion…)
 types/            TypeScript types for the mod
