@@ -482,6 +482,15 @@ def open_model(path):
                {"path": path, "name": os.path.basename(path), "mtimeMs": st.st_mtime * 1000, "size": st.st_size})
 
 
+def note_opened(path):
+    """A model a person opened (not Claude): the mod tells Claude about it with the next message."""
+    info = {"id": stamp(), "path": path}
+    script = find_script(path)
+    if script:
+        info["script"] = script
+    write_json(os.path.join(STATE["data"], "opened.json"), info)
+
+
 def library():
     """Models (.step/.stp/.stl, variants grouped) and canvas files (.platno.json) next to the data dir: newest first."""
     root = os.path.abspath(STATE["data"] or ".")
@@ -1741,6 +1750,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not path.lower().endswith(MODEL_EXT) or not os.path.isfile(path):
                     return self._send(400, {"error": "not a model file (.step, .stp, .stl)"})
                 open_model(path)
+                note_opened(path)
                 return self._send(200, {"ok": True, "path": path})
 
             if url.path == "/api/open":
@@ -1750,6 +1760,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not STATE["data"]:
                     return self._send(500, {"error": "no data dir"})
                 open_model(path)
+                if origin:  # the viewer's own page (tabs, variants, library); curl and scripts send none
+                    note_opened(path)
                 return self._send(200, {"ok": True})
 
             if url.path == "/api/new/model":  # the "New model" button: a brief for Claude via the chat inbox

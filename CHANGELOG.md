@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- After a model is opened in the viewer (Open, a tab, a variant), the next message tells Claude which model it
+  is, which script builds it and that changes go into the original files.
+
 ## [0.37.0] - 2026-11-29
 
 ### Added

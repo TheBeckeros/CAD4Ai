@@ -223,3 +223,33 @@ test('a STEP-only export is shown as is, no STL needed', async ($, on) => {
   const latest = writes.find(w => /latest\.json$/.test(w.path))
   expect(JSON.parse(latest!.text).name).toBe('part.step')
 })
+
+test('a model the user opened goes with the next message, once', async ($, on) => {
+  mock.clock(on)
+  let opened: unknown = { id: '1', path: 'C:\\p\\plate.step', script: 'C:\\p\\plate.py' }
+  const seen: string[][] = []
+  on('command.register', () => ({ value: { command: 'CAD4Ai' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.cwd', () => ({ value: '/w' }))
+  on('process.run', () => ({ value: { exitCode: 0, stdout: 'started', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  on('store.get', () => ({ value: undefined }))
+  on('store.set', () => ({ value: undefined }))
+  on('http.fetch', () => ({ value: { status: 200, ok: true, headers: {}, text: '{"ok": true}' } }))
+  on('fs.read', () => ({ value: JSON.stringify(opened) }))
+  on('prompt.submit', (_, e) => {
+    seen.push([...(e.context ?? [])])
+    return e
+  })
+
+  await $.session.start({ cwd: '/w', surface: 'desktop', isInteractive: true })
+  await $.prompt.submit({ text: 'make it thicker', wait: false })
+  await $.prompt.submit({ text: 'and wider', wait: false })
+  opened = { id: '2', path: 'C:\\p\\bought.step' }
+  await $.prompt.submit({ text: 'add a hole', wait: false })
+
+  expect(seen[0]!.join()).toContain('plate.step')
+  expect(seen[0]!.join()).toContain('plate.py')
+  expect(seen[1]!.length).toBe(0)
+  expect(seen[2]!.join()).toContain('bought.orig.step')
+  expect(seen[2]!.join()).toContain('bought.py')
+})

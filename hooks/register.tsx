@@ -769,6 +769,36 @@ async function checkInbox($: any): Promise<void> {
   }
 }
 
+// ----------------------------------------------- opened by the user ----
+
+let announced: string | undefined // id of the last opening Claude was told about
+
+// What the user opened in the viewer since the last message (server.py note_opened writes it).
+async function openedNote($: any): Promise<{ id: string; text: string } | undefined> {
+  if (dataDir === undefined) return
+  let o: { id?: unknown; path?: unknown; script?: unknown }
+  try {
+    o = JSON.parse(await $.fs.read(joinPath(dataDir, 'opened.json')))
+  } catch {
+    return // nothing opened yet
+  }
+  const { id, path, script } = o
+  if (typeof id !== 'string' || typeof path !== 'string' || id === announced) return
+  const dir = path.replace(/[\\/][^\\/]*$/, '')
+  const stem = baseName(path).replace(/\.[^.]+$/, '')
+  const how =
+    typeof script === 'string'
+      ? `Its parametric source is ${JSON.stringify(script)}: make changes there and re-export to the same files.`
+      : `No script builds it. To change it, keep a copy of the original as ${stem}.orig${path.slice(path.lastIndexOf('.'))}, ` +
+        `write ${stem}.py next to it that imports the copy and exports to the original file name.`
+  return {
+    id,
+    text:
+      `The user opened this model in the CAD4Ai viewer: ${JSON.stringify(path)}. Requests about the model mean this one. ` +
+      `${how} Changes go into the original files in ${JSON.stringify(dir)}.`,
+  }
+}
+
 // ------------------------------------------------------------ register ----
 
 export const register: Register = on => {
@@ -791,7 +821,12 @@ export const register: Register = on => {
 
   on('prompt.submit', async ($, e, next) => {
     void claimViewer($).catch(err => note($, 'server', err))
-    return next(e)
+    // a slash command or a notification is not the user's request: the opening waits for one
+    const opened = e.command || e.isMeta ? undefined : await openedNote($)
+    if (!opened) return next(e)
+    const res = await next({ ...e, context: [...(e.context ?? []), opened.text] })
+    if (res.drop === undefined) announced = opened.id
+    return res
   })
 
   on('command.run', { command: 'CAD4Ai' }, async ($, e) => {
