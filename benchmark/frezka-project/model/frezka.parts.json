@@ -1,0 +1,6139 @@
+{
+ "parts": {
+  "BEAM_L": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "EN AW-6082 T6"
+  },
+  "BEAM_R": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "EN AW-6082 T6"
+  },
+  "END_PLATE_F": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "EN AW-5083"
+  },
+  "END_PLATE_R": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "EN AW-5083"
+  },
+  "M8x35_END_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x35"
+  },
+  "M8x35_END_02": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x35"
+  },
+  "M8x35_END_03": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x35"
+  },
+  "M8x35_END_04": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x35"
+  },
+  "M8x35_END_05": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x35"
+  },
+  "M8x35_END_06": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x35"
+  },
+  "M8x35_END_07": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x35"
+  },
+  "M8x35_END_08": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x35"
+  },
+  "M8x35_END_09": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x35"
+  },
+  "M8x35_END_10": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x35"
+  },
+  "M8x35_END_11": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x35"
+  },
+  "M8x35_END_12": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x35"
+  },
+  "M8x35_END_13": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x35"
+  },
+  "M8x35_END_14": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x35"
+  },
+  "M8x35_END_15": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x35"
+  },
+  "M8x35_END_16": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x35"
+  },
+  "FOOT_PAD_FL": {
+   "type": "purchased",
+   "subassembly": "Frame/Feet"
+  },
+  "FOOT_BASE_FL": {
+   "type": "purchased",
+   "subassembly": "Frame/Feet"
+  },
+  "FOOT_STUD_M12x60_FL_01": {
+   "type": "fastener",
+   "subassembly": "Frame/Feet",
+   "standard": "DIN 976 M12x60"
+  },
+  "FOOT_NUT_M12_FL_01": {
+   "type": "fastener",
+   "subassembly": "Frame/Feet",
+   "standard": "ISO 4032 M12"
+  },
+  "FOOT_PAD_FR": {
+   "type": "purchased",
+   "subassembly": "Frame/Feet"
+  },
+  "FOOT_BASE_FR": {
+   "type": "purchased",
+   "subassembly": "Frame/Feet"
+  },
+  "FOOT_STUD_M12x60_FR_01": {
+   "type": "fastener",
+   "subassembly": "Frame/Feet",
+   "standard": "DIN 976 M12x60"
+  },
+  "FOOT_NUT_M12_FR_01": {
+   "type": "fastener",
+   "subassembly": "Frame/Feet",
+   "standard": "ISO 4032 M12"
+  },
+  "FOOT_PAD_BL": {
+   "type": "purchased",
+   "subassembly": "Frame/Feet"
+  },
+  "FOOT_BASE_BL": {
+   "type": "purchased",
+   "subassembly": "Frame/Feet"
+  },
+  "FOOT_STUD_M12x60_BL_01": {
+   "type": "fastener",
+   "subassembly": "Frame/Feet",
+   "standard": "DIN 976 M12x60"
+  },
+  "FOOT_NUT_M12_BL_01": {
+   "type": "fastener",
+   "subassembly": "Frame/Feet",
+   "standard": "ISO 4032 M12"
+  },
+  "FOOT_PAD_BR": {
+   "type": "purchased",
+   "subassembly": "Frame/Feet"
+  },
+  "FOOT_BASE_BR": {
+   "type": "purchased",
+   "subassembly": "Frame/Feet"
+  },
+  "FOOT_STUD_M12x60_BR_01": {
+   "type": "fastener",
+   "subassembly": "Frame/Feet",
+   "standard": "DIN 976 M12x60"
+  },
+  "FOOT_NUT_M12_BR_01": {
+   "type": "fastener",
+   "subassembly": "Frame/Feet",
+   "standard": "ISO 4032 M12"
+  },
+  "STOP_X_FL": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "EN AW-6082 T6"
+  },
+  "STOP_X_FL_BUFFER": {
+   "type": "purchased",
+   "subassembly": "Frame"
+  },
+  "STOP_X_FL_M6x45_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M6x45"
+  },
+  "STOP_X_FL_M6x45_02": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M6x45"
+  },
+  "STOP_X_FR": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "EN AW-6082 T6"
+  },
+  "STOP_X_FR_BUFFER": {
+   "type": "purchased",
+   "subassembly": "Frame"
+  },
+  "STOP_X_FR_M6x45_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M6x45"
+  },
+  "STOP_X_FR_M6x45_02": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M6x45"
+  },
+  "STOP_X_BL": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "EN AW-6082 T6"
+  },
+  "STOP_X_BL_BUFFER": {
+   "type": "purchased",
+   "subassembly": "Frame"
+  },
+  "STOP_X_BL_M6x45_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M6x45"
+  },
+  "STOP_X_BL_M6x45_02": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M6x45"
+  },
+  "STOP_X_BR": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "EN AW-6082 T6"
+  },
+  "STOP_X_BR_BUFFER": {
+   "type": "purchased",
+   "subassembly": "Frame"
+  },
+  "STOP_X_BR_M6x45_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M6x45"
+  },
+  "STOP_X_BR_M6x45_02": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M6x45"
+  },
+  "TABLE_SUPPORT_1": {
+   "type": "custom",
+   "subassembly": "Frame/Table",
+   "material": "EN AW-6082 T6"
+  },
+  "TABLE_BRACKET_01": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "GD-AlSi12"
+  },
+  "TABLE_BRK_M8x16_01": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_01": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRK_M8x16_02": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_02": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRACKET_02": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "GD-AlSi12"
+  },
+  "TABLE_BRK_M8x16_03": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_03": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRK_M8x16_04": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_04": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRACKET_03": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "GD-AlSi12"
+  },
+  "TABLE_BRK_M8x16_05": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_05": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRK_M8x16_06": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_06": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRACKET_04": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "GD-AlSi12"
+  },
+  "TABLE_BRK_M8x16_07": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_07": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRK_M8x16_08": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_08": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_SUPPORT_2": {
+   "type": "custom",
+   "subassembly": "Frame/Table",
+   "material": "EN AW-6082 T6"
+  },
+  "TABLE_BRACKET_05": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "GD-AlSi12"
+  },
+  "TABLE_BRK_M8x16_09": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_09": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRK_M8x16_10": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_10": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRACKET_06": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "GD-AlSi12"
+  },
+  "TABLE_BRK_M8x16_11": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_11": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRK_M8x16_12": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_12": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRACKET_07": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "GD-AlSi12"
+  },
+  "TABLE_BRK_M8x16_13": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_13": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRK_M8x16_14": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_14": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRACKET_08": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "GD-AlSi12"
+  },
+  "TABLE_BRK_M8x16_15": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_15": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRK_M8x16_16": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_16": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_SUPPORT_3": {
+   "type": "custom",
+   "subassembly": "Frame/Table",
+   "material": "EN AW-6082 T6"
+  },
+  "TABLE_BRACKET_09": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "GD-AlSi12"
+  },
+  "TABLE_BRK_M8x16_17": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_17": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRK_M8x16_18": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_18": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRACKET_10": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "GD-AlSi12"
+  },
+  "TABLE_BRK_M8x16_19": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_19": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRK_M8x16_20": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_20": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRACKET_11": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "GD-AlSi12"
+  },
+  "TABLE_BRK_M8x16_21": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_21": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRK_M8x16_22": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_22": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRACKET_12": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "GD-AlSi12"
+  },
+  "TABLE_BRK_M8x16_23": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_23": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRK_M8x16_24": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_24": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_SUPPORT_4": {
+   "type": "custom",
+   "subassembly": "Frame/Table",
+   "material": "EN AW-6082 T6"
+  },
+  "TABLE_BRACKET_13": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "GD-AlSi12"
+  },
+  "TABLE_BRK_M8x16_25": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_25": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRK_M8x16_26": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_26": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRACKET_14": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "GD-AlSi12"
+  },
+  "TABLE_BRK_M8x16_27": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_27": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRK_M8x16_28": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_28": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRACKET_15": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "GD-AlSi12"
+  },
+  "TABLE_BRK_M8x16_29": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_29": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRK_M8x16_30": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_30": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRACKET_16": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "GD-AlSi12"
+  },
+  "TABLE_BRK_M8x16_31": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_31": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRK_M8x16_32": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_32": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_SUPPORT_5": {
+   "type": "custom",
+   "subassembly": "Frame/Table",
+   "material": "EN AW-6082 T6"
+  },
+  "TABLE_BRACKET_17": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "GD-AlSi12"
+  },
+  "TABLE_BRK_M8x16_33": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_33": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRK_M8x16_34": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_34": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRACKET_18": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "GD-AlSi12"
+  },
+  "TABLE_BRK_M8x16_35": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_35": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRK_M8x16_36": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_36": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRACKET_19": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "GD-AlSi12"
+  },
+  "TABLE_BRK_M8x16_37": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_37": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRK_M8x16_38": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_38": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRACKET_20": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "GD-AlSi12"
+  },
+  "TABLE_BRK_M8x16_39": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_39": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BRK_M8x16_40": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M8x16"
+  },
+  "TABLE_SN_M8_40": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M8"
+  },
+  "TABLE_BAR_1": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "EN AW-6082 T6"
+  },
+  "TABLE_BAR_M6x25_01": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_01": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_02": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_02": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_03": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_03": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_04": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_04": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_05": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_05": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_2": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "EN AW-6082 T6"
+  },
+  "TABLE_BAR_M6x25_06": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_06": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_07": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_07": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_08": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_08": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_09": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_09": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_10": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_10": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_3": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "EN AW-6082 T6"
+  },
+  "TABLE_BAR_M6x25_11": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_11": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_12": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_12": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_13": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_13": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_14": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_14": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_15": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_15": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_4": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "EN AW-6082 T6"
+  },
+  "TABLE_BAR_M6x25_16": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_16": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_17": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_17": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_18": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_18": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_19": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_19": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_20": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_20": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_5": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "EN AW-6082 T6"
+  },
+  "TABLE_BAR_M6x25_21": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_21": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_22": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_22": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_23": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_23": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_24": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_24": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_25": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_25": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_6": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "EN AW-6082 T6"
+  },
+  "TABLE_BAR_M6x25_26": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_26": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_27": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_27": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_28": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_28": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_29": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_29": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_30": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_30": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_7": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "EN AW-6082 T6"
+  },
+  "TABLE_BAR_M6x25_31": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_31": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_32": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_32": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_33": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_33": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_34": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_34": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_35": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_35": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_8": {
+   "type": "purchased",
+   "subassembly": "Frame/Table",
+   "material": "EN AW-6082 T6"
+  },
+  "TABLE_BAR_M6x25_36": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_36": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_37": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_37": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_38": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_38": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_39": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_39": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "TABLE_BAR_M6x25_40": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "ISO 4762 M6x25"
+  },
+  "TABLE_BAR_SN_M6_40": {
+   "type": "fastener",
+   "subassembly": "Frame/Table",
+   "standard": "slot nut 8 M6"
+  },
+  "WORKPIECE": {
+   "type": "other",
+   "subassembly": "Workholding",
+   "material": "EN AW-7075",
+   "motion": "free"
+  },
+  "CLAMP_STRAP_1": {
+   "type": "purchased",
+   "subassembly": "Workholding/Clamps"
+  },
+  "CLAMP_STEP_1": {
+   "type": "purchased",
+   "subassembly": "Workholding/Clamps"
+  },
+  "CLAMP_TNUT_M6_1_01": {
+   "type": "fastener",
+   "subassembly": "Workholding/Clamps",
+   "standard": "DIN 508 M6x8"
+  },
+  "CLAMP_STUD_M6x50_1_01": {
+   "type": "fastener",
+   "subassembly": "Workholding/Clamps",
+   "standard": "DIN 976 M6x50"
+  },
+  "CLAMP_WASHER_M6_1_01": {
+   "type": "fastener",
+   "subassembly": "Workholding/Clamps",
+   "standard": "ISO 7089 M6"
+  },
+  "CLAMP_NUT_M6_1_01": {
+   "type": "fastener",
+   "subassembly": "Workholding/Clamps",
+   "standard": "ISO 4032 M6"
+  },
+  "CLAMP_STRAP_2": {
+   "type": "purchased",
+   "subassembly": "Workholding/Clamps"
+  },
+  "CLAMP_STEP_2": {
+   "type": "purchased",
+   "subassembly": "Workholding/Clamps"
+  },
+  "CLAMP_TNUT_M6_2_01": {
+   "type": "fastener",
+   "subassembly": "Workholding/Clamps",
+   "standard": "DIN 508 M6x8"
+  },
+  "CLAMP_STUD_M6x50_2_01": {
+   "type": "fastener",
+   "subassembly": "Workholding/Clamps",
+   "standard": "DIN 976 M6x50"
+  },
+  "CLAMP_WASHER_M6_2_01": {
+   "type": "fastener",
+   "subassembly": "Workholding/Clamps",
+   "standard": "ISO 7089 M6"
+  },
+  "CLAMP_NUT_M6_2_01": {
+   "type": "fastener",
+   "subassembly": "Workholding/Clamps",
+   "standard": "ISO 4032 M6"
+  },
+  "CLAMP_STRAP_3": {
+   "type": "purchased",
+   "subassembly": "Workholding/Clamps"
+  },
+  "CLAMP_STEP_3": {
+   "type": "purchased",
+   "subassembly": "Workholding/Clamps"
+  },
+  "CLAMP_TNUT_M6_3_01": {
+   "type": "fastener",
+   "subassembly": "Workholding/Clamps",
+   "standard": "DIN 508 M6x8"
+  },
+  "CLAMP_STUD_M6x50_3_01": {
+   "type": "fastener",
+   "subassembly": "Workholding/Clamps",
+   "standard": "DIN 976 M6x50"
+  },
+  "CLAMP_WASHER_M6_3_01": {
+   "type": "fastener",
+   "subassembly": "Workholding/Clamps",
+   "standard": "ISO 7089 M6"
+  },
+  "CLAMP_NUT_M6_3_01": {
+   "type": "fastener",
+   "subassembly": "Workholding/Clamps",
+   "standard": "ISO 4032 M6"
+  },
+  "CLAMP_STRAP_4": {
+   "type": "purchased",
+   "subassembly": "Workholding/Clamps"
+  },
+  "CLAMP_STEP_4": {
+   "type": "purchased",
+   "subassembly": "Workholding/Clamps"
+  },
+  "CLAMP_TNUT_M6_4_01": {
+   "type": "fastener",
+   "subassembly": "Workholding/Clamps",
+   "standard": "DIN 508 M6x8"
+  },
+  "CLAMP_STUD_M6x50_4_01": {
+   "type": "fastener",
+   "subassembly": "Workholding/Clamps",
+   "standard": "DIN 976 M6x50"
+  },
+  "CLAMP_WASHER_M6_4_01": {
+   "type": "fastener",
+   "subassembly": "Workholding/Clamps",
+   "standard": "ISO 7089 M6"
+  },
+  "CLAMP_NUT_M6_4_01": {
+   "type": "fastener",
+   "subassembly": "Workholding/Clamps",
+   "standard": "ISO 4032 M6"
+  },
+  "WRENCH_ER20": {
+   "type": "other",
+   "subassembly": "Workholding",
+   "motion": "free"
+  },
+  "X_RAIL_L": {
+   "type": "purchased",
+   "subassembly": "X axis/Left",
+   "standard": "HGR20",
+   "material": "S55C"
+  },
+  "X_RAIL_L_M5x20_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_L_M5x20_02": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_L_M5x20_03": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_L_M5x20_04": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_L_M5x20_05": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_L_M5x20_06": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_L_M5x20_07": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_L_M5x20_08": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_L_M5x20_09": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_L_M5x20_10": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_L_M5x20_11": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_L_M5x20_12": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_L_M5x20_13": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_L_M5x20_14": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_L_M5x20_15": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_L_M5x20_16": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_L_M5x20_17": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_L_M5x20_18": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_L_M5x20_19": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_L_M5x20_20": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_L_M5x20_21": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_L_M5x20_22": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R": {
+   "type": "purchased",
+   "subassembly": "X axis/Right",
+   "standard": "HGR20",
+   "material": "S55C"
+  },
+  "X_RAIL_R_M5x20_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R_M5x20_02": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R_M5x20_03": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R_M5x20_04": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R_M5x20_05": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R_M5x20_06": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R_M5x20_07": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R_M5x20_08": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R_M5x20_09": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R_M5x20_10": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R_M5x20_11": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R_M5x20_12": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R_M5x20_13": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R_M5x20_14": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R_M5x20_15": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R_M5x20_16": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R_M5x20_17": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R_M5x20_18": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R_M5x20_19": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R_M5x20_20": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R_M5x20_21": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "X_RAIL_R_M5x20_22": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x20"
+  },
+  "SCREW_XL": {
+   "type": "purchased",
+   "subassembly": "X axis/Left/Ball screw",
+   "standard": "SFU1605",
+   "material": "SUJ2",
+   "motion": {
+    "type": "rotate",
+    "with": [
+     "XL_CPL_",
+     "XL_MOTOR_SHAFT",
+     "XL_BK_KM1",
+     "XL_BK_SLEEVE"
+    ],
+    "group": "Ball screws"
+   }
+  },
+  "XL_BF": {
+   "type": "purchased",
+   "subassembly": "X axis/Left",
+   "standard": "BF12"
+  },
+  "XL_BF_6001_01": {
+   "type": "bearing",
+   "subassembly": "X axis/Left",
+   "standard": "6001-2RS"
+  },
+  "XL_BF_DIN471_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "DIN 471 12"
+  },
+  "XL_BK": {
+   "type": "purchased",
+   "subassembly": "X axis/Left",
+   "standard": "BK12"
+  },
+  "XL_BK_7201B_01": {
+   "type": "bearing",
+   "subassembly": "X axis/Left",
+   "standard": "7201 B"
+  },
+  "XL_BK_7201B_02": {
+   "type": "bearing",
+   "subassembly": "X axis/Left",
+   "standard": "7201 B"
+  },
+  "XL_BK_COVER": {
+   "type": "purchased",
+   "subassembly": "X axis/Left"
+  },
+  "XL_BK_SLEEVE": {
+   "type": "purchased",
+   "subassembly": "X axis/Left"
+  },
+  "XL_BK_KM1_M12x1_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "KM1"
+  },
+  "XL_BK_COVER_M3x8_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M3x8"
+  },
+  "XL_BK_COVER_M3x8_02": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M3x8"
+  },
+  "XL_BK_COVER_M3x8_03": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M3x8"
+  },
+  "XL_BK_COVER_M3x8_04": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M3x8"
+  },
+  "XL_BF_M5x30_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x30"
+  },
+  "XL_BK_M5x35_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x35"
+  },
+  "XL_BF_M5x30_02": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x30"
+  },
+  "XL_BK_M5x35_02": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x35"
+  },
+  "XL_MOTOR_MOUNT": {
+   "type": "custom",
+   "subassembly": "X axis/Left",
+   "material": "EN AW-6082 T6"
+  },
+  "XL_MOUNT_M6x20_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M6x20"
+  },
+  "XL_MOUNT_M6x20_02": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M6x20"
+  },
+  "XL_MOUNT_M6x20_03": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M6x20"
+  },
+  "XL_MOUNT_M6x20_04": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M6x20"
+  },
+  "XL_MOTOR_FRONT": {
+   "type": "purchased",
+   "subassembly": "X axis/Left/Motor",
+   "standard": "NEMA23 closed loop 2.2 Nm"
+  },
+  "XL_MOTOR_STACK": {
+   "type": "purchased",
+   "subassembly": "X axis/Left/Motor"
+  },
+  "XL_MOTOR_REAR": {
+   "type": "purchased",
+   "subassembly": "X axis/Left/Motor"
+  },
+  "XL_MOTOR_ENCODER": {
+   "type": "purchased",
+   "subassembly": "X axis/Left/Motor"
+  },
+  "XL_MOTOR_PLUG": {
+   "type": "electrical",
+   "subassembly": "X axis/Left/Motor"
+  },
+  "XL_MOTOR_SHAFT": {
+   "type": "purchased",
+   "subassembly": "X axis/Left/Motor"
+  },
+  "XL_MOTOR_M5x16_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x16"
+  },
+  "XL_MOTOR_M5x16_02": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x16"
+  },
+  "XL_MOTOR_M5x16_03": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x16"
+  },
+  "XL_MOTOR_M5x16_04": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4762 M5x16"
+  },
+  "XL_CPL_HUB_A": {
+   "type": "purchased",
+   "subassembly": "X axis/Left",
+   "standard": "jaw coupling D25 L30"
+  },
+  "XL_CPL_HUB_B": {
+   "type": "purchased",
+   "subassembly": "X axis/Left"
+  },
+  "XL_CPL_SPIDER": {
+   "type": "purchased",
+   "subassembly": "X axis/Left"
+  },
+  "XL_CPL_M4x6_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4026 M4x6"
+  },
+  "XL_CPL_M4x6_02": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "ISO 4026 M4x6"
+  },
+  "SCREW_XR": {
+   "type": "purchased",
+   "subassembly": "X axis/Right/Ball screw",
+   "standard": "SFU1605",
+   "material": "SUJ2",
+   "motion": {
+    "type": "rotate",
+    "with": [
+     "XR_CPL_",
+     "XR_MOTOR_SHAFT",
+     "XR_BK_KM1",
+     "XR_BK_SLEEVE"
+    ],
+    "group": "Ball screws"
+   }
+  },
+  "XR_BF": {
+   "type": "purchased",
+   "subassembly": "X axis/Right",
+   "standard": "BF12"
+  },
+  "XR_BF_6001_01": {
+   "type": "bearing",
+   "subassembly": "X axis/Right",
+   "standard": "6001-2RS"
+  },
+  "XR_BF_DIN471_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "DIN 471 12"
+  },
+  "XR_BK": {
+   "type": "purchased",
+   "subassembly": "X axis/Right",
+   "standard": "BK12"
+  },
+  "XR_BK_7201B_01": {
+   "type": "bearing",
+   "subassembly": "X axis/Right",
+   "standard": "7201 B"
+  },
+  "XR_BK_7201B_02": {
+   "type": "bearing",
+   "subassembly": "X axis/Right",
+   "standard": "7201 B"
+  },
+  "XR_BK_COVER": {
+   "type": "purchased",
+   "subassembly": "X axis/Right"
+  },
+  "XR_BK_SLEEVE": {
+   "type": "purchased",
+   "subassembly": "X axis/Right"
+  },
+  "XR_BK_KM1_M12x1_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "KM1"
+  },
+  "XR_BK_COVER_M3x8_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M3x8"
+  },
+  "XR_BK_COVER_M3x8_02": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M3x8"
+  },
+  "XR_BK_COVER_M3x8_03": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M3x8"
+  },
+  "XR_BK_COVER_M3x8_04": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M3x8"
+  },
+  "XR_BF_M5x30_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x30"
+  },
+  "XR_BK_M5x35_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x35"
+  },
+  "XR_BF_M5x30_02": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x30"
+  },
+  "XR_BK_M5x35_02": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x35"
+  },
+  "XR_MOTOR_MOUNT": {
+   "type": "custom",
+   "subassembly": "X axis/Right",
+   "material": "EN AW-6082 T6"
+  },
+  "XR_MOUNT_M6x20_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M6x20"
+  },
+  "XR_MOUNT_M6x20_02": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M6x20"
+  },
+  "XR_MOUNT_M6x20_03": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M6x20"
+  },
+  "XR_MOUNT_M6x20_04": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M6x20"
+  },
+  "XR_MOTOR_FRONT": {
+   "type": "purchased",
+   "subassembly": "X axis/Right/Motor",
+   "standard": "NEMA23 closed loop 2.2 Nm"
+  },
+  "XR_MOTOR_STACK": {
+   "type": "purchased",
+   "subassembly": "X axis/Right/Motor"
+  },
+  "XR_MOTOR_REAR": {
+   "type": "purchased",
+   "subassembly": "X axis/Right/Motor"
+  },
+  "XR_MOTOR_ENCODER": {
+   "type": "purchased",
+   "subassembly": "X axis/Right/Motor"
+  },
+  "XR_MOTOR_PLUG": {
+   "type": "electrical",
+   "subassembly": "X axis/Right/Motor"
+  },
+  "XR_MOTOR_SHAFT": {
+   "type": "purchased",
+   "subassembly": "X axis/Right/Motor"
+  },
+  "XR_MOTOR_M5x16_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x16"
+  },
+  "XR_MOTOR_M5x16_02": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x16"
+  },
+  "XR_MOTOR_M5x16_03": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x16"
+  },
+  "XR_MOTOR_M5x16_04": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4762 M5x16"
+  },
+  "XR_CPL_HUB_A": {
+   "type": "purchased",
+   "subassembly": "X axis/Right",
+   "standard": "jaw coupling D25 L30"
+  },
+  "XR_CPL_HUB_B": {
+   "type": "purchased",
+   "subassembly": "X axis/Right"
+  },
+  "XR_CPL_SPIDER": {
+   "type": "purchased",
+   "subassembly": "X axis/Right"
+  },
+  "XR_CPL_M4x6_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4026 M4x6"
+  },
+  "XR_CPL_M4x6_02": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4026 M4x6"
+  },
+  "G_FOOT_L": {
+   "type": "custom",
+   "subassembly": "Gantry",
+   "material": "EN AW-5083"
+  },
+  "G_SIDE_L": {
+   "type": "custom",
+   "subassembly": "Gantry",
+   "material": "EN AW-5083",
+   "motion": {
+    "type": "slide",
+    "axis": "X",
+    "range": [
+     -500.0,
+     500.0
+    ],
+    "with": [
+     "G_"
+    ],
+    "group": "X axis"
+   }
+  },
+  "G_XBLK_LF": {
+   "type": "purchased",
+   "subassembly": "Gantry",
+   "standard": "HGH20CA",
+   "material": "SCM420"
+  },
+  "G_XBLK_LF_CAP_A": {
+   "type": "purchased",
+   "subassembly": "Gantry"
+  },
+  "G_XBLK_LF_CAP_B": {
+   "type": "purchased",
+   "subassembly": "Gantry"
+  },
+  "G_XBLK_LF_SEAL_A": {
+   "type": "seal",
+   "subassembly": "Gantry"
+  },
+  "G_XBLK_LF_SEAL_B": {
+   "type": "seal",
+   "subassembly": "Gantry"
+  },
+  "G_XBLK_LF_NIPPLE_M6x6": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "DIN 71412 A M6"
+  },
+  "G_XBLK_LF_M3x16_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 7045 M3x16"
+  },
+  "G_XBLK_LF_M3x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 7045 M3x16"
+  },
+  "G_XBLK_LF_M3x16_03": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 7045 M3x16"
+  },
+  "G_XBLK_LF_M3x16_04": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 7045 M3x16"
+  },
+  "G_XBLK_M5x25_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x25"
+  },
+  "G_XBLK_M5x25_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x25"
+  },
+  "G_XBLK_M5x25_03": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x25"
+  },
+  "G_XBLK_M5x25_04": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x25"
+  },
+  "G_XBLK_LB": {
+   "type": "purchased",
+   "subassembly": "Gantry",
+   "standard": "HGH20CA",
+   "material": "SCM420"
+  },
+  "G_XBLK_LB_CAP_A": {
+   "type": "purchased",
+   "subassembly": "Gantry"
+  },
+  "G_XBLK_LB_CAP_B": {
+   "type": "purchased",
+   "subassembly": "Gantry"
+  },
+  "G_XBLK_LB_SEAL_A": {
+   "type": "seal",
+   "subassembly": "Gantry"
+  },
+  "G_XBLK_LB_SEAL_B": {
+   "type": "seal",
+   "subassembly": "Gantry"
+  },
+  "G_XBLK_LB_NIPPLE_M6x6": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "DIN 71412 A M6"
+  },
+  "G_XBLK_LB_M3x16_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 7045 M3x16"
+  },
+  "G_XBLK_LB_M3x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 7045 M3x16"
+  },
+  "G_XBLK_LB_M3x16_03": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 7045 M3x16"
+  },
+  "G_XBLK_LB_M3x16_04": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 7045 M3x16"
+  },
+  "G_XBLK_M5x25_05": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x25"
+  },
+  "G_XBLK_M5x25_06": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x25"
+  },
+  "G_XBLK_M5x25_07": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x25"
+  },
+  "G_XBLK_M5x25_08": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x25"
+  },
+  "G_SIDE_M8x30_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M8x30"
+  },
+  "G_SIDE_M8x30_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M8x30"
+  },
+  "G_SIDE_M8x30_03": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M8x30"
+  },
+  "G_BEAM_M8x45_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M8x45"
+  },
+  "G_BEAM_M8x45_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M8x45"
+  },
+  "G_BEAM_M8x45_03": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M8x45"
+  },
+  "G_BEAM_M8x45_04": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M8x45"
+  },
+  "G_BEAM_M8x45_05": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M8x45"
+  },
+  "G_BEAM_M8x45_06": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M8x45"
+  },
+  "G_XL_NUT_HOUSING": {
+   "type": "purchased",
+   "subassembly": "Gantry",
+   "standard": "DSG16H"
+  },
+  "G_XL_NUT": {
+   "type": "purchased",
+   "subassembly": "Gantry",
+   "standard": "SFU1605"
+  },
+  "G_XL_NUT_WIPER_A": {
+   "type": "seal",
+   "subassembly": "Gantry"
+  },
+  "G_XL_NUT_WIPER_B": {
+   "type": "seal",
+   "subassembly": "Gantry"
+  },
+  "G_XL_NUT_M5x16_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x16"
+  },
+  "G_XL_NUT_M5x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x16"
+  },
+  "G_XL_NUT_M5x16_03": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x16"
+  },
+  "G_XL_NUT_M5x16_04": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x16"
+  },
+  "G_XL_NUT_M5x16_05": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x16"
+  },
+  "G_XL_NUT_M5x16_06": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x16"
+  },
+  "G_XNUT_M6x30_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M6x30"
+  },
+  "G_XNUT_M6x30_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M6x30"
+  },
+  "G_XNUT_M6x30_03": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M6x30"
+  },
+  "G_XNUT_M6x30_04": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M6x30"
+  },
+  "G_FOOT_R": {
+   "type": "custom",
+   "subassembly": "Gantry",
+   "material": "EN AW-5083"
+  },
+  "G_SIDE_R": {
+   "type": "custom",
+   "subassembly": "Gantry",
+   "material": "EN AW-5083"
+  },
+  "G_XBLK_RF": {
+   "type": "purchased",
+   "subassembly": "Gantry",
+   "standard": "HGH20CA",
+   "material": "SCM420"
+  },
+  "G_XBLK_RF_CAP_A": {
+   "type": "purchased",
+   "subassembly": "Gantry"
+  },
+  "G_XBLK_RF_CAP_B": {
+   "type": "purchased",
+   "subassembly": "Gantry"
+  },
+  "G_XBLK_RF_SEAL_A": {
+   "type": "seal",
+   "subassembly": "Gantry"
+  },
+  "G_XBLK_RF_SEAL_B": {
+   "type": "seal",
+   "subassembly": "Gantry"
+  },
+  "G_XBLK_RF_NIPPLE_M6x6": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "DIN 71412 A M6"
+  },
+  "G_XBLK_RF_M3x16_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 7045 M3x16"
+  },
+  "G_XBLK_RF_M3x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 7045 M3x16"
+  },
+  "G_XBLK_RF_M3x16_03": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 7045 M3x16"
+  },
+  "G_XBLK_RF_M3x16_04": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 7045 M3x16"
+  },
+  "G_XBLK_M5x25_09": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x25"
+  },
+  "G_XBLK_M5x25_10": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x25"
+  },
+  "G_XBLK_M5x25_11": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x25"
+  },
+  "G_XBLK_M5x25_12": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x25"
+  },
+  "G_XBLK_RB": {
+   "type": "purchased",
+   "subassembly": "Gantry",
+   "standard": "HGH20CA",
+   "material": "SCM420"
+  },
+  "G_XBLK_RB_CAP_A": {
+   "type": "purchased",
+   "subassembly": "Gantry"
+  },
+  "G_XBLK_RB_CAP_B": {
+   "type": "purchased",
+   "subassembly": "Gantry"
+  },
+  "G_XBLK_RB_SEAL_A": {
+   "type": "seal",
+   "subassembly": "Gantry"
+  },
+  "G_XBLK_RB_SEAL_B": {
+   "type": "seal",
+   "subassembly": "Gantry"
+  },
+  "G_XBLK_RB_NIPPLE_M6x6": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "DIN 71412 A M6"
+  },
+  "G_XBLK_RB_M3x16_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 7045 M3x16"
+  },
+  "G_XBLK_RB_M3x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 7045 M3x16"
+  },
+  "G_XBLK_RB_M3x16_03": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 7045 M3x16"
+  },
+  "G_XBLK_RB_M3x16_04": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 7045 M3x16"
+  },
+  "G_XBLK_M5x25_13": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x25"
+  },
+  "G_XBLK_M5x25_14": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x25"
+  },
+  "G_XBLK_M5x25_15": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x25"
+  },
+  "G_XBLK_M5x25_16": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x25"
+  },
+  "G_SIDE_M8x30_04": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M8x30"
+  },
+  "G_SIDE_M8x30_05": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M8x30"
+  },
+  "G_SIDE_M8x30_06": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M8x30"
+  },
+  "G_BEAM_M8x45_07": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M8x45"
+  },
+  "G_BEAM_M8x45_08": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M8x45"
+  },
+  "G_BEAM_M8x45_09": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M8x45"
+  },
+  "G_BEAM_M8x45_10": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M8x45"
+  },
+  "G_BEAM_M8x45_11": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M8x45"
+  },
+  "G_BEAM_M8x45_12": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M8x45"
+  },
+  "G_XR_NUT_HOUSING": {
+   "type": "purchased",
+   "subassembly": "Gantry",
+   "standard": "DSG16H"
+  },
+  "G_XR_NUT": {
+   "type": "purchased",
+   "subassembly": "Gantry",
+   "standard": "SFU1605"
+  },
+  "G_XR_NUT_WIPER_A": {
+   "type": "seal",
+   "subassembly": "Gantry"
+  },
+  "G_XR_NUT_WIPER_B": {
+   "type": "seal",
+   "subassembly": "Gantry"
+  },
+  "G_XR_NUT_M5x16_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x16"
+  },
+  "G_XR_NUT_M5x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x16"
+  },
+  "G_XR_NUT_M5x16_03": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x16"
+  },
+  "G_XR_NUT_M5x16_04": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x16"
+  },
+  "G_XR_NUT_M5x16_05": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x16"
+  },
+  "G_XR_NUT_M5x16_06": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x16"
+  },
+  "G_XNUT_M6x30_05": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M6x30"
+  },
+  "G_XNUT_M6x30_06": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M6x30"
+  },
+  "G_XNUT_M6x30_07": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M6x30"
+  },
+  "G_XNUT_M6x30_08": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M6x30"
+  },
+  "G_BEAM": {
+   "type": "custom",
+   "subassembly": "Gantry",
+   "material": "EN AW-6082 T6"
+  },
+  "G_YRAIL_LO": {
+   "type": "purchased",
+   "subassembly": "Gantry",
+   "standard": "HGR20",
+   "material": "S55C"
+  },
+  "G_YRAIL_LO_M5x20_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_LO_M5x20_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_LO_M5x20_03": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_LO_M5x20_04": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_LO_M5x20_05": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_LO_M5x20_06": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_LO_M5x20_07": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_LO_M5x20_08": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_LO_M5x20_09": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_LO_M5x20_10": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_LO_M5x20_11": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_LO_M5x20_12": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_LO_M5x20_13": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_LO_M5x20_14": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_UP": {
+   "type": "purchased",
+   "subassembly": "Gantry",
+   "standard": "HGR20",
+   "material": "S55C"
+  },
+  "G_YRAIL_UP_M5x20_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_UP_M5x20_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_UP_M5x20_03": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_UP_M5x20_04": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_UP_M5x20_05": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_UP_M5x20_06": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_UP_M5x20_07": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_UP_M5x20_08": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_UP_M5x20_09": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_UP_M5x20_10": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_UP_M5x20_11": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_UP_M5x20_12": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_UP_M5x20_13": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "G_YRAIL_UP_M5x20_14": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x20"
+  },
+  "SCREW_Y": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y ball screw",
+   "standard": "SFU1605",
+   "material": "SUJ2",
+   "motion": {
+    "type": "rotate",
+    "with": [
+     "G_Y_CPL_",
+     "G_Y_MOTOR_SHAFT",
+     "G_Y_BK_KM1",
+     "G_Y_BK_SLEEVE"
+    ],
+    "group": "Ball screws",
+    "on": "G_SIDE_L"
+   }
+  },
+  "G_Y_BF": {
+   "type": "purchased",
+   "subassembly": "Gantry",
+   "standard": "BF12"
+  },
+  "G_Y_BF_6001_01": {
+   "type": "bearing",
+   "subassembly": "Gantry",
+   "standard": "6001-2RS"
+  },
+  "G_Y_BF_DIN471_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "DIN 471 12"
+  },
+  "G_Y_BK": {
+   "type": "purchased",
+   "subassembly": "Gantry",
+   "standard": "BK12"
+  },
+  "G_Y_BK_7201B_01": {
+   "type": "bearing",
+   "subassembly": "Gantry",
+   "standard": "7201 B"
+  },
+  "G_Y_BK_7201B_02": {
+   "type": "bearing",
+   "subassembly": "Gantry",
+   "standard": "7201 B"
+  },
+  "G_Y_BK_COVER": {
+   "type": "purchased",
+   "subassembly": "Gantry"
+  },
+  "G_Y_BK_SLEEVE": {
+   "type": "purchased",
+   "subassembly": "Gantry"
+  },
+  "G_Y_BK_KM1_M12x1_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "KM1"
+  },
+  "G_Y_BK_COVER_M3x8_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M3x8"
+  },
+  "G_Y_BK_COVER_M3x8_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M3x8"
+  },
+  "G_Y_BK_COVER_M3x8_03": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M3x8"
+  },
+  "G_Y_BK_COVER_M3x8_04": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M3x8"
+  },
+  "G_Y_BK_M5x50_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x50"
+  },
+  "G_Y_BK_M5x50_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x50"
+  },
+  "G_Y_BF_M5x50_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x50"
+  },
+  "G_Y_BF_M5x50_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x50"
+  },
+  "G_Y_MOTOR_MOUNT": {
+   "type": "custom",
+   "subassembly": "Gantry",
+   "material": "EN AW-6082 T6"
+  },
+  "G_Y_MOUNT_M6x20_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M6x20"
+  },
+  "G_Y_MOUNT_M6x20_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M6x20"
+  },
+  "G_Y_MOUNT_M6x20_03": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M6x20"
+  },
+  "G_Y_MOUNT_M6x20_04": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M6x20"
+  },
+  "G_Y_MOTOR_FRONT": {
+   "type": "purchased",
+   "subassembly": "Gantry/Motor",
+   "standard": "NEMA23 closed loop 2.2 Nm"
+  },
+  "G_Y_MOTOR_STACK": {
+   "type": "purchased",
+   "subassembly": "Gantry/Motor"
+  },
+  "G_Y_MOTOR_REAR": {
+   "type": "purchased",
+   "subassembly": "Gantry/Motor"
+  },
+  "G_Y_MOTOR_ENCODER": {
+   "type": "purchased",
+   "subassembly": "Gantry/Motor"
+  },
+  "G_Y_MOTOR_PLUG": {
+   "type": "electrical",
+   "subassembly": "Gantry/Motor"
+  },
+  "G_Y_MOTOR_SHAFT": {
+   "type": "purchased",
+   "subassembly": "Gantry/Motor"
+  },
+  "G_Y_MOTOR_M5x16_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x16"
+  },
+  "G_Y_MOTOR_M5x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x16"
+  },
+  "G_Y_MOTOR_M5x16_03": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x16"
+  },
+  "G_Y_MOTOR_M5x16_04": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x16"
+  },
+  "G_Y_CPL_HUB_A": {
+   "type": "purchased",
+   "subassembly": "Gantry",
+   "standard": "jaw coupling D25 L30"
+  },
+  "G_Y_CPL_HUB_B": {
+   "type": "purchased",
+   "subassembly": "Gantry"
+  },
+  "G_Y_CPL_SPIDER": {
+   "type": "purchased",
+   "subassembly": "Gantry"
+  },
+  "G_Y_CPL_M4x6_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4026 M4x6"
+  },
+  "G_Y_CPL_M4x6_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4026 M4x6"
+  },
+  "Y_CARRIAGE": {
+   "type": "custom",
+   "subassembly": "Gantry/Y carriage",
+   "material": "EN AW-5083",
+   "motion": {
+    "type": "slide",
+    "axis": "Y",
+    "range": [
+     -300.0,
+     300.0
+    ],
+    "on": "G_SIDE_L",
+    "with": [
+     "Y_"
+    ],
+    "group": "Y axis"
+   }
+  },
+  "Y_BLK_LLO": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "HGH20CA",
+   "material": "SCM420"
+  },
+  "Y_BLK_LLO_CAP_A": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_BLK_LLO_CAP_B": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_BLK_LLO_SEAL_A": {
+   "type": "seal",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_BLK_LLO_SEAL_B": {
+   "type": "seal",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_BLK_LLO_NIPPLE_M6x6": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "DIN 71412 A M6"
+  },
+  "Y_BLK_LLO_M3x16_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Y_BLK_LLO_M3x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Y_BLK_LLO_M3x16_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Y_BLK_LLO_M3x16_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Y_BLK_LUP": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "HGH20CA",
+   "material": "SCM420"
+  },
+  "Y_BLK_LUP_CAP_A": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_BLK_LUP_CAP_B": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_BLK_LUP_SEAL_A": {
+   "type": "seal",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_BLK_LUP_SEAL_B": {
+   "type": "seal",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_BLK_LUP_NIPPLE_M6x6": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "DIN 71412 A M6"
+  },
+  "Y_BLK_LUP_M3x16_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Y_BLK_LUP_M3x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Y_BLK_LUP_M3x16_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Y_BLK_LUP_M3x16_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Y_BLK_RLO": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "HGH20CA",
+   "material": "SCM420"
+  },
+  "Y_BLK_RLO_CAP_A": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_BLK_RLO_CAP_B": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_BLK_RLO_SEAL_A": {
+   "type": "seal",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_BLK_RLO_SEAL_B": {
+   "type": "seal",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_BLK_RLO_NIPPLE_M6x6": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "DIN 71412 A M6"
+  },
+  "Y_BLK_RLO_M3x16_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Y_BLK_RLO_M3x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Y_BLK_RLO_M3x16_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Y_BLK_RLO_M3x16_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Y_BLK_RUP": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "HGH20CA",
+   "material": "SCM420"
+  },
+  "Y_BLK_RUP_CAP_A": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_BLK_RUP_CAP_B": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_BLK_RUP_SEAL_A": {
+   "type": "seal",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_BLK_RUP_SEAL_B": {
+   "type": "seal",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_BLK_RUP_NIPPLE_M6x6": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "DIN 71412 A M6"
+  },
+  "Y_BLK_RUP_M3x16_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Y_BLK_RUP_M3x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Y_BLK_RUP_M3x16_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Y_BLK_RUP_M3x16_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Y_BLK_M5x35_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x35"
+  },
+  "Y_BLK_M5x35_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x35"
+  },
+  "Y_BLK_M5x12_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x12"
+  },
+  "Y_BLK_M5x12_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x12"
+  },
+  "Y_BLK_M5x35_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x35"
+  },
+  "Y_BLK_M5x35_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x35"
+  },
+  "Y_BLK_M5x12_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x12"
+  },
+  "Y_BLK_M5x12_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x12"
+  },
+  "Y_BLK_M5x12_05": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x12"
+  },
+  "Y_BLK_M5x12_06": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x12"
+  },
+  "Y_BLK_M5x35_05": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x35"
+  },
+  "Y_BLK_M5x35_06": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x35"
+  },
+  "Y_BLK_M5x12_07": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x12"
+  },
+  "Y_BLK_M5x12_08": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x12"
+  },
+  "Y_BLK_M5x35_07": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x35"
+  },
+  "Y_BLK_M5x35_08": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x35"
+  },
+  "Y_NUT_ADAPTER": {
+   "type": "custom",
+   "subassembly": "Gantry/Y carriage",
+   "material": "EN AW-6082 T6"
+  },
+  "Y_ADP_M6x35_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M6x35"
+  },
+  "Y_ADP_M6x35_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M6x35"
+  },
+  "Y_ADP_M6x35_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M6x35"
+  },
+  "Y_ADP_M6x35_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M6x35"
+  },
+  "Y_HS_M6x20_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M6x20"
+  },
+  "Y_HS_M6x20_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M6x20"
+  },
+  "Y_HS_M6x20_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M6x20"
+  },
+  "Y_HS_M6x20_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M6x20"
+  },
+  "Y_Y_NUT_HOUSING": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "DSG16H"
+  },
+  "Y_Y_NUT": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "SFU1605"
+  },
+  "Y_Y_NUT_WIPER_A": {
+   "type": "seal",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_Y_NUT_WIPER_B": {
+   "type": "seal",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_Y_NUT_M5x16_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x16"
+  },
+  "Y_Y_NUT_M5x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x16"
+  },
+  "Y_Y_NUT_M5x16_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x16"
+  },
+  "Y_Y_NUT_M5x16_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x16"
+  },
+  "Y_Y_NUT_M5x16_05": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x16"
+  },
+  "Y_Y_NUT_M5x16_06": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x16"
+  },
+  "Y_ZRAIL_L": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "HGR20",
+   "material": "S55C"
+  },
+  "Y_ZRAIL_L_M5x20_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x20"
+  },
+  "Y_ZRAIL_L_M5x20_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x20"
+  },
+  "Y_ZRAIL_L_M5x20_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x20"
+  },
+  "Y_ZRAIL_L_M5x20_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x20"
+  },
+  "Y_ZRAIL_L_M5x20_05": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x20"
+  },
+  "Y_ZRAIL_L_M5x20_06": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x20"
+  },
+  "Y_ZRAIL_L_M5x20_07": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x20"
+  },
+  "Y_ZRAIL_L_M5x20_08": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x20"
+  },
+  "Y_ZRAIL_R": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "HGR20",
+   "material": "S55C"
+  },
+  "Y_ZRAIL_R_M5x20_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x20"
+  },
+  "Y_ZRAIL_R_M5x20_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x20"
+  },
+  "Y_ZRAIL_R_M5x20_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x20"
+  },
+  "Y_ZRAIL_R_M5x20_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x20"
+  },
+  "Y_ZRAIL_R_M5x20_05": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x20"
+  },
+  "Y_ZRAIL_R_M5x20_06": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x20"
+  },
+  "Y_ZRAIL_R_M5x20_07": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x20"
+  },
+  "Y_ZRAIL_R_M5x20_08": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x20"
+  },
+  "SCREW_Z": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z ball screw",
+   "standard": "SFU1605",
+   "material": "SUJ2",
+   "motion": {
+    "type": "rotate",
+    "with": [
+     "Y_Z_CPL_",
+     "Y_Z_MOTOR_SHAFT",
+     "Y_Z_BK_KM1",
+     "Y_Z_BK_SLEEVE"
+    ],
+    "group": "Ball screws",
+    "on": "Y_CARRIAGE"
+   }
+  },
+  "Y_Z_BF": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "BF12"
+  },
+  "Y_Z_BF_6001_01": {
+   "type": "bearing",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "6001-2RS"
+  },
+  "Y_Z_BF_DIN471_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "DIN 471 12"
+  },
+  "Y_Z_BK": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "BK12"
+  },
+  "Y_Z_BK_7201B_01": {
+   "type": "bearing",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "7201 B"
+  },
+  "Y_Z_BK_7201B_02": {
+   "type": "bearing",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "7201 B"
+  },
+  "Y_Z_BK_COVER": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_Z_BK_SLEEVE": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_Z_BK_KM1_M12x1_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "KM1"
+  },
+  "Y_Z_BK_COVER_M3x8_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M3x8"
+  },
+  "Y_Z_BK_COVER_M3x8_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M3x8"
+  },
+  "Y_Z_BK_COVER_M3x8_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M3x8"
+  },
+  "Y_Z_BK_COVER_M3x8_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M3x8"
+  },
+  "Y_Z_BK_M5x45_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x45"
+  },
+  "Y_Z_BK_M5x45_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x45"
+  },
+  "Y_Z_BF_M5x45_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x45"
+  },
+  "Y_Z_BF_M5x45_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x45"
+  },
+  "Y_MOTOR_BRACKET": {
+   "type": "custom",
+   "subassembly": "Gantry/Y carriage",
+   "material": "EN AW-5083"
+  },
+  "Y_BR_M6x30_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M6x30"
+  },
+  "Y_BR_M6x30_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M6x30"
+  },
+  "Y_Z_MOTOR_MOUNT": {
+   "type": "custom",
+   "subassembly": "Gantry/Y carriage",
+   "material": "EN AW-6082 T6"
+  },
+  "Y_Z_MOUNT_M6x20_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M6x20"
+  },
+  "Y_Z_MOUNT_M6x20_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M6x20"
+  },
+  "Y_Z_MOUNT_M6x20_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M6x20"
+  },
+  "Y_Z_MOUNT_M6x20_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M6x20"
+  },
+  "Y_Z_MOTOR_FRONT": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Motor",
+   "standard": "NEMA23 closed loop 2.2 Nm"
+  },
+  "Y_Z_MOTOR_STACK": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Motor"
+  },
+  "Y_Z_MOTOR_REAR": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Motor"
+  },
+  "Y_Z_MOTOR_ENCODER": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Motor"
+  },
+  "Y_Z_MOTOR_PLUG": {
+   "type": "electrical",
+   "subassembly": "Gantry/Y carriage/Motor"
+  },
+  "Y_Z_MOTOR_SHAFT": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Motor"
+  },
+  "Y_Z_MOTOR_M5x16_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x16"
+  },
+  "Y_Z_MOTOR_M5x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x16"
+  },
+  "Y_Z_MOTOR_M5x16_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x16"
+  },
+  "Y_Z_MOTOR_M5x16_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x16"
+  },
+  "Y_Z_CPL_HUB_A": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "jaw coupling D25 L30"
+  },
+  "Y_Z_CPL_HUB_B": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_Z_CPL_SPIDER": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_Z_CPL_M4x6_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4026 M4x6"
+  },
+  "Y_Z_CPL_M4x6_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4026 M4x6"
+  },
+  "Z_PLATE": {
+   "type": "custom",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "material": "EN AW-5083",
+   "motion": {
+    "type": "slide",
+    "axis": "Z",
+    "range": [
+     -100.0,
+     50.0
+    ],
+    "on": "Y_CARRIAGE",
+    "with": [
+     "Z_"
+    ],
+    "group": "Z axis"
+   }
+  },
+  "Z_BLK_LLO": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "HGH20CA",
+   "material": "SCM420"
+  },
+  "Z_BLK_LLO_CAP_A": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z slide"
+  },
+  "Z_BLK_LLO_CAP_B": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z slide"
+  },
+  "Z_BLK_LLO_SEAL_A": {
+   "type": "seal",
+   "subassembly": "Gantry/Y carriage/Z slide"
+  },
+  "Z_BLK_LLO_SEAL_B": {
+   "type": "seal",
+   "subassembly": "Gantry/Y carriage/Z slide"
+  },
+  "Z_BLK_LLO_NIPPLE_M6x6": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "DIN 71412 A M6"
+  },
+  "Z_BLK_LLO_M3x16_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Z_BLK_LLO_M3x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Z_BLK_LLO_M3x16_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Z_BLK_LLO_M3x16_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Z_BLK_LUP": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "HGH20CA",
+   "material": "SCM420"
+  },
+  "Z_BLK_LUP_CAP_A": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z slide"
+  },
+  "Z_BLK_LUP_CAP_B": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z slide"
+  },
+  "Z_BLK_LUP_SEAL_A": {
+   "type": "seal",
+   "subassembly": "Gantry/Y carriage/Z slide"
+  },
+  "Z_BLK_LUP_SEAL_B": {
+   "type": "seal",
+   "subassembly": "Gantry/Y carriage/Z slide"
+  },
+  "Z_BLK_LUP_NIPPLE_M6x6": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "DIN 71412 A M6"
+  },
+  "Z_BLK_LUP_M3x16_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Z_BLK_LUP_M3x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Z_BLK_LUP_M3x16_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Z_BLK_LUP_M3x16_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Z_BLK_RLO": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "HGH20CA",
+   "material": "SCM420"
+  },
+  "Z_BLK_RLO_CAP_A": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z slide"
+  },
+  "Z_BLK_RLO_CAP_B": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z slide"
+  },
+  "Z_BLK_RLO_SEAL_A": {
+   "type": "seal",
+   "subassembly": "Gantry/Y carriage/Z slide"
+  },
+  "Z_BLK_RLO_SEAL_B": {
+   "type": "seal",
+   "subassembly": "Gantry/Y carriage/Z slide"
+  },
+  "Z_BLK_RLO_NIPPLE_M6x6": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "DIN 71412 A M6"
+  },
+  "Z_BLK_RLO_M3x16_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Z_BLK_RLO_M3x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Z_BLK_RLO_M3x16_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Z_BLK_RLO_M3x16_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Z_BLK_RUP": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "HGH20CA",
+   "material": "SCM420"
+  },
+  "Z_BLK_RUP_CAP_A": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z slide"
+  },
+  "Z_BLK_RUP_CAP_B": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z slide"
+  },
+  "Z_BLK_RUP_SEAL_A": {
+   "type": "seal",
+   "subassembly": "Gantry/Y carriage/Z slide"
+  },
+  "Z_BLK_RUP_SEAL_B": {
+   "type": "seal",
+   "subassembly": "Gantry/Y carriage/Z slide"
+  },
+  "Z_BLK_RUP_NIPPLE_M6x6": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "DIN 71412 A M6"
+  },
+  "Z_BLK_RUP_M3x16_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Z_BLK_RUP_M3x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Z_BLK_RUP_M3x16_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Z_BLK_RUP_M3x16_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 7045 M3x16"
+  },
+  "Z_BLK_M5x25_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x25"
+  },
+  "Z_BLK_M5x25_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x25"
+  },
+  "Z_BLK_M5x25_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x25"
+  },
+  "Z_BLK_M5x25_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x25"
+  },
+  "Z_BLK_M5x25_05": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x25"
+  },
+  "Z_BLK_M5x25_06": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x25"
+  },
+  "Z_BLK_M5x25_07": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x25"
+  },
+  "Z_BLK_M5x25_08": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x25"
+  },
+  "Z_BLK_M5x25_09": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x25"
+  },
+  "Z_BLK_M5x25_10": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x25"
+  },
+  "Z_BLK_M5x25_11": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x25"
+  },
+  "Z_BLK_M5x25_12": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x25"
+  },
+  "Z_BLK_M5x25_13": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x25"
+  },
+  "Z_BLK_M5x25_14": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x25"
+  },
+  "Z_BLK_M5x25_15": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x25"
+  },
+  "Z_BLK_M5x25_16": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x25"
+  },
+  "Z_Z_NUT_HOUSING": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "DSG16H"
+  },
+  "Z_Z_NUT": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "SFU1605"
+  },
+  "Z_Z_NUT_WIPER_A": {
+   "type": "seal",
+   "subassembly": "Gantry/Y carriage/Z slide"
+  },
+  "Z_Z_NUT_WIPER_B": {
+   "type": "seal",
+   "subassembly": "Gantry/Y carriage/Z slide"
+  },
+  "Z_Z_NUT_M5x16_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x16"
+  },
+  "Z_Z_NUT_M5x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x16"
+  },
+  "Z_Z_NUT_M5x16_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x16"
+  },
+  "Z_Z_NUT_M5x16_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x16"
+  },
+  "Z_Z_NUT_M5x16_05": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x16"
+  },
+  "Z_Z_NUT_M5x16_06": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x16"
+  },
+  "Z_HS_M6x30_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M6x30"
+  },
+  "Z_HS_M6x30_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M6x30"
+  },
+  "Z_HS_M6x30_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M6x30"
+  },
+  "Z_HS_M6x30_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M6x30"
+  },
+  "Z_SPINDLE_HOLDER": {
+   "type": "custom",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "material": "EN AW-6082 T6"
+  },
+  "Z_HOLDER_CLAMP_M6x70_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M6x70"
+  },
+  "Z_HOLDER_CLAMP_M6x70_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M6x70"
+  },
+  "Z_HOLDER_M6x30_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M6x30"
+  },
+  "Z_HOLDER_M6x30_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M6x30"
+  },
+  "Z_HOLDER_M6x30_03": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M6x30"
+  },
+  "Z_HOLDER_M6x30_04": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M6x30"
+  },
+  "Z_SPINDLE_BODY": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z slide/Spindle",
+   "standard": "2.2 kW ER20 water cooled Ø80"
+  },
+  "Z_SPINDLE_TOP": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z slide/Spindle"
+  },
+  "Z_SPINDLE_FITTING_1": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z slide/Spindle",
+   "standard": "G1/8 hose barb 8 mm"
+  },
+  "Z_SPINDLE_FITTING_2": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z slide/Spindle",
+   "standard": "G1/8 hose barb 8 mm"
+  },
+  "Z_SPINDLE_PLUG": {
+   "type": "electrical",
+   "subassembly": "Gantry/Y carriage/Z slide/Spindle",
+   "standard": "GX16-4"
+  },
+  "SPR_ROTOR": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z slide/Spindle/Rotor",
+   "motion": {
+    "type": "rotate",
+    "axis": "Z",
+    "on": "Z_PLATE",
+    "with": [
+     "SPR_"
+    ],
+    "group": "Spindle"
+   }
+  },
+  "SPR_NUT": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z slide/Spindle/Rotor",
+   "standard": "ER20 nut"
+  },
+  "SPR_COLLET": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Z slide/Spindle/Rotor",
+   "standard": "ER20 6 mm"
+  },
+  "SPR_TOOL": {
+   "type": "other",
+   "subassembly": "Gantry/Y carriage/Z slide/Spindle/Rotor",
+   "standard": "end mill Ø6 x 50"
+  },
+  "CHX_TROUGH": {
+   "type": "custom",
+   "subassembly": "Chains/X",
+   "material": "DC01 2 mm"
+  },
+  "CHX_TROUGH_BRACKET_01": {
+   "type": "custom",
+   "subassembly": "Chains/X",
+   "material": "S235"
+  },
+  "CHX_TB_M6x12_01": {
+   "type": "fastener",
+   "subassembly": "Chains/X",
+   "standard": "ISO 7380 M6x12"
+  },
+  "CHX_TB_SN_M6_01": {
+   "type": "fastener",
+   "subassembly": "Chains/X",
+   "standard": "slot nut 8 M6"
+  },
+  "CHX_TB_M5x12_01": {
+   "type": "fastener",
+   "subassembly": "Chains/X",
+   "standard": "ISO 7380 M5x12"
+  },
+  "CHX_TB_NUT_M5_01": {
+   "type": "fastener",
+   "subassembly": "Chains/X",
+   "standard": "ISO 4032 M5"
+  },
+  "CHX_TROUGH_BRACKET_02": {
+   "type": "custom",
+   "subassembly": "Chains/X",
+   "material": "S235"
+  },
+  "CHX_TB_M6x12_02": {
+   "type": "fastener",
+   "subassembly": "Chains/X",
+   "standard": "ISO 7380 M6x12"
+  },
+  "CHX_TB_SN_M6_02": {
+   "type": "fastener",
+   "subassembly": "Chains/X",
+   "standard": "slot nut 8 M6"
+  },
+  "CHX_TB_M5x12_02": {
+   "type": "fastener",
+   "subassembly": "Chains/X",
+   "standard": "ISO 7380 M5x12"
+  },
+  "CHX_TB_NUT_M5_02": {
+   "type": "fastener",
+   "subassembly": "Chains/X",
+   "standard": "ISO 4032 M5"
+  },
+  "CHX_TROUGH_BRACKET_03": {
+   "type": "custom",
+   "subassembly": "Chains/X",
+   "material": "S235"
+  },
+  "CHX_TB_M6x12_03": {
+   "type": "fastener",
+   "subassembly": "Chains/X",
+   "standard": "ISO 7380 M6x12"
+  },
+  "CHX_TB_SN_M6_03": {
+   "type": "fastener",
+   "subassembly": "Chains/X",
+   "standard": "slot nut 8 M6"
+  },
+  "CHX_TB_M5x12_03": {
+   "type": "fastener",
+   "subassembly": "Chains/X",
+   "standard": "ISO 7380 M5x12"
+  },
+  "CHX_TB_NUT_M5_03": {
+   "type": "fastener",
+   "subassembly": "Chains/X",
+   "standard": "ISO 4032 M5"
+  },
+  "CHX_LINK01_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK01_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK01_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK01_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK02_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK02_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK02_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK02_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK03_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK03_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK03_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK03_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK04_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK04_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK04_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK04_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK05_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK05_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK05_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK05_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK06_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK06_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK06_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK06_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK07_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK07_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK07_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK07_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK08_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK08_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK08_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK08_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK09_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK09_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK09_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK09_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK10_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK10_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK10_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK10_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK11_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK11_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK11_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK11_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK12_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK12_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK12_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK12_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK13_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK13_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK13_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK13_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK14_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK14_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK14_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK14_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK15_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK15_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK15_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK15_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK16_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK16_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK16_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK16_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK17_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK17_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK17_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK17_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK18_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK18_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK18_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK18_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK19_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK19_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK19_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK19_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK20_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK20_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK20_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK20_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK21_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK21_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK21_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK21_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK22_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK22_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK22_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK22_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK23_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK23_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK23_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK23_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK24_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK24_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK24_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK24_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK25_R": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK25_L": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHX_LINK25_BART": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_LINK25_BARB": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "material": "PA6"
+  },
+  "CHX_END_FIXED": {
+   "type": "other",
+   "subassembly": "Chains/X",
+   "standard": "energy chain end bracket",
+   "material": "PA6 GF"
+  },
+  "G_CHX_END_MOVING": {
+   "type": "other",
+   "subassembly": "Gantry",
+   "standard": "energy chain end bracket",
+   "material": "PA6 GF"
+  },
+  "CABLE_CHX_1": {
+   "type": "electrical",
+   "subassembly": "Chains/X/Cables"
+  },
+  "CABLE_CHX_2": {
+   "type": "electrical",
+   "subassembly": "Chains/X/Cables"
+  },
+  "CABLE_CHX_3": {
+   "type": "electrical",
+   "subassembly": "Chains/X/Cables"
+  },
+  "CABLE_CHX_4": {
+   "type": "electrical",
+   "subassembly": "Chains/X/Cables"
+  },
+  "CHX_END_M5x10_01": {
+   "type": "fastener",
+   "subassembly": "Chains/X",
+   "standard": "ISO 10642 M5x10"
+  },
+  "CHX_END_NUT_M5_01": {
+   "type": "fastener",
+   "subassembly": "Chains/X",
+   "standard": "ISO 4032 M5"
+  },
+  "CHX_END_M5x10_02": {
+   "type": "fastener",
+   "subassembly": "Chains/X",
+   "standard": "ISO 10642 M5x10"
+  },
+  "CHX_END_NUT_M5_02": {
+   "type": "fastener",
+   "subassembly": "Chains/X",
+   "standard": "ISO 4032 M5"
+  },
+  "G_CHX_M5x22_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x22"
+  },
+  "G_CHX_M5x22_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4762 M5x22"
+  },
+  "G_CHY_TRAY": {
+   "type": "custom",
+   "subassembly": "Chains/Y",
+   "material": "EN AW-5083"
+  },
+  "G_CHY_M5x12_01": {
+   "type": "fastener",
+   "subassembly": "Chains/Y",
+   "standard": "ISO 10642 M5x12"
+  },
+  "G_CHY_SN_M5_01": {
+   "type": "fastener",
+   "subassembly": "Chains/Y",
+   "standard": "slot nut 8 M5"
+  },
+  "G_CHY_M5x12_02": {
+   "type": "fastener",
+   "subassembly": "Chains/Y",
+   "standard": "ISO 10642 M5x12"
+  },
+  "G_CHY_SN_M5_02": {
+   "type": "fastener",
+   "subassembly": "Chains/Y",
+   "standard": "slot nut 8 M5"
+  },
+  "G_CHY_M5x12_03": {
+   "type": "fastener",
+   "subassembly": "Chains/Y",
+   "standard": "ISO 10642 M5x12"
+  },
+  "G_CHY_SN_M5_03": {
+   "type": "fastener",
+   "subassembly": "Chains/Y",
+   "standard": "slot nut 8 M5"
+  },
+  "G_CHY_M5x12_04": {
+   "type": "fastener",
+   "subassembly": "Chains/Y",
+   "standard": "ISO 10642 M5x12"
+  },
+  "G_CHY_SN_M5_04": {
+   "type": "fastener",
+   "subassembly": "Chains/Y",
+   "standard": "slot nut 8 M5"
+  },
+  "CHY_LINK01_R": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK01_L": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK01_BART": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK01_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK02_R": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK02_L": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK02_BART": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK02_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK03_R": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK03_L": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK03_BART": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK03_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK04_R": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK04_L": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK04_BART": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK04_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK05_R": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK05_L": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK05_BART": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK05_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK06_R": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK06_L": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK06_BART": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK06_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK07_R": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK07_L": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK07_BART": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK07_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK08_R": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK08_L": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK08_BART": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK08_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK09_R": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK09_L": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK09_BART": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK09_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK10_R": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK10_L": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK10_BART": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK10_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK11_R": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK11_L": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK11_BART": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK11_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK12_R": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK12_L": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK12_BART": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK12_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK13_R": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK13_L": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK13_BART": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK13_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK14_R": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK14_L": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK14_BART": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK14_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK15_R": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK15_L": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK15_BART": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK15_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK16_R": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK16_L": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK16_BART": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK16_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK17_R": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK17_L": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK17_BART": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK17_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK18_R": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK18_L": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK18_BART": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK18_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK19_R": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK19_L": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHY_LINK19_BART": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "CHY_LINK19_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "material": "PA6"
+  },
+  "G_CHY_END_FIXED": {
+   "type": "other",
+   "subassembly": "Chains/Y",
+   "standard": "energy chain end bracket",
+   "material": "PA6 GF"
+  },
+  "Y_CHY_END_MOVING": {
+   "type": "other",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "energy chain end bracket",
+   "material": "PA6 GF"
+  },
+  "CABLE_CHY_1": {
+   "type": "electrical",
+   "subassembly": "Chains/Y/Cables"
+  },
+  "CABLE_CHY_2": {
+   "type": "electrical",
+   "subassembly": "Chains/Y/Cables"
+  },
+  "CABLE_CHY_3": {
+   "type": "electrical",
+   "subassembly": "Chains/Y/Cables"
+  },
+  "G_CHY_END_M5x12_01": {
+   "type": "fastener",
+   "subassembly": "Chains/Y",
+   "standard": "ISO 10642 M5x12"
+  },
+  "G_CHY_END_M5x12_02": {
+   "type": "fastener",
+   "subassembly": "Chains/Y",
+   "standard": "ISO 10642 M5x12"
+  },
+  "Y_CHY_BRACKET": {
+   "type": "custom",
+   "subassembly": "Gantry/Y carriage",
+   "material": "EN AW-5083"
+  },
+  "Y_CHY_M5x16_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x16"
+  },
+  "Y_CHY_M5x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x16"
+  },
+  "Y_CHY_END_M5x8_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x8"
+  },
+  "Y_CHY_END_M5x8_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x8"
+  },
+  "CHZ_LINK01_R": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK01_L": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK01_BART": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK01_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK02_R": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK02_L": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK02_BART": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK02_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK03_R": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK03_L": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK03_BART": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK03_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK04_R": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK04_L": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK04_BART": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK04_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK05_R": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK05_L": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK05_BART": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK05_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK06_R": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK06_L": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK06_BART": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK06_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK07_R": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK07_L": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK07_BART": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK07_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK08_R": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK08_L": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK08_BART": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK08_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK09_R": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK09_L": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK09_BART": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK09_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK10_R": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK10_L": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK10_BART": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK10_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK11_R": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK11_L": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK11_BART": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK11_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK12_R": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK12_L": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK12_BART": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK12_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK13_R": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK13_L": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK13_BART": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK13_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK14_R": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK14_L": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK14_BART": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK14_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK15_R": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK15_L": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "standard": "energy chain",
+   "material": "PA6 GF"
+  },
+  "CHZ_LINK15_BART": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "CHZ_LINK15_BARB": {
+   "type": "other",
+   "subassembly": "Chains/Z",
+   "material": "PA6"
+  },
+  "Y_CHZ_END_FIXED": {
+   "type": "other",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "energy chain end bracket",
+   "material": "PA6 GF"
+  },
+  "Z_CHZ_END_MOVING": {
+   "type": "other",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "energy chain end bracket",
+   "material": "PA6 GF"
+  },
+  "CABLE_CHZ_1": {
+   "type": "electrical",
+   "subassembly": "Chains/Z/Cables"
+  },
+  "CABLE_CHZ_2": {
+   "type": "electrical",
+   "subassembly": "Chains/Z/Cables"
+  },
+  "Y_CHZ_HANGER": {
+   "type": "custom",
+   "subassembly": "Gantry/Y carriage",
+   "material": "EN AW-5083"
+  },
+  "Y_CHZ_M5x16_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x16"
+  },
+  "Y_CHZ_M5x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x16"
+  },
+  "Y_CHZ_END_M5x8_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x8"
+  },
+  "Z_CHZ_END_M5x22_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x22"
+  },
+  "Y_CHZ_END_M5x8_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x8"
+  },
+  "Z_CHZ_END_M5x22_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 4762 M5x22"
+  },
+  "SENS_X_MIN_BRACKET": {
+   "type": "custom",
+   "subassembly": "X axis/Right",
+   "material": "S235"
+  },
+  "SENS_X_MIN_FACE": {
+   "type": "electrical",
+   "subassembly": "X axis/Right",
+   "standard": "inductive M12x1 PNP NO"
+  },
+  "SENS_X_MIN": {
+   "type": "electrical",
+   "subassembly": "X axis/Right"
+  },
+  "SENS_X_MIN_NUT_M12_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4035 M12"
+  },
+  "SENS_X_MIN_NUT_M12_02": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4035 M12"
+  },
+  "SENS_X_MIN_M6x12_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 7380 M6x12"
+  },
+  "SENS_X_MIN_SN_M6_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "slot nut 8 M6"
+  },
+  "SENS_X_MAX_BRACKET": {
+   "type": "custom",
+   "subassembly": "X axis/Right",
+   "material": "S235"
+  },
+  "SENS_X_MAX_FACE": {
+   "type": "electrical",
+   "subassembly": "X axis/Right",
+   "standard": "inductive M12x1 PNP NO"
+  },
+  "SENS_X_MAX": {
+   "type": "electrical",
+   "subassembly": "X axis/Right"
+  },
+  "SENS_X_MAX_NUT_M12_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4035 M12"
+  },
+  "SENS_X_MAX_NUT_M12_02": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 4035 M12"
+  },
+  "SENS_X_MAX_M6x12_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "ISO 7380 M6x12"
+  },
+  "SENS_X_MAX_SN_M6_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "slot nut 8 M6"
+  },
+  "G_SENS_X_FLAG": {
+   "type": "custom",
+   "subassembly": "Gantry",
+   "material": "S235"
+  },
+  "G_FLAG_M4x8_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 7380 M4x8"
+  },
+  "G_FLAG_M4x8_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 7380 M4x8"
+  },
+  "G_SENS_Y_L_FACE": {
+   "type": "electrical",
+   "subassembly": "Gantry",
+   "standard": "inductive M12x1 PNP NO"
+  },
+  "G_SENS_Y_L": {
+   "type": "electrical",
+   "subassembly": "Gantry"
+  },
+  "G_SENS_Y_L_NUT_M12_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4035 M12"
+  },
+  "G_SENS_Y_L_NUT_M12_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4035 M12"
+  },
+  "G_SENS_Y_R_FACE": {
+   "type": "electrical",
+   "subassembly": "Gantry",
+   "standard": "inductive M12x1 PNP NO"
+  },
+  "G_SENS_Y_R": {
+   "type": "electrical",
+   "subassembly": "Gantry"
+  },
+  "G_SENS_Y_R_NUT_M12_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4035 M12"
+  },
+  "G_SENS_Y_R_NUT_M12_02": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "ISO 4035 M12"
+  },
+  "Y_SENS_Z_FACE": {
+   "type": "electrical",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "inductive M12x1 PNP NO"
+  },
+  "Y_SENS_Z": {
+   "type": "electrical",
+   "subassembly": "Gantry/Y carriage"
+  },
+  "Y_SENS_Z_NUT_M12_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4035 M12"
+  },
+  "Y_SENS_Z_NUT_M12_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4035 M12"
+  }
+ },
+ "chains": [
+  {
+   "name": "CHX",
+   "drive": "G_SIDE_L",
+   "carrier": null,
+   "O": [
+    0,
+    -600.0,
+    83.0
+   ],
+   "U": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "W": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "R": 75.0,
+   "pitch": 33.0,
+   "n": 25,
+   "u_f": 215.0,
+   "u_m": 215.0,
+   "links": [
+    [
+     "CHX_LINK01_R",
+     "CHX_LINK01_L",
+     "CHX_LINK01_BART",
+     "CHX_LINK01_BARB"
+    ],
+    [
+     "CHX_LINK02_R",
+     "CHX_LINK02_L",
+     "CHX_LINK02_BART",
+     "CHX_LINK02_BARB"
+    ],
+    [
+     "CHX_LINK03_R",
+     "CHX_LINK03_L",
+     "CHX_LINK03_BART",
+     "CHX_LINK03_BARB"
+    ],
+    [
+     "CHX_LINK04_R",
+     "CHX_LINK04_L",
+     "CHX_LINK04_BART",
+     "CHX_LINK04_BARB"
+    ],
+    [
+     "CHX_LINK05_R",
+     "CHX_LINK05_L",
+     "CHX_LINK05_BART",
+     "CHX_LINK05_BARB"
+    ],
+    [
+     "CHX_LINK06_R",
+     "CHX_LINK06_L",
+     "CHX_LINK06_BART",
+     "CHX_LINK06_BARB"
+    ],
+    [
+     "CHX_LINK07_R",
+     "CHX_LINK07_L",
+     "CHX_LINK07_BART",
+     "CHX_LINK07_BARB"
+    ],
+    [
+     "CHX_LINK08_R",
+     "CHX_LINK08_L",
+     "CHX_LINK08_BART",
+     "CHX_LINK08_BARB"
+    ],
+    [
+     "CHX_LINK09_R",
+     "CHX_LINK09_L",
+     "CHX_LINK09_BART",
+     "CHX_LINK09_BARB"
+    ],
+    [
+     "CHX_LINK10_R",
+     "CHX_LINK10_L",
+     "CHX_LINK10_BART",
+     "CHX_LINK10_BARB"
+    ],
+    [
+     "CHX_LINK11_R",
+     "CHX_LINK11_L",
+     "CHX_LINK11_BART",
+     "CHX_LINK11_BARB"
+    ],
+    [
+     "CHX_LINK12_R",
+     "CHX_LINK12_L",
+     "CHX_LINK12_BART",
+     "CHX_LINK12_BARB"
+    ],
+    [
+     "CHX_LINK13_R",
+     "CHX_LINK13_L",
+     "CHX_LINK13_BART",
+     "CHX_LINK13_BARB"
+    ],
+    [
+     "CHX_LINK14_R",
+     "CHX_LINK14_L",
+     "CHX_LINK14_BART",
+     "CHX_LINK14_BARB"
+    ],
+    [
+     "CHX_LINK15_R",
+     "CHX_LINK15_L",
+     "CHX_LINK15_BART",
+     "CHX_LINK15_BARB"
+    ],
+    [
+     "CHX_LINK16_R",
+     "CHX_LINK16_L",
+     "CHX_LINK16_BART",
+     "CHX_LINK16_BARB"
+    ],
+    [
+     "CHX_LINK17_R",
+     "CHX_LINK17_L",
+     "CHX_LINK17_BART",
+     "CHX_LINK17_BARB"
+    ],
+    [
+     "CHX_LINK18_R",
+     "CHX_LINK18_L",
+     "CHX_LINK18_BART",
+     "CHX_LINK18_BARB"
+    ],
+    [
+     "CHX_LINK19_R",
+     "CHX_LINK19_L",
+     "CHX_LINK19_BART",
+     "CHX_LINK19_BARB"
+    ],
+    [
+     "CHX_LINK20_R",
+     "CHX_LINK20_L",
+     "CHX_LINK20_BART",
+     "CHX_LINK20_BARB"
+    ],
+    [
+     "CHX_LINK21_R",
+     "CHX_LINK21_L",
+     "CHX_LINK21_BART",
+     "CHX_LINK21_BARB"
+    ],
+    [
+     "CHX_LINK22_R",
+     "CHX_LINK22_L",
+     "CHX_LINK22_BART",
+     "CHX_LINK22_BARB"
+    ],
+    [
+     "CHX_LINK23_R",
+     "CHX_LINK23_L",
+     "CHX_LINK23_BART",
+     "CHX_LINK23_BARB"
+    ],
+    [
+     "CHX_LINK24_R",
+     "CHX_LINK24_L",
+     "CHX_LINK24_BART",
+     "CHX_LINK24_BARB"
+    ],
+    [
+     "CHX_LINK25_R",
+     "CHX_LINK25_L",
+     "CHX_LINK25_BART",
+     "CHX_LINK25_BARB"
+    ]
+   ],
+   "cables": [
+    "CABLE_CHX_1",
+    "CABLE_CHX_2",
+    "CABLE_CHX_3",
+    "CABLE_CHX_4"
+   ]
+  },
+  {
+   "name": "CHY",
+   "drive": "Y_CARRIAGE",
+   "carrier": "G_SIDE_L",
+   "O": [
+    215.0,
+    0,
+    647.0
+   ],
+   "U": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "W": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "R": 75.0,
+   "pitch": 33.0,
+   "n": 19,
+   "u_f": 15.0,
+   "u_m": 0.0,
+   "links": [
+    [
+     "CHY_LINK01_R",
+     "CHY_LINK01_L",
+     "CHY_LINK01_BART",
+     "CHY_LINK01_BARB"
+    ],
+    [
+     "CHY_LINK02_R",
+     "CHY_LINK02_L",
+     "CHY_LINK02_BART",
+     "CHY_LINK02_BARB"
+    ],
+    [
+     "CHY_LINK03_R",
+     "CHY_LINK03_L",
+     "CHY_LINK03_BART",
+     "CHY_LINK03_BARB"
+    ],
+    [
+     "CHY_LINK04_R",
+     "CHY_LINK04_L",
+     "CHY_LINK04_BART",
+     "CHY_LINK04_BARB"
+    ],
+    [
+     "CHY_LINK05_R",
+     "CHY_LINK05_L",
+     "CHY_LINK05_BART",
+     "CHY_LINK05_BARB"
+    ],
+    [
+     "CHY_LINK06_R",
+     "CHY_LINK06_L",
+     "CHY_LINK06_BART",
+     "CHY_LINK06_BARB"
+    ],
+    [
+     "CHY_LINK07_R",
+     "CHY_LINK07_L",
+     "CHY_LINK07_BART",
+     "CHY_LINK07_BARB"
+    ],
+    [
+     "CHY_LINK08_R",
+     "CHY_LINK08_L",
+     "CHY_LINK08_BART",
+     "CHY_LINK08_BARB"
+    ],
+    [
+     "CHY_LINK09_R",
+     "CHY_LINK09_L",
+     "CHY_LINK09_BART",
+     "CHY_LINK09_BARB"
+    ],
+    [
+     "CHY_LINK10_R",
+     "CHY_LINK10_L",
+     "CHY_LINK10_BART",
+     "CHY_LINK10_BARB"
+    ],
+    [
+     "CHY_LINK11_R",
+     "CHY_LINK11_L",
+     "CHY_LINK11_BART",
+     "CHY_LINK11_BARB"
+    ],
+    [
+     "CHY_LINK12_R",
+     "CHY_LINK12_L",
+     "CHY_LINK12_BART",
+     "CHY_LINK12_BARB"
+    ],
+    [
+     "CHY_LINK13_R",
+     "CHY_LINK13_L",
+     "CHY_LINK13_BART",
+     "CHY_LINK13_BARB"
+    ],
+    [
+     "CHY_LINK14_R",
+     "CHY_LINK14_L",
+     "CHY_LINK14_BART",
+     "CHY_LINK14_BARB"
+    ],
+    [
+     "CHY_LINK15_R",
+     "CHY_LINK15_L",
+     "CHY_LINK15_BART",
+     "CHY_LINK15_BARB"
+    ],
+    [
+     "CHY_LINK16_R",
+     "CHY_LINK16_L",
+     "CHY_LINK16_BART",
+     "CHY_LINK16_BARB"
+    ],
+    [
+     "CHY_LINK17_R",
+     "CHY_LINK17_L",
+     "CHY_LINK17_BART",
+     "CHY_LINK17_BARB"
+    ],
+    [
+     "CHY_LINK18_R",
+     "CHY_LINK18_L",
+     "CHY_LINK18_BART",
+     "CHY_LINK18_BARB"
+    ],
+    [
+     "CHY_LINK19_R",
+     "CHY_LINK19_L",
+     "CHY_LINK19_BART",
+     "CHY_LINK19_BARB"
+    ]
+   ],
+   "cables": [
+    "CABLE_CHY_1",
+    "CABLE_CHY_2",
+    "CABLE_CHY_3"
+   ]
+  },
+  {
+   "name": "CHZ",
+   "drive": "Z_PLATE",
+   "carrier": "Y_CARRIAGE",
+   "O": [
+    -33.0,
+    80.0,
+    0
+   ],
+   "U": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "W": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "R": 40.0,
+   "pitch": 25.0,
+   "n": 15,
+   "u_f": 832.0,
+   "u_m": 750.0,
+   "links": [
+    [
+     "CHZ_LINK01_R",
+     "CHZ_LINK01_L",
+     "CHZ_LINK01_BART",
+     "CHZ_LINK01_BARB"
+    ],
+    [
+     "CHZ_LINK02_R",
+     "CHZ_LINK02_L",
+     "CHZ_LINK02_BART",
+     "CHZ_LINK02_BARB"
+    ],
+    [
+     "CHZ_LINK03_R",
+     "CHZ_LINK03_L",
+     "CHZ_LINK03_BART",
+     "CHZ_LINK03_BARB"
+    ],
+    [
+     "CHZ_LINK04_R",
+     "CHZ_LINK04_L",
+     "CHZ_LINK04_BART",
+     "CHZ_LINK04_BARB"
+    ],
+    [
+     "CHZ_LINK05_R",
+     "CHZ_LINK05_L",
+     "CHZ_LINK05_BART",
+     "CHZ_LINK05_BARB"
+    ],
+    [
+     "CHZ_LINK06_R",
+     "CHZ_LINK06_L",
+     "CHZ_LINK06_BART",
+     "CHZ_LINK06_BARB"
+    ],
+    [
+     "CHZ_LINK07_R",
+     "CHZ_LINK07_L",
+     "CHZ_LINK07_BART",
+     "CHZ_LINK07_BARB"
+    ],
+    [
+     "CHZ_LINK08_R",
+     "CHZ_LINK08_L",
+     "CHZ_LINK08_BART",
+     "CHZ_LINK08_BARB"
+    ],
+    [
+     "CHZ_LINK09_R",
+     "CHZ_LINK09_L",
+     "CHZ_LINK09_BART",
+     "CHZ_LINK09_BARB"
+    ],
+    [
+     "CHZ_LINK10_R",
+     "CHZ_LINK10_L",
+     "CHZ_LINK10_BART",
+     "CHZ_LINK10_BARB"
+    ],
+    [
+     "CHZ_LINK11_R",
+     "CHZ_LINK11_L",
+     "CHZ_LINK11_BART",
+     "CHZ_LINK11_BARB"
+    ],
+    [
+     "CHZ_LINK12_R",
+     "CHZ_LINK12_L",
+     "CHZ_LINK12_BART",
+     "CHZ_LINK12_BARB"
+    ],
+    [
+     "CHZ_LINK13_R",
+     "CHZ_LINK13_L",
+     "CHZ_LINK13_BART",
+     "CHZ_LINK13_BARB"
+    ],
+    [
+     "CHZ_LINK14_R",
+     "CHZ_LINK14_L",
+     "CHZ_LINK14_BART",
+     "CHZ_LINK14_BARB"
+    ],
+    [
+     "CHZ_LINK15_R",
+     "CHZ_LINK15_L",
+     "CHZ_LINK15_BART",
+     "CHZ_LINK15_BARB"
+    ]
+   ],
+   "cables": [
+    "CABLE_CHZ_1",
+    "CABLE_CHZ_2"
+   ]
+  }
+ ]
+}

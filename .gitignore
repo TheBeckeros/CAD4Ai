@@ -5,3 +5,8 @@ node_modules/
 .pytest_cache/
 *.bak*
 viewer/vendor/
+benchmark/**/bench_out/
+benchmark/**/.viewer-data/
+benchmark/**/viewer/
+benchmark/**/history/
+benchmark/**/model/*.motion.json

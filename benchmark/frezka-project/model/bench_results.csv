@@ -1,0 +1,4 @@
+date,detail,parts,build_s,step_MB,cache,summary_s,collisions,thread_overlaps,collide_s,verify_s,joints,motion_s,section_s,mass_s
+2026-11-28T22:55:44,1,219,12.8,7.15,cold,3.5,0,14,22.6,22.0,10,3.6,3.4,3.3
+2026-11-28T22:57:29,2,895,46.1,13.81,cold,38.7,0,448,46.5,45.5,10,10.1,6.8,9.0
+2026-11-28T23:00:57,3,1080,52.0,14.54,cold,43.1,0,516,53.4,55.2,10,12.7,7.6,10.2
