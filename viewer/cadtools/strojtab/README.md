@@ -78,6 +78,18 @@ Ozubení: vzorce knihy, x = (14 - z)/17 proti podřezání; ověřeno na příkl
 Rozdíly vůči `cadtools.lib_shaft` (DIN, psáno z paměti) vypíše `validate.py` jako INFO.
 U per jde o rozdíl norem ČSN 02 2562 a DIN 6885, nejde o chybu.
 
+Knihovna dílů `cadtools.std` (lib_*.py) proti knize (kontrola 2026-11-29, všechny rodiny katalogu):
+- převzato z knihy: hlava ISO 1207 M2 / M2,5 (k), pružný kolík ISO 8752 d 8 (s), hlavy nýtů
+  (ČSN 02 2301 / 02 2311 přímo z `full.pins2`), sražení kolíků ISO 2338 / 8734 / 2339 / 8752,
+  čep ISO 2341 (c, le), závlačka ISO 1234 (drát d, oko c, přesah a).
+- shodné: šrouby ISO 4017 / 4762 / 2009, matice ISO 4032 / 4033 / 4035 / 7040, podložky ISO 7089, díry pro šrouby,
+  délky závitu b, ložiska 60/62/63, 72/73, 12/13/22, NU, 302/303/322, axiální (obálka), IPE / I / U, řetězy B.
+- záměrně ponecháno podle vlastní normy rodiny (kniha má jinou ČSN): DIN 471 / 472 (8, 65, 70 / 28),
+  DIN 6799 (ČSN 02 2929), DIN 127 (kniha ČSN 02 1740 ~ DIN 7980), DIN 6885 / 6888 (ČSN 02 2562 / 30 1385),
+  úhelníky L 70x7 a 50x30x5 (EN 10056, ČSN 42 5541/5545 má větší R), ISO 4032 M27 (ISO m 23,8, kniha 22,5),
+  závrtné šrouby DIN 938/939 (b pro L > 125, kniha ČSN L > 150).
+  Pozor při míchání: kroužek `std` DIN 471 65 (s 2,5) do drážky z `st.cut_circlip_groove(65)` (m 2,15) nepasuje.
+
 ## Stav oblastí
 Hotovo vše, co ovlivňuje geometrii a sestavu: hřídel, závity, šroubové spoje, šrouby / matice / podložky,
 kolíky / čepy / nýty / pera, ložiska (9 typů) + těsnění, řemeny / řetězy / lana, ozubení, pružiny,

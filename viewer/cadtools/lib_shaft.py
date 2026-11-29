@@ -238,9 +238,9 @@ def _seal(d):
     lip = F.revolve([(Do / 2 - 0.28 * t, b), (di / 2 + 0.35 * t, b), (di / 2 + 0.06 * t, 0.42 * b), (di / 2, 0.3 * b),
                      (di / 2 + 0.06 * t, 0.12 * b), (di / 2 + 0.3 * t, 0.12 * b), (di / 2 + 0.42 * t, 0.62 * b),
                      (Do / 2 - 0.28 * t, b - 0.15 * b)])
-    body = case.union(lip)
     sp_r = 0.07 * t
     spring = cq.Workplane("XY").add(cq.Solid.makeTorus(di / 2 + 0.3 * t + sp_r, sp_r, pnt=cq.Vector(0, 0, 0.42 * b)))
+    body = case.union(lip).cut(spring)  # the garter spring sits in its groove in the lip (no overlap)
     F.paint(spring, F.STEEL)
     return F.body_color(cq.Workplane("XY").add(cq.Compound.makeCompound([body.val(), spring.val()])), F.RUBBER)
 

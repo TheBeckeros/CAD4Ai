@@ -464,6 +464,18 @@ try:
             WARN.append(f"cadtools pero {b}x{h} (DIN 6885) t/t1 {t1}/{t2} vs kniha ČSN {row[3]}: {row[7]}/{row[8]}")
 except Exception as e:  # noqa: BLE001
     WARN.append(f"srovnání s cadtools přeskočeno: {e}")
+try:  # heads and pins that must match the book (same ISO standard in both)
+    from cadtools import lib_screws as LS, lib_pins as LP
+    for m, (dk, k, n, t) in LS.CHEESE.items():
+        r = F2.CHEESE.get(float(m[1:]))
+        if r and (abs(r[1] - dk) > 0.05 or abs(r[2] - k) > 0.05):
+            WARN.append(f"cadtools ISO 1207 {m}: dk/k {dk}/{k} vs kniha {r[1]}/{r[2]}")
+    for d_, (s_, _sl) in LP.SPRING_S.items():
+        r = PI.SPRING_PIN.get(float(d_))
+        if r and abs(r[5] - s_) > 0.05:
+            WARN.append(f"cadtools ISO 8752 {d_}: s {s_} vs kniha {r[5]}")
+except Exception as e:  # noqa: BLE001
+    WARN.append(f"srovnání hlav / kolíků přeskočeno: {e}")
 
 if __name__ == "__main__":
     for w in WARN:

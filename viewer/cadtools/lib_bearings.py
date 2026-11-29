@@ -78,8 +78,14 @@ def _ringsec(r_in, r_out, z0, z1, c, groove=None):
 
 def _balls(dm, z, Dw, n):
     import cadquery as cq
-    sol = [cq.Solid.makeSphere(Dw / 2, cq.Vector(dm / 2 * math.cos(2 * math.pi * i / n), dm / 2 * math.sin(2 * math.pi * i / n), z),
-                               angleDegrees1=-90, angleDegrees2=90) for i in range(n)]
+    # sphere poles point along the pitch circle (tangential), so both poles end up inside the cage band.
+    # Poles along Z (or radial) gave cages that came back from STEP invalid or with lost faces
+    # (51105: 1805 -> 48 mm3, 7205, 6310, 1205, 2208); tested by STEP round trip of all ball bearing types.
+    sol = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        sol.append(cq.Solid.makeSphere(Dw / 2, cq.Vector(dm / 2 * math.cos(a), dm / 2 * math.sin(a), z),
+                                       cq.Vector(-math.sin(a), math.cos(a), 0), angleDegrees1=-90, angleDegrees2=90))
     return sol
 
 
@@ -130,7 +136,7 @@ def ball_bearing(d, D, B, seal="", rows=1, angular=False, self_align=False):
     else:
         n = max(6, int(math.pi * dm / (Dw * 1.45)))
         balls = [b_ for z in zs for b_ in _balls(dm, z, Dw, n)]
-        parts.append(_cage(balls, [(dm / 2, 0.17 * Dw, zs[0] - 0.19 * Dw, zs[-1] - zs[0] + 0.38 * Dw)]))
+        parts.append(_cage(balls, [(dm / 2, 0.21 * Dw, zs[0] - 0.19 * Dw, zs[-1] - zs[0] + 0.38 * Dw)]))
     return cq.Workplane("XY").add(cq.Compound.makeCompound(parts))
 
 
@@ -144,7 +150,7 @@ def thrust_bearing(d, D, H):
     tor_lo = cq.Workplane("XY").add(cq.Solid.makeTorus(dm / 2, 0.52 * Dw, pnt=cq.Vector(0, 0, H / 2)))
     shaft_w, house_w = shaft_w.cut(tor_lo), house_w.cut(tor_lo)
     n = max(6, int(math.pi * dm / (Dw * 1.5)))
-    parts = [house_w.val(), shaft_w.val(), _cage(_balls(dm, H / 2, Dw, n), [(dm / 2, 0.17 * Dw, H / 2 - 0.19 * Dw, 0.38 * Dw)])]
+    parts = [house_w.val(), shaft_w.val(), _cage(_balls(dm, H / 2, Dw, n), [(dm / 2, 0.21 * Dw, H / 2 - 0.19 * Dw, 0.38 * Dw)])]
     return cq.Workplane("XY").add(cq.Compound.makeCompound(parts))
 
 

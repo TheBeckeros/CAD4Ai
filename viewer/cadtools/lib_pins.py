@@ -1,22 +1,24 @@
 """Pins (Čepy): cylindrical, hardened, internal thread, taper, spring (slotted), grooved, rivets (solid, blind),
 clevis pins, split pins, clevis forks. Axis +Z, bottom end at Z=0 unless noted. Values typed from general
-knowledge (unverified)."""
+knowledge; chamfers, rivet heads, clevis pins and split pins follow cadtools.strojtab (Leinveber tables)."""
 import math
 
 from . import famreg as F
 from .famreg import Family, register
+from .strojtab.full import pins as _BK, pins2 as _BK2
 
 SRC = "ISO / DIN pin dimensions, typed from general knowledge"
 DX = r"(?:[A-Z]\s+)?(?P<d>\d+(?:\.\d+)?)\s*(?:[a-z]\d+)?\s*x\s*(?P<L>\d+(?:\.\d+)?)"   # '6m6x20', 'B 8x30'
 
 # spring pins: wall s heavy (ISO 8752) / light (ISO 13337)
 SPRING_S = {1: (0.2, 0.2), 1.5: (0.3, 0.3), 2: (0.4, 0.2), 2.5: (0.5, 0.25), 3: (0.6, 0.3), 4: (0.8, 0.5), 5: (1.0, 0.5), 6: (1.2, 0.75),
-            8: (1.6, 0.75), 10: (2.0, 1.0), 12: (2.5, 1.0), 13: (2.5, 1.25), 16: (3.0, 1.5), 20: (4.0, 2.0)}
+            8: (1.5, 0.75), 10: (2.0, 1.0), 12: (2.5, 1.0), 13: (2.5, 1.25), 16: (3.0, 1.5), 20: (4.0, 2.0)}
 # internal thread of ISO 8735 by d: thread, depth
 PIN_THREAD = {6: ("M4", 6), 8: ("M5", 8), 10: ("M6", 10), 12: ("M6", 12), 16: ("M8", 16), 20: ("M10", 18), 25: ("M16", 24)}
 # rivets: ISO 1051 / DIN 660 round head dk, k ; DIN 661 countersunk dk
-RIVET = {2: (3.5, 1.2), 2.5: (4.4, 1.5), 3: (5.3, 1.8), 4: (7, 2.4), 5: (8.8, 3), 6: (10.5, 3.6), 8: (14, 4.8), 10: (17.5, 6)}
-RIVET_CSK = {2: 3.5, 2.5: 4.4, 3: 5.3, 4: 7, 5: 8.8, 6: 10.5, 8: 14, 10: 17.5}
+# rivet heads from the book (ČSN 02 2301 round ~ DIN 660, ČSN 02 2311 countersunk ~ DIN 661): d -> (dk, k) / (dk, k, angle)
+RIVET = {d: (v[0], v[1]) for d, v in _BK2.RIVET_ROUND.items()}
+RIVET_CSK = {d: (v[0], v[1], v[2]) for d, v in _BK2.RIVET_CSK.items()}
 BLIND = {2.4: (5, 0.8, 1.45), 3.2: (6.5, 1.1, 1.9), 4: (8, 1.3, 2.4), 4.8: (9.5, 1.5, 2.9), 5: (10, 1.6, 3.1), 6.4: (13, 2, 3.7)}
 # clevis pin ISO 2341: head dk, k, split pin hole d_sp
 CLEVIS = {3: (5, 1, 0.8), 4: (6, 1, 1), 5: (8, 1.6, 1.2), 6: (10, 2, 1.6), 8: (14, 3, 2), 10: (18, 4, 3.2), 12: (20, 4, 3.2),
@@ -55,10 +57,16 @@ def pin_family(fid, title, sub, nums, build, example, aliases, extra=None, rows=
                            tools=tools or {"hole": hole}))
 
 
-def _cyl(end_a="chamfer", end_b="chamfer"):
+def _chamfer(d, table=_BK.CYL_PIN):
+    """End chamfer a of a pin from the book table (ISO 2338 / 8734 / 2339), else ~0.13 d."""
+    row = table.get(float(d))
+    return row[0] if row else round(0.13 * d, 2)
+
+
+def _cyl(end_a="chamfer", end_b="chamfer", table=_BK.CYL_PIN):
     def b(d):
         r, L = d["d"] / 2, d["L"]
-        c = min(0.15 * d["d"], 0.8)
+        c = min(_chamfer(d["d"], table), 0.45 * r, 0.2 * L)
         segs = [(0, 0)]
         if end_a == "round":
             R = d["d"]
@@ -74,7 +82,7 @@ def _cyl(end_a="chamfer", end_b="chamfer"):
 CYL = "Válcové"
 pin_family("ISO 2338", "Válcový kolík", CYL, ["ISO 2338", "DIN 7", "CSN 022150"], _cyl(), "ISO 2338 6m6x20",
            "kolík válcový dowel pin cylindrical")
-pin_family("ISO 8734", "Válcový kolík kalený", CYL, ["ISO 8734", "DIN 6325"], _cyl("round"), "ISO 8734 6x20",
+pin_family("ISO 8734", "Válcový kolík kalený", CYL, ["ISO 8734", "DIN 6325"], _cyl("round", table=_BK2.HARDENED), "ISO 8734 6x20",
            "kolík kalený dowel pin hardened m6", note="Rounded end at Z=0, chamfered end at Z=L.")
 
 
@@ -100,7 +108,7 @@ pin_family("ISO 8735", "Válcový kolík kalený s vnitřním závitem", CYL, ["
 def _taper(d):
     r, L = d["d"] / 2, d["L"]
     R = r + L / 50 / 2
-    c = min(0.1 * d["d"], 0.6)
+    c = min(_chamfer(d["d"], _BK2.TAPER), 0.45 * r, 0.2 * L)
     return F.revolve([(0, 0), (r - c, 0), (r, c), (R, L - c), (R - c, L), (0, L)])
 
 
@@ -113,8 +121,10 @@ def _spring(light=False):
         import cadquery as cq
         dd, L = d["d"], d["L"]
         s = SPRING_S.get(dd, (0.2 * dd, 0.1 * dd))[1 if light else 0]
-        c = min(0.15 * dd, 1.0, 0.8 * s)
-        tube =F.revolve([(dd / 2 - s, 0), (dd / 2 - c, 0), (dd / 2, c), (dd / 2, L - c), (dd / 2 - c, L), (dd / 2 - s, L)])
+        row = _BK.SPRING_PIN.get(float(dd))
+        ca = min(row[3] if row else 0.15 * dd, 0.2 * L)   # axial chamfer a min (ISO 8752, book)
+        cr = min(ca, 0.8 * s)                             # radial part stays inside the wall
+        tube = F.revolve([(dd / 2 - s, 0), (dd / 2 - cr, 0), (dd / 2, ca), (dd / 2, L - ca), (dd / 2 - cr, L), (dd / 2 - s, L)])
         gap = 0.2 * dd
         return tube.cut(cq.Workplane("XY").center(dd / 2, 0).rect(dd, gap).extrude(L + 2).translate((0, 0, -1)))
     return b
@@ -147,8 +157,7 @@ def _rivet(csk=False):
         dd, L = d["d"], d["L"]
         r = dd / 2
         if csk:
-            dk = RIVET_CSK.get(dd, 1.75 * dd)
-            k = (dk - dd) / 2 / math.tan(math.radians(45))
+            dk, k, _ang = RIVET_CSK.get(dd, (1.75 * dd, 0.375 * dd, 90))
             return F.revolve([(0, -L), (r - 0.1 * dd, -L), (r, -L + 0.1 * dd), (r, -k), (dk / 2, 0), (0, 0)])
         dk, k = RIVET.get(dd, (1.75 * dd, 0.6 * dd))
         R = (dk * dk / 4 + k * k) / (2 * k)
@@ -193,10 +202,11 @@ def _clevis(with_hole=True):
         import cadquery as cq
         dd, L = d["d"], d["L"]
         dk, k, dsp = CLEVIS.get(dd, (1.6 * dd, 0.3 * dd, 0.2 * dd))
-        c = min(0.15 * dd, 1)
+        bk = _BK.CLEVIS.get(dd)      # ISO 2341 (book): d1 hole, c chamfer max, le min = hole axis to end
+        c = min(bk[1] if bk else 0.15 * dd, 0.45 * dd)
         body = F.revolve([(0, -L), (dd / 2 - c, -L), (dd / 2, -L + c), (dd / 2, 0), (dk / 2, 0), (dk / 2, k - 0.3 * k), (dk / 2 - 0.3 * k, k), (0, k)])
         if with_hole:
-            le = 1.6 * dsp + 0.5
+            le = bk[2] if bk else 1.6 * dsp + 0.5
             body = body.cut(cq.Workplane("YZ").workplane(offset=-dd).center(0, -L + le).circle(dsp / 2).extrude(2 * dd))
         return body
     return b
@@ -214,14 +224,17 @@ def _split_pin(d):
     """ISO 1234 split pin: two half-round legs (one longer) and an eye, in the XZ plane, legs to -Z."""
     import cadquery as cq
     dd, L = d["d"], d["L"]
-    w = 0.9 * dd           # wire: half-round of width w each leg -> total ~ 2 x w/2
+    bk = _BK.COTTER.get(float(dd))  # ISO 1234 (book): d max wire, a max leg difference, b, c max eye width
+    w = bk[0] if bk else 0.9 * dd   # wire: two half-rounds, together a circle of diameter w
     rleg = w / 2
+    a_max = bk[2] if bk else 0.15 * L
+    c_eye = bk[4] if bk else 1.8 * w + 2 * rleg
     legs = None
-    for side, extra in ((-1, 0.0), (1, 0.15 * L)):
+    for side, extra in ((-1, 0.0), (1, min(a_max, 0.3 * L))):
         semi = cq.Workplane("XY").center(side * 0.02, 0).moveTo(0, -rleg).threePointArc((side * rleg, 0), (0, rleg)).close()
         leg = semi.extrude(-(L + extra))
         legs = leg if legs is None else legs.union(leg)
-    re_ = 0.9 * dd + rleg
+    re_ = max(c_eye / 2, 2.1 * rleg)  # outer eye radius = c/2 (torus needs a hole: major > minor)
     eye = cq.Workplane("XY").add(cq.Solid.makeTorus(re_ - rleg, rleg, pnt=cq.Vector(0, 0, re_ - rleg * 0.2), dir=cq.Vector(0, 1, 0)))
     return legs.union(eye)
 
