@@ -515,6 +515,7 @@ def library():
 
 
 _MOTION_BUSY = set()
+_MOTION_TRIED = {}   # step -> (model key, motion file written) after the last run
 
 
 def auto_motion(step):
@@ -523,6 +524,11 @@ def auto_motion(step):
         from cadtools import motion as mo
         if step in _MOTION_BUSY or not mo.needed(step):
             return
+        # One run per model state. Tools edited or updated under a running server give the child another
+        # key than ours, so needed() stays true forever and every poll would start a run.
+        key, out = mo._key(step), mo.motion_file(step)
+        if _MOTION_TRIED.get(step) == (key, os.path.isfile(out)):
+            return
     except Exception:  # noqa: BLE001
         return
     _MOTION_BUSY.add(step)
@@ -530,8 +536,9 @@ def auto_motion(step):
     def go():
         try:
             subprocess.run([sys.executable, "-B", os.path.join(HERE, "cad4ai.py"), "motion", step],
-                           capture_output=True, timeout=600)
+                           capture_output=True, timeout=600, creationflags=0x08000000 if os.name == "nt" else 0)
         finally:
+            _MOTION_TRIED[step] = (key, os.path.isfile(out))
             _MOTION_BUSY.discard(step)
     threading.Thread(target=go, daemon=True).start()
 
@@ -796,7 +803,8 @@ def step_colors(path):
     if key not in COLOR_CACHE:
         try:
             r = subprocess.run([sys.executable, "-B", os.path.join(HERE, "stepcolors.py"), path],
-                               capture_output=True, text=True, timeout=300, encoding="utf-8")
+                               capture_output=True, text=True, timeout=300, encoding="utf-8",
+                               creationflags=0x08000000 if os.name == "nt" else 0)
             COLOR_CACHE[key] = json.loads(r.stdout or "{}")
         except (subprocess.SubprocessError, ValueError) as e:
             return {"colors": {}, "error": str(e)}

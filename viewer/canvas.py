@@ -544,7 +544,8 @@ def _dialog(save, title, initial=""):
             "p=f.asksaveasfilename(initialfile=sys.argv[3],defaultextension='.platno.json',**kw) if sys.argv[1]=='save' else f.askopenfilename(**kw);"
             "print(p or '')")
     out = subprocess.run([sys.executable, "-c", code, "save" if save else "open", title, initial], capture_output=True, text=True,
-                         encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"}, timeout=900)
+                         encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"}, timeout=900,
+                         creationflags=0x08000000 if os.name == "nt" else 0)
     return out.stdout.strip()
 
 
