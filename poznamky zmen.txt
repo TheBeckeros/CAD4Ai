@@ -1,11 +1,1 @@
-
-přidat funkci aby v preview byly barvy podle skutečnych hodnot ve stepku
-
-mereni od os válcových ploch roztece os jakoby
-
-export step se sloučenymy valcovymi plochami aby tam nebyla na valcove plose ta podelna cala rozdělující face
-
-
-AT SE NEGENERUJE ANIMACE BY DEFAULT ANI NIC JAKO DISSASEMBLY, POUZE VECI KOLEM MODELU CO NEŽEROU TOKENY ZBYTEČNĚ, ZKRATKA VĚCI JAKO ANIMACE CO SE UDĚLA AZ PO POTVRZENI NAVRHU
-
-otázka: je možné přidat tabs jako například v inventoru dole na liště a mit zaroven otevřeny panel a po překliku jiny model? a takhle mezi nimi překlikávat a změny by se zapisovaly do adekvatni cesty ke každému modelu
+Zjisti jak by to bylo s náročností implementace pravidel ze strojařských tabulek, třeba zápichy pera atd, možná by stálo za to vytvořit pravidla a knihovny pokynu z tabulek. Aby třeba hřídele mely dobré zápichy pro segerovky, vždy tam třeba byva vule atd. Prostě celkově aby měl claude v sobě komplexní strojařské vědomí a přijde mi nejlepší vycházet ze strojařských tabulek. Navrhni pak i způsob jak tohle vše dostat do pluginu, PDF stroj tabulek by bylo asi neefektivní.
