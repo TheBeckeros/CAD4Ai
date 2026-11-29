@@ -16,7 +16,14 @@ LIB = os.path.join(APP_HOME, "lib")
 
 
 def _files():
-    out = [(os.path.join(SRC, f), os.path.join(LIB, "cadtools", f)) for f in os.listdir(SRC) if f.endswith(".py")]
+    """All .py files of the cadtools package, sub-packages included (e.g. cadtools/strojtab/full)."""
+    out = []
+    for root, dirs, files in os.walk(SRC):
+        dirs[:] = [d for d in dirs if not d.startswith((".", "__"))]
+        rel = os.path.relpath(root, SRC)
+        for f in files:
+            if f.endswith((".py", ".md")):
+                out.append((os.path.join(root, f), os.path.normpath(os.path.join(LIB, "cadtools", rel, f))))
     out.append((os.path.join(VIEWER, "related.py"), os.path.join(LIB, "related.py")))
     return out
 
@@ -33,6 +40,7 @@ def sync():
                 a = os.stat(src)
                 b = os.stat(dst) if os.path.exists(dst) else None
                 if b is None or a.st_size != b.st_size or int(a.st_mtime) != int(b.st_mtime):
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
                     tmp = dst + ".tmp"
                     shutil.copy2(src, tmp)
                     os.replace(tmp, dst)

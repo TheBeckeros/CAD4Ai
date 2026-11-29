@@ -63,6 +63,16 @@ before the script. Sections:
   thread engagement, not a collision. Clearance holes: `cad4ai std hole M4` (4.5). Name screws with their size
   (`SROUB_M4x12`, `ISO 4762 M4x12`) so the check knows the thread.
 - `part("ISO 4762 M5x16")`, `tap_drill`, `nominal` from cadtools.std instead of typed numbers.
+- Engineering-table features (strojtab, Czech engineering tables / ČSN, ISO): never type a groove, seat or
+  clearance from memory. `from cadtools.strojtab import light as st`, then one call per feature:
+  `st.circlip(d)` (groove Ø/width, edge distance), `st.key(d, length)` (keyseat t / hub t1), `st.undercut(d)`,
+  `st.bearing("6204"|"7206"|"NU208"|"30208", undercut="F")` (B, shaft/housing shoulder Ø, fillet max),
+  `st.thread("M8")` / `st.tapped_hole("M8", 12)` (runouts, drill depth), `st.screw_hole("M8", "socket")`
+  (hole + counterbore), `st.stud_hole`, `st.wrench_space(13)`, `st.shaft_seal(d)`, `st.o_ring`, `st.pin`,
+  `st.cotter`, `st.spline`, `st.vbelt_pulley`, `st.sprocket("08B", z)`, `st.edge(x)`; CadQuery cutters
+  `st.cut_circlip_groove`, `st.keyseat_cutter`, `st.undercut_cutter`, `st.screw_hole_cutter`.
+  Table values win over generic gaps; a size not in a table raises NotInTable (pick a standard size).
+  All columns, sources and known misprints: cadtools.strojtab.full, `python -m cadtools.strojtab.validate`.
 - Library parts are real geometry 1:1 except the thread (screws: underhead fillet, washer face, chamfers,
   socket with drill point, thread length b by the standard; nuts: double chamfer, countersinks). The thread
   surface is split into P/2 rings. Call `apply_colors(assy)` right before `assy.export()`: body colour by
