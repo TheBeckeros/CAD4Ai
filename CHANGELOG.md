@@ -6,9 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-11-29
+
 ### Added
+- **Engineering-table library** `cadtools.strojtab` (ČSN / ISO dimensions): full tables with sources and known
+  misprints, one call per feature, CadQuery cutters and a consistency validator. Shafts, bolted joints,
+  bearings and seals, pins, splines, belt and chain drives, profiles, threads, fasteners, gears and springs.
+- Benchmark `benchmark/katalog`: one part of every standard library family and ČSN profile.
 - After a model is opened in the viewer (Open, a tab, a variant), the next message tells Claude which model it
   is, which script builds it and that changes go into the original files.
+
+### Fixed
+- Standard parts checked against the tables: pins, rivets, screw heads, the DIN 3760 garter spring, and ball
+  bearing cages that came back from STEP invalid or with lost faces.
 
 ## [0.37.0] - 2026-11-29
 
@@ -283,7 +293,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - First public version as `cad-preview`: STEP / STL viewer pane for Claude Code with parts panel,
   navigation, measurement and a marketplace manifest.
 
-[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.37.0...HEAD
+[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.38.0...HEAD
+[0.38.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.38.0
 [0.37.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.37.0
 [0.36.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.36.0
 [0.35.1]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.35.1
