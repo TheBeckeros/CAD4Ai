@@ -143,7 +143,7 @@ The **Checks** and **Compute** windows (tabs at the top) show what the hooks han
 
 ### Standard-part library
 
-127 families placed with one call. The geometry is real at 1:1 scale except the thread, which is split into P/2
+More than 135 families placed with one call. The geometry is real at 1:1 scale except the thread, which is split into P/2
 rings and coloured.
 
 | Group | Examples |
@@ -155,6 +155,7 @@ rings and coloured.
 | Bearings | 60 / 62 / 63 / 618 / 619, angular contact, self-aligning, thrust, NU / NJ / N, tapered, HK needle |
 | Transmission | Involute spur and helical gears, racks, sprockets |
 | Profiles | IPE / HEA / HEB / HEM / IPN / UPN / UPE, L, RHS / SHS / CHS, flat and round bar, 40×40 aluminium |
+| Motion | HIWIN HG rails and carriages (HGH / HGL / HGW, 15–65), SFU ball nuts, ball screws with machined ends, BK / BF supports, jaw couplings, energy chains, inductive sensors, NEMA steppers |
 
 ```python
 from cadtools.parts import place, cut, bolt_joint, apply_colors
@@ -262,6 +263,8 @@ scripts, and it works on its own as well.
 | `fem`, `dfm`, `optimize` | Voxel FEM, manufacturability, parameter optimisation |
 | `views M.step` | One labelled 4-view image |
 | `find "bearing housing"` | Search your earlier CadQuery scripts |
+| `attach M.step` | What holds every part, and does it move with what holds it |
+| `access M.step` | Can every screw and nut come out along its axis (design fault or assembly order) |
 | `new model.py` | Script skeleton with parameters, assembly, export and `expect()` |
 
 Hooks run the important ones automatically: `doctor` when a script fails, `lint` after a script is written,
@@ -297,7 +300,8 @@ commands/         /cad-open and /canvas-open: open the viewer or canvas in the b
 viewer/           viewer server (server.py), web app (viewer.html, app.js), sketch pad and canvas,
                   cad4ai.py CLI and the cadtools package (checks, FEM, library, motion…)
 types/            TypeScript types for the mod
-docs/images/      screenshots used in this README
+docs/             design-rules.md (rules for detailed models), images/ (screenshots used in this README)
+benchmark/        frezka-project: a 1:1 portal router (~1100 parts) with bench.py for timing the tools
 ```
 
 Tests: `python -m pytest viewer` and `node --test viewer/*.test.js`.

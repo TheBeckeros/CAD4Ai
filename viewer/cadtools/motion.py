@@ -101,7 +101,11 @@ def specs(step):
     for owner, (_, sp, _) in groups.items():
         pats = [sp["with"]] if isinstance(sp.get("with"), str) else list(sp.get("with") or [])
         carried |= {o for o in groups if o != owner and _hit(o, pats)}
+    _DROPPED[step] = sorted(o for o in groups if o in carried)
     return [tuple(g) for o, g in groups.items() if o not in carried]
+
+
+_DROPPED = {}   # step -> moving parts swallowed by another part's "with" (reported by build)
 
 
 def needed(step):
@@ -437,6 +441,9 @@ def build(step):
     all_moving = {i.name for s, _, _, c, _ in plan for i in s + c}
 
     joints, notes = [], []
+    for o in _DROPPED.get(step, []):
+        notes.append(f"WARNING {o}: has its own 'motion' but another part's 'with' carries it, so it gets no joint; "
+                     f"chain nested axes with 'on' and keep it out of the carrier's 'with'")
     for solids, sp, main, carried, why in plan:
         kind = sp["type"]
         home = float(sp.get("home", 0) or 0)

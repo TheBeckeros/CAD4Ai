@@ -7,6 +7,37 @@ description: Use whenever you work on a CAD model (STEP, CadQuery script) and wo
 
 Keep modelling natively: a Python CadQuery script that exports STEP. These tools only check and help.
 
+## Detailed design: it must fit, hold, move and come apart (always)
+A detailed model is a product someone builds and services, not a picture. Full rules with reasons:
+`docs/design-rules.md` in the plugin folder. The short version:
+1. **Units before geometry.** Write the table first into `<model>.context.md` (below): unit, name prefix, what
+   carries it, its interfaces (bolted / sliding / rotating / flexible), from which side it is fitted.
+2. **Every part has a holder**: a screw, a clamp, a pin, a press fit, a weld. Nothing floats; nothing
+   touches only "by luck". Flexible parts (energy chains, cables, hoses) are bolted at BOTH ends: fixed end to the
+   carrier, moving end to the moving part (`cadtools.echain`).
+3. **Every fastener as a joint**: holes in all parts of the stack (clearance / tapped / counterbore) and the
+   screw placed in the same call (`bolt_joint`, library `cut` tools), never a screw placed on its own.
+4. **Assemblable and serviceable**: every screw can be put in and taken out along its axis (head room,
+   tool room, no lip or rail in the way); every part can be fitted in some order; rail carriages only slide
+   on / off a rail end; a part between two others needs a split or an open side. `cad4ai access` checks screws.
+5. **Manufacturable**: inner radii a cutter can make, walls that hold, holes reachable (`cad4ai dfm`).
+6. **Moves with what holds it**: motion groups follow the holders (`cad4ai attach`). Nested axes chain with
+   `on`; a part with its own joint never sits in another part's `with`.
+7. **Purchased parts from the library** (HIWIN rails / carriages, ball screws, BK / BF, couplings, energy
+   chains, sensors, motors, bearings, fasteners): real catalogue sizes, not shapes made up.
+8. **Check per unit, not at the end**: export, then collisions + `attach` + `access` after every unit;
+   build the extreme positions of every axis once and check them too.
+
+## The model carries its own record: `<model>.context.md`
+Next to the script, kept up to date whenever the structure changes (max ~80 lines). Later sessions read it
+before the script. Sections:
+- **Units**: the table of rule 1 (unit, prefix, carrier, interfaces, fitted from).
+- **Script map**: what each function / module builds, line ranges.
+- **Decisions**: sizes and choices with their reason (why HGR20, why the screw sits there).
+- **Assembly order**: the sequence in a few lines (also what `sequence.py` of cad-explode checks).
+- **Checks and known issues**: last results of collide / attach / access / expect; open faults with their fix.
+- **Lessons**: what went wrong while building this model and the rule that prevents it next time.
+
 ## Writing a model script
 - New model: `cad4ai new model.py` writes a skeleton (parameter block, assembly, export, imports below).
 - Import the helpers from the stable copy, never from the plugin folder (its path has a version in it):
@@ -52,6 +83,10 @@ Keep modelling natively: a Python CadQuery script that exports STEP. These tools
   `subassembly`); `"home": 80` when the STEP is exported open; `"pin": "HINGE_PIN"` only if the axis comes out
   wrong (it is found from the knuckle bore on the fixed pin). Buttons: put `press` on the cap, not the switch.
   All solids of one part (`KNOB#1`, `KNOB#2`) move as one joint.
+  Stacked axes (portal: gantry X carries carriage Y carries slide Z): every axis its own `slide` key with
+  `"on": "<carrier part>"` and a `with` that does NOT reach a part that has its own joint (the hook warns:
+  such a joint is dropped). Energy chains: `parts.json` top level `"chains": [spec]` from `cadtools.echain`
+  (`lay_chain` returns the spec); the viewer re-lays the links and bends the cables when the axis moves.
 
 ## Standard parts: never model them, one call from the library (cadtools.parts)
 ```python
@@ -65,7 +100,7 @@ j = bolt_joint("M6", grip=12, at=(-25, 0, 12))         #  circlips groove, seals
 plate = j.cut(plate, "clearance"); j.add_to(assy, "J1")
 apply_colors(assy); assy.export("m.step")
 ```
-Library (127 families, `cad4ai std find "<Czech or English words>"` gives the code, `std info CODE` the
+Library (136 families, `cad4ai std find "<Czech or English words>"` gives the code, `std info CODE` the
 dimensions, anchors, tools, source): Šrouby - hex 4017/4014/fine 8765/8676/HV 14399-4/flange 4162, socket
 4762/7984/10642/7380, slotted 1207/1580/2009/2010, cross 7045/7046, Torx 14580/14583/14581, square DIN 478/479,
 wing DIN 316, eye DIN 580, shoulder 7379, set screws 4026-4029 / 4766, 7434-7436, studs DIN 938/939/835/940,
@@ -79,6 +114,13 @@ CHS, FL, KR, ICUSTOM, ALU 4040. Ložiska 60/62/63/618/619/6xx (-2RS/-2Z), 72/73 
 302/303/322, HK. Převody GEAR m z b d [beta x] (involute), RACK, SPROCKET 08B-1 z17; gear_pair() in
 cadtools.lib_gears. Values are "unverified" (typed from general knowledge; profiles checked by kg/m): fine
 for design, say so when the user needs exact catalogue values.
+Pohony (catalogue values, lib_motion): linear guides HIWIN HGR15..65 (`HGR20x1000`, `HGR20T` bottom mount,
+tool `tap`) and carriages `HGH20CA/HA`, `HGL25CA`, `HGW25CC/CA/CB/HC` (placed in the rail's frame, tool
+`clearance`); ball screw nuts `SFU1605` (1205..3210, tools `housing_bore`, `flange_tap`); shafts
+`BALLSCREW 1605x600 BK12-BF12` (ends machined for the supports); supports `BK10..40`, `BF10..40` (tool
+`base_tap`); couplings `JAW D25L30 10x8`; energy chains `ECHAIN 40x28 P33` (`END F` / `END M` brackets;
+whole chains with `cadtools.echain.lay_chain`); sensors `SENSOR M12x60`; motors `NEMA23 x76` (flange relief
+for the screw heads).
 
 ## Growing the library
 - After an export the hook may report `[library] candidate '<title>' ...`: parts the library lacks (profiles,
@@ -126,6 +168,8 @@ Results are cached per file version, so repeating a call is free.
 | Purchased part from a vendor STEP | `vendor V.step`: envelope, mounting faces, hole patterns, shafts |
 | Stress / deflection | `fem M.step PART --fix hole:6.6 --load "zmax=0,0,-200" [--material al]` |
 | Manufacturability | `dfm M.step PART --process print|mill|mould` |
+| What holds every part, does it move with its holder | `attach M.step` (floating / misgroup / cross); after export up to 400 parts |
+| Can every screw / nut come out along its axis | `access M.step` ("design" = never, blocked by what it holds; "order" = another part first) |
 | Find best parameter values | `optimize S.py --vary WALL=1..6 --minimize mass --subject "fem.max_disp_mm<0.2" --fem "..."` |
 | A picture is really needed | `views M.step [--highlight A]` then Read the PNG (one image instead of several screenshots) |
 | Built something similar before? | `find "bearing housing 6204"` (`index` rebuilds the index) |

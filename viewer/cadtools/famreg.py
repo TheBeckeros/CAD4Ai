@@ -104,7 +104,7 @@ def load():
     if _LOADED:
         return
     _LOADED = True
-    from . import lib_screws, lib_nuts, lib_washers, lib_pins, lib_shaft, lib_profiles, lib_bearings, lib_gears  # noqa: F401
+    from . import lib_screws, lib_nuts, lib_washers, lib_pins, lib_shaft, lib_profiles, lib_bearings, lib_gears, lib_motion  # noqa: F401
 
 
 def norm(code):

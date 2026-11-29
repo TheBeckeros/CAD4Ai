@@ -1,7 +1,7 @@
 """Save a whole CAD4Ai project into one folder (the viewer's Save / Save As buttons).
 
     <dest>/<model>-project/
-      model/              the .step (+ variants, .stl), the parametric script and its local modules,
+      model/              the .step (+ variants, .stl), the parametric script and its local modules, <model>.context.md,
                           parts.json / motion.json / explode.json: everything the viewer reads side by side
       exports/            STL of the model (needs CadQuery)
       history/            the versions kept by the viewer: script.py + meta.json each (no STEP; the script rebuilds it)
@@ -259,7 +259,7 @@ def save(cur, dest_parent, history, notes, state, log, trace=None):
         st, ext = os.path.splitext(n)
         if ext.lower() in (".step", ".stp", ".stl") and (st == base or st.startswith(base + "@") or st == base + ".ref"):
             files.add(os.path.join(folder, n))
-        if n.startswith(base) and n.endswith((".parts.json", ".motion.json", ".explode.json", ".variant.json")):
+        if n.startswith(base) and n.endswith((".parts.json", ".motion.json", ".explode.json", ".variant.json", ".context.md", ".sequence.json")):
             files.add(os.path.join(folder, n))
     for k in ("step", "script"):
         if cur.get(k):

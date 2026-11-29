@@ -18,6 +18,8 @@
   cad4ai lib      candidates | accept ID | dismiss ID | new ID [title] | families   own library families
   cad4ai std      "ISO 4762 M5x16" | hole M5 | key 30 | list [--step]
   cad4ai motion   M.step [--force]          motion.json from parts.json "motion" keys (press/rotate/hinge/slide)
+  cad4ai attach   M.step                    what holds every part; does it move with its holder (motion groups)
+  cad4ai access   M.step                    can every screw / nut come out along its axis (assembly / service)
   cad4ai vendor   V.step                    mounting interface of a purchased part
   cad4ai fem      M.step PART --fix xmin --load "xmax=0,0,-100" [--material al] [--elements 60000]
   cad4ai dfm      M.step PART [--process print|mill|mould] [--min-wall 1.2] [--up 0,0,1]
@@ -143,6 +145,15 @@ def cmd_after(a):
             L.append(f"  motion: not generated ({r['error']})")
     except Exception:  # noqa: BLE001
         pass
+    if 1 < d["parts_n"] <= min(a.max_parts, 400):
+        try:   # assembly checks: what holds every part, can every fastener come out
+            from cadtools import attach
+            L += ["  " + x for x in attach.text(a.step, attach.attach(a.step), attach.access(a.step))]
+        except Exception as e:  # noqa: BLE001
+            L.append(f"  (attach / access skipped: {type(e).__name__}: {e})")
+    if d["parts_n"] > 400:
+        L.append(f"  attach / access not run after export ({d['parts_n']} parts): `cad4ai attach` and `cad4ai access` "
+                 "before calling the design done")
     try:
         from cadtools import libscan  # parts worth a library family (reported once each)
         L += ["  " + x for x in libscan.text(libscan.scan(a.step))]
@@ -314,6 +325,16 @@ def cmd_motion(a):
     core.emit(motion.generate(a.step, force=a.force))
 
 
+def cmd_attach(a):
+    from cadtools import attach
+    core.emit(attach.attach(a.step))
+
+
+def cmd_access(a):
+    from cadtools import attach
+    core.emit(attach.access(a.step))
+
+
 def cmd_vendor(a):
     from cadtools import vendor
     core.emit(vendor.interface(a.step))
@@ -401,6 +422,8 @@ def main(argv=None):
     s = add("motion", cmd_motion, "step")
     s.add_argument("--force", action="store_true", help="overwrite a hand-written motion.json")
     add("vendor", cmd_vendor, "step")
+    add("attach", cmd_attach, "step")
+    add("access", cmd_access, "step")
     s = add("fem", cmd_fem, "step", "part")
     s.add_argument("--fix", action="append", required=True)
     s.add_argument("--load", action="append", default=[])

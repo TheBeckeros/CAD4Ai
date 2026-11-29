@@ -185,7 +185,9 @@ def shape_note(body, cur, params_all, settings, quick=False):
             if os.path.isfile(ctx):
                 hints.append(f"Project context: {ctx} (read it before the script; keep it up to date in a few lines when the structure changes)")
             elif _script_lines(script) > 300:
-                hints.append(f"Project context: none yet. After this change write {ctx}: max ~40 lines, what each function/module builds and its line ranges, naming rules.")
+                hints.append(f"Project context: none yet. After this change write {ctx} (max ~80 lines): units (prefix, carrier, "
+                             "interfaces, fitted from), script map (function -> line ranges), decisions with reasons, assembly order, "
+                             "last check results / open faults, lessons (see the plugin's docs/design-rules.md).")
     if settings["note.modelHint"]:
         hints.append("Suggested model: " + model_hint(body, script, _script_lines(script) if script else 0, len(parts_all), quick))
     if hints:

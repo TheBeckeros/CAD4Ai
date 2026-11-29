@@ -323,12 +323,25 @@ def _legacy_part(code):
         return outer.union(inner).union(shield).edges("%CIRCLE").chamfer(min(0.3, t * 0.08))
     if "motor" in d:
         L = d["body_L"] or 40
-        body = cq.Workplane("XY").rect(d["flange"], d["flange"]).extrude(-L).edges("|Z").chamfer(d["flange"] * 0.08)
+        f, hp = d["flange"], d["hole_pitch"] / 2
+        through = d["screw"].startswith("Ø")      # NEMA23 / 34: through holes, screws from the motor side
+        if through:
+            hd = float(re.sub(r"[^\d.]", "", d["screw"]))
+            tf = round(f * 0.115, 1)               # flange plate (6.5 mm on NEMA23)
+            head_r = hd * 0.85 + 0.6               # socket head of the matching screw + clearance
+            cut = max(f * 0.08, f - (2 * hp - head_r * 2 ** 0.5 - 0.5))   # corner relief behind the flange
+            body = cq.Workplane("XY").rect(f, f).extrude(-tf).edges("|Z").chamfer(f * 0.04)
+            body = body.union(cq.Workplane("XY").workplane(offset=-tf).rect(f - 0.4, f - 0.4).extrude(-(L - tf))
+                              .edges("|Z").chamfer(min(cut, f / 2 - 1)))
+        else:
+            hd = THREAD[d["screw"]][1]
+            body = cq.Workplane("XY").rect(f, f).extrude(-L).edges("|Z").chamfer(f * 0.08)
         body = body.union(cq.Workplane("XY").circle(d["pilot_d"] / 2).extrude(d["pilot_h"]))
         body = body.union(cq.Workplane("XY").circle(d["shaft_d"] / 2).extrude(d["pilot_h"] + 20))
-        hp = d["hole_pitch"] / 2
-        hd = float(re.sub(r"[^\d.]", "", d["screw"])) if d["screw"].startswith("Ø") else THREAD[d["screw"]][1]
-        return body.faces(">Z[-2]").workplane().pushPoints([(hp, hp), (-hp, hp), (hp, -hp), (-hp, -hp)]).hole(hd, 8)
+        pts = [(hp, hp), (-hp, hp), (hp, -hp), (-hp, -hp)]
+        if through:
+            return body.cut(cq.Workplane("XY").pushPoints(pts).circle(hd / 2).extrude(-tf - 1).translate((0, 0, 0.5)))
+        return body.faces(">Z[-2]").workplane().pushPoints(pts).hole(hd, 8)
     if "profile" in d:
         L = d["L"] or 100
         w, h = d["w"], d["h"] if d["h"] > 10 else d["w"]

@@ -31,6 +31,8 @@ DENSITY = {
     "s235": 7.85, "s355": 7.85, "11 3": 7.85, "ocel": 7.85, "steel": 7.85, "c45": 7.85, "42crmo4": 7.85,
     "nerez": 7.9, "1.4301": 7.9, "1.4404": 7.95, "aisi": 7.9, "stainless": 7.9,
     "al": 2.70, "hlin": 2.70, "6061": 2.70, "6082": 2.70, "7075": 2.81, "5754": 2.67,
+    "en aw": 2.70, "aw-": 2.70, "alumin": 2.70, "5083": 2.66, "aw-5083": 2.66, "aw-7075": 2.81, "5052": 2.68, "6060": 2.70, "6063": 2.69, "2017": 2.79,
+    "2024": 2.78, "gd-al": 2.68, "alsi": 2.68, "pa6 gf": 1.36, "pa66": 1.14, "100cr6": 7.81, "suj2": 7.81,
     "mosaz": 8.5, "brass": 8.5, "bronz": 8.8, "měď": 8.96, "copper": 8.96, "cu": 8.96,
     "litina": 7.2, "cast iron": 7.2, "titan": 4.43, "ti": 4.43,
     "pla": 1.24, "petg": 1.27, "abs": 1.04, "asa": 1.07, "pa12": 1.01, "pa6": 1.14, "nylon": 1.14,
@@ -43,7 +45,7 @@ MECH = {
     "stainless": (195000, 0.30, 210), "al": (69000, 0.33, 240), "7075": (71700, 0.33, 500),
     "brass": (100000, 0.34, 200), "titan": (114000, 0.34, 830), "pla": (3500, 0.36, 50),
     "petg": (2100, 0.38, 45), "abs": (2200, 0.35, 40), "pa12": (1700, 0.4, 45), "pom": (2900, 0.37, 60),
-    "pc": (2400, 0.37, 60), "asa": (2000, 0.35, 45),
+    "pc": (2400, 0.37, 60), "asa": (2000, 0.35, 45), "pa6": (3000, 0.38, 80), "pa66": (3100, 0.38, 85),
 }
 
 
@@ -59,7 +61,8 @@ def density_of(material):
 def mech_of(material):
     m = (material or "steel").lower()
     alias = {"s235": "steel", "ocel": "steel", "11 3": "steel", "nerez": "stainless", "1.4301": "stainless",
-             "hlin": "al", "6061": "al", "6082": "al", "mosaz": "brass", "ti": "titan"}
+             "hlin": "al", "6061": "al", "6082": "al", "en aw": "al", "aw-": "al", "alumin": "al", "5083": "al",
+             "6060": "al", "6063": "al", "mosaz": "brass", "ti": "titan"}
     for k in sorted(list(MECH) + list(alias), key=len, reverse=True):
         if k in m:
             return MECH[alias.get(k, k)]

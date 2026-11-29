@@ -1,0 +1,283 @@
+"""Assembly checks that the collision check cannot see: what holds every part, does it move with what holds it,
+and can every screw / nut actually be taken out.
+
+attach(step):  contact graph (touching faces + thread engagements from the collision check) against the motion
+               groups of <model>.motion.json.
+    floating  - parts touching nothing (not held at all), except motion "free" parts and flexible parts
+    misgroup  - parts whose every contact is in ONE other motion group: they ride on it but would not move with it
+    cross     - contacts between two motion groups that are no moving interface (rail / carriage, screw / nut,
+                bearing seats, rotor / housing, chain links); a part of one group bolted to another
+access(step):  every fastener (screw, nut, stud) must come out along its own axis far enough to leave its
+               thread and the parts it passes through, without cutting into any other part. A head under a lip,
+               a screw pointing into a rail, a counterbore in a wall: reported with the part it hits.
+Both run after every export (hook `after`) and from the CLI: `cad4ai attach M.step`, `cad4ai access M.step`.
+"""
+import json
+import math
+import os
+import re
+
+from . import collide, core
+
+FLEX = re.compile(r"cable|kabel|hose|hadic|strap|wire|CABLE_", re.I)
+SLIDE_NUT = re.compile(r"slot.?nut|_SN_|T-?nut|TNUT|DIN 508|nutenstein", re.I)
+# moving interfaces between two motion groups: (pattern a, pattern b) on name + standard
+MOVING = [(r"RAIL|HGR|MGN.?R", r"BLK|BLOCK|CARRIAGE|HG[HWL]\d|VOZ"), (r"SCREW|BALLSCREW|SPINDLE|THREADED", r"NUT|SFU|SFS|BK|BF|KM\d"),
+          (r"ROTOR|COLLET|TOOL|ER\d+", r"SPINDLE|ROTOR|NUT|COLLET"), (r"CPL|COUPLING|JAW|SHAFT", r"MOTOR|CPL|COUPLING|JAW"),
+          (r"SLEEVE|KM\d|SPACER", r"\b7\d{3}|6\d{3}|BEARING|LOZISK")]
+
+
+def _key(n, info):
+    i = info.get(n) or {}
+    return f"{n} {i.get('standard', '')}"
+
+
+def contacts(step, limit=0.0):
+    """[(owner a, owner b, dist, overlap_mm3)] of every touching / overlapping pair (cached collision pairs)."""
+    collide.check(step, limit)
+    model = core.load(step)
+    fp = {collide.fingerprint(i): i for i in model}
+    try:
+        with open(collide._pairs_file(step), encoding="utf-8") as f:
+            pairs = json.load(f)["pairs"]
+    except (OSError, ValueError, KeyError):
+        pairs = {}
+    out = {}
+    for k, r in pairs.items():
+        if not r or r.get("dist", 1) > max(limit, 0.1):
+            continue
+        fa, fb = k.split("§")
+        if fa in fp and fb in fp and fp[fa].owner != fp[fb].owner:
+            a, b = sorted((fp[fa].owner, fp[fb].owner))
+            o = out.get((a, b))
+            if not o or r.get("overlap_mm3", 0) > o[1]:
+                out[(a, b)] = (r.get("dist", 0.0), r.get("overlap_mm3", 0.0))
+    return [(a, b, d, v) for (a, b), (d, v) in out.items()]
+
+
+def _groups(step):
+    f = os.path.splitext(step)[0] + ".motion.json"
+    try:
+        with open(f, encoding="utf-8") as fh:
+            mj = json.load(fh)
+    except (OSError, ValueError):
+        return {}, set(), set()
+    group, free, chain = {}, set(), set()
+    for j in mj.get("joints", []):
+        for p in j.get("parts", []):
+            group[p.split("#")[0]] = j["name"]
+        if j.get("type") == "free":
+            free |= {p.split("#")[0] for p in j.get("parts", [])}
+    for c in mj.get("chains", []):
+        for link in c.get("links", []):
+            chain |= set(link)
+        chain |= set(c.get("cables", []))
+    return group, free, chain
+
+
+def attach(step):
+    def go():
+        info = core.parts_info(step)
+        owners = sorted({i.owner for i in core.load(step)})
+        cons = contacts(step)
+        edges = {o: set() for o in owners}
+        for a, b, _, _ in cons:
+            edges[a].add(b)
+            edges[b].add(a)
+        group, free, chain = _groups(step)
+        g = {o: group.get(o, "FIXED") for o in owners}
+        flex = {o for o in owners if FLEX.search(o) or (info.get(o) or {}).get("type") in ("cable", "hose")} | chain
+
+        def moving_if(a, b):
+            ka, kb = _key(a, info), _key(b, info)
+            if (info.get(a) or {}).get("type") in ("bearing", "seal") or (info.get(b) or {}).get("type") in ("bearing", "seal"):
+                return True
+            return any((re.search(x, ka, re.I) and re.search(y, kb, re.I)) or (re.search(x, kb, re.I) and re.search(y, ka, re.I))
+                       for x, y in MOVING)
+
+        floating = [o for o in owners if not edges[o] and o not in free and o not in flex]
+        misgroup, cross = [], {}
+        for o in owners:
+            if o in free or o in flex or not edges[o]:
+                continue
+            nb = [n for n in edges[o] if n not in flex and n not in free]
+            gs = {g[n] for n in nb}
+            if nb and g[o] not in gs and len(gs) == 1 and not all(moving_if(o, n) for n in nb):
+                misgroup.append({"part": o, "moves_with": g[o], "held_by": sorted(gs)[0], "contacts": sorted(nb)[:4]})
+            for n in nb:
+                if o < n and g[o] != g[n] and not moving_if(o, n):
+                    k = f"{g[o]} x {g[n]}"
+                    cross.setdefault(k, []).append(f"{o} | {n}")
+        return {"ok": True, "parts": len(owners), "motion": bool(group), "floating": floating, "misgroup": misgroup,
+                "cross": {k: {"n": len(v), "pairs": v[:6]} for k, v in cross.items()}}
+    return core.cached(step, "attach", "v1", go)
+
+
+# ---------------------------------------------------------------- fastener access
+
+FAST_NAME = re.compile(r"(?:^|[^A-Za-z])M\d+(?:\.\d+)?(?:x[\d.]+)?|ISO \d|DIN \d|screw|bolt|nut|šroub|matic", re.I)
+
+
+def _axis(shape):
+    """Axis of the largest cylindrical face: (origin, direction)."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_Cylinder
+    import cadquery as cq
+    best = None
+    for f in cq.Shape.cast(shape).Faces():
+        a = BRepAdaptor_Surface(f.wrapped)
+        if a.GetType() == GeomAbs_Cylinder:
+            ar = f.Area()
+            if best is None or ar > best[0]:
+                ax = a.Cylinder().Axis()
+                best = (ar, (ax.Location().X(), ax.Location().Y(), ax.Location().Z()), (ax.Direction().X(), ax.Direction().Y(), ax.Direction().Z()))
+    return (best[1], best[2]) if best else None
+
+
+STUD = re.compile(r"DIN 9(?:38|39|40|76)|DIN 835|stud|THREADED.?ROD|závitov", re.I)
+_A = {}
+
+
+def _acc_init(step):
+    import cadquery as cq
+    model = core.load(step)
+    by = {}
+    for i in model:
+        by.setdefault(i.owner, []).append(i)
+    _A.update(by=by, box={o: core.bbox(v[0].shape, False) if len(v) == 1 else
+                          [min(core.bbox(x.shape, False)[k] for x in v) for k in range(3)] +
+                          [max(core.bbox(x.shape, False)[k + 3] for x in v) for k in range(3)] for o, v in by.items()},
+              shape={o: cq.Shape.cast(v[0].shape) for o, v in by.items()})
+
+
+def _ovl(a, b, g=0.0):
+    return not (a[3] < b[0] - g or b[3] < a[0] - g or a[4] < b[1] - g or b[4] < a[1] - g or a[5] < b[2] - g or b[5] < a[2] - g)
+
+
+def _acc_one(o):
+    """None when the fastener comes out one way or the other along its axis, else [(part hit, mm), ...]."""
+    import cadquery as cq
+    by, box, shape = _A["by"], _A["box"], _A["shape"]
+    sh = shape[o]
+    ax = _axis(by[o][0].shape)
+    if not ax:
+        return None
+    _, d = ax
+    b = box[o]
+    length = abs(d[0]) * (b[3] - b[0]) + abs(d[1]) * (b[4] - b[1]) + abs(d[2]) * (b[5] - b[2])
+    travel = length + 1.0
+    # head first: the centre of mass of a screw sits towards its head
+    com = sh.Center()
+    mid = [(b[i] + b[i + 3]) / 2 for i in range(3)]
+    lean = sum((com.toTuple()[i] - mid[i]) * d[i] for i in range(3))
+    hits = []
+    for sgn in ((1, -1) if lean >= 0 else (-1, 1)):
+        dv = tuple(sgn * c for c in d)
+        sw = [min(b[i], b[i] + dv[i] * travel) for i in range(3)] + [max(b[i + 3], b[i + 3] + dv[i] * travel) for i in range(3)]
+        cand = [n for n in by if n != o and not FLEX.search(n) and _ovl(sw, box[n])]
+        base = {}
+        n_steps = max(3, min(30, math.ceil(travel / 2.0)))
+        hit = None
+        for k in range(1, n_steps + 1):
+            t = travel * k / n_steps
+            mb = [b[i] + dv[i % 3] * t for i in range(6)]
+            mv = None
+            for n in cand:
+                if not _ovl(mb, box[n]):
+                    continue
+                if n not in base:
+                    base[n] = sum(_vol(sh, x) for x in by[n]) if _ovl(b, box[n]) else 0.0
+                mv = mv or sh.moved(cq.Location(cq.Vector(*(c * t for c in dv))))
+                if sum(_vol(mv, x) for x in by[n]) > base[n] + max(0.05, 1e-3 * sh.Volume()):
+                    hit = (n, round(t, 1))
+                    break
+            if hit:
+                break
+        if not hit:
+            return None
+        hits.append(hit)
+    return hits
+
+
+def _vol(a, inst):
+    import cadquery as cq
+    try:
+        return a.intersect(cq.Shape.cast(inst.shape)).Volume()
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
+def _acc_job(names):
+    return [(o, _acc_one(o)) for o in names]
+
+
+def access(step):
+    """Every fastener must leave its thread and its holes along its axis (one way or the other). Studs (two
+    threads) and slot / T-nuts (they slide in their slot) are left out."""
+    def go():
+        info = core.parts_info(step)
+        model = core.load(step)
+        by = {}
+        for i in model:
+            by.setdefault(i.owner, []).append(i)
+
+        def label(o):
+            return o + " " + str((info.get(o) or {}).get("standard", ""))
+        fasteners = [o for o in by if len(by[o]) == 1 and not SLIDE_NUT.search(label(o)) and not STUD.search(label(o))
+                     and ((info.get(o) or {}).get("type") == "fastener" or by[o][0].type == "fastener")
+                     and FAST_NAME.search(label(o))]
+        res = []
+        if len(fasteners) > 16:
+            from concurrent.futures import ProcessPoolExecutor
+            n = max(1, min(len(fasteners) // 8, (os.cpu_count() or 2) - 1))
+            chunks = [fasteners[i::n] for i in range(n)]
+            with ProcessPoolExecutor(max_workers=n, initializer=_acc_init, initargs=(step,)) as ex:
+                for r in ex.map(_acc_job, chunks):
+                    res += r
+        else:
+            _acc_init(step)
+            res = _acc_job(fasteners)
+        touch = {}
+        for x, y, _, _ in contacts(step):
+            touch.setdefault(x, set()).add(y)
+            touch.setdefault(y, set()).add(x)
+        stuck = []
+        for o, hits in sorted(res):
+            if not hits:
+                continue
+            # blocked both ways only by parts it holds or passes through: it can never come out (design fault);
+            # blocked by some other part: that part has to come off first (assembly / service order)
+            design = all(h[0] in touch.get(o, set()) for h in hits)
+            stuck.append({"part": o, "kind": "design" if design else "order",
+                          "hits": [{"part": h[0], "after_mm": h[1]} for h in hits]})
+        return {"ok": True, "fasteners": len(fasteners), "design": sum(s["kind"] == "design" for s in stuck),
+                "order": sum(s["kind"] == "order" for s in stuck), "stuck": stuck}
+    return core.cached(step, "access", "v3", go)
+
+
+def text(step, att=None, acc=None):
+    """A few lines for the hook report."""
+    L = []
+    if att:
+        if att["floating"]:
+            L.append(f"attach: {len(att['floating'])} part(s) touch nothing (not held): " + ", ".join(att["floating"][:8]))
+        for m in att["misgroup"][:6]:
+            L.append(f"attach: {m['part']} moves with {m['moves_with']} but is held only by {m['held_by']} ({', '.join(m['contacts'][:2])})")
+        for k, v in list(att["cross"].items())[:4]:
+            L.append(f"attach: {v['n']} contact(s) between moving groups {k} that are no moving interface: {'; '.join(v['pairs'][:3])}")
+        if not (att["floating"] or att["misgroup"] or att["cross"]):
+            L.append(f"attach: OK ({att['parts']} parts held{', motion groups consistent' if att['motion'] else ''})")
+    if acc:
+        des = [s for s in acc["stuck"] if s["kind"] == "design"]
+        if des:
+            L.append(f"access: {len(des)} fastener(s) can NEVER come out (blocked by the parts they hold): fix the design")
+            for s in des[:8]:
+                L.append("  " + s["part"] + ": hits " + " / ".join(f"{h['part']} after {h['after_mm']} mm" for h in s["hits"]))
+        n_ord = len(acc["stuck"]) - len(des)
+        if n_ord:
+            ex = [s for s in acc["stuck"] if s["kind"] == "order"][:3]
+            L.append(f"access: {n_ord} fastener(s) need another part off first (assembly order), e.g. "
+                     + "; ".join(f"{s['part']} behind {s['hits'][0]['part']}" for s in ex))
+        if not acc["stuck"]:
+            L.append(f"access: OK (all {acc['fasteners']} fasteners come out along their axis)")
+    return L

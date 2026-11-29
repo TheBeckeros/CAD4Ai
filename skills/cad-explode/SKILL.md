@@ -29,6 +29,22 @@ still in place (B-rep booleans), and repeats with the smallest free part. It pri
 largest); `--dirs` adds slanted directions (dovetails, angled pins). Large assemblies take a while:
 run it in the background and tell the user.
 
+**More than ~150 parts: write the sequence, let the script check it.** `plan` removes single parts and
+demands that each leaves the whole assembly; on a machine with 1000 parts it runs for days and locks a
+screw because a beam sits 160 mm above it. Instead write the technician's order by units
+(spindle, chains, motors, slides, the gantry as one piece, ...) into a JSON file and run
+```
+python "<this skill's folder>/scripts/sequence.py" <model>.step <model>.sequence.json
+```
+Each step: `parts` (regex on part names), `dir` (`auto`, `+Z`, `along:X` for carriages that only slide off a
+rail end, a vector), `unit` (true = together, false = each part alone, or a regex whose group is the unit key),
+`tool`, `note`, `assemblyName`, `assemblyNote`. A part is free when it clears the parts it touches now without
+cutting into one still in place; screws only have to leave their thread; cables never block. A step that
+cannot be done stays in the file as `locked` with the part it hits, and counts as done afterwards (so one
+fault does not lock everything behind it). Then review the locked steps as in section 2: a wrong order is
+your mistake (reorder), a part blocked by what it holds is a design fault (report it with the fix).
+`cad4ai access M.step` lists the fasteners that can never come out before you start.
+
 ## 2. Engineering review of the draft
 
 The script knows geometry only. Add what it cannot know:

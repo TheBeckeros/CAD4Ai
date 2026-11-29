@@ -6,6 +6,42 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Benchmark model** `benchmark/frezka-project`: a 1:1 portal CNC router (about 1100 parts, energy chains link by
+  link) with `bench.py`, which builds it at three detail levels and times the build and the tools
+  (`bench_results.csv`). `LESSONS.md` lists what the benchmark found.
+- **Motion components library** (lib_motion, catalogue values): HIWIN HG linear guides (rails HGR15–65,
+  also bottom mount; carriages HGH / HGL / HGW in C and H lengths, tapped, through-tapped and through-hole
+  flanges), SFU ball nuts 1205–3210, ball screw shafts with ends machined for the supports
+  (`BALLSCREW 1605x600 BK12-BF12`), BK / BF support units 10–40, jaw couplings, energy chain links and end
+  brackets, inductive sensors M8–M30.
+- `cadtools.echain`: whole energy chains with a fixed number of links, both end brackets bolted at every
+  axis position, cables along the chain, and the description the viewer uses to move them.
+- The viewer moves energy chains with their axis (`chains` in `motion.json`, from `parts.json`): the links
+  are laid out again and the cables bent.
+- Dragging a part that sits on stacked slides (a spindle on Z on Y on X) moves all of them so the point stays
+  under the cursor; Shift keeps a single axis.
+- `cad4ai attach`: what holds every part (parts that touch nothing), and whether it moves with what holds it
+  (motion groups against contacts). `cad4ai access`: whether every screw and nut can come out along its axis,
+  either never (a design fault) or only after another part is off (assembly order). Both run after an export
+  for models up to 400 parts.
+- cad-explode `sequence.py`: checks a disassembly sequence written by units (large assemblies) and writes the
+  explode file; locked steps keep the part they hit.
+- Design rules for detailed models (`docs/design-rules.md`, short version in the cad-tools skill): units
+  before geometry, a holder for every part, joints made in one call, assembly and service access,
+  manufacturability, motion groups, checks per unit and at the extreme positions. `<model>.context.md` now
+  carries the units, decisions, assembly order, open faults and lessons with the model, and saved projects
+  include it.
+
+### Fixed
+- The viewer showed every instance of a repeated shape under the first instance's name (40 screws, 12 rail
+  carriages), so they moved with the wrong unit. Instance names now come from the server's STEP read.
+- Parts made of several solids (bearings) did not move with their joint in the viewer.
+- `cad4ai motion` silently dropped the joint of a part that another part's `with` reached; it now warns.
+- Mass: EN AW aluminium alloys (5083, 6060, 7075 …) were counted as steel; PA6 got the stiffness of steel.
+- The library stepper motor (NEMA23 / 34) was a solid block: the flange now has room behind it for the screw
+  heads.
+
 ## [0.36.0] - 2026-11-28
 
 ### Added
