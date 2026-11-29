@@ -665,6 +665,21 @@ def _animations(joints):
     return anims
 
 
+def _chains(step, joints):
+    """Energy chains from parts.json "chains" (the model script knows their path; the PC cannot guess it):
+    [{"name", "drive": joint moving the moving end, "carrier": joint carrying the whole chain or null,
+      "O", "U", "W": path frame in the exported pose, "R", "pitch", "n", "u_f", "u_m", "links": [[parts of link 1], ...],
+      "cables": [parts]}]. Kept when the drive (and carrier) joint exists; the viewer lays the links out again."""
+    pj = os.path.splitext(step)[0].split("@", 1)[0] + ".parts.json"
+    try:
+        with open(pj, encoding="utf-8") as fh:
+            chains = json.load(fh).get("chains") or []
+    except (OSError, ValueError):
+        return []
+    names = {j["name"] for j in joints}
+    return [c for c in chains if isinstance(c, dict) and c.get("drive") in names and (not c.get("carrier") or c["carrier"] in names)]
+
+
 def generate(step, force=False):
     f = motion_file(step)
     if not force:
@@ -682,6 +697,9 @@ def generate(step, force=False):
         j.pop("_group", None)
     data = {"generated": "cad4ai motion (from parts.json motion keys; regenerated on every rebuild)",
             "source_key": _key(step), "joints": joints, "animations": anims}
+    chains = _chains(step, joints)
+    if chains:
+        data["chains"] = chains
     tmp = f + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(data, fh, indent=1)

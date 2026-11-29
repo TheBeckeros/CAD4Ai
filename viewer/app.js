@@ -241,6 +241,16 @@ async function readStepParts(path) {
 async function readStep(path) {
   const colP = fetch('/api/stepcolors?path=' + encodeURIComponent(path)).then(r => r.ok ? r.json() : {}).catch(() => ({}));
   const parts = toThreeParts(await readStepParts(path));
+  // occt-import-js names an instance after the shape it uses: 40 placements of one screw shape all get the first one's
+  // name, so motion, parts.json and notes would find the wrong instance. The server's XCAF read gives every solid its
+  // instance name in the same order; only names the reader repeated are replaced (unique names stay as they were).
+  const seen = new Map();
+  for (const p of parts) seen.set(p.name, (seen.get(p.name) || 0) + 1);
+  if ([...seen.values()].some(n => n > 1)) {
+    const names = (await colP).names;
+    if (Array.isArray(names) && names.length === parts.length)
+      parts.forEach((p, i) => { if (seen.get(p.name) > 1 && names[i]) p.name = names[i]; });
+  }
   // occt-import-js drops colours set on instances or on the solids of a multi-solid part: fill them in from the server's XCAF read
   if (parts.some(p => !p.color && !p.faceRanges?.some(f => f.color))) {
     const cols = (await colP).colors || {};
@@ -3531,10 +3541,23 @@ function jointMatrix(j, cache, depth = 0) {
   cache.set(j.name, m);
   return m;
 }
+function partsByName() {   // name -> parts with that name (a multi-solid part has one mesh per solid, same name)
+  if (model._byName?.parts !== model.parts) {
+    const m = new Map();
+    for (const p of model.parts) { if (!m.has(p.name)) m.set(p.name, []); m.get(p.name).push(p); }
+    model._byName = { parts: model.parts, m };
+  }
+  return model._byName.m;
+}
 function findPart(ref) {
   if (typeof ref === 'number') return model.parts[ref];
-  const s = String(ref).toLowerCase();
-  return model.parts.find(p => p.name === ref) ?? model.parts.find(p => p.name.toLowerCase() === s);
+  const m = partsByName(), r = String(ref);
+  const hit = m.get(r);
+  if (hit) return hit[0];
+  const k = /^(.*)#(\d+)$/.exec(r);   // "BEARING#3": the 3rd solid of BEARING (motion.json names solids like this)
+  if (k && m.get(k[1])) return m.get(k[1])[+k[2] - 1] ?? m.get(k[1])[0];
+  const s = r.toLowerCase();
+  return model.parts.find(p => p.name.toLowerCase() === s);
 }
 function applyMotion() {
   invalidate();
@@ -3544,6 +3567,7 @@ function applyMotion() {
     const m = jointMatrix(j, cache);
     for (const ref of j.parts ?? []) { const p = findPart(ref); if (p) p.pose.matrix.copy(m); }
   }
+  applyChains(cache);
   for (const p of model.parts) p.pose.matrixWorldNeedsUpdate = true;
   // joint axes, carried by their parent joint
   for (const c of [...motion.axes.children]) { c.geometry.dispose(); c.material.dispose(); motion.axes.remove(c); }
@@ -3561,6 +3585,104 @@ function applyMotion() {
   $('bPoseReset').style.display = motion.def ? '' : 'none';   // toolbar Home: lit only when something moved
   $('bPoseReset').disabled = !motion.def || motionAtHome();
   onPoseChange();
+}
+
+// ---- energy chains (motion.json "chains", written by the model through parts.json): a fixed number of links between
+// a fixed end and a moving end on a joint. Line - semicircle - line in the bend plane (u along the runs, w towards the
+// second run); the bend is placed so that the last link ends on the moving end (same solve as the model script), each
+// link is moved from its home frame to its new frame, cables are bent point by point along the same path.
+function chainSolve(c, um) {
+  const R = c.R, P = c.pitch;
+  const p2 = (s, ub) => {
+    const L1 = c.u_f - ub;
+    if (s <= L1) return [c.u_f - s, 0];
+    s -= L1;
+    if (s <= Math.PI * R) { const f = s / R; return [ub - R * Math.sin(f), R - R * Math.cos(f)]; }
+    return [ub + s - Math.PI * R, 2 * R];
+  };
+  const walk = ub => {
+    const pts = [[0, p2(0, ub)]];
+    let s = 0;
+    for (let i = 0; i < c.n; i++) {
+      const a = pts[pts.length - 1][1];
+      let lo = s, hi = s + P * 1.6;
+      for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2, b = p2(mid, ub); if (Math.hypot(b[0] - a[0], b[1] - a[1]) < P) lo = mid; else hi = mid; }
+      s = (lo + hi) / 2;
+      pts.push([s, p2(s, ub)]);
+    }
+    return pts;
+  };
+  const endU = ub => { const q = walk(ub).at(-1)[1]; return q[1] > 2 * R - 1e-6 ? q[0] : -1e18; };
+  let hi = Math.min(c.u_f, um), lo = hi - c.n * P;
+  for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (endU(mid) < um) lo = mid; else hi = mid; }
+  const ub = (lo + hi) / 2;
+  return { ub, piv: walk(ub).map(q => q[1]), p2 };
+}
+function chainFrames(c, sol) {   // THREE.Matrix4 of every link: x along the chord, y across, z = x cross y
+  const U = new THREE.Vector3(...c.U), W = new THREE.Vector3(...c.W), O = new THREE.Vector3(...c.O);
+  const Wd = U.clone().cross(W).normalize();
+  const P3 = q => O.clone().addScaledVector(U, q[0]).addScaledVector(W, q[1]);
+  const out = [];
+  for (let i = 0; i < sol.piv.length - 1; i++) {
+    const a = P3(sol.piv[i]), d = P3(sol.piv[i + 1]).sub(a).normalize(), z = d.clone().cross(Wd);
+    out.push(new THREE.Matrix4().makeBasis(d, Wd, z).setPosition(a));
+  }
+  return out;
+}
+function chainBend(c, part, sol0, sol) {   // cable: every vertex keeps its arc length and offsets along the path
+  const U = new THREE.Vector3(...c.U), W = new THREE.Vector3(...c.W), O = new THREE.Vector3(...c.O), R = c.R;
+  const Wd = U.clone().cross(W).normalize();
+  const geos = [part.geo, part.edgesObj.geometry];
+  if (!part._bend) part._bend = geos.map(g => {
+    const a = g.attributes.position.array, prm = new Float32Array(a.length), L1 = c.u_f - sol0.ub, t = new THREE.Vector3();
+    for (let i = 0; i < a.length; i += 3) {
+      t.set(a[i], a[i + 1], a[i + 2]).sub(O);
+      const u = t.dot(U), w = t.dot(W), y = t.dot(Wd);
+      let sArc, off;
+      if (u >= sol0.ub && w < R) { sArc = c.u_f - u; off = w; }
+      else if (u < sol0.ub) { const dx = u - sol0.ub, dz = w - R; sArc = L1 + R * Math.atan2(-dx, -dz); off = R - Math.hypot(dx, dz); }
+      else { sArc = L1 + Math.PI * R + (u - sol0.ub); off = 2 * R - w; }
+      prm[i] = sArc; prm[i + 1] = off; prm[i + 2] = y;
+    }
+    return prm;
+  });
+  const L1 = c.u_f - sol.ub, v = new THREE.Vector3();
+  geos.forEach((g, gi) => {
+    const a = g.attributes.position.array, prm = part._bend[gi];
+    for (let i = 0; i < a.length; i += 3) {
+      const sArc = prm[i], off = prm[i + 1];
+      let u, w;
+      if (sArc <= L1) { u = c.u_f - sArc; w = off; }
+      else if (sArc <= L1 + Math.PI * R) { const f = (sArc - L1) / R, r = R - off; u = sol.ub - r * Math.sin(f); w = R - r * Math.cos(f); }
+      else { u = sol.ub + sArc - L1 - Math.PI * R; w = 2 * R - off; }
+      v.copy(O).addScaledVector(U, u).addScaledVector(W, w).addScaledVector(Wd, prm[i + 2]);
+      a[i] = v.x; a[i + 1] = v.y; a[i + 2] = v.z;
+    }
+    g.attributes.position.needsUpdate = true;
+    g.computeBoundingSphere();
+  });
+}
+function applyChains(cache) {
+  for (const c of motion.def?.chains ?? []) {
+    const drive = motion.byName[c.drive];
+    if (!drive) continue;
+    const U = new THREE.Vector3(...c.U);
+    const du = drive.type === 'prismatic' ? (jointValue(drive) - jHome(drive)) * new THREE.Vector3(...drive.axis).normalize().dot(U) : 0;
+    c._home ??= chainSolve(c, c.u_m);
+    c._homeF ??= chainFrames(c, c._home);
+    const sol = Math.abs(du) < 1e-9 ? c._home : chainSolve(c, c.u_m + du);
+    const fr = sol === c._home ? c._homeF : chainFrames(c, sol);
+    const carrier = c.carrier && motion.byName[c.carrier] ? jointMatrix(motion.byName[c.carrier], cache) : new THREE.Matrix4();
+    c.links.forEach((names, i) => {
+      if (!fr[i]) return;
+      const m = carrier.clone().multiply(fr[i].clone().multiply(c._homeF[i].clone().invert()));
+      for (const n of names) for (const p of partsByName().get(n) ?? []) p.pose.matrix.copy(m);
+    });
+    for (const n of c.cables ?? []) for (const p of partsByName().get(n) ?? []) {
+      chainBend(c, p, c._home, sol);
+      p.pose.matrix.copy(carrier);
+    }
+  }
 }
 
 // ---- dragging parts in the view (Select tool), as in SolidWorks: left-drag moves a part along its joint
@@ -3586,10 +3708,15 @@ function startPartDrag(ev) {
   if (ev.button === 2 && !isLoose(j0)) return false;   // right-drag over a jointed part pans as before
   const { j, ratio } = dragTarget(j0);
   const pm = parentMatrix(j);
+  // a part on stacked slides (spindle on Z on Y on X) follows the cursor with all of them; Shift keeps one axis
+  const slides = [];
+  for (let q = j, k = 0; q && k < 16 && q.type === 'prismatic' && !q.drive; q = motion.byName[q.parent], k++)
+    slides.push({ j: q, v0: motion.values[q.name] ?? jHome(q), a: new THREE.Vector3(...(q.axis ?? [0, 0, 1])).transformDirection(parentMatrix(q)) });
   partDrag = { j, ratio, button: ev.button, id: ev.pointerId, x: ev.clientX, y: ev.clientY, on: false, grab: h.world.clone(),
     v0: motion.values[j.name] ?? jHome(j), m0: (motion.loose[j.name] ?? new THREE.Matrix4()).clone(),
     o: new THREE.Vector3(...(j.origin ?? [0, 0, 0])).applyMatrix4(pm),
-    a: new THREE.Vector3(...(j.axis ?? [0, 0, 1])).transformDirection(pm), turned: 0, prev: null };
+    a: new THREE.Vector3(...(j.axis ?? [0, 0, 1])).transformDirection(pm), turned: 0, prev: null,
+    slides: slides.length > 1 && !ev.shiftKey && ev.button === 0 ? slides : null };
   if (!isLoose(j) && j.type !== 'prismatic') {
     // grabbed on the axis (a knob's face) or the axis seen edge-on: a sideways drag turns it instead
     const p = planeHit(ev, partDrag.o, partDrag.a);
@@ -3616,6 +3743,12 @@ function movePartDrag(ev) {
     try { cvs.setPointerCapture(ev.pointerId); } catch { /* synthetic pointer */ }
   }
   const j = d.j;
+  if (d.slides) {   // the grabbed point stays under the cursor at its depth; each slide takes its share of the move
+    const off = rayPointAt(ev, viewDepth(d.grab)).sub(d.grab);
+    for (const s of d.slides) motion.values[s.j.name] = THREE.MathUtils.clamp(s.v0 + off.dot(s.a), jMin(s.j), jMax(s.j));
+    applyMotion();
+    return true;
+  }
   if (isLoose(j)) {
     let m;
     if (d.button === 0) {   // the grabbed point stays under the cursor, at its depth
