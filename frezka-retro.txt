@@ -1,0 +1,133 @@
+FRÉZKA – ZPĚTNÁ ANALÝZA: CO SE POKAZILO A JAK TO PŘÍŠTĚ DĚLAT (2026-11-29)
+Navazuje na frezka-kritika.txt. Tady nejde o model, ale o postup a nástroje, které chyby nechaly projít.
+
+======================================================================
+1. CO SE STALO
+======================================================================
+Model měl 4 hrubé funkční chyby (segrovka bez drážky, BF nejde smontovat, ložiska 7201 v tandemu,
+stavěcí šrouby nesahají na hřídel). Prošel přitom všemi kontrolami: kolize 0, expect 10/10, attach a
+access bez nálezu. Chyby prošly dvakrát: při stavbě modelu a znovu při mé „kontrole podle tabulek“.
+Našel je až uživatel očima ve vieweru. Při opravách jsem pak sám zavedl 3 nové chyby (matice
+u žlabu, hladký Ø12 před maticí KM, opačné znaménko předpětí kroužku). Všechny tři jsem
+zachytil kontrolami a opravil.
+
+======================================================================
+2. PŘÍČINY
+======================================================================
+P1 Kontroly měří geometrii, ne funkci
+   - collide hlídá jen překryv objemů, expect jen rozměry a polohy.
+   - attach bere „dotýká se“ jako „je držený“. Segrovka se dotýkala osazení, takže ji měl za drženou,
+     i když z něj mohla sjet.
+   - access zkouší jen vytažení šroubu v ose. Na ložiska, kroužky a náboje se neptá vůbec.
+   - Žádný nástroj se neptá: čím je díl zajištěný vlevo, čím vpravo a kudy se tam dostal.
+
+P2 Varovné signály jsem odbyl jako numerický šum
+   - V context.md stálo „floating: two circlips (0.05 gap)“. Byl to příznak, že kroužky nesedí, a nikdo
+     ho neprověřil (při stavbě ani já).
+
+P3 Kontrolu podle tabulek jsem udělal jen rozměrově a místy nepravdivě
+   - Napsal jsem „drážka Ø11.5 x 1.1, okraj 1.5 → v pořádku“. Okraj jsem ale nezměřil. Z profilu bylo
+     vidět, že konec šroubu je Ø11, tedy menší než drážka. Přečetl jsem čísla, ne tvar.
+   - Distanční kroužek jsem „opravil podle tabulky“ na nesprávné straně ložiska a v context.md to
+     vydával za hotovou věc.
+   - Tabulky jsem použil na díry a závity (snadno automatizovatelné). Funkci uložení jsem neprošel,
+     přestože právě tam tabulky (osazení, pojistné kroužky) mají největší cenu.
+
+P4 Chyba byla i v knihovně
+   - Knihovní BALLSCREW měl stejnou vadnou drážku. Knihovní díly se testují, jestli jdou postavit a
+     jaké mají rozměry, ale ne s protikusem (kroužek na šroubu, šroub v BF).
+
+P5 Model nepoužívá knihovní sestavy
+   - fz_parts.py má vlastní kopie dílů, které už knihovna umí (BALLSCREW, BK, BF, JAW, SFU). Context.md
+     to sám říká („use them in a rebuild“). Polohy prvků na hřídeli jsou ručně počítané offsety ve
+     třech různých souřadných systémech (screw / BK / BF). Proto je špatně vidět, co na čem leží,
+     a snadno se udělá chyba (moje chyby s KM a s polohami vznikly přesně tady).
+
+P6 Opravy bez promyšlení montážní cesty
+   - Matici KM jsem dal na závit, ale nepromyslel jsem, odkud se nasune. Mezi závitem a čepem zůstal
+     hladký Ø12.
+   - Předpětí kroužku jsem odvodil opačně a odhalil to až attach.
+   - Matici u žlabu jsem posunul, aniž bych zkontroloval, že mezi úhelníkem a maticí je stěna žlabu.
+
+P7 Nedíval jsem se na model
+   - Celou dobu jsem pracoval jen s čísly. Pohled zblízka na podpěru BF by chybu A1 ukázal hned,
+     stejně jako uživateli.
+
+P8 Model a effort
+   - Model stavěl Opus na low, kontroly jsem dělal taky na low. Funkční posouzení mechanismu
+     chce víc přemýšlení (Opus high).
+
+======================================================================
+3. ŘEŠENÍ DO BUDOUCNA
+======================================================================
+A. Nové kontroly v pluginu (cad4ai)
+   A1 `retain`: u každého ložiska, pojistného kroužku, náboje, distančního kroužku a matice na hřídeli
+      posune díl o ±0.5 mm v jeho ose. V obou směrech musí narazit na něco, co ho drží, nebo musí být
+      označený jako „float“ s mezí. U kroužku musí být oba směry blokované samotnou hřídelí, jinak
+      nesedí v drážce.
+   A2 `mount`: u každého dílu na ose ověří, že existuje vstupní cesta z jedné strany a že jí nebrání
+      nic, co se montuje dřív. Chytila by BF zápich i hladký Ø12 před maticí KM.
+   A3 Pravidla: kosoúhlá a kuželíková ložiska jen v páru proti sobě (podle polohy klece). Hrot
+      stavěcího šroubu se musí dotknout hřídele. Kroužek musí ležet v drážce s okrajem ≥ edge_min.
+   A4 collide: nepřiřazovat bez rozmyslu ke „spojovacím přesahům“ díly bez velikosti M (kroužky, MB,
+      podložky) ani překryv dvou spojovacích dílů. Takhle zůstal schovaný střet maznice se šroubem.
+   A5 attach: dotyk bez axiálního zajištění není „držený“. Mezeru 0.05 hlásit jako chybu, ne poznámku.
+   A6 access: rozpoznat pojistné kroužky (sundávají se kleštěmi), KM + MB a stavěcí šrouby. Dnes
+      dávají 16 falešných „nevyndatelných“.
+   A7 `cad4ai stack M.step PART`: rozložení dílů podél osy (moje ad hoc probe.py) jako příkaz.
+      Jeden výpis ukáže celé uložení šroubu: co je kde, jaké průměry, co na co dosedá.
+
+B. Knihovna
+   B1 Každá rodina s protikusem dostane test spolu s ním: BALLSCREW + DIN 471 + BF, KM + MB +
+      drážka, náboj + stavěcí šroub. Test volá retain / mount z bodu A.
+   B2 Geometrie drážek, osazení a okrajů v rodinách přímo z strojtab (circlip, bearing, undercut),
+      ne ručně psaná čísla.
+
+C. Modelování
+   C1 Uložení hřídele stavět jedním pomocníkem, který skládá prvky za sebou podél osy (kroužek,
+      ložisko, distanční kroužek, MB, KM, spojka) v jednom souřadném systému. Polohy vycházejí
+      z šířek a nikde nejsou ručně spočítané offsety.
+   C2 Kde knihovna díl má, použít knihovní rodinu místo vlastní kopie (frézka: BALLSCREW, BK/BF,
+      SFU, JAW, ECHAIN).
+
+D. Můj postup při revizi
+   D1 U každého rotačního uložení projít řetězec hřídel → vnitřní kroužek → valivá tělesa →
+      vnější kroužek → skříň. U každého článku napsat, čím je zajištěný vlevo, čím vpravo a kudy
+      se namontuje. (Uloženo v paměti.)
+   D2 Nepsat „v pořádku“ bez měření. V poznámkách odlišit „ověřeno měřením“ od „předpoklad“.
+   D3 Každou opravu ověřit stejným měřením, jakým se chyba našla (probe, dist, overlap). Až pak
+      ji zapsat jako hotovou.
+   D4 Varovné hlášky (floating, gap 0.05, unexpected change) prošetřit. Nezapisovat je jako
+      známý šum.
+   D5 U kritických detailů (uložení, spojky, závity) udělat obrázek zblízka (cad4ai views
+      --highlight) a podívat se na něj.
+   D6 Funkční revize mechanismu = Opus high. Rozměrové dorovnání a dokumentace stačí Sonnet / medium.
+
+======================================================================
+4. CO Z TOHO UŽ PLATÍ
+======================================================================
+- Paměť: „kolize 0 ≠ funkce“ (D1, A3) a „kosmetické závity všude“.
+- Plugin: kosmetické závity pro kuličkové šrouby a Tr, opravená drážka BALLSCREW, matice SNUT,
+  zahloubení M3.
+- Nehotové: A1–A7, B1–B2, C1–C2 (návrh, čeká na tvoje rozhodnutí).
+
+======================================================================
+5. ZAVEDENO DO PLUGINU (2026-11-29)
+======================================================================
+- docs/design-rules.md: nová pravidla 11–16 (řetězec uložení, páry / spojky / KM, kosmetické závity,
+  „změřeno, pak hotovo“, pohled zblízka, uložení hřídele z jednoho místa). Skill cad-tools má
+  zkrácenou verzi (body 9–11) a nové příkazy v tabulce.
+- A1–A3 + A7: nový modul cadtools/retain.py, příkazy `cad4ai retain` (loose / groove / mount /
+  tandem / setscrew) a `cad4ai stack`. retain běží v hooku po každém exportu.
+  Ověřeno: stará frézka (531945b) → přesně 4x groove, 4x mount, 4x tandem, 8x setscrew.
+  Opravená frézka → OK. Regresní test test_lib_motion.test_retain (špatná i správná varianta).
+- A4: collide neschovává přesahy spojovacích dílů bez velikosti závitu nad 0.1 mm3.
+- A5: attach u nedrženého dílu vypíše nejbližší díl a mezeru („0.05 mm off …: fix it“).
+- A6: access přenechá pojistné kroužky a pojistné podložky retain. Stavěcí šrouby a matice za
+  pojistnou podložkou hlásí jako „special“, ne „design“.
+- B1: test s protikusem (šroub + kroužek + podpěra, ložiskový pár, náboj + stavěcí šroub).
+- B2: BALLSCREW bere drážku a okraj přímo ze strojtab.
+- C1 je pravidlo 16. Pomocník pro skládání hřídele (stack builder) zatím není, jen pravidlo.
+- C2 (frézka na knihovní rodiny) je jen pravidlo, model zatím přestavěný není.
+- Mimo: test_motion.py padá (DVIRKA_SERVISNI osa) stejně i na commitnuté verzi, s těmito změnami
+  nesouvisí.

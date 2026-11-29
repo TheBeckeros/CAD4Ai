@@ -20,6 +20,8 @@
   cad4ai motion   M.step [--force]          motion.json from parts.json "motion" keys (press/rotate/hinge/slide)
   cad4ai attach   M.step                    what holds every part; does it move with its holder (motion groups)
   cad4ai access   M.step                    can every screw / nut come out along its axis (assembly / service)
+  cad4ai retain   M.step                    shaft parts held both ways, fittable, bearing pairs opposed, set screws on the shaft
+  cad4ai stack    M.step PART               every part on PART's axis: position along it, inner / outer radius
   cad4ai vendor   V.step                    mounting interface of a purchased part
   cad4ai fem      M.step PART --fix xmin --load "xmax=0,0,-100" [--material al] [--elements 60000]
   cad4ai dfm      M.step PART [--process print|mill|mould] [--min-wall 1.2] [--up 0,0,1]
@@ -154,6 +156,12 @@ def cmd_after(a):
     if d["parts_n"] > 400:
         L.append(f"  attach / access not run after export ({d['parts_n']} parts): `cad4ai attach` and `cad4ai access` "
                  "before calling the design done")
+    if 1 < d["parts_n"] <= a.max_parts:
+        try:   # functional checks of shaft parts (few parts, cheap): held both ways, fittable, pairs, set screws
+            from cadtools import retain
+            L += ["  " + x for x in retain.text(retain.retain(a.step))]
+        except Exception as e:  # noqa: BLE001
+            L.append(f"  (retain skipped: {type(e).__name__}: {e})")
     try:
         from cadtools import libscan  # parts worth a library family (reported once each)
         L += ["  " + x for x in libscan.text(libscan.scan(a.step))]
@@ -335,6 +343,16 @@ def cmd_access(a):
     core.emit(attach.access(a.step))
 
 
+def cmd_retain(a):
+    from cadtools import retain
+    core.emit(retain.retain(a.step))
+
+
+def cmd_stack(a):
+    from cadtools import retain
+    core.emit(retain.stack(a.step, a.part))
+
+
 def cmd_vendor(a):
     from cadtools import vendor
     core.emit(vendor.interface(a.step))
@@ -424,6 +442,8 @@ def main(argv=None):
     add("vendor", cmd_vendor, "step")
     add("attach", cmd_attach, "step")
     add("access", cmd_access, "step")
+    add("retain", cmd_retain, "step")
+    add("stack", cmd_stack, "step", "part")
     s = add("fem", cmd_fem, "step", "part")
     s.add_argument("--fix", action="append", required=True)
     s.add_argument("--load", action="append", default=[])

@@ -1384,6 +1384,16 @@
     "group": "Ball screws"
    }
   },
+  "XL_BK_KM1_MB1_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Left/Ball screw",
+   "standard": "MB1"
+  },
+  "XL_BK_KM1_M12x1_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Left/Ball screw",
+   "standard": "KM1"
+  },
   "XL_BF": {
    "type": "purchased",
    "subassembly": "X axis/Left",
@@ -1393,6 +1403,11 @@
    "type": "bearing",
    "subassembly": "X axis/Left",
    "standard": "6001-2RS"
+  },
+  "XL_BF_DIN472_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Left",
+   "standard": "DIN 472 28"
   },
   "XL_BF_DIN471_01": {
    "type": "fastener",
@@ -1422,10 +1437,9 @@
    "type": "purchased",
    "subassembly": "X axis/Left"
   },
-  "XL_BK_KM1_M12x1_01": {
-   "type": "fastener",
-   "subassembly": "X axis/Left",
-   "standard": "KM1"
+  "XL_BK_SLEEVE_SHOULDER": {
+   "type": "purchased",
+   "subassembly": "X axis/Left"
   },
   "XL_BK_COVER_M3x8_01": {
    "type": "fastener",
@@ -1555,10 +1569,10 @@
    "subassembly": "X axis/Left",
    "standard": "ISO 4026 M4x6"
   },
-  "XL_CPL_M4x6_02": {
+  "XL_CPL_M4x8_01": {
    "type": "fastener",
    "subassembly": "X axis/Left",
-   "standard": "ISO 4026 M4x6"
+   "standard": "ISO 4026 M4x8"
   },
   "SCREW_XR": {
    "type": "purchased",
@@ -1576,6 +1590,16 @@
     "group": "Ball screws"
    }
   },
+  "XR_BK_KM1_MB1_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Right/Ball screw",
+   "standard": "MB1"
+  },
+  "XR_BK_KM1_M12x1_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Right/Ball screw",
+   "standard": "KM1"
+  },
   "XR_BF": {
    "type": "purchased",
    "subassembly": "X axis/Right",
@@ -1585,6 +1609,11 @@
    "type": "bearing",
    "subassembly": "X axis/Right",
    "standard": "6001-2RS"
+  },
+  "XR_BF_DIN472_01": {
+   "type": "fastener",
+   "subassembly": "X axis/Right",
+   "standard": "DIN 472 28"
   },
   "XR_BF_DIN471_01": {
    "type": "fastener",
@@ -1614,10 +1643,9 @@
    "type": "purchased",
    "subassembly": "X axis/Right"
   },
-  "XR_BK_KM1_M12x1_01": {
-   "type": "fastener",
-   "subassembly": "X axis/Right",
-   "standard": "KM1"
+  "XR_BK_SLEEVE_SHOULDER": {
+   "type": "purchased",
+   "subassembly": "X axis/Right"
   },
   "XR_BK_COVER_M3x8_01": {
    "type": "fastener",
@@ -1747,10 +1775,10 @@
    "subassembly": "X axis/Right",
    "standard": "ISO 4026 M4x6"
   },
-  "XR_CPL_M4x6_02": {
+  "XR_CPL_M4x8_01": {
    "type": "fastener",
    "subassembly": "X axis/Right",
-   "standard": "ISO 4026 M4x6"
+   "standard": "ISO 4026 M4x8"
   },
   "G_FOOT_L": {
    "type": "custom",
@@ -2452,6 +2480,16 @@
     "on": "G_SIDE_L"
    }
   },
+  "G_Y_BK_KM1_MB1_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y ball screw",
+   "standard": "MB1"
+  },
+  "G_Y_BK_KM1_M12x1_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y ball screw",
+   "standard": "KM1"
+  },
   "G_Y_BF": {
    "type": "purchased",
    "subassembly": "Gantry",
@@ -2461,6 +2499,11 @@
    "type": "bearing",
    "subassembly": "Gantry",
    "standard": "6001-2RS"
+  },
+  "G_Y_BF_DIN472_01": {
+   "type": "fastener",
+   "subassembly": "Gantry",
+   "standard": "DIN 472 28"
   },
   "G_Y_BF_DIN471_01": {
    "type": "fastener",
@@ -2490,10 +2533,9 @@
    "type": "purchased",
    "subassembly": "Gantry"
   },
-  "G_Y_BK_KM1_M12x1_01": {
-   "type": "fastener",
-   "subassembly": "Gantry",
-   "standard": "KM1"
+  "G_Y_BK_SLEEVE_SHOULDER": {
+   "type": "purchased",
+   "subassembly": "Gantry"
   },
   "G_Y_BK_COVER_M3x8_01": {
    "type": "fastener",
@@ -2623,10 +2665,10 @@
    "subassembly": "Gantry",
    "standard": "ISO 4026 M4x6"
   },
-  "G_Y_CPL_M4x6_02": {
+  "G_Y_CPL_M4x8_01": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 4026 M4x6"
+   "standard": "ISO 4026 M4x8"
   },
   "Y_CARRIAGE": {
    "type": "custom",
@@ -3116,6 +3158,16 @@
     "on": "Y_CARRIAGE"
    }
   },
+  "Y_Z_BK_KM1_MB1_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z ball screw",
+   "standard": "MB1"
+  },
+  "Y_Z_BK_KM1_M12x1_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z ball screw",
+   "standard": "KM1"
+  },
   "Y_Z_BF": {
    "type": "purchased",
    "subassembly": "Gantry/Y carriage",
@@ -3125,6 +3177,11 @@
    "type": "bearing",
    "subassembly": "Gantry/Y carriage",
    "standard": "6001-2RS"
+  },
+  "Y_Z_BF_DIN472_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "DIN 472 28"
   },
   "Y_Z_BF_DIN471_01": {
    "type": "fastener",
@@ -3154,10 +3211,9 @@
    "type": "purchased",
    "subassembly": "Gantry/Y carriage"
   },
-  "Y_Z_BK_KM1_M12x1_01": {
-   "type": "fastener",
-   "subassembly": "Gantry/Y carriage",
-   "standard": "KM1"
+  "Y_Z_BK_SLEEVE_SHOULDER": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage"
   },
   "Y_Z_BK_COVER_M3x8_01": {
    "type": "fastener",
@@ -3262,7 +3318,7 @@
   "Y_Z_MOTOR_FRONT": {
    "type": "purchased",
    "subassembly": "Gantry/Y carriage/Motor",
-   "standard": "NEMA23 closed loop 2.2 Nm"
+   "standard": "NEMA23 closed loop 2.2 Nm with brake"
   },
   "Y_Z_MOTOR_STACK": {
    "type": "purchased",
@@ -3271,6 +3327,11 @@
   "Y_Z_MOTOR_REAR": {
    "type": "purchased",
    "subassembly": "Gantry/Y carriage/Motor"
+  },
+  "Y_Z_MOTOR_BRAKE": {
+   "type": "purchased",
+   "subassembly": "Gantry/Y carriage/Motor",
+   "standard": "24 V spring-applied holding brake"
   },
   "Y_Z_MOTOR_ENCODER": {
    "type": "purchased",
@@ -3322,10 +3383,10 @@
    "subassembly": "Gantry/Y carriage",
    "standard": "ISO 4026 M4x6"
   },
-  "Y_Z_CPL_M4x6_02": {
+  "Y_Z_CPL_M4x8_01": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4026 M4x6"
+   "standard": "ISO 4026 M4x8"
   },
   "Z_PLATE": {
    "type": "custom",
@@ -5396,12 +5457,12 @@
   "SENS_X_MIN_NUT_M12_01": {
    "type": "fastener",
    "subassembly": "X axis/Right",
-   "standard": "ISO 8675 M12x1.25"
+   "standard": "SNUT M12x1"
   },
   "SENS_X_MIN_NUT_M12_02": {
    "type": "fastener",
    "subassembly": "X axis/Right",
-   "standard": "ISO 8675 M12x1.25"
+   "standard": "SNUT M12x1"
   },
   "SENS_X_MIN_M6x12_01": {
    "type": "fastener",
@@ -5426,12 +5487,12 @@
   "SENS_X_MAX_NUT_M12_01": {
    "type": "fastener",
    "subassembly": "X axis/Right",
-   "standard": "ISO 8675 M12x1.25"
+   "standard": "SNUT M12x1"
   },
   "SENS_X_MAX_NUT_M12_02": {
    "type": "fastener",
    "subassembly": "X axis/Right",
-   "standard": "ISO 8675 M12x1.25"
+   "standard": "SNUT M12x1"
   },
   "SENS_X_MAX_M6x12_01": {
    "type": "fastener",
@@ -5466,12 +5527,12 @@
   "G_SENS_Y_L_NUT_M12_01": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 8675 M12x1.25"
+   "standard": "SNUT M12x1"
   },
   "G_SENS_Y_L_NUT_M12_02": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 8675 M12x1.25"
+   "standard": "SNUT M12x1"
   },
   "G_SENS_Y_R": {
    "type": "electrical",
@@ -5481,12 +5542,12 @@
   "G_SENS_Y_R_NUT_M12_01": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 8675 M12x1.25"
+   "standard": "SNUT M12x1"
   },
   "G_SENS_Y_R_NUT_M12_02": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 8675 M12x1.25"
+   "standard": "SNUT M12x1"
   },
   "Y_SENS_Z": {
    "type": "electrical",
@@ -5496,12 +5557,12 @@
   "Y_SENS_Z_NUT_M12_01": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 8675 M12x1.25"
+   "standard": "SNUT M12x1"
   },
   "Y_SENS_Z_NUT_M12_02": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 8675 M12x1.25"
+   "standard": "SNUT M12x1"
   }
  },
  "chains": [

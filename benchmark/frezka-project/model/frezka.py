@@ -39,6 +39,9 @@ BEAM_Y = 445.0  # distance of the beam axis from the machine centre [mm] 420..48
 TABLE_L = 1150.0  # T-slot table length along X [mm] 900..1300
 SUPPORT_PITCH = 250.0  # pitch of the table supports [mm] 200..300
 
+# --- Drives ---
+Z_BRAKE_L = 35.0  # holding brake length on the Z motor [mm] 0..50
+
 # --- Chains ---
 CHAIN_PITCH = 33.0  # X / Y energy chain pitch [mm] 25..40
 CHAIN_R = 75.0  # X / Y energy chain bend radius (centre line) [mm] 60..100
@@ -101,7 +104,7 @@ EP_SCREWS = [(sy * BEAM_Y + dy, FOOT_H + dz) for sy in (-1, 1) for dy in (-25, 2
 @cached_part
 def end_plate(rear):
     """End plate 20 mm, local: X 0..20 (0 = beam side), Y ±570, Z 60..270."""
-    b = box(0, 20, -570, 570, FOOT_H, END_Z1).edges("|X").chamfer(3.0)
+    b = box(0, 20, -570, 570, FOOT_H, END_Z1).edges("|X").chamfer(4.0)
     t = hole_tools([(20, y, z) for y, z in EP_SCREWS], CLR["M8"], 20, (-1, 0, 0), cb_d=CB["M8"][0], cb_h=CB["M8"][1])
     for sy in (-1, 1):
         y0 = sy * XS_Y
@@ -124,7 +127,7 @@ for ex, up in ((BEAM_X0, (-1, 0, 0)), (BEAM_X0 + BEAM_L, (1, 0, 0))):
 
 def foot_parts():
     pad = wp(cyl(30, 5))
-    base = wp(cyl(28, 20, (0, 0, 5))).edges(">Z").chamfer(2.0)
+    base = wp(cyl(28, 20, (0, 0, 5))).edges(">Z").chamfer(2.5)
     base = cut_all(base, hole_tools([(0, 0, 25)], TAP["M12"], 17, (0, 0, -1)))
     return pad, base
 
@@ -143,7 +146,7 @@ for fx in FEET_X:
 
 
 def stop_parts():
-    blk = box(-15, 15, -25, 25, 0, 42).edges("|Z").chamfer(1.5)
+    blk = box(-15, 15, -25, 25, 0, 42).edges("|Z").chamfer(1.6)
     blk = cut_all(blk, hole_tools([(0, sy * 15.0, 42) for sy in (-1, 1)], CLR["M6"], 42, (0, 0, -1),
                                   cb_d=CB["M6"][0], cb_h=CB["M6"][1]))
     buf = wp(cyl(8, 10, (15, 0, 25), (1, 0, 0))).edges().fillet(1.0)
@@ -249,7 +252,7 @@ B.add("WORKPIECE", wp(box(-WP[0] / 2, WP[0] / 2, -WP[1] / 2, WP[1] / 2, TABLE_TO
 
 
 def strap_clamp():
-    s = box(-35, 35, -11, 11, 0, 12).edges("|Y").chamfer(2.0)
+    s = box(-35, 35, -11, 11, 0, 12).edges("|Y").chamfer(2.5)
     return cut_all(s, [box(-15, 15, -3.5, 3.5, -1, 13).val()])
 
 
@@ -325,27 +328,34 @@ bk = proto("bk", P.support, "BK", 26.0, 20.0, 25.0)
 bf = proto("bf", P.support, "BF", 26.0, 20.0, 20.0)
 bkcov = proto("bkcov", P.bk_cover)
 sleeve = proto("sleeve", P.spacer_sleeve, 3.5)
+spacer = proto("spacer", P.spacer_sleeve, 3.0)
 hubA, hubB, spider = proto("hubA", P.coupling_hub, 10.0, (0, 120, 240)), proto("hubB", P.coupling_hub, 8.0, (60, 180, 300)), \
     proto("spider", P.coupling_spider)
 mmount = proto("mmount", P.motor_mount)
 motor = proto("motor", P.motor_parts)
+motor_brk = proto("motor_brk", P.motor_parts, brake_len=Z_BRAKE_L)
 nut, wiper, housing = proto("nut", P.ball_nut), proto("wiper", P.nut_wiper), proto("hs", P.nut_housing)
 
 
-def screw_axis(name, sub, fl, L, o_float, axis, xdir, color="steel"):
-    """Ball screw (rotating) from its floating end at o_float along `axis`; own subassembly (it turns alone)."""
-    B.add(name, proto(("bs", L), P.ball_screw, L), fl * frame(o_float, xdir, axis), color=color, sub=sub,
-          typ="purchased", std="SFU1605", mat="SUJ2")
+def screw_axis(name, pre, sub, fl, L, o_float, axis, xdir, color="steel"):
+    """Ball screw (rotating) from its floating end at o_float along `axis`; own subassembly (it turns alone).
+    MB1 + KM1 on the M12x1 zone behind the BK sleeve; the MB tab sits in the screw keyway (+x)."""
+    sf = fl * frame(o_float, xdir, axis)
+    B.add(name, proto(("bs", L), P.ball_screw, L), sf, color=color, sub=sub, typ="purchased", std="SFU1605", mat="SUJ2")
+    B.std("MB1", (0, 0, L - 36.5), (0, 0, 1), xdir=(1, 0, 0), base=pre + "BK_KM1_MB1", sub=sub, frame_loc=sf)
+    B.std("KM1", (0, 0, L - 35.5), (0, 0, 1), xdir=(1, 0, 0), base=pre + "BK_KM1_M12x1", sub=sub, frame_loc=sf)
 
 
 def bk_set(pre, sub, fl, sl):
     """BK12 style fixed support with its parts; sl = Location of the support frame."""
     B.add(pre + "BK", bk, fl * sl, color="black", sub=sub, typ="purchased", std="BK12")
-    for z in (2.0, 12.0):
-        B.std("7201 B", (0, 0, z), (0, 0, 1), base=pre + "BK_7201B", sub=sub, frame_loc=fl * sl)
+    # angular contact pair face to face (DF, as in BK units): axial load both ways
+    B.std("7201 B", (0, 0, 2.0), (0, 0, 1), base=pre + "BK_7201B", sub=sub, frame_loc=fl * sl)
+    B.std("7201 B", (0, 0, 22.0), (0, 0, -1), base=pre + "BK_7201B", sub=sub, frame_loc=fl * sl)
     B.add(pre + "BK_COVER", bkcov, fl * sl * move((0, 0, 25.0)), color="black", sub=sub, typ="purchased")
     B.add(pre + "BK_SLEEVE", sleeve, fl * sl * move((0, 0, -1.5)), color="steel", sub=sub, typ="purchased")
-    B.std("KM1", (0, 0, -1.5), (0, 0, -1), base=pre + "BK_KM1_M12x1", sub=sub, frame_loc=fl * sl)
+    # shoulder spacer between the thread end and the bearings: Ø16.5 = 7201 shaft shoulder (ČSN 02 4625)
+    B.add(pre + "BK_SLEEVE_SHOULDER", spacer, fl * sl * move((0, 0, 22.0)), color="steel", sub=sub, typ="purchased")
     if D_FAST:
         for a in (45, 135, 225, 315):
             c, s = math.cos(math.radians(a)) * 18.5, math.sin(math.radians(a)) * 18.5
@@ -355,6 +365,7 @@ def bk_set(pre, sub, fl, sl):
 def bf_set(pre, sub, fl, sl):
     B.add(pre + "BF", bf, fl * sl, color="black", sub=sub, typ="purchased", std="BF12")
     B.std("6001-2RS", (0, 0, 6.0), (0, 0, 1), base=pre + "BF_6001", sub=sub, frame_loc=fl * sl)
+    B.std("DIN 472 28", (0, 0, P.BF_SNAP_Z + 0.05), (0, 0, 1), base=pre + "BF_DIN472", sub=sub, frame_loc=fl * sl)
     # circlip in the screw groove (screw z 1.5..2.6); the screw end is at BF z = 16.6 and runs along -z
     B.std("DIN 471 12", (0, 0, 16.6 - 2.55), (0, 0, 1), base=pre + "BF_DIN471", sub=sub, frame_loc=fl * sl)
 
@@ -364,13 +375,13 @@ def coupling_set(pre, sub, fl, o, axis, xdir):
     B.add(pre + "CPL_HUB_A", hubA, cl, color="alu", sub=sub, typ="purchased", std="jaw coupling D25 L30")
     B.add(pre + "CPL_HUB_B", hubB, cl * frame((0, 0, 30), (1, 0, 0), (0, 0, -1)), color="alu", sub=sub, typ="purchased")
     B.add(pre + "CPL_SPIDER", spider, cl, color="red", sub=sub, typ="purchased")
-    if D_FULL:
-        B.std("ISO 4026 M4x6", (0, 12.5, 6.0), (0, 1, 0), base=pre + "CPL_M4x6", sub=sub, frame_loc=cl)
-        B.std("ISO 4026 M4x6", (0, 12.5, 6.0), (0, 1, 0), base=pre + "CPL_M4x6", sub=sub,
+    if D_FULL:   # set screws on +x (towards the mount window), tips on the shaft flats (screw r 4.5, motor r 3.5)
+        B.std("ISO 4026 M4x6", (10.5, 0, 6.0), (1, 0, 0), base=pre + "CPL_M4x6", sub=sub, frame_loc=cl)
+        B.std("ISO 4026 M4x8", (11.5, 0, 6.0), (1, 0, 0), base=pre + "CPL_M4x8", sub=sub,
               frame_loc=cl * frame((0, 0, 30), (1, 0, 0), (0, 0, -1)))
 
 
-def motor_set(pre, sub, fl, mount_o, axis, xdir, mount_screws_into=True):
+def motor_set(pre, sub, fl, mount_o, axis, xdir, mount_screws_into=True, brake=False):
     """Motor mount on a plate at mount_o (mount z along `axis`, away from the plate), coupling inside,
     motor on top with its shaft pointing back along -axis."""
     ml = fl * frame(mount_o, xdir, axis)
@@ -379,10 +390,14 @@ def motor_set(pre, sub, fl, mount_o, axis, xdir, mount_screws_into=True):
         for mx, my in P.MOUNT_SCREWS:
             B.std("ISO 4762 M6x20", (mx, my, 8.0), (0, 0, 1), base=pre + "MOUNT_M6x20", sub=sub, frame_loc=ml)
     mo = ml * frame((0, 0, 40.0), (1, 0, 0), (0, 0, -1))     # motor frame: flange on the mount, shaft into it
-    for k, col in (("front", "alu_dark"), ("stack", "black"), ("rear", "alu_dark"), ("encoder", "plastic_blk"),
-                   ("plug", "plastic_blk"), ("shaft", "steel")):
-        B.add(pre + "MOTOR_" + k.upper(), motor[k], mo, color=col, sub=sub + "/Motor", typ="purchased" if k != "plug" else "electrical",
-              std="NEMA23 closed loop 2.2 Nm" if k == "front" else None)
+    mp = motor_brk if brake else motor
+    for k, col in (("front", "alu_dark"), ("stack", "black"), ("rear", "alu_dark"), ("brake", "black"),
+                   ("encoder", "plastic_blk"), ("plug", "plastic_blk"), ("shaft", "steel")):
+        if k not in mp:
+            continue
+        B.add(pre + "MOTOR_" + k.upper(), mp[k], mo, color=col, sub=sub + "/Motor", typ="purchased" if k != "plug" else "electrical",
+              std={"front": "NEMA23 closed loop 2.2 Nm" + (" with brake" if brake else ""),
+                   "brake": "24 V spring-applied holding brake"}.get(k))
     if D_FAST:
         for sx in (-1, 1):
             for sy in (-1, 1):
@@ -407,7 +422,7 @@ for sy in (-1, 1):
     sub = S_XRAIL[sy]
     pre = f"X{nm}_"
     y0 = sy * XS_Y
-    screw_axis(f"SCREW_X{nm}", sub + "/Ball screw", IDENT, XS_L, (XS_Z0, y0, XS_Z), (1, 0, 0), (0, 1, 0))
+    screw_axis(f"SCREW_X{nm}", pre, sub + "/Ball screw", IDENT, XS_L, (XS_Z0, y0, XS_Z), (1, 0, 0), (0, 1, 0))
     sup_x = frame((0, 0, 0), (0, -1, 0), (-1, 0, 0))           # support frame orientation on the end plates
     bf_set(pre, sub, IDENT, move((BEAM_X0 + 20, y0, XS_Z)) * sup_x)
     bk_set(pre, sub, IDENT, move((BEAM_X0 + BEAM_L, y0, XS_Z)) * sup_x)
@@ -428,7 +443,7 @@ YS_X, YS_Z = -34.0, 530.0           # Y ball screw axis in the gantry frame
 @cached_part
 def gantry_foot(side):
     y0, y1 = (390.0, 565.0) if side > 0 else (-630.0, -390.0)
-    b = box(-130, 130, y0, y1, *G_FOOT_Z).edges("|Z").chamfer(2.0)
+    b = box(-130, 130, y0, y1, *G_FOOT_Z).edges("|Z").chamfer(2.5)
     yr = side * BEAM_Y
     t = hole_tools([(xb + dx, yr + dy, G_FOOT_Z[1]) for xb in XBLK for dx in (-18, 18) for dy in (-16, 16)],
                    CLR["M5"], 20, (0, 0, -1), cb_d=CB["M5"][0], cb_h=CB["M5"][1])
@@ -450,7 +465,7 @@ def gantry_side(side):
     y0, y1 = (435.0, 455.0) if side > 0 else (-455.0, -435.0)
     yo = y1 if side > 0 else y0                      # outer face
     b = box(-130, 130, y0, y1, G_FOOT_Z[1], G_SIDE_Z1)
-    b = b.edges("|Y").chamfer(3.0)
+    b = b.edges("|Y").chamfer(4.0)
     t = hole_tools([(x, side * BEAM_Y, G_FOOT_Z[1]) for x in (-115, 0, 115)], TAP["M8"], tap_depth("M8"), (0, 0, 1))
     t += hole_tools([(x, yo, GB_Z0 + z) for x, z in GB_SCREWS], CLR["M8"], 20, (0, -side, 0))
     t += hole_tools([(-90, yo, 400.0)], 12.5, 20, (0, -side, 0))                       # Y limit sensor
@@ -512,7 +527,7 @@ for k, zr in enumerate(YR_Z):
 # Y ball screw: BF at -Y, BK at +Y (drive through the right side plate)
 YS_Z0 = YSUP_Y["BF"] - 20 + 3.4          # screw z=0 at Y -426.6
 YS_L = 468.0 - YS_Z0
-screw_axis("SCREW_Y", S_G + "/Y ball screw", GL, YS_L, (YS_X, YS_Z0, YS_Z), (0, 1, 0), (1, 0, 0))
+screw_axis("SCREW_Y", "G_Y_", S_G + "/Y ball screw", GL, YS_L, (YS_X, YS_Z0, YS_Z), (0, 1, 0), (1, 0, 0))
 sup_y = frame((0, 0, 0), (0, 0, 1), (0, -1, 0))     # support local: y = -X (base on the channel bottom), z = -Y
 bf_set("G_Y_", S_G, GL, move((YS_X, YSUP_Y["BF"], YS_Z)) * sup_y)
 bk_set("G_Y_", S_G, GL, move((YS_X, YSUP_Y["BK"], YS_Z)) * sup_y)
@@ -542,7 +557,7 @@ ZR_HZ = [ZRAIL_Z0 + z for z in P.rail_holes(ZRAIL_L)]
 
 @cached_part
 def carriage():
-    b = box(CAR_X[0], CAR_X[1], -CAR_W, CAR_W, *CAR_Z).edges("|X").chamfer(2.0)
+    b = box(CAR_X[0], CAR_X[1], -CAR_W, CAR_W, *CAR_Z).edges("|X").chamfer(2.5)
     t = [box(CAR_X[0] - 1, CAR_X[0] + POCKET_D, -POCKET, POCKET, 340, 840).val()]
     for y, z in YB_HOLES:
         inside = abs(y) < POCKET + 4.75
@@ -576,7 +591,7 @@ for y, z in YB_HOLES:
 
 @cached_part
 def y_adapter():
-    b = box(-75, -59, -55, 55, YS_Z - 32, YS_Z + 32).edges("|X").chamfer(1.5)
+    b = box(-75, -59, -55, 55, YS_Z - 32, YS_Z + 32).edges("|X").chamfer(1.6)
     t = hole_tools([(-75, y, z) for y, z in ADP_SCREWS], TAP["M6"], 16, (1, 0, 0))   # through (M6x40: 16 engaged)
     t += hole_tools([(-75, y, YS_Z + dz) for y in (-10, 10) for dz in (-18, 18)], CLR["M6"], 16, (1, 0, 0),
                     cb_d=CB["M6"][0], cb_h=CB["M6"][1])
@@ -600,7 +615,7 @@ for sy in (-1, 1):
 # Z screw: BF at the bottom, BK at the top, motor on a bracket on the carriage top
 ZS_Z0 = ZSUP_Z["BF"] - 20 + 3.4         # 348.4
 ZS_L = 878.0 - ZS_Z0
-screw_axis("SCREW_Z", S_Y + "/Z ball screw", YL, ZS_L, (ZS_X, 0, ZS_Z0), (0, 0, 1), (1, 0, 0))
+screw_axis("SCREW_Z", "Y_Z_", S_Y + "/Z ball screw", YL, ZS_L, (ZS_X, 0, ZS_Z0), (0, 0, 1), (1, 0, 0))
 sup_z = frame((0, 0, 0), (0, -1, 0), (0, 0, -1))     # y = -X, z = -Z
 bf_set("Y_Z_", S_Y, YL, move((ZS_X, 0, ZSUP_Z["BF"])) * sup_z)
 bk_set("Y_Z_", S_Y, YL, move((ZS_X, 0, ZSUP_Z["BK"])) * sup_z)
@@ -618,7 +633,7 @@ BR_Z = (CAR_Z[1], CAR_Z[1] + 15.0)
 
 @cached_part
 def motor_bracket():
-    b = box(-150, -75, -100, 100, *BR_Z).edges("|Z").chamfer(2.0)
+    b = box(-150, -75, -100, 100, *BR_Z).edges("|Z").chamfer(2.5)
     t = hole_tools([(-90, sy * 45, BR_Z[1]) for sy in (-1, 1)], CLR["M6"], 15, (0, 0, -1))
     t.append(cyl(15.0, 20, (ZS_X, 0, BR_Z[0] - 1), (0, 0, 1)))
     t += hole_tools([(ZS_X + mx, my, BR_Z[1]) for mx, my in P.MOUNT_SCREWS], TAP["M6"], 14, (0, 0, -1))
@@ -630,7 +645,7 @@ def motor_bracket():
 B.add("Y_MOTOR_BRACKET", motor_bracket(), YL, color="alu_dark", sub=S_Y, typ="custom", mat=AL5083)
 for sy in (-1, 1):
     fast("ISO 4762 M6x30", (-90, sy * 45, BR_Z[1]), (0, 0, 1), "Y_BR_M6x30", S_Y, fl=YL)
-motor_set("Y_Z_", S_Y, YL, (ZS_X, 0, BR_Z[1]), (0, 0, 1), (1, 0, 0))
+motor_set("Y_Z_", S_Y, YL, (ZS_X, 0, BR_Z[1]), (0, 0, 1), (1, 0, 0), brake=True)   # Z holds the slide unpowered
 
 # =============================================================== Z slide (frame ZL: Z relative to ZP)
 ZPL_X = (-155.0, -135.0)
@@ -643,7 +658,7 @@ HOLDER_H = 60.0
 
 @cached_part
 def z_plate():
-    b = box(ZPL_X[0], ZPL_X[1], -CAR_W, CAR_W, 0, ZPL_H).edges("|X").chamfer(2.0)
+    b = box(ZPL_X[0], ZPL_X[1], -CAR_W, CAR_W, 0, ZPL_H).edges("|X").chamfer(2.5)
     t = hole_tools([(ZPL_X[0], y, z) for y, z in ZB_HOLES], CLR["M5"], 20, (1, 0, 0), cb_d=CB["M5"][0], cb_h=CB["M5"][1])
     t += hole_tools([(ZPL_X[0], dy, z) for dy in (-18, 18) for z in (160, 180)], CLR["M6"], 20, (1, 0, 0))
     t += hole_tools([(ZPL_X[1], dy, z) for dy in (-40, 40) for z in (15, 45)], CLR["M6"], 20, (-1, 0, 0))
@@ -667,7 +682,7 @@ for dy in (-18, 18):
 
 @cached_part
 def spindle_holder():
-    b = box(-275, ZPL_X[0], -60, 60, 0, HOLDER_H).edges("|Z").chamfer(3.0)
+    b = box(-275, ZPL_X[0], -60, 60, 0, HOLDER_H).edges("|Z").chamfer(4.0)
     t = [cyl(P.SP_D / 2, HOLDER_H + 2, (SP_X, 0, -1)), box(-276, SP_X - 30, -1.0, 1.0, -1, HOLDER_H + 1).val()]
     t += hole_tools([(-265, 60, z) for z in (15, 45)], CLR["M6"], 60, (0, -1, 0), cb_d=CB["M6"][0], cb_h=CB["M6"][1])
     t += hole_tools([(-265, 0, z) for z in (15, 45)], TAP["M6"], 22, (0, -1, 0), start_out=1.5)
@@ -892,8 +907,8 @@ if ef:
 
 # =============================================================== limit sensors
 SENSOR = "SENSOR M12x80"          # library part: M12x1 body, sensing cap inside the thread
-SENSOR_NUT = "ISO 8675 M12x1.25"   # thin fine nut whose bore clears the cap (the library has no M12x1 sensor nut)
-NUT12_M = 6.0
+SENSOR_NUT = "SNUT M12x1"           # the sensor's own thin nut (s 17, m 4)
+NUT12_M = 4.0
 
 
 def sensor_set(name, sub, fl, face_o, axis, nuts_at):

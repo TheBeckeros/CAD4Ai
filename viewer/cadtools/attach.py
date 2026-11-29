@@ -109,8 +109,37 @@ def attach(step):
                     k = f"{g[o]} x {g[n]}"
                     cross.setdefault(k, []).append(f"{o} | {n}")
         return {"ok": True, "parts": len(owners), "motion": bool(group), "floating": floating, "misgroup": misgroup,
-                "cross": {k: {"n": len(v), "pairs": v[:6]} for k, v in cross.items()}}
-    return core.cached(step, "attach", "v1", go)
+                "cross": {k: {"n": len(v), "pairs": v[:6]} for k, v in cross.items()}, "gaps": _gaps(step, floating)}
+    return core.cached(step, "attach", "v2", go)
+
+
+def _gaps(step, floating, limit=0.5):
+    """Floating parts with a neighbour closer than `limit`: a seat meant to touch (a ring 0.05 off its groove,
+    a bearing 0.1 off its shoulder) is a fault to fix, not numeric noise."""
+    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    if not floating:
+        return []
+    model = core.load(step)
+    box = {}
+    for i in model:
+        box.setdefault(i.owner, []).append((i, core.bbox(i.shape, False)))
+    out = []
+    for o in floating[:40]:
+        best = None
+        for i, b in box.get(o, []):
+            for n, lst in box.items():
+                if n == o:
+                    continue
+                for j, c in lst:
+                    if (b[3] + limit < c[0] or c[3] + limit < b[0] or b[4] + limit < c[1] or c[4] + limit < b[1] or
+                            b[5] + limit < c[2] or c[5] + limit < b[2]):
+                        continue
+                    d = BRepExtrema_DistShapeShape(i.shape, j.shape)
+                    if d.IsDone() and d.Value() <= limit and (best is None or d.Value() < best[1]):
+                        best = (n, d.Value())
+        if best:
+            out.append({"part": o, "nearest": best[0], "gap": core.r(best[1], 3)})
+    return out
 
 
 # ---------------------------------------------------------------- fastener access
@@ -134,6 +163,8 @@ def _axis(shape):
     return (best[1], best[2]) if best else None
 
 
+LOCKWASHER = re.compile(r"DIN ?5406|(?:^|_)MB\d|tab.?washer|DIN ?93(?!\d)|DIN ?463|DIN ?432", re.I)
+LOCKNUT = re.compile(r"DIN ?981|(?:^|_)KM\d", re.I)
 STUD = re.compile(r"DIN 9(?:38|39|40|76)|DIN 835|stud|THREADED.?ROD|závitov", re.I)
 _A = {}
 
@@ -223,7 +254,10 @@ def access(step):
 
         def label(o):
             return o + " " + str((info.get(o) or {}).get("standard", ""))
+        from .retain import CIRCLIP, SETSCREW
+        # circlips and lock washers come off another way (pliers, bent tab): `cad4ai retain` checks them
         fasteners = [o for o in by if len(by[o]) == 1 and not SLIDE_NUT.search(label(o)) and not STUD.search(label(o))
+                     and not CIRCLIP.search(label(o)) and not LOCKWASHER.search(label(o))
                      and ((info.get(o) or {}).get("type") == "fastener" or by[o][0].type == "fastener")
                      and FAST_NAME.search(label(o))]
         res = []
@@ -248,11 +282,16 @@ def access(step):
             # blocked both ways only by parts it holds or passes through: it can never come out (design fault);
             # blocked by some other part: that part has to come off first (assembly / service order)
             design = all(h[0] in touch.get(o, set()) for h in hits)
-            stuck.append({"part": o, "kind": "design" if design else "order",
-                          "hits": [{"part": h[0], "after_mm": h[1]} for h in hits]})
+            kind = "design" if design else "order"
+            if SETSCREW.search(label(o)):
+                kind = "special"   # a set screw on a shaft flat: the axial pull test cannot judge it (retain does)
+            elif any(LOCKWASHER.search(label(h[0])) for h in hits) or LOCKNUT.search(label(o)):
+                kind = "special"   # lock nut behind a tab washer / in a keyway: bend the tab, then unscrew
+            stuck.append({"part": o, "kind": kind, "hits": [{"part": h[0], "after_mm": h[1]} for h in hits]})
         return {"ok": True, "fasteners": len(fasteners), "design": sum(s["kind"] == "design" for s in stuck),
-                "order": sum(s["kind"] == "order" for s in stuck), "stuck": stuck}
-    return core.cached(step, "access", "v3", go)
+                "order": sum(s["kind"] == "order" for s in stuck), "special": sum(s["kind"] == "special" for s in stuck),
+                "stuck": stuck}
+    return core.cached(step, "access", "v4", go)
 
 
 def text(step, att=None, acc=None):
@@ -261,6 +300,9 @@ def text(step, att=None, acc=None):
     if att:
         if att["floating"]:
             L.append(f"attach: {len(att['floating'])} part(s) touch nothing (not held): " + ", ".join(att["floating"][:8]))
+        for g in (att.get("gaps") or [])[:6]:
+            L.append(f"attach: {g['part']} is {g['gap']} mm off {g['nearest']}: a seat meant to touch - fix it, "
+                     "it is not numeric noise")
         for m in att["misgroup"][:6]:
             L.append(f"attach: {m['part']} moves with {m['moves_with']} but is held only by {m['held_by']} ({', '.join(m['contacts'][:2])})")
         for k, v in list(att["cross"].items())[:4]:
@@ -273,7 +315,7 @@ def text(step, att=None, acc=None):
             L.append(f"access: {len(des)} fastener(s) can NEVER come out (blocked by the parts they hold): fix the design")
             for s in des[:8]:
                 L.append("  " + s["part"] + ": hits " + " / ".join(f"{h['part']} after {h['after_mm']} mm" for h in s["hits"]))
-        n_ord = len(acc["stuck"]) - len(des)
+        n_ord = sum(s["kind"] == "order" for s in acc["stuck"])
         if n_ord:
             ex = [s for s in acc["stuck"] if s["kind"] == "order"][:3]
             L.append(f"access: {n_ord} fastener(s) need another part off first (assembly order), e.g. "

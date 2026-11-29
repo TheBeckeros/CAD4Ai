@@ -51,12 +51,14 @@ def _cyl(r, h, p, d=(0, 0, 1)):
     return cq.Solid.makeCylinder(r, h, cq.Vector(*p), cq.Vector(*d))
 
 
-def _cut(body, tools):
+def _cut(body, tools, clean=True):
+    """clean=False keeps cosmetic thread rings (clean would merge them into one face)."""
     tools = [t.val() if hasattr(t, "val") else t for t in tools]
     if not tools:
         return body
     import cadquery as cq
-    return cq.Workplane("XY").add(body.val().cut(*tools).clean())
+    res = body.val().cut(*tools)
+    return cq.Workplane("XY").add(res.clean() if clean else res)
 
 
 # ================================================================ HIWIN HG rails
@@ -270,11 +272,14 @@ def _sfu_build(d):
     fl = cq.Workplane("XY").circle(d["A"] / 2).extrude(d["B"])
     fl = fl.cut(_box(-d["A"], d["A"], d["H"] / 2, d["A"], -1, d["B"] + 1)).cut(_box(-d["A"], d["A"], -d["A"], -d["H"] / 2, -1, d["B"] + 1))
     body = fl.union(cq.Workplane("XY").workplane(offset=d["B"]).circle(d["D"] / 2).extrude(d["L"] - d["B"]))
-    t = [_cyl(d["d"] / 2 + 0.2, d["L"] + 2, (0, 0, -1))]
+    from .screws import _bands
+    rb = d["d"] / 2 + 0.2                                                          # bore = ball thread (cosmetic rings lead / 2)
+    t = [F.revolve([(0, -1), (rb, -1), (rb, 0)] + _bands(rb, 0, d["L"], d["lead"] / 2) + [(rb, d["L"] + 1), (0, d["L"] + 1)],
+                   clean=False)]
     for a in (0, 60, 120, 180, 240, 300):
         c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
         t.append(_cyl(d["X"] / 2, d["B"] + 2, (c * d["W"] / 2, s * d["W"] / 2, -1)))
-    return F.body_color(_cut(body, t), (0.42, 0.43, 0.45))
+    return F.body_color(_cut(body, t, clean=False), (0.42, 0.43, 0.45))
 
 
 register(Family("SFU", "Matice kuličkového šroubu SFU (DIN 69051 B)", "Pohony/Kuličkové šrouby", words=["SFU", "SFS"],
@@ -397,16 +402,22 @@ def _bs_build(d):
     if "fixed" not in d:
         return F.body_color(F.revolve([(0, 0), (r - 0.5, 0), (r, 0.5), (r, d["L"] - 0.5), (r - 0.5, d["L"]), (0, d["L"])]),
                             (0.70, 0.69, 0.67))
+    from .screws import _bands
+    from .strojtab import light as st
     L = d["L"]
     a = d["seat_flo"] / 2
-    g = a - 0.3 if a < 8 else a - 0.5          # snap ring groove
-    pts = [(0, 0), (a - 0.5, 0), (a - 0.5, 1.0), (g, 1.0), (g, 2.1), (a, 2.1), (a, d["seat_flo_L"]), (r - 0.5, d["seat_flo_L"]),
-           (r, d["seat_flo_L"] + 0.5)]
+    # snap ring groove ČSN 02 2930 / DIN 471: full seat diameter for >= edge_min beyond the groove (else it slides off)
+    c = st.circlip(d["seat_flo"])
+    g, w, e = c.groove_d / 2, c.groove_w, max(1.0, c.edge_min) + 0.5
+    pts = [(0, 0), (a - 0.3, 0), (a, 0.3), (a, e), (g, e), (g, e + w), (a, e + w), (a, d["seat_flo_L"]),
+           (r - 0.5, d["seat_flo_L"]), (r, d["seat_flo_L"] + 0.5)]
     zf = L - d["drive_L"] - d["thread_L"] - d["seat_fix_L"]
     b = d["seat_fix"] / 2
-    pts += [(r, zf - 0.5), (r - 0.5, zf), (b, zf), (b, L - d["drive_L"]), (d["drive_d"] / 2, L - d["drive_L"]),
-            (d["drive_d"] / 2, L - 0.5), (d["drive_d"] / 2 - 0.5, L), (0, L)]
-    return F.body_color(F.revolve(pts), (0.70, 0.69, 0.67))
+    pts += _bands(r, d["seat_flo_L"] + 0.5, zf - 0.5, d["lead"] / 2)[:-1]          # cosmetic ball thread (lead / 2 rings)
+    pts += [(r, zf - 0.5), (r - 0.5, zf), (b, zf), (b, zf + d["seat_fix_L"])]
+    pts += _bands(b, zf + d["seat_fix_L"], L - d["drive_L"], 0.5)                     # M x1 lock nut thread
+    pts += [(d["drive_d"] / 2, L - d["drive_L"]), (d["drive_d"] / 2, L - 0.5), (d["drive_d"] / 2 - 0.5, L), (0, L)]
+    return F.body_color(F.revolve(pts, clean=False), (0.70, 0.69, 0.67))   # clean would merge the rings
 
 
 register(Family("BALLSCREW", "Kuličkový šroub (hřídel) s obrobenými konci", "Pohony/Kuličkové šrouby", words=["BALLSCREW"],
@@ -416,7 +427,7 @@ register(Family("BALLSCREW", "Kuličkový šroub (hřídel) s obrobenými konci"
                 aliases="kuličkový šroub hřídel ball screw shaft end machining", ptype="purchased",
                 source=TYPICAL + " (end machining derived from the BK / BF bores)", status="typical",
                 anchors=lambda d: {"end_a": (0, 0, 0), "end_b": (0, 0, d["L"]), "axis": "+Z; floating end at Z = 0"},
-                note="Thread zone not modelled. With BKxx-BFxx: floating end = BF bore + snap ring groove, fixed end = BK bore "
+                note="Thread zone: cosmetic rings (lead / 2). With BKxx-BFxx: floating end = BF bore + snap ring groove, fixed end = BK bore "
                      "+ M x1 lock nut zone + drive journal (d1 - 2)."))
 
 for _k, _tab, _title in (("BK", BK, "Ložisková jednotka pevná BK"), ("BF", BF, "Ložisková jednotka volná BF")):
@@ -575,7 +586,9 @@ def _sen_parse(g, token, kw):
 
 def _sen_build(d):
     import cadquery as cq
-    body = F.ring(d["d"] / 2, 0, d["L"] - 1.0, 1.0)
+    from .screws import _bands
+    r = d["d"] / 2
+    body = F.revolve([(0, 1.0), (r, 1.0)] + _bands(r, 1.0, d["L"], d["P"] / 2) + [(0, d["L"])], clean=False)   # cosmetic M x P thread
     face = F.ring(d["face_d"] / 2, 0, 1.0, 0.0)          # sensing cap: inside the thread, so the nuts run off the end
     tail = F.ring(d["d"] / 2 * 0.8, 0, 10.0, d["L"])
     F.paint(face, BLUE)
@@ -592,3 +605,33 @@ register(Family("SENSOR", "Indukční snímač válcový", "Elektro/Snímače", 
                 note="Fine thread M x P over the whole body; two thin nuts (s / m in the table) hold it in a plate. The "
                      "sensing cap is inside the thread so the nuts can be run off over the face end. Sensing range: "
                      "sensing_mm (flush type)."))
+
+
+# ================================================================ sensor nut (thin fine-thread hex nut of a cylindrical sensor)
+def _snut_parse(g, token, kw):
+    dd = int(g["d"])
+    P, s, m = F.table(SENSOR, dd, "SNUT")
+    if g.get("P") and abs(float(g["P"]) - P) > 1e-9:
+        raise ValueError(f"SNUT M{dd}: sensor thread is M{dd}x{P:g}")
+    return {"size": f"SNUT M{dd}x{P:g}", "d": dd, "P": P, "s": s, "m": m, "tap": dd - P, "type": "fastener",
+            "std_code": f"SNUT M{dd}x{P:g}"}
+
+
+def _snut_build(d):
+    import cadquery as cq
+    from .screws import _bands
+    s, m, rt = d["s"], d["m"], d["tap"] / 2
+    nut = cq.Workplane("XY").polygon(6, s / math.cos(math.pi / 6)).extrude(m)
+    nut = nut.intersect(cq.Workplane("XY").add(cq.Solid.makeCone(s / 2 + m, s / 2 - 0.1, m + 0.4,
+                                                                 cq.Vector(0, 0, -0.2))))      # 30 deg chamfer
+    bore = F.revolve([(0, -0.1), (rt, -0.1)] + _bands(rt, -0.1, m + 0.1, d["P"] / 2) + [(0, m + 0.1)], clean=False)
+    return F.body_color(nut.cut(bore, clean=False), (0.70, 0.69, 0.67))
+
+
+register(Family("SNUT", "Matice snímače (tenká, jemný závit)", "Elektro/Snímače", words=["SNUT"],
+                regex=r"M(?P<d>\d+)(?:\s*x\s*(?P<P>[\d.]+))?$", parse=_snut_parse, build=_snut_build,
+                rows=[[f"SNUT M{k}x{v[0]:g}", v[1], v[2]] for k, v in SENSOR.items()], columns=["code", "s", "m"],
+                example="SNUT M12x1", aliases="matice snímače čidla sensor nut thin fine thread", ptype="fastener",
+                source=TYPICAL, status="typical",
+                anchors=lambda d: {"bottom": (0, 0, 0), "top": (0, 0, d["m"]), "axis": "+Z"},
+                note="Thin hex nut M x P of the SENSOR family (s / m from the sensor table); bore = tap convention d - P."))

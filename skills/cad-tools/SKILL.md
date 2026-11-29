@@ -25,8 +25,18 @@ A detailed model is a product someone builds and services, not a picture. Full r
    `on`; a part with its own joint never sits in another part's `with`.
 7. **Purchased parts from the library** (HIWIN rails / carriages, ball screws, BK / BF, couplings, energy
    chains, sensors, motors, bearings, fasteners): real catalogue sizes, not shapes made up.
-8. **Check per unit, not at the end**: export, then collisions + `attach` + `access` after every unit;
+8. **Check per unit, not at the end**: export, then collisions + `attach` + `access` + `retain` after every unit;
    build the extreme positions of every axis once and check them too.
+9. **0 collisions is not "it works"**: for every rotating support walk shaft -> inner ring -> balls -> outer
+   ring -> housing: what holds each link left / right, from which side it goes in. Circlip = groove with
+   `edge_min` beyond it (`strojtab.circlip`), fixed / floating bearing on purpose, seats open from one side,
+   angular pairs opposed, set screws on a shaft flat, KM + MB with a keyway, nut thread up to the journal.
+   `cad4ai retain` (loose / groove / mount / tandem / setscrew), `cad4ai stack M.step PART` (the axis as a table).
+10. **Threads look like threads**: every threaded zone gets the cosmetic P/2 rings (tapped holes, nuts, ball
+   screws + nuts, Tr, shaft threads; `screws._bands`, cut with `clean=False`).
+11. **Measured, then "done"**: never write "OK" without a measurement; verify each fix the way the fault was
+   found; a warning (floating, 0.05 gap, unexpected change) is a fault until explained; look at close-ups of
+   the critical details (`cad4ai views --highlight`). Functional reviews: strongest model, high effort.
 
 ## The model carries its own record: `<model>.context.md`
 Next to the script, kept up to date whenever the structure changes (max ~80 lines). Later sessions read it
@@ -184,6 +194,8 @@ Results are cached per file version, so repeating a call is free.
 | Manufacturability | `dfm M.step PART --process print|mill|mould` |
 | What holds every part, does it move with its holder | `attach M.step` (floating / misgroup / cross); after export up to 400 parts |
 | Can every screw / nut come out along its axis | `access M.step` ("design" = never, blocked by what it holds; "order" = another part first) |
+| Is every shaft part held both ways, fittable; pairs opposed; set screws on the shaft | `retain M.step` (loose / groove / mount / tandem / setscrew) |
+| What sits on this shaft / axis, where, which diameters | `stack M.step PART` (the axis as a table: t0..t1, inner / outer radius) |
 | Find best parameter values | `optimize S.py --vary WALL=1..6 --minimize mass --subject "fem.max_disp_mm<0.2" --fem "..."` |
 | A picture is really needed | `views M.step [--highlight A]` then Read the PNG (one image instead of several screenshots) |
 | Built something similar before? | `find "bearing housing 6204"` (`index` rebuilds the index) |

@@ -45,27 +45,29 @@ carriages and nuts -> Y carriage plate, Z rails, Z screw, motor bracket -> Z car
 with holder -> sensors, chains (brackets bolted), spindle, workholding. Checked sequence: cad-explode
 `sequence.py` (bench_out/frezka_x1000.explode.json, 91 steps).
 
-## Checks (2026-11-29, after the engineering-table pass) and open faults
-- Collisions 0 (526 thread engagements), expect 10/10, both extreme poses (0/0/0, 1000/600/150) collision free.
+## Checks (2026-11-29, after the bearing / coupling review) and open faults
+- Collisions 0 (530 thread engagements), expect 10/10, both extreme poses checked (0/0/0, 1000/600/150).
 - attach: no misgroup / cross; floating = spindle rotor parts only (spindle bearings not modelled).
-- access: 0 fasteners that can never come out (was 58), 97 need another part first (order).
-- Thread audit: every screw in an own aluminium part engages >= the ČSN 02 1051 depth (2d); left: KM1 nuts on the
-  steel ball screws (not an Al thread).
+- access: 16 "design" = circlips (pliers), KM1 + MB1 (keyway), coupling set screws: tool limits (axial
+  pull only), not design faults; 97 need another part first (order).
+- Thread audit: every screw in an own aluminium part engages >= the ČSN 02 1051 depth (2d).
+- Review notes and status: ../../../frezka-kritika.txt (CAD4Ai root).
 
-## Engineering tables (cadtools.strojtab), applied 2026-11-29
-- `fz_common.py`: CLR / CB / TAP come from the tables (ČSN 02 1021 holes, 02 1024 counterbores t2; the M3 row has
-  no t2: head + 0.4); `tap_depth(m)` = blind tapped hole in Al (02 1051). No hole sizes written by hand.
-- Tapped holes deepened / screws lengthened: feet stud M12x80 through the 30 mm beam wall, stops M6x50, motor
-  M5x20, gantry side M8 from below (counterbored, pocket raised to Z 300..390), Y supports M5x55 (through to the
-  beam cavity), Y nut adapter M6x40 (through), holder M6x35, flag M4x12.
-- Z supports on the 9 mm carriage pocket wall: through-bolts with nuts behind (BK also through the Y chain leg).
-- BK spacer sleeve OD = 7201 shaft shoulder 16.5 (ČSN 02 4625); BF 6001 seat / shoulders and DIN 471 12 groove
-  checked against the tables (in tolerance).
-- Fixed faults (1)-(5): table bars bolted from under the supports (M6x85, counterbored, tapped bar floor);
-  Y carriages at Y ±56; motor mount access holes Ø11 for all four screws; every chain bracket fastened by
-  countersunk screws from inside (tapped part or nut outside); limit sensors = library SENSOR M12x80.
-- Open: sensor nuts are ISO 8675 M12x1.25 (the library has no M12x1 sensor nut); edge chamfers not moved to
-  the preferred series (cosmetic).
+## Engineering tables (cadtools.strojtab) and the bearing review, 2026-11-29
+- `fz_common.py`: CLR / CB / TAP from the tables (ČSN 02 1021 / 1024 / 1051); `tap_depth(m)`; every tap-drill
+  hole from `hole_tools` is threaded (cosmetic P/2 rings, `threaded_cyl`); `cut_all` keeps rings (no clean).
+- Screw ends (`fz_parts.ball_screw`): floating end full Ø12 1.5 beyond the DIN 471 groove, 6001 between the
+  circlip and a Ø14 shoulder; fixed end: thread ends 63 from the drive end, Ø16.5 x 3 shoulder spacer, 2x 7201 B
+  face to face (DF), sleeve, MB1 + KM1 on M12x1 (thread up to the Ø10 journal, MB keyway +x), drive flat +x.
+- BF: bore open towards the machine, lip at the back, DIN 472 28 (groove 29.4 = the library ring; ČSN 02 2931
+  says 29.2): the outer ring floats 2.25 / 3 mm.
+- Couplings: set screws on +x (mount window), tapped into the bore, tips on the shaft flats.
+- Z motor with a 35 mm holding brake (Z_BRAKE_L). Sensors: library SENSOR M12x80 + SNUT M12x1.
+- Cosmetic threads everywhere: ball screw, M12x1, ball nut bore, tapped holes, slot nuts, nipples, sensors.
+- Earlier pass: tapped depths / screw lengths, gantry side M8 from below, Z supports through-bolted, table bars
+  from below, Y carriages ±56, motor mount access holes, chain brackets countersunk from inside.
+- Open (decisions): X screw critical speed (SFU1605 x 1.5 m, ~3.5 m/min estimate), chip covers, rail datum
+  edges, spindle bearings / hoses / cables.
 
 ## Lessons (from building this model)
 - Holes and screws made separately drifted apart: 139 collisions in the first export. Make joints in one call.

@@ -1,0 +1,175 @@
+FRÉZKA – KRITICKÁ REVIZE MODELU (2026-11-29)
+Model: benchmark/frezka-project/model/frezka.py (+ fz_parts.py), stav po commitu 531945b.
+Metoda: měření rozložení dílů na osách (radiální / axiální profil), kontrola vůlí v obou krajních
+polohách os, čtení kódu dílů. Nic zatím neopraveno – nejdřív projdeme spolu.
+
+Legenda: [HRUBÉ] = nefunguje nebo nejde smontovat | [STŘEDNÍ] = funguje špatně / riziko |
+[DROBNÉ] = detail, kosmetika. Každá chyba u šroubů platí 4x (X levý, X pravý, Y, Z).
+
+======================================================================
+A. HRUBÉ CHYBY
+======================================================================
+
+A1 [HRUBÉ] Pojistný kroužek DIN 471 12 na volném konci šroubu nemá drážku (tvoje segrovka)
+   - Konec šroubu je Ø11, „drážka“ Ø11.5 a teprve pak sedlo Ø12. Drážka tak nemá vnější stěnu,
+     je to jen osazení a kroužek z něj sklouzne přes konec.
+   - Tabulka (ČSN 02 2930, d = 12): drážka Ø11.5 x 1.1, ale za ní musí zůstat plný Ø12 délky
+     n ≥ 1.0 mm. Správně: Ø12 až na konec (sražení), drážka 1.5 mm od konce.
+   - Kde: fz_parts.ball_screw(), profil konce (body 5.5/5.75/6.0).
+   - Proč to prošlo: kolize = 0 a kroužek se dotýká šroubu, takže ho kontrola „attach“
+     považovala za držený. Kontrola nezkoumá, jestli díl drží v ose.
+
+A2 [HRUBÉ] Ložisko 6001 v podpěře BF nejde vložit
+   - Sedlo Ø28 x 8 je zápich uprostřed podpěry a z obou stran má otvor jen Ø25. Ložisko Ø28 se
+     dovnitř nedostane.
+   - Skutečná BF12: sedlo otevřené z jedné strany, ložisko drží vnitřní pojistný kroužek
+     DIN 472 28 (v tabulkách) nebo víčko.
+   - Navíc „volná“ podpěra není volná: vnější kroužek je sevřený z obou stran. Vnitřní kroužek
+     má na hřídeli z jedné strany jen ten kroužek z A1 a k osazení Ø16 zbývá mezera 1.4 mm.
+     Ložisko se tedy po hřídeli posouvá náhodně, ne záměrně.
+   - Kde: fz_parts.support("BF"), frezka.bf_set().
+
+A3 [HRUBÉ] Kosoúhlá ložiska 7201 B v BK jsou obě otočená stejně (tandem)
+   - Obě jsou vložená se stejnou orientací (up = +Z) a klec mají ve stejné poloze. Tandem
+     zachytí osovou sílu jen jedním směrem. Kuličkový šroub ale tlačí oběma směry, takže při
+     reverzaci by se celé uložení posunulo.
+   - Správně: dvojice proti sobě, do O (DB) nebo do X (DF; BK12 má typicky DF).
+   - Kde: frezka.bk_set(), dvakrát B.std("7201 B") se stejným `up`.
+
+A4 [HRUBÉ] Stavěcí šrouby spojek nesahají na hřídel, spojka nic nepřenáší
+   - Závitový otvor M4 v náboji vede od Ø25 jen 7 mm do hloubky, končí na r = 5.5 a do díry
+     Ø10 / Ø8 se neprovrtá.
+   - Šroub M4x6 sedí v r 6.5–12.5 a hřídele mají r 5 (šroub) a r 4 (motor). Ani jeden se
+     nedotkne, takže náboje jsou na hřídelích volně.
+   - Navíc je šroub v náboji motoru otočený o 90° proti plošce na hřídeli motoru (ploška
+     v +x, šroub v ±y).
+   - A míří do stěny držáku: okna pro klíč jsou v ±x, šroub v ±y.
+   - Správně: otvor až do díry, šroub dosedne na hřídel (u motoru na plošku) a natočit ho
+     do okna.
+   - Kde: fz_parts.coupling_hub(), frezka.coupling_set().
+
+======================================================================
+B. STŘEDNÍ
+======================================================================
+
+B1 [STŘEDNÍ] Osazení pro ložiska BK je menší než tabulka a moje předchozí oprava mířila vedle
+   - Vnitřní kroužky 7201 se na straně závitu opírají o konec závitu šroubu: Ø16 se sražením
+     0.5. Tabulka (ČSN 02 4625) chce osazení Ø16.5 až Ø18.75.
+   - V minulém kole jsem zvětšil distanční kroužek na Ø16.5, jenže ten je na straně matice KM.
+     Neškodí, ale skutečný problém je na druhé straně. V context.md je to popsané nepřesně.
+   - Návrh: distanční kroužek Ø17 mezi ložisko a konec závitu (tak to mají BK jednotky).
+
+B2 [STŘEDNÍ] Matice KM1 nemá pojistnou podložku MB1 a šroub nemá drážku pro její jazýček
+   - Matice se může povolit. Doplnit MB1 a drážku na čepu (tabulky: pojistné podložky).
+
+B3 [STŘEDNÍ] Osa X: šroub SFU1605 dlouhý ~1.5 m má nízké kritické otáčky (ODHAD)
+   - Katalogový vzorec (HIWIN, uložení vetknuté + podepřené): n_kr ≈ f · d_r / L² · 10^7,
+     f ≈ 15.1, d_r ≈ 12.9 mm, L ≈ 1.49 m, vychází ~880 min⁻¹.
+   - S rezervou 0.8 je to ~700 min⁻¹, tedy při stoupání 5 mm max. ~3.5 m/min rychloposuvu.
+   - Číslo je odhad, d_r a f ověřit v katalogu.
+   - Varianty: SFU1610 nebo 2010 (větší stoupání), rotující matice, nebo ozubený hřeben na X.
+
+B4 [STŘEDNÍ] Osa Z nemá brzdu ani vyvážení
+   - Kuličkový šroub je samosvorný jen málo. Po vypnutí proudu může vřeteno se suportem sjet
+     dolů. Řešení: motor s brzdou na Z, nebo protizávaží / plynová pružina.
+
+B5 [STŘEDNÍ] Žádná ochrana proti třískám
+   - Kolejnice X leží na horní ploše nosníků a šroub Y je v otevřeném kanálu na čele nosníku.
+   - Hliníkové třísky skončí na drahách. Chybí krycí měchy nebo stěrače, aspoň plech nad
+     kolejnicemi X a lišta nad kanálem Y.
+
+B6 [STŘEDNÍ] Kosmetické závity chybí na všech nespojovacích závitech (tvoje připomínka)
+   - Chybí na závitové části kuličkových šroubů, na M12x1 pod maticí KM a na těle snímače M12x1.
+   - Knihovna rozpozná kroužky závitu jen pro metrické, jemné, ST a KM poloměry. Stoupání
+     kuličkového šroubu (5 mm) a trapézy (Tr) nezná, takže je potřeba ji nejdřív rozšířit
+     (plugin: screws._thread_pitches). Pak přidat _bands do profilu šroubu.
+   - Uloženo do paměti jako trvalé pravidlo.
+
+B7 [STŘEDNÍ] Matice snímačů jsou M12x1.25, snímač má M12x1
+   - Knihovna nemá matici M12x1 (snímačová, s17 m4). Je to náhradní řešení, správně je doplnit
+     do knihovny.
+
+======================================================================
+C. DROBNÉ
+======================================================================
+
+C1 Kolejnice HGR20 leží na hladké horní ploše profilu bez dorazové hrany. Pro přímost se dělá
+   opěrná hrana nebo lišta, ke které se kolejnice přitlačí.
+C2 Hřídel šroubu pod nábojem A je hladký Ø10 bez plošky / pera, stavěcí šroub na kulatině.
+C3 Sražení hran nejsou v preferované řadě (1.5 -> 1.6, 3 -> 2.5/4). Jen kosmetika.
+C4 Vřeteno nemá ložiska (rotor „plave“), to je známé a záměrné zjednodušení. Hadice chlazení
+   a kabely k motorům nejsou vedené. Řetězy končí v úchytech.
+C5 Knihovna strojtab: zahloubení M3 (ČSN 02 1024) dává hloubku 2.4 mm, ale hlava ISO 4762 M3
+   má 3 mm. Ve frézce je to obejité, v knihovně ne.
+
+======================================================================
+D. CO JE V POŘÁDKU (ověřeno)
+======================================================================
+- Kolize 0 v základní poloze i v obou krajních polohách. Vůle mezi pohyblivými celky a zbytkem
+  nejsou pod 1.5 mm, kromě šroub/distanční kroužek 0.05 (záměrné uložení).
+- Záběry závitů ve vlastních Al dílech ≥ 2d (ČSN 02 1051), díry a zahloubení z tabulek.
+- Dorazy X: blok narazí na pryžový doraz přesně na konci kolejnice, ne až za ním.
+- Sedlo 6001 Ø28 / Ø12 a lem BK Ø26 pro 7201 odpovídají tabulce. BK: vnější kroužky sevřené
+  mezi lemem a víčkem, vnitřní mezi koncem závitu a maticí KM přes kroužek.
+- Spojka: náboj A na čepu Ø10 v délce 13 mm, náboj B na Ø8 v délce 16 mm, mezera mezi čepy 1 mm.
+
+======================================================================
+E. CO SI Z TOHO BERU (lekce pro mě)
+======================================================================
+1. Kolize = 0 neznamená, že to funguje. Ani jedna z chyb A1–A4 nemá kolizi. Chybí kontrola
+   „funkce uložení“: drží díl v ose oběma směry, jde vložit, dosedá stavěcí šroub.
+2. U rotačních uložení projít vždy řetězec: hřídel -> vnitřní kroužek -> valivá tělesa ->
+   vnější kroužek -> skříň. U každého článku se ptát: čím je zajištěn vlevo, čím vpravo
+   a jak se tam dostal (montáž).
+3. Kosoúhlá ložiska a kuželíková vždy po dvojicích s opačnou orientací. Kontrolovat polohu
+   klece, ne jen kolize.
+4. Pojistný kroužek = drážka s plným materiálem n za ní (tabulka circlip().edge_min), ne
+   osazení.
+5. Nepřisuzovat si opravu, kterou jsem neověřil v sestavě. Distanční kroužek z B1 jsem
+   „opravil“ podle tabulky, ale na nesprávném místě.
+6. Návrh na plugin: kontrola „retain“, která u kroužků, ložisek a nábojů ověří axiální zajištění
+   na obě strany a montovatelnost (otvor ≥ průměr dílu z jedné strany).
+
+======================================================================
+F. NÁVRH POŘADÍ OPRAV
+======================================================================
+1. A1 + A2 + A3 + B1 + B2 (uložení šroubů, jedno místo v kódu, 4x)
+2. A4 + C2 (spojky)
+3. B6 (rozšířit knihovnu o stoupání kuličkových šroubů a Tr, pak kosmetické závity) + B7
+4. B4, B5, B3 = konstrukční rozhodnutí, probereme
+
+======================================================================
+G. STAV OPRAV (2026-11-29, druhé kolo)
+======================================================================
+OPRAVENO (všechny 4 šrouby X levý, X pravý, Y, Z):
+- A1 Pojistný kroužek: konec šroubu má plný Ø12, drážka Ø11.5 x 1.1 je 1.5 mm od konce
+  (tabulka ≥ 1.0), kroužek na dně drážky s předpětím. Ložisko 6001 je na hřídeli sevřené
+  mezi kroužkem a osazením Ø14 (tabulka 14–15).
+- A2 BF: díra Ø28 otevřená ze strany stroje, lem Ø25 vzadu, vnitřní pojistný kroužek
+  DIN 472 28. Vnější kroužek má teď axiální vůli 2.25 / 3 mm, takže uložení je opravdu volné.
+- A3 BK: 7201 B proti sobě (DF), klece zrcadlově.
+- A4 + C2 Spojky: závitový otvor až do díry, šrouby na +x (do okna držáku). M4x6 dosedá
+  na plošku šroubu, M4x8 na plošku motoru. Ploška je i na čepu šroubu.
+- B1 Distanční kroužek Ø16.5 x 3 mezi koncem závitu a ložiskem (osazení 7201), závit
+  šroubu je kvůli tomu o 3 mm kratší. Kroužek z prvního kola na straně KM zůstal.
+- B2 MB1 mezi kroužkem a KM1, drážka pro jazýček na šroubu (+x). Závit M12x1 vede až
+  k čepu Ø10, aby šla matice KM nasadit z konce (předtím jí bránil hladký Ø12).
+- B4 Motor Z s brzdou (+35 mm, parametr Z_BRAKE_L).
+- B6 Kosmetické závity: kuličkový šroub (kroužky stoupání/2), M12x1 pod KM, matice
+  kuličkového šroubu, všechny závitové díry v dílech (hole_tools), drážkové matice,
+  maznice, snímač M12x1, matice snímače.
+  Plugin: thread_faces zná stoupání kuličkových šroubů a Tr; knihovní BALLSCREW,
+  SFU a SENSOR mají kroužky.
+- B7 Nová knihovní matice snímače SNUT M12x1 (s 17, m 4).
+- C3 Sražení vlastních dílů v preferované řadě (1.5→1.6, 2→2.5, 3→4).
+- C5 strojtab: zahloubení M3 = hlava + 0.4 (řádek bez t2).
+- Navíc: knihovní BALLSCREW měl stejnou chybu drážky jako A1, opraveno podle tabulky.
+
+KONTROLY: kolize 0, expect 10/10, attach: nedrží jen rotor vřetena (bez ložisek, záměr).
+access: 16 „konstrukčně nevyndatelných“. Všechno jsou pojistné kroužky (sundávají se
+kleštěmi, ne posunem v ose), KM s MB a stavěcí šrouby. Jde o omezení nástroje (zkouší jen
+posun v ose a drážku pro jazýček či závit bere jako kolizi), ne o chybu konstrukce.
+Návrh na plugin: access by měl tyto druhy dílů poznat.
+
+NEŘEŠENO (rozhodnutí na tobě): B3 (stoupání / pohon X), B5 (kryty proti třískám), C1 (dorazová
+hrana kolejnic), C4 (ložiska vřetena, hadice, kabely).

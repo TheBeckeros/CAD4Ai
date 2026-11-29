@@ -24,6 +24,10 @@ all came from deciding it part by part.
 A screw, a clamp, a pin, a press fit, a weld, a snap. A part that touches nothing, or only rests on another
 "by luck", is a fault. `cad4ai attach` lists parts that touch nothing (`floating`).
 
+A part 0.05 mm off the part it should sit on is not "numeric noise": it is a seat that does not touch (the
+benchmark listed "two circlips, 0.05 gap" for weeks; the circlips sat on a step and would slide off).
+`cad4ai attach` names the nearest part and the gap (`gaps`).
+
 Flexible parts are parts too: an energy chain has an end bracket at **both** ends, bolted to the carrier
 (fixed end) and to the moving part (moving end); cables end in the brackets (strain relief), hoses on
 fittings. Use `cadtools.echain`: a whole number of links (a real chain has one), both brackets in place at
@@ -86,7 +90,7 @@ assembly (motor flange without room for the screw heads, sensor cap larger than 
 
 ## 9. Check per unit and at the extremes
 
-After every unit: export, collisions (hook), `attach`, `access`, `expect()`. Build every moving axis at both
+After every unit: export, collisions (hook), `attach`, `access`, `retain`, `expect()`. Build every moving axis at both
 ends of its travel once (parameters `X_POS`... at 0 and max) and check collisions there too; drag every axis
 in the viewer once.
 
@@ -95,3 +99,65 @@ in the viewer once.
 `<model>.context.md` next to the script: units table, script map, decisions with reasons, assembly order,
 last check results and open faults, lessons from this model. Update it when the structure changes and after
 every review; the next session reads it before the script.
+
+## 11. Shaft parts are held both ways and can be fitted
+
+Zero collisions does not mean it works. The benchmark passed collide, attach, access and expect with four
+gross faults; the user found the first one by looking at the model. For every rotating support walk the chain
+**shaft -> inner ring -> rolling elements -> outer ring -> housing** and write down, for each link, what holds it
+on the left, what on the right, and from which side it went in:
+
+- **Circlip = a groove with full material beyond it**: groove diameter and width and the edge `edge_min` from the
+  tables (`strojtab.light.circlip(d)` / `circlip(d, bore=True)`). A circlip on a step (end thinner than the
+  groove) slides off. The ring sits on the groove bottom (a hair of preload, never a gap).
+- **Fixed bearing**: inner ring clamped (shoulder + nut / spacer), outer ring clamped (lip + cover).
+  **Floating bearing**: one ring fixed, the other free to slide with a stated room both ways.
+- **Shoulders** from the tables (`strojtab.light.bearing(code).shaft_shoulder_d` / `housing_shoulder_D`); a thread
+  end is no shoulder - put a spacer of the shoulder diameter there.
+- **Way in**: a bearing seat is open from one side (bore larger than the bearing up to the seat), retained by a
+  snap ring or cover - never a recess between two smaller bores. A nut is fitted from the shaft end: its thread
+  must run up to the journal it comes over (a plain diameter in between stops it).
+- `cad4ai retain M.step` checks this: `loose` (slides one way), `groove` (circlip not in a groove), `mount`
+  (boxed in by its housing / shaft). `cad4ai stack M.step PART` lists everything on the axis of PART (position
+  along the axis, inner / outer radius): read it like a section drawing before calling a shaft done.
+
+## 12. Pairs, couplings and lock nuts that work
+
+- Angular contact and tapered bearings come in **opposed pairs** (face to face DF / back to back DB); a tandem pair
+  carries axial load one way only. `retain` reports `tandem` (from the cage position).
+- A **set screw** must reach the shaft: tapped hole through to the bore, the tip on a flat of the shaft, the
+  screw turned towards the access window of the bracket. `retain` reports `setscrew` when the tip touches nothing.
+- A **lock nut** (KM) gets its tab washer (MB) and the keyway for the tab in the shaft.
+- A **holding brake** on a vertical axis whose screw can be back-driven (ball screws can).
+
+## 13. A thread looks like a thread
+
+Every threaded zone gets the cosmetic rings of the library screws (P/2 wide; `cadtools.screws._bands` in a
+revolve profile, cut with `clean=False` - clean merges the rings back into one face): tapped holes, nuts, ball
+screws and their nuts (lead / 2), trapezoidal screws (Tr), threaded shaft ends (M x1 under a lock nut), sensor
+bodies, grease nipples. `screws.thread_faces` colours them (it knows metric, fine, ST, KM, ball screw leads and Tr).
+
+## 14. Tables, measurements, then "done"
+
+- Sizes from `cadtools.strojtab` (holes, counterbores, tapped depths, grooves, shoulders, keys), not from memory.
+- Never write "OK" / "in order" into a note without a measurement (`stack`, `dist`, `holes`, an overlap) - a
+  groove read off the code looked right and had no outer wall. In notes, keep "measured" apart from "assumed".
+- Verify every fix with the same measurement that found the fault, then call it fixed (a fix applied to the
+  wrong side of a bearing looked done).
+- A warning (floating, a gap, "geometry changed but the script did not") is a fault until it is explained.
+- Functional reviews of mechanisms need the strongest model at high effort; dimension chores do not.
+
+## 15. Look at it
+
+After the checks, look at close-ups of the critical details (bearing seats, couplings, end stops, threads):
+`cad4ai views M.step --highlight A B`. The circlip fault was obvious in one look and invisible in the numbers.
+
+## 16. Shaft stacks from one place, purchased units from the library
+
+- Build a shaft and what sits on it in **one frame**, element after element from their widths (circlip,
+  bearing, spacer, tab washer, nut, hub), not as hand-computed offsets in three frames: every later mistake on
+  the benchmark (nut path, spacer side) came from mapping positions between frames.
+- Use the library families (`BALLSCREW`, `BK` / `BF`, `SFU`, `JAW`, `ECHAIN`, `SENSOR` / `SNUT`) instead of own
+  copies; a fault fixed in the library is fixed everywhere.
+- (Plugin) A family with a counterpart is tested together with it (screw + circlip + support, nut + tab washer,
+  hub + set screw): `test_lib_motion.test_retain`.

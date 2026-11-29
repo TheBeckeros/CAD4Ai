@@ -8,7 +8,8 @@ import math
 
 import cadquery as cq
 
-from fz_common import (box, cyl, cut_all, hole_tools, prism, revolve_z, tslot_tool, wp, v, TAP, CLR, CB, st, tap_depth)
+from fz_common import (box, cyl, cut_all, hole_tools, prism, revolve_z, threaded_cyl, tslot_tool, wp, v, TAP, CLR, CB, st,
+                       tap_depth)
 
 # ================================================================ linear guide HGR20 / HGH20CA
 RAIL_W, RAIL_H, RAIL_P, RAIL_E = 20.0, 17.5, 60.0, 20.0
@@ -75,23 +76,41 @@ def block_seal():
 
 def grease_nipple():
     """DIN 71412 A M6 grease nipple, local axis +Z, thread end at Z=0 going -Z (6 mm)."""
-    prof = [(0, -6.0), (3.0, -6.0), (3.0, 0.5), (2.2, 0.5), (2.2, 6.0)]
+    from cadtools.screws import _bands
+    prof = [(0, -6.0), (2.7, -6.0), (3.0, -5.7)] + _bands(3.0, -5.7, 0.0, 0.5) + [(3.0, 0.5), (2.2, 0.5), (2.2, 6.0)]
     prof += [(3.25 * math.sin(math.radians(a)), 8.6 - 3.25 * math.cos(math.radians(a))) for a in range(40, 181, 20)]
     hexb = cq.Workplane("XY").polygon(6, 7.0 / math.cos(math.pi / 6)).extrude(4.0)
-    return hexb.union(wp(revolve_z(prof + [(0, 11.85)])))
+    return hexb.union(wp(revolve_z(prof + [(0, 11.85)])), clean=False)   # clean would merge the thread rings
 
 
 # ================================================================ ball screw SFU1605
-def ball_screw(L, d=16.0, fixed_len=60.0, drive_len=23.0):
-    """Ball screw along local +Z from 0 (floating end) to L (drive end). Thread zone not modelled.
-    Floating end: Ø11 x 1.5, DIN 471 groove Ø11.5 x 1.1, Ø12 bearing seat to Z=12.
-    Fixed end: Ø12 seat + M12x1 zone (fixed_len - drive_len), Ø10 drive end (drive_len)."""
+KM_ZONE = (37.0, 23.0)      # M12x1 thread from behind MB1 up to the drive journal (KM1 goes on from the drive end)
+
+
+def ball_screw(L, d=16.0, lead=5.0, fixed_len=63.0, drive_len=23.0):
+    """Ball screw along local +Z from 0 (floating end) to L (drive end); cosmetic thread rings (lead / 2, M12x1 0.5).
+    Floating end: full Ø12 for 1.5 beyond the DIN 471 12 groove (ČSN 02 2930: Ø11.5 x 1.1, >= 1.0), 6001 seat to
+    Z 10.6, shoulder Ø14 (ČSN 02 4625: 14..15) to Z 12, thread from 13.
+    Fixed end: thread ends at L - fixed_len (a Ø16.5 spacer gives the 7201 its shoulder), Ø12 seat, M12x1 zone
+    under MB1 + KM1 with the MB keyway on +x, Ø10 drive end with a 0.5 flat on +x for the coupling set screw."""
+    from cadtools.screws import _bands
     r = d / 2
-    pts = [(0, 0), (5.5, 0), (5.5, 1.5), (5.75, 1.5), (5.75, 2.6), (6.0, 2.6),
-           (6.0, 12.0), (r - 0.5, 12.0), (r, 12.5),
-           (r, L - fixed_len - 0.5), (r - 0.5, L - fixed_len), (6.0, L - fixed_len),
-           (6.0, L - drive_len), (5.0, L - drive_len), (5.0, L - 0.5), (4.5, L), (0, L)]
-    return wp(revolve_z(pts))
+    c = st.circlip(12)
+    g, w = c.groove_d / 2 + 0.002, c.groove_w      # ring preloaded onto the groove bottom (0.002 overlap: held)
+    sh = st.bearing("6001").shaft_shoulder_d / 2
+    zt1 = L - fixed_len - 0.5
+    pts = [(0, 0), (5.7, 0), (6.0, 0.3), (6.0, 1.5), (g, 1.5), (g, 1.5 + w), (6.0, 1.5 + w), (6.0, 10.6),
+           (sh, 10.6), (sh, 12.0), (r, 13.0)]
+    pts += _bands(r, 13.0, zt1, lead / 2)
+    pts += [(r - 0.5, L - fixed_len), (6.0, L - fixed_len), (6.0, L - KM_ZONE[0])]
+    pts += _bands(6.0, L - KM_ZONE[0], L - KM_ZONE[1], 0.5)
+    pts += [(5.0, L - drive_len), (5.0, L - 0.5), (4.5, L), (0, L)]     # bands end at (6, L - drive_len)
+    s = revolve_z(pts)
+    tools = [box(4.5, 6.0, -6, 6, L - 16.0, L + 1).val(),                             # set screw flat
+             box(3.95, 7.0, -1.6, 1.6, L - KM_ZONE[0] - 0.5, L - 30.5).val()]             # MB1 tab keyway
+    s = s.cut(*tools)
+    s._thread = True
+    return wp(s)
 
 
 def ball_nut():
@@ -100,7 +119,7 @@ def ball_nut():
     fl = fl.cut(box(-30, 30, 20, 30, -11, 1)).cut(box(-30, 30, -30, -20, -11, 1))
     body = cq.Workplane("XY").circle(14).extrude(32)
     n = fl.union(body)
-    t = [cyl(8.2, 50, (0, 0, -12))]
+    t = [threaded_cyl(8.2, 50, 5.0, (0, 0, -12), (0, 0, 1))]          # ball thread: cosmetic rings lead / 2
     t += hole_tools([(19 * math.cos(math.radians(a)), 19 * math.sin(math.radians(a)), 0)
                      for a in (0, 60, 120, 180, 240, 300)], 5.5, 10.0, (0, 0, -1))
     t.append(cyl(2.0, 6, (0, 14 - 3, 16), (0, 1, 0)))  # lube hole
@@ -127,17 +146,23 @@ def nut_housing():
 
 # ================================================================ supports BK12 / BF12
 SUP_W = 60.0
+BF_SNAP_Z = 2.5        # DIN 472 28 groove in the BF bore (edge >= 2.0, ČSN 02 2931)
 
 
 def support(kind, h_base, h_top, thick):
     """Ball screw support block, axis local +Z, front face Z=0, back face Z=thick, base face at Y=-h_base.
-    BK (fixed): bore for 2x 7201 B (Ø32) from Z=2, lip Ø26 at Z 0..2. BF (floating): Ø28 seat for 6001."""
+    BK (fixed): bore for 2x 7201 B (Ø32) from Z=2, lip Ø26 at Z 0..2. BF (floating): Ø28 bore open from Z=0
+    (the 6001 goes in from there), lip Ø25 at the back, DIN 472 28 groove 2.5 from the front: the outer ring floats
+    2.25 / 3 mm between the snap ring and the lip."""
     b = box(-SUP_W / 2, SUP_W / 2, -h_base, h_top, 0, thick)
     b = b.edges("|Z").chamfer(1.5)
     if kind == "BK":
         t = [cyl(13.0, 3.0, (0, 0, -0.5)), cyl(16.0, thick, (0, 0, 2.0))]
     else:
-        t = [cyl(12.5, thick + 1, (0, 0, -0.5)), cyl(14.0, 8.0, (0, 0, (thick - 8) / 2))]
+        c = st.circlip(28, bore=True)
+        g = max(c.groove_d, 29.4) / 2      # ČSN 02 2931: 29.2; the library DIN 472 28 ring needs DIN's 29.4
+        t = [cyl(12.5, thick + 1, (0, 0, -0.5)), cyl(14.0, thick - 3.0 + 0.5, (0, 0, -0.5)),
+             cyl(g, c.groove_w, (0, 0, BF_SNAP_Z))]
     # base mounting: 2x M5 counterbored from the top face down to the base
     t += hole_tools([(sx * 23.0, h_top, thick / 2) for sx in (-1, 1)], CLR["M5"], h_top + h_base,
                     (0, -1, 0), cb_d=CB["M5"][0], cb_h=CB["M5"][1])
@@ -171,7 +196,7 @@ def coupling_hub(bore, jaw_angles):
         s = cq.Workplane("XY").add(_sector(6.4, 12.5, a - 20, a + 20, 12.0, 6.0))
         hub = hub.union(s)
     t = [cyl(bore / 2, 40, (0, 0, -1))]
-    t += hole_tools([(0, 12.5, 6.0)], TAP["M4"], 7.0, (0, -1, 0))
+    t += hole_tools([(12.5, 0, 6.0)], TAP["M4"], 12.5 - bore / 2 + 0.5, (-1, 0, 0))   # set screw on +x, into the bore
     return cut_all(hub, t)
 
 
@@ -193,9 +218,10 @@ def coupling_spider():
 
 
 # ================================================================ NEMA23 closed-loop stepper
-def motor_parts(body_len=76.0, enc_len=22.0, shaft_d=8.0):
-    """NEMA23 closed loop: flange face at Z=0, shaft +Z (8 mm, flat), body -Z.
-    Returns dict of solids: front (flange + front bell), stack, rear, encoder, plug, shaft."""
+def motor_parts(body_len=76.0, enc_len=22.0, shaft_d=8.0, brake_len=0.0):
+    """NEMA23 closed loop: flange face at Z=0, shaft +Z (8 mm, flat on +x), body -Z. brake_len > 0: a spring-applied
+    holding brake between the rear bell and the encoder (vertical axes).
+    Returns dict of solids: front (flange + front bell), stack, rear, [brake], encoder, plug, shaft."""
     s = 56.4
 
     def octa(size, cut):
@@ -211,11 +237,16 @@ def motor_parts(body_len=76.0, enc_len=22.0, shaft_d=8.0):
                                       5.1, 6.4, (0, 0, -1)) + [cyl(5.0, 30, (0, 0, -20))])
     stack = wp(prism(octa(s - 0.6, 17.0), (0, 0, -body_len + 10.0), (1, 0, 0), (0, 1, 0), (0, 0, 1), body_len - 26.0))
     rear = wp(prism(octa(s, 17.0), (0, 0, -body_len), (1, 0, 0), (0, 1, 0), (0, 0, 1), 10.0))
-    enc = box(-26, 26, -26, 26, -body_len - enc_len, -body_len).edges("|Z").fillet(6.0)
-    plug = box(-12, 12, 26, 38, -body_len - enc_len + 3, -body_len - 3)
+    out = {}
+    if brake_len:
+        out["brake"] = wp(prism(octa(s, 10.0), (0, 0, -body_len - brake_len), (1, 0, 0), (0, 1, 0), (0, 0, 1), brake_len))
+    e0 = body_len + brake_len
+    enc = box(-26, 26, -26, 26, -e0 - enc_len, -e0).edges("|Z").fillet(6.0)
+    plug = box(-12, 12, 26, 38, -e0 - enc_len + 3, -e0 - 3)
     flat = box(shaft_d / 2 - 0.5, 10, -10, 10, 6.0, 30)
     shaft = wp(cyl(shaft_d / 2, 21.0 + 16.0, (0, 0, -16.0))).cut(flat)
-    return {"front": front, "stack": stack, "rear": rear, "encoder": enc, "plug": plug, "shaft": shaft}
+    out.update({"front": front, "stack": stack, "rear": rear, "encoder": enc, "plug": plug, "shaft": shaft})
+    return out
 
 
 MOUNT_SCREWS = [(27.0, 0.0), (-27.0, 0.0), (0.0, 27.0), (0.0, -27.0)]
@@ -239,7 +270,7 @@ def slot_nut(thread="M6"):
     """Slot nut for slot 8: 14 x 16 x 5 body + 7.8 x 4 tenon on top (+Z), tapped hole."""
     b = box(-7, 7, -8, 8, 0, 5).edges("|Y").chamfer(1.0)
     b = b.union(box(-3.9, 3.9, -8, 8, 5, 9).edges("|Y and >Z").chamfer(0.5))
-    return cut_all(b, [cyl(TAP[thread] / 2, 12, (0, 0, -1))])
+    return cut_all(b, hole_tools([(0, 0, 0)], TAP[thread], 9.0, (0, 0, 1), start_out=1.0))
 
 
 # ================================================================ extrusions

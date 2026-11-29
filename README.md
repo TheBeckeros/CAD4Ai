@@ -6,7 +6,7 @@
 Claude writes parametric CadQuery models; you inspect, measure, cut, tweak and annotate them in a real B-rep viewer
 next to the chat, and your notes go straight back to Claude with the exact geometry attached.
 
-[![Version](https://img.shields.io/badge/version-0.38.0-d97757)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.39.0-d97757)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-8a63d2)
 ![CadQuery](https://img.shields.io/badge/CadQuery-STEP-4c8bf5)
@@ -265,6 +265,8 @@ scripts, and it works on its own as well.
 | `find "bearing housing"` | Search your earlier CadQuery scripts |
 | `attach M.step` | What holds every part, and does it move with what holds it |
 | `access M.step` | Can every screw and nut come out along its axis (design fault or assembly order) |
+| `retain M.step` | Is every bearing, circlip, spacer, hub held both ways and fittable; angular pairs opposed; set screws on the shaft |
+| `stack M.step PART` | Every part on the axis of PART: position along it, inner and outer radius |
 | `new model.py` | Script skeleton with parameters, assembly, export and `expect()` |
 
 Hooks run the important ones automatically: `doctor` when a script fails, `lint` after a script is written,

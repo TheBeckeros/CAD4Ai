@@ -159,22 +159,43 @@ def cyl(r, h, p=(0, 0, 0), d=(0, 0, 1)):
 
 
 def cut_all(body, tools):
-    """One boolean for many tool solids (holes, pockets)."""
+    """One boolean for many tool solids (holes, pockets). Threaded tools (cosmetic rings) skip `clean`, which would
+    merge the rings back into one face."""
     tools = [t.val() if isinstance(t, cq.Workplane) else t for t in tools]
     if not tools:
         return body
     shp = body.val() if len(body.vals()) == 1 else cq.Compound.makeCompound(body.vals())
-    return cq.Workplane("XY").add(shp.cut(*tools).clean())   # separate tools: they may overlap each other
+    res = shp.cut(*tools)                                     # separate tools: they may overlap each other
+    if not any(getattr(t, "_thread", False) for t in tools) and not getattr(shp, "_thread", False):
+        res = res.clean()
+    else:
+        res._thread = True
+    return cq.Workplane("XY").add(res)
+
+
+def threaded_cyl(r, h, P, p0, dn, z_from=0.0):
+    """Cylinder r x h from p0 along dn whose side is split into P/2 rings from z_from on (cosmetic thread, like the
+    library screws: cadtools.screws.thread_faces colours every other ring)."""
+    from cadtools.screws import _bands
+    prof = [(0, 0), (r, 0)] + ([(r, z_from)] if z_from > 1e-6 else []) + _bands(r, z_from, h, P / 2) + [(0, h)]
+    s = revolve_z(prof).moved(frame(p0, perp(dn), dn))
+    s._thread = True
+    return s
 
 
 def hole_tools(pts, d, depth, direction, cb_d=None, cb_h=0.0, start_out=0.5):
     """Cylinders for drilled holes. pts on the entry surface, `direction` into the material.
-    Optional counterbore (cb_d, cb_h) from the entry surface."""
+    Optional counterbore (cb_d, cb_h) from the entry surface. A tap-drill diameter makes a tapped hole: cosmetic
+    thread rings (P/2) over the drilled depth."""
     dn = unit(direction)
+    P = next((st.thread(m).P for m, t in TAP.items() if abs(t - d) < 1e-6), None) if "TAP" in globals() else None
     out = []
     for p in pts:
         p0 = tuple(p[i] - dn[i] * start_out for i in range(3))
-        out.append(cyl(d / 2, depth + start_out, p0, dn))
+        if P:
+            out.append(threaded_cyl(d / 2, depth + start_out, P, p0, dn, z_from=start_out))
+        else:
+            out.append(cyl(d / 2, depth + start_out, p0, dn))
         if cb_d:
             out.append(cyl(cb_d / 2, cb_h + start_out, p0, dn))
     return out

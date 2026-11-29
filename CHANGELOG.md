@@ -6,6 +6,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-11-29
+
+### Added
+- Cosmetic threads beyond fasteners: ball screws (lead / 2 rings) and their nuts, trapezoidal Tr pitches,
+  the M x1 lock-nut zone of BALLSCREW, SENSOR bodies.
+- Library family `SNUT`: the thin fine-thread nut of a cylindrical sensor (SNUT M12x1).
+- `cad4ai retain`: functional checks of shaft parts that collisions cannot see - a part that slides one way
+  (loose), a circlip not in a groove, a bearing boxed in its housing (no way in), angular contact pairs in tandem,
+  set screws short of the shaft. Runs in the hook after every export.
+- `cad4ai stack M.step PART`: every part on an axis with its position and diameters.
+- Design rules 11-16 (`docs/design-rules.md`, skill cad-tools): retention chain of shaft supports, pairs /
+  couplings / lock nuts, cosmetic threads everywhere, measured before "done", look at close-ups, shaft stacks
+  from one frame - lessons of the benchmark router review.
+- `attach` names the nearest part and the gap of a part that touches nothing (a 0.05 gap is a fault).
+
+### Changed
+- `access` leaves circlips and tab washers to `retain` and reports set screws and lock nuts behind a tab washer
+  as "special" instead of "design".
+- `collide` no longer hides overlaps of fasteners without a thread size (circlips, tab washers, pins) above
+  0.1 mm3.
+
+### Fixed
+- BALLSCREW floating end: the snap-ring groove had no outer wall (the end was thinner than the groove), so the
+  ring could slide off; now full seat diameter for edge_min beyond the groove (ČSN 02 2930).
+- Benchmark router (`benchmark/frezka-project`): holes, threads and bearings from the engineering tables;
+  ball screw supports, couplings and set screws reworked so they work; cosmetic threads everywhere.
+- strojtab `screw_hole("M3")`: the counterbore is deep enough for the ISO 4762 head (row without t2).
+
 ## [0.38.0] - 2026-11-29
 
 ### Added
@@ -294,6 +322,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   navigation, measurement and a marketplace manifest.
 
 [Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.38.0...HEAD
+[0.39.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.39.0
 [0.38.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.38.0
 [0.37.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.37.0
 [0.36.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.36.0

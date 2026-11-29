@@ -414,6 +414,18 @@ def _thread_pitches(r):
     for (nom, p) in lib_nuts.KM_THREADS:
         if abs(nom / 2 - r) < 1e-4 or abs((nom - p) / 2 - r) < 1e-4:
             out.append(p)
+    # motion threads: ball screws (nominal d, lead) and trapezoidal Tr (nominal d / nut bore D1 = d - P)
+    try:
+        from .lib_motion import SFU
+        out += [float(ld) for (dd, ld) in SFU if abs(dd / 2 - r) < 1e-4 or abs(dd / 2 + 0.2 - r) < 1e-4]  # screw / nut bore
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from .strojtab.full.threads2 import TR
+        out += [float(p) for dd, opts in TR.items() for p, _ in opts
+                if abs(dd / 2 - r) < 1e-4 or abs((dd - p) / 2 - r) < 1e-4]
+    except Exception:  # noqa: BLE001
+        pass
     return out
 
 

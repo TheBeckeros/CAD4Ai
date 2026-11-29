@@ -193,6 +193,9 @@ def screw_hole(size, head="socket", series="medium"):
     if head in ("socket", "socket_washer"):
         c = BO.cb_socket(size)
         depth = c["t3_min"] if head == "socket_washer" else (c["t2_min"] or c["t1_min"])
+        k = FA.socket_screw(size)["k"] if head == "socket" else 0.0
+        if depth is None or depth < k:   # row without t2 (M3: only t1 for low heads): sink the ISO 4762 head + 0.4
+            depth = round(k + 0.4, 1)
         r.update(cb_d=c["D1"], cb_depth=depth, relief_d=c["d2_max"], src=c["src"])
     elif head in ("hex", "nut"):
         c = BO.cb_hex(size)

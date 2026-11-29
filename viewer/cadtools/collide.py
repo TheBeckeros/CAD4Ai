@@ -71,7 +71,9 @@ def _thread_like(f, name):
     m = M_SIZE.search(name)
     size = f"M{float(m.group(1)):g}" if m else None
     if not size or size not in THREAD or not f.get("dims"):
-        return True  # size unknown: cannot judge, kept among fastener overlaps (listed, not hidden)
+        # size unknown (circlip, lock washer, pin...): no thread can explain the overlap; a preloaded ring may
+        # overlap a hair, anything more is a real collision (it used to hide e.g. a lock washer cut into a shaft)
+        return f["overlap_mm3"] <= 0.1
     d, tap = float(size[1:]), THREAD[size][1]
     dims = f["dims"]
     L = max(dims, key=lambda x: abs(x - d))  # the axial extent of the ring
