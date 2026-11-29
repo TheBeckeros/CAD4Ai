@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-11-29
+
 ### Added
 - **Benchmark model** `benchmark/frezka-project`: a 1:1 portal CNC router (about 1100 parts, energy chains link by
   link) with `bench.py`, which builds it at three detail levels and times the build and the tools
@@ -39,6 +41,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Parts made of several solids (bearings) did not move with their joint in the viewer.
 - `cad4ai motion` silently dropped the joint of a part that another part's `with` reached; it now warns.
 - Mass: EN AW aluminium alloys (5083, 6060, 7075 …) were counted as steel; PA6 got the stiffness of steel.
+- Windows: the viewer server no longer flashes console windows, and a server whose tools changed on disk no
+  longer regenerates `motion.json` on every poll.
 - The library stepper motor (NEMA23 / 34) was a solid block: the flange now has room behind it for the screw
   heads.
 
@@ -275,7 +279,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - First public version as `cad-preview`: STEP / STL viewer pane for Claude Code with parts panel,
   navigation, measurement and a marketplace manifest.
 
-[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.36.0...HEAD
+[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.37.0...HEAD
+[0.37.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.37.0
 [0.36.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.36.0
 [0.35.1]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.35.1
 [0.35.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.35.0
