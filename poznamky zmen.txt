@@ -1,5 +1,3 @@
-Zjisti jak by to bylo s náročností implementace pravidel ze strojařských tabulek, třeba zápichy pera atd, možná by stálo za to vytvořit pravidla a knihovny pokynu z tabulek. Aby třeba hřídele mely dobré zápichy pro segerovky, vždy tam třeba byva vule atd. Prostě celkově aby měl claude v sobě komplexní strojařské vědomí a přijde mi nejlepší vycházet ze strojařských tabulek. Navrhni pak i způsob jak tohle vše dostat do pluginu, PDF stroj tabulek by bylo asi neefektivní.
-
 UI změny:
 Přidat k sestavam tlačítko aby se všechny záložky a podsestavy minimalizovaly.
 Smazat ze 3D okna jak je vlevo dole vedle xyz axis ta poučka orientace v preview, to by bylo v nastavení normalne.
@@ -7,27 +5,5 @@ Přidat podporu pro tablet pokud to jde, dva prsty od sebe zoom, jeden prst ota�
 Přidat tlačítko co dá claudovy do chatu příkaz na vytvoření kusovníku ze seznamu včetně odkazů na kupované díly, prostě detailní výstup.
 
 
---- Domluvené zadání ke strojnickým tabulkám (2026-11-29) ---
-
-Postup:
-- Nahraju celé PDF tabulek (nejlépe složka mimo repozitář, např. Dokumenty\strojni-tabulky).
-- Claude projde obsah, vypíše, co je stěžejní a nejkritičtější pro praxi (seřazeno podle četnosti použití), já seznam upravím.
-- Zpracuje se jen to stěžejní, po oblastech. Z toho vznikne knihovna s pravidly; při práci se volá jen potřebná oblast.
-- První oblast: hřídel (zápichy, výběhy závitů, sražení a rádiusy, pojistné kroužky, pera, středicí důlky, osazení pro ložiska).
-  Po zpracování ukázat na zkušebním dílu, rozměry zkontroluju měřením ve vieweru.
-
-K čemu to má být: jen pro model, aby všude seděly rozměry a spoje.
-- Co se má dotýkat, se dotýká; co má mít vůli, ji v modelu má; nic do sebe nezasahuje.
-- Rozlišení cca 0,1 mm. Přesnost na 3 desetinná místa ani tolerance (H7 apod.) se nemodelují:
-  u uložení jen jmenovitý průměr, toleranci nanejvýš jako poznámku u dílu.
-- Vůle z tabulky se promítne do geometrie (např. drážka pro segerovku je o vůli širší než kroužek).
-- Kde hodnotu dává tabulka, bere se z tabulky, žádná paušální vůle všude.
-- Kde tabulka nic neříká (kryt vůči rámu, posuvné díly), Claude navrhne seznam výchozích vůlí a já ho schválím.
-- Zatím vynechat materiály, drsnosti, výpočty.
-
-Aby se na pravidla nezapomnělo (návrh): prvky jedním voláním, kontroly po exportu, krátký rozcestník ve skillu.
-
-Otevřené (zatím nerozhodnuto):
-- Výroba dílů: soustružení/frézování, 3D tisk, nebo obojí (ovlivní výchozí vůle).
-- Kde bude knihovna z PDF: Claude navrhuje jen lokálně v ~/.CAD4Ai/ (autorská práva, repozitář je veřejný),
-  do pluginu jen mechanismus, vzorce a údaje z volných katalogů.
+implementace McMasterr?
+Naši knihovnu předvytvořených modelu upravit nebo obohatit o ty věci co byly součástí studia strojnických tabulek.

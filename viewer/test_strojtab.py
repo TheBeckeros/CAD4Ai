@@ -30,6 +30,22 @@ def main():
     assert st.tapped_hole("M8", 12).drill_depth == 20.0
     assert abs(st.sprocket("08B", 17).d - 69.116) < 0.01
     assert st.cotter(for_d=12).d0 == 3.2
+    p = st.profile("IPE 200")
+    assert (p.h, p.b, p.t_web, p.t_flange) == (200, 100, 5.6, 8.5), p
+    v = st.profile_bar("IPE 200", 100).val().Volume() / 100
+    assert abs(v - p.A) / p.A < 0.02, (v, p.A)
+    assert st.profile("JEKL 40x20x2").kg_m == 1.76
+    assert st.gear_pair(2, 20, 40).aw == 60.0
+    assert st.screw_length(23) == 20 and st.sheet(7.3) == 8.0
+    assert st.bearing("22210").B == 23 and st.bearing("2206K").B == 20
+    assert st.nut("M12", "castle").cotter == (3.2, 25)
+    assert st.rivet(5).hole_d == 5.3
+    assert st.tr_thread(24).d3 == 20.5
+    try:
+        st.gear(2.2, 20)
+        raise AssertionError("2.2 is not a standard module")
+    except NotInTable:
+        pass
     try:
         st.circlip(23)
         raise AssertionError("23 is not a standard circlip size")

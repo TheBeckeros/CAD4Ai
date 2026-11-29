@@ -7,6 +7,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from cadtools.strojtab.full import circlips as C, keys as K, edges as E, shafts as S, threads as T, bearings as B  # noqa: E402
+COARSE_SET = set(T.COARSE)
 
 ERR, WARN = [], []
 
@@ -270,6 +271,162 @@ for c, (P, b1, d1, d2, b2, b4, b5, b6, e, g) in DR.CHAIN.items():
 import math as _m  # noqa: E402
 sp = DR.sprocket("08B", 17)
 if abs(sp["d"] - 69.12) > 0.05: err(f"řetězové kolo 08B z17: d {sp['d']} != 69,12")
+
+# --- profiles: area from geometry and mass from area (steel 7.85)
+from cadtools.strojtab.full import profiles as PR  # noqa: E402
+_r = PR.RHO * 1000
+def _near(name, est, val, tol):
+    if val and abs(est - val) / val > tol: err(f"{name}: {est:.1f} vs tabulka {val} (odchylka {abs(est - val) / val:.0%})")
+for h_, v in PR.I.items(): _near(f"I {h_} hmotnost z plochy", v[6] * _r, v[5], 0.035)
+for h_, (b_, t1, t2, Rr, m, A) in PR.IPE.items():
+    _near(f"IPE {h_} hmotnost z plochy", A * _r, m, 0.035)
+    _near(f"IPE {h_} plocha z rozměrů", 2 * b_ * t2 + (h_ - 2 * t2) * t1 + (4 - math.pi) * Rr ** 2, A, 0.03)
+for h_, v in PR.U.items(): _near(f"U {h_} hmotnost z plochy", v[6] * _r, v[5], 0.035)
+for h_, (b_, t1, t2, Rr, R1, A, e) in PR.UE.items():
+    _near(f"UE {h_} plocha z rozměrů", 2 * b_ * t2 + (h_ - 2 * t2) * t1, A, 0.06)
+for h_, v in PR.T.items(): _near(f"T {h_} hmotnost z plochy", v[5] * _r, v[4], 0.035)
+for (b_, t_), (Rr, R1, e, A) in PR.L_EQ.items():
+    _near(f"L {b_}x{t_} plocha z rozměrů", t_ * (2 * b_ - t_) + (1 - math.pi / 4) * (Rr ** 2 - 2 * R1 ** 2), A, 0.04)
+for (a_, b_, t_), (Rr, ex, ey, A) in PR.L_UNEQ.items():
+    _near(f"L {a_}x{b_}x{t_} plocha z rozměrů", t_ * (a_ + b_ - t_) + (1 - math.pi / 4) * (Rr ** 2 / 2), A, 0.05)
+    if not ex > ey: err(f"L {a_}x{b_}x{t_}: těžiště e_x <= e_y")
+mono("L rovnoramenné e", sorted(((b_, t_), v[2]) for (b_, t_), v in PR.L_EQ.items()))
+for k_, (A, m, Rr, src) in PR.HOLLOW.items():
+    if src != "TK" or A is None:
+        continue
+    h_, b_, t_ = k_
+    _near(f"jekl {h_}x{b_}x{t_} plocha z rozměrů", 2 * t_ * (h_ + b_ - 2 * t_) - (4 - math.pi) * 3 * t_ ** 2, A, 0.045)
+    if not 0.97 <= m / (A * _r) <= 1.14 and k_ != (80, 35, 2.0):
+        err(f"jekl {h_}x{b_}x{t_}: hmotnost {m} vs plocha {A} mimo obvyklý poměr knihy (0,97-1,14)")
+for dn, (inch, Dx, Dn, t_, m) in PR.PIPE.items():
+    D_ = (Dx + Dn) / 2
+    _near(f"trubka DN{dn} hmotnost", math.pi * (D_ ** 2 - (D_ - 2 * t_) ** 2) / 4 * _r, m, 0.05)
+mono("trubka DN D", sorted((dn, v[1]) for dn, v in PR.PIPE.items()), strict=True)
+
+# --- threads (formulas vs table samples) + more fasteners
+from cadtools.strojtab.full import threads2 as T2, fasteners2 as F2  # noqa: E402
+for (d_, P_), (d2, d1, d3) in T2.METRIC_SAMPLES.items():
+    r = T2.metric(d_, P_)
+    if max(abs(r["d2"] - d2), abs(r["d1"] - d1), abs(r["d3"] - d3)) > 0.002: err(f"M{d_}x{P_}: vzorec nesedí s tabulkou")
+for d_, ps in T2.METRIC_P.items():
+    if ps != sorted(ps, reverse=True): err(f"M{d_}: stoupání nejsou sestupně")
+    if d_ in COARSE_SET and d_ not in T2.NO_COARSE and abs(ps[0] - T.COARSE[d_]) > 1e-9: err(f"M{d_}: hrubé stoupání {ps[0]} != {T.COARSE[d_]}")
+for (d_, P_), (D4, d2, d3, D1) in T2.TR_SAMPLES.items():
+    r = T2.trapezoidal(d_, P_)
+    if (r["D4"], r["d2"], r["d3"], r["D1"]) != (D4, d2, d3, D1): err(f"Tr {d_}x{P_}: vzorec {r['D4'], r['d2'], r['d3'], r['D1']} != tabulka")
+for s_, (P_, d_) in T2.PIPE_G.items():
+    if abs(T2.pipe_g(s_)["d1"] - T2.PIPE_G_D1[s_]) > 0.002: err(f"G {s_}: d1 ze vzorce nesedí s tabulkou")
+mono("G d", [(s_, v[1]) for s_, v in T2.PIPE_G.items()], strict=True)
+mono("délky šroubů", [(i, L) for i, L in enumerate(F2.SCREW_LENGTHS)], strict=True)
+for name, tab, cols in (("ISO 1207", F2.CHEESE, range(6)), ("malá válcová", F2.SMALL_CYL, range(2)), ("půlkulová", F2.PAN, range(3)),
+                        ("korunová matice", F2.CASTLE, (1, 2, 3, 5)), ("samojistná", F2.LOCK, (1, 2, 3)), ("podložka s nosem", F2.TAB, (0, 1, 3))):
+    for c in cols:
+        mono(f"{name} sl.{c}", sorted((d_, v[c]) for d_, v in tab.items() if v[c] is not None))
+for d_, v in F2.CHEESE.items():
+    if not v[1] > d_ or v[4] >= v[2]: err(f"ISO 1207 M{d_}: hlava menší než závit nebo drážka hlubší než hlava")
+for d_, (D1, e, h, m, n, s_, cot) in F2.CASTLE.items():
+    if s_ != FA.NUT[d_][0]: err(f"korunová M{d_}: s {s_} != šestihranná matice {FA.NUT[d_][0]}")
+    if not m < h or cot[0] > n: err(f"korunová M{d_}: m >= h nebo závlačka širší než drážka")
+    if cot[0] not in PI.COTTER: err(f"korunová M{d_}: závlačka {cot[0]} není ve velikostech")
+for d_, (e, m1, m2, s_) in F2.LOCK.items():
+    if s_ != FA.NUT[d_][0] or not m1 > FA.NUT[d_][3]: err(f"samojistná M{d_}: s nebo výška nesedí s maticí ISO 4032")
+for d_, v in F2.TAB.items():
+    if v[0] != BO.CLEARANCE[d_][0]: err(f"podložka s nosem M{d_}: díra {v[0]} != jemná díra pro šroub")
+for d_, v in F2.STUD.items():
+    if v[2] != d_: err(f"závrtný šroub M{d_}: e do oceli má být d")
+    if not v[3] > v[2] or (v[4] and not v[4] > v[3]): err(f"závrtný šroub M{d_}: e ocel < litina < hliník neplatí")
+
+# --- pins2: hardened / taper / grooved pins, e-clips, rivets, feather keys
+from cadtools.strojtab.full import pins2 as P2  # noqa: E402
+for name, tab, cols in (("kolík kalený", P2.HARDENED, (0, 1, 2)), ("kuželový kolík", P2.TAPER, (0, 1)),
+                        ("rýhovaný kolík", P2.GROOVED, (0, 1, 2)), ("třmenový", P2.E_CLIP, (0, 1, 2, 3, 4, 5, 6)),
+                        ("nýt půlkulový", P2.RIVET_ROUND, (0, 1, 3)), ("nýt zápustný", P2.RIVET_CSK, (0, 1, 3)),
+                        ("nýt trubkový", P2.RIVET_TUBE, (0, 2))):
+    for c in cols:
+        mono(f"{name} sl.{c}", sorted((d_, v[c]) for d_, v in tab.items()))
+for g, (d2, lo, hi, a, m, n, s_) in P2.E_CLIP.items():
+    if not (g < lo and a < g and d2 > hi and m > s_): err(f"třmenový {g}: d1 < d3 < d2, a < d1, m > s neplatí")
+prev = None
+for g, v in sorted(P2.E_CLIP.items()):
+    if prev and abs(prev - v[1]) > 1e-9: err(f"třmenový {g}: rozsahy hřídelů nenavazují")
+    prev = v[2]
+for tab, name in ((P2.RIVET_ROUND, "půlkulový"), (P2.RIVET_CSK, "zápustný")):
+    for d_, v in tab.items():
+        hole = v[-1]
+        if not d_ < hole <= d_ + 1.01 + 1e-9: err(f"nýt {name} {d_}: díra {hole} mimo (d; d+1]")
+        if not v[0] > hole: err(f"nýt {name} {d_}: hlava menší než díra")
+for d_ in P2.RIVET_ROUND:
+    if d_ in P2.RIVET_CSK and P2.RIVET_ROUND[d_][3] != P2.RIVET_CSK[d_][3]: err(f"nýt {d_}: díra se liší mezi půlkulovým a zápustným")
+prev = None
+for row in P2.FEATHER:
+    lo, hi, b_, h_, l1, l2, d1, d2, k_, t_, t1, scr = row
+    if prev is not None and prev != lo: err(f"pero výměnné {b_}: rozsahy nenavazují")
+    prev = hi
+    if not -0.15 <= t_ + t1 - h_ <= 0.5: err(f"pero výměnné {b_}x{h_}: t + t1 = {t_ + t1:.1f} vs h")
+    if not d2 < d1 < b_ or k_ >= h_ / 2 + 1: err(f"pero výměnné {b_}x{h_}: díry pro šroub se nevejdou")
+    pk = next(r for r in K.PARALLEL if r[2] == b_)
+    if pk[3] != h_: err(f"pero výměnné {b_}x{h_}: h != pero těsné {pk[3]}")
+
+# --- more bearings: envelopes must equal the matching dimension series
+for c, (d_, D_, B_, r) in B2.SELF_ALIGN.items():
+    if c[:2] in ("12", "13"):
+        ref = B.BALL.get("6" + c[1:])
+        if ref and ref[:4] != (d_, D_, B_, r): err(f"naklápěcí {c}: d/D/B/r {d_, D_, B_, r} != 6{c[1:]} {ref[:4]}")
+    else:
+        ref = B2.CYL[c[:2]].get(int(c[2:]))
+        if ref and ref[:3] != (d_, D_, B_): err(f"naklápěcí {c}: d/D/B != NU{c} {ref[:3]}")
+    if int(c[2:]) >= 4 and d_ != 5 * int(c[2:]): err(f"naklápěcí {c}: d != 5 x {c[2:]}")
+for c, (d_, D_, B_, r) in B2.SPHERICAL.items():
+    ref = B2.CYL[c[1:3]].get(int(c[3:]))
+    if ref and ref[:4] != (d_, D_, B_, r): err(f"soudečkové {c}: d/D/B/r != NU{c[1:]} {ref[:4]}")
+for c, (d_, D_, B_, a_, r, r1) in B2.THRUST_ANG.items():
+    ref = B.BALL["62" + c[4:]]
+    if ref[:4] != (d_, D_, B_, r): err(f"axiální kosoúhlé {c}: obálka != 62{c[4:]}")
+    if not d_ < a_ < D_: err(f"axiální kosoúhlé {c}: a mimo d..D")
+
+# --- flat sealing rings
+for (d_, d1_), (t_, t1_, R_) in SE.FLAT_RING.items():
+    if not 4 <= d1_ - d_ <= 10: err(f"těsnicí kroužek {d_}x{d1_}: šířka mezikruží {d1_ - d_} mimo 4..10")
+mono("těsnicí kroužek t", [((d_, d1_), v[0]) for (d_, d1_), v in sorted(SE.FLAT_RING.items())])
+for d_, D_, t_, lt, hv in SE.UNION_RING:
+    if not D_ > d_: err(f"kroužek šroubení {d_}x{D_}: D <= d")
+
+# --- drives2: narrow V-belts, timing pulleys, rope sheaves / drums
+from cadtools.strojtab.full import drives2 as D2  # noqa: E402
+for k_, (lp, l0, h_, cl) in D2.NARROW.items():
+    if lp != DR.VBELT[cl][0] or not l0 > lp or not h_ < l0: err(f"úzký řemen {k_}: lp != klasická drážka {cl} nebo l0/h")
+for k_, v in D2.TIMING_PULLEY.items():
+    if k_ in D2.TIMING_BELT and abs(D2.TIMING_BELT[k_][0] - v[1]) > 1e-9: err(f"synchronní {k_}: rozteč řemene != řemenice")
+    if not v[3] > (D2.TIMING_BELT.get(k_, (0, 0))[1]) - 0.05: err(f"synchronní {k_}: drážka mělčí než zub řemene")
+mono("synchronní rozteč", [(k_, v[1]) for k_, v in sorted(D2.TIMING_PULLEY.items(), key=lambda kv: kv[1][1])], strict=True)
+for i in (0, 2, 3, 4, 6, 7):
+    mono(f"kladka sl.{i}", sorted((no, (v[i] or 0)) for no, v in D2.SHEAVE.items()))
+for no, v in D2.SHEAVE.items():
+    if not all(v[0] >= d_ / 2 for d_ in v[1]): err(f"kladka č.{no}: poloměr drážky r < poloměr lana")
+    if not all(v[0] <= d_ / 2 * 1.25 for d_ in v[1]): err(f"kladka č.{no}: r > 1,25 x poloměr lana")
+for r_, (a_, t_, r1) in D2.DRUM.items():
+    if not t_ >= 2 * r_: err(f"buben r={r_}: rozteč drážek {t_} < 2r (drážky by se překrývaly)")
+mono("buben t", sorted((r_, v[1]) for r_, v in D2.DRUM.items()), strict=True)
+if abs(D2.timing_center_distance("L", 20, 20, 609.6) - (609.6 - 20 * 9.525) / 2) > 0.5: err("synchronní: vzorec osové vzdálenosti")
+
+# --- gears + springs
+from cadtools.strojtab.full import gears as GE, springs as SP  # noqa: E402
+if sorted(GE.MODULE_1) != GE.MODULE_1 or sorted(GE.MODULE_2) != GE.MODULE_2: err("moduly: řady neseřazeny")
+for a_, b_ in zip(GE.MODULE_1, GE.MODULE_1[1:]):
+    if not any(a_ < m2 < b_ for m2 in GE.MODULE_2) and b_ <= 50: err(f"moduly: mezi {a_} a {b_} chybí hodnota řady 2")
+_g = GE.spur_pair(2, 20, 40)
+if (_g["a"], _g["gear1"]["da"], _g["gear1"]["df"]) != (60.0, 44.0, 35.0): err("ozubení: m2 z20/40 a/da/df nesedí (60/44/35)")
+_g = GE.spur_pair(3, 12, 50, x1=(14 - 12) / 17)
+if not _g["aw"] > _g["a"]: err("ozubení: kladné posunutí musí zvětšit osovou vzdálenost")
+_b = GE.bevel_pair(3, 20, 20)
+if abs(_b["delta1"] - 45) > 1e-6: err("kuželové: z1 = z2 musí dát 45°")
+_w = GE.worm_pair(4, u=20)
+if _w["a"] != 0.5 * (_w["d1"] + _w["d2"]): err("šnek: a != (d1 + d2)/2")
+for u_, (z1_, z2_, q_) in GE.WORM_CHOICE.items():
+    if abs(z2_ / z1_ - u_) > 0.6: err(f"šnek u={u_}: z2/z1 = {z2_ / z1_}")
+for (D_, d_, t_), (H_, F_) in SP.DISC.items():
+    if not (d_ < D_ and H_ > t_ and t_ < D_ / 10): err(f"talířová {D_}x{d_}x{t_}: d < D, H > t neplatí")
+    if not 1.2 <= D_ / d_ <= 4: err(f"talířová {D_}x{d_}x{t_}: poměr D/d {D_ / d_:.2f} mimo 1,2..4")
 
 # --- informative: compare with the cadtools library typed from general knowledge
 try:

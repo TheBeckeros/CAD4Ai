@@ -69,7 +69,11 @@ before the script. Sections:
   `st.bearing("6204"|"7206"|"NU208"|"30208", undercut="F")` (B, shaft/housing shoulder Ø, fillet max),
   `st.thread("M8")` / `st.tapped_hole("M8", 12)` (runouts, drill depth), `st.screw_hole("M8", "socket")`
   (hole + counterbore), `st.stud_hole`, `st.wrench_space(13)`, `st.shaft_seal(d)`, `st.o_ring`, `st.pin`,
-  `st.cotter`, `st.spline`, `st.vbelt_pulley`, `st.sprocket("08B", z)`, `st.edge(x)`; CadQuery cutters
+  `st.cotter`, `st.spline`, `st.vbelt_pulley`, `st.sprocket("08B", z)`, `st.edge(x)`,
+  `st.profile("IPE 200"|"L 50x5"|"JEKL 40x20x2"|"TR 38x2")` + `st.profile_bar(code, length)` for frames,
+  `st.sheet(t)`, `st.screw_length(23)`, `st.nut(.., "castle"|"lock")`, `st.e_clip`, `st.rivet`,
+  `st.feather_key`, `st.gear_pair(m, z1, z2)` (aw, da, df), `st.bevel_pair`, `st.worm_pair`,
+  `st.timing_pulley`, `st.rope_sheave`, `st.disc_spring`, `st.tr_thread`, `st.pipe_thread`; CadQuery cutters
   `st.cut_circlip_groove`, `st.keyseat_cutter`, `st.undercut_cutter`, `st.screw_hole_cutter`.
   Table values win over generic gaps; a size not in a table raises NotInTable (pick a standard size).
   All columns, sources and known misprints: cadtools.strojtab.full, `python -m cadtools.strojtab.validate`.

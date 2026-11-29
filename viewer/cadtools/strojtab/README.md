@@ -24,7 +24,7 @@ from cadtools.strojtab import light as st
 | pojistný kroužek hřídel / díra | `st.circlip(d, bore=False)`, `st.cut_circlip_groove(...)` | `full.circlips.shaft/bore` | 455-459 |
 | pero těsné | `st.key(d, length)`, `st.keyseat_cutter`, `st.hub_keyway_cutter` | `full.keys.parallel` | 467 |
 | pero Woodruff | `st.woodruff(d, h)` | `full.keys.woodruff` | 469 |
-| ložisko radiální + osazení | `st.bearing("6204"/"7206"/"NU208"/"30208", undercut="F")` | `full.bearings`, `full.bearings2` | 475-491 |
+| ložisko radiální + osazení | `st.bearing("6204"/"1206"/"2206K"/"7206"/"NU208"/"22210"/"30208"/"760208", undercut="F")` | `full.bearings`, `full.bearings2` | 475-492 |
 | ložisko axiální válečkové 811/812 | `st.thrust_bearing("81106")` | `full.bearings2.thrust` | 494-496 |
 | závit: výběh, drážka, slepá díra | `st.thread("M10")`, `st.tapped_hole("M8", 12)`, `st.thread_groove_cutter` | `full.threads` | 388-391 |
 | konec hřídele (délka, sražení, R) | `st.shaft_end(d)` | `full.shafts.shaft_end` | 176-177 |
@@ -32,13 +32,27 @@ from cadtools.strojtab import light as st
 | díra pro šroub + zahloubení | `st.screw_hole("M8", "socket"/"socket_washer"/"hex"/"nut"/"csk")`, `st.screw_hole_cutter` | `full.bolting` | 392-395 |
 | díra pro závrtný šroub (ocel/litina/hliník) | `st.stud_hole("M10", "aluminium")` | `full.bolting.stud_hole` | 419 |
 | prostor pro klíč | `st.wrench_space(13, "open"/"box")` | `full.bolting.wrench_*` | 399 |
-| šroub / matice / podložka | `st.screw("M6", "socket"/"hex"/"csk")`, `st.nut`, `st.washer` | `full.fasteners` | 406-438 |
-| hřídelový těsnicí kroužek, O-kroužek | `st.shaft_seal(d)`, `st.o_ring(d1, d2)` (drážka mimo knihu) | `full.seals` | 514-521 |
+| šroub / matice / podložka | `st.screw("M6", "socket"/"hex"/"csk"/"cheese"/"small"/"pan", length)`, `st.nut(.., "normal"/"thin"/"castle"/"lock")`, `st.washer`, `st.tab_washer` | `full.fasteners`, `full.fasteners2` | 406-442 |
+| délka šroubu z řady, délka závitu | `st.screw_length(23)` → 20, `screw(..., length).b_general` | `full.fasteners2` | 420 |
+| závrtný šroub | `st.stud("M10", "aluminium")` | `full.fasteners2.stud` | 418 |
+| metrický / trubkový G / lichoběžníkový závit | `st.metric_thread(12, 1.5)`, `st.pipe_thread("1/2")`, `st.tr_thread(24)` | `full.threads2` | 357-384 |
+| hřídelový těsnicí kroužek, O-kroužek, plochý kroužek | `st.shaft_seal(d)`, `st.o_ring(d1, d2)` (drážka mimo knihu), `st.flat_ring(d)` | `full.seals` | 514-521 |
 | kolík, pružný kolík, čep, závlačka | `st.pin(d, l, "cyl"/"spring"/"clevis")`, `st.cotter(for_d=12)` | `full.pins` | 445-452 |
 | pružná podložka | `st.spring_washer("M8")` | `full.pins.spring_washer` | 441 |
+| kolík kalený / kuželový / rýhovaný | `st.pin2(6, "hardened"/"taper"/"grooved")` | `full.pins2` | 451-453 |
+| třmenový kroužek (E-clip) | `st.e_clip(shaft_d)` | `full.pins2.e_clip` | 455 |
+| nýt půlkulový / zápustný / trubkový | `st.rivet(5, "round"/"csk"/"tube")` (hole_d) | `full.pins2.rivet` | 462-464 |
+| pero výměnné (se šrouby) | `st.feather_key(d, screws=2)` | `full.pins2.feather_key` | 468 |
 | drážkování ISO 14 | `st.spline(d, "light"/"medium")` | `full.drives.spline` | 174 |
 | řemenice klínová | `st.vbelt_pulley("A", 125, grooves=3)` | `full.drives.vbelt_groove` | 529-530 |
 | řetěz, řetězové kolo | `st.chain("08B")`, `st.sprocket("08B", 17)` | `full.drives` | 555-559 |
+| úzký klínový řemen SPZ-SPC | `st.narrow_vbelt("SPA")` | `full.drives2` | 527 |
+| synchronní řemenice | `st.timing_pulley("H", 20)`, `st.timing_center_distance(...)` | `full.drives2` | 546-548 |
+| kladka / buben pro lano | `st.rope_sheave(10)`, `st.rope_drum(10)` | `full.drives2` | 566-567 |
+| ozubení čelní / šikmé / kuželové / šnek | `st.gear(m, z)`, `st.gear_pair(m, z1, z2)`, `st.bevel_pair`, `st.worm_pair(m, u=20)` | `full.gears` | 159, 568-594 |
+| pružina talířová / šroubovitá | `st.disc_spring(40, 20.4, 2)`, `st.helical_spring(d, D_out, n, L0)` | `full.springs` | 605-620 |
+| profil L / I / IPE / U / UE / T, jekl, trubka, DN, tyč | `st.profile("IPE 200")`, `st.profile_bar("JEKL 40x20x2", 1000)`, `st.profile_section(...)` | `full.profiles` | 280-315 |
+| plech (normalizovaná tloušťka) | `st.sheet(7.3)` → 8 | `full.profiles` | 276-288 |
 | vůle tam, kde tabulka mlčí | `st.gap(kind, process)` | `full.defaults` (**NÁVRH, neschváleno**) | — |
 
 Pravidla používání:
@@ -56,10 +70,18 @@ důlku podle hřídele (mimo knihu), 6209 únosnost (tisková chyba v knize, geo
 axiální 81276 (D1s), těsnicí kroužek 26x37, ČSN 02 1020 se starší řadou klíčů, kuželové zahloubení M8
 (menší než hlava ISO 2009, light bere větší), drážky O-kroužků (mimo knihu).
 Kuželíková ložiska: osazení podle obecného pravidla ČSN 02 4625, výrobce může dávat jiné da/Db.
+Profily: jekl 60x40x2 (oprava mého čtení), tenkostěnný čtverec 35x2,5 (v knize 3,5), 80x35x2 hmotnost
+(tisková chyba), trubka DN 125 (v knize 124); jekly kreslí vnější R = 2t, vnitřní t (odpovídá plochám knihy);
+I/U profily kreslí příruby bez úkosu (obálka a plocha do ~2 %). Nýt 5 díra 5,3. Úzké řemeny: drážka
+řemenice z klasické tabulky (mimo knihu). Šroubovité pružiny: délka na doraz z praxe (mimo knihu).
+Ozubení: vzorce knihy, x = (14 - z)/17 proti podřezání; ověřeno na příkladech ve validate.py.
 Rozdíly vůči `cadtools.lib_shaft` (DIN, psáno z paměti) vypíše `validate.py` jako INFO.
 U per jde o rozdíl norem ČSN 02 2562 a DIN 6885, nejde o chybu.
 
 ## Stav oblastí
-Hotovo: hřídel, šroubové spoje, ložiska + těsnění, kolíky / čepy / podložky, drážkování / řemenice / řetězy.
-Zbývá: ozubení (568-596, moduly 159), synchronní řemenice (546), kuželové kolíky (451), nýty (460-464),
-profily a polotovary (274-352, jen rozměry), soudečková a dvouřadá ložiska (481-488).
+Hotovo vše, co ovlivňuje geometrii a sestavu: hřídel, závity, šroubové spoje, šrouby / matice / podložky,
+kolíky / čepy / nýty / pera, ložiska (9 typů) + těsnění, řemeny / řetězy / lana, ozubení, pružiny,
+profily a polotovary.
+Záměrně vynecháno (zadání: bez materiálů, drsností, tolerancí, výpočtů): matematika, mechanika, materiály,
+tolerance a uložení, technické kreslení, únosnosti a výpočty spojek / pružin / ozubení, armatury a potrubí
+(kromě rozměrů trubek), tváření, odlévání, svařování, obrábění, nástroje a upínací prvky.

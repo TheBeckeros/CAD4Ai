@@ -73,3 +73,61 @@ def o_ring(d1, d2=None):
     depth, width = GLAND[b]
     return dict(d1=a, d2=b, cords=[r[1] for r in rows], gland_depth=depth, gland_width=width,
                 gland_from_book=False, src=repr(SRC_OR))
+
+
+# --- flat / lens sealing rings ČSN 02 9310 / 02 9311 (str. 519) and rings for pipe unions ČSN 02 9307 (str. 516)
+SRC_FLAT = Src("Těsnicí kroužky ploché a čočkovité", "ČSN 02 9310 / 02 9311", 519)
+SRC_UNION = Src("Těsnicí kroužky strojírenských šroubení", "ČSN 02 9307", 516)
+_FLAT_PAIRS = [(4, 8), (5, 9), (6, 10), (6, 12), (8, 12), (8, 14), (10, 14), (10, 16), (12, 16), (12, 18), (13, 17),
+               (13, 19), (14, 18), (14, 20), (16, 20), (16, 22), (17, 22), (17, 24), (18, 22), (18, 24), (20, 24),
+               (20, 26), (21, 25), (21, 27), (22, 27), (22, 29), (23, 28), (23, 30), (24, 30), (24, 32), (26, 32),
+               (26, 34), (27, 32), (27, 36), (28, 34), (28, 36), (30, 36), (30, 38), (32, 38), (32, 40), (33, 39),
+               (33, 43), (35, 41), (35, 43), (36, 42), (36, 44), (38, 44), (38, 46), (39, 46), (39, 48), (40, 47),
+               (40, 49), (42, 49), (42, 51), (45, 52), (45, 54), (48, 55), (48, 58), (50, 57), (52, 60), (54, 62),
+               (55, 63), (56, 64), (58, 66), (60, 68), (65, 74), (70, 79), (75, 84), (78, 88), (80, 90), (85, 95),
+               (90, 100), (95, 105), (100, 110), (105, 115), (110, 120), (115, 125), (120, 130), (125, 135)]
+
+
+def _flat_t(d, d1):
+    """Thickness t of the flat ring (02 9310) and t1 / R of the lens ring (02 9311)."""
+    if d <= 10 and (d, d1) != (10, 16):
+        t = 1.0
+    elif d < 23 or (d, d1) == (22, 29):
+        t = 1.5
+    elif d < 52:
+        t = 2.0
+    else:
+        t = 2.5
+    if (d, d1) == (10, 16):
+        t = 1.0
+    if d < 20:
+        t1, R = 1.5, 4
+    elif d < 23:
+        t1, R = 1.5, 4
+    elif d < 52:
+        t1, R = 2.0, 6
+    else:
+        t1, R = 2.5, 10
+    return t, t1, R
+
+
+FLAT_RING = {pr: _flat_t(*pr) for pr in _FLAT_PAIRS}
+FIXES["FLAT_RING t"] = ("hranice tloušťky t u plochých kroužků čteny ze skenu: 4x8 až 10x16 = 1, 12x16 až 22x29 = 1,5, "
+                        "23x28 až 50x57 = 2, od 52x60 = 2,5")
+# union rings 02 9307: (d, D, t, light DN, heavy DN)
+UNION_RING = [(6.5, 11, 1.5, 4, None), (8, 18, 1.5, None, 4), (8.5, 14, 1.5, 6, None), (11, 18, 1.5, 8, None),
+              (12, 20, 1.5, None, 6), (13, 20, 1.5, 10, None), (15, 24, 1.5, None, 10), (16, 24, 1.5, 13, None),
+              (19, 27, 1.5, 15, None), (19, 30, 1.5, None, 13), (22, 34, 2, None, 15), (23, 30, 2, 20, None),
+              (26, 38, 2, None, 20), (29, 38, 2, 25, None), (32, 44, 2, None, 25), (36, 44, 2, 32, None),
+              (40, 55, 2, None, 32)]
+
+
+def flat_ring(d, d1=None, lens=False):
+    """Sealing ring under a screw plug / banjo: d bore (= thread d), d1 outer. lens=True -> ČSN 02 9311."""
+    opts = [k for k in FLAT_RING if k[0] == d and (d1 is None or k[1] == d1)]
+    if not opts:
+        raise NotInTable(f"těsnicí kroužek plochý {d}" + (f"x{d1}" if d1 else "") + f": průměry d {sorted({k[0] for k in FLAT_RING})}")
+    k = opts[0]
+    t, t1, R = FLAT_RING[k]
+    return dict(d=k[0], d1=k[1], t=t1 if lens else t, R=R if lens else None, lens=lens, options=[o[1] for o in opts],
+                designation=f"TĚSNICÍ KROUŽEK {k[0]} x {k[1]} ČSN 02 {'9311' if lens else '9310'}", src=repr(SRC_FLAT))

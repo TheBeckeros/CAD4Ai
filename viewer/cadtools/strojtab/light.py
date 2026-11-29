@@ -73,6 +73,15 @@ def _radial(code):
     if c.startswith("6"):
         f = _B.ball(c)
         return f, f["B"], f["r_s_min"], _B.series_of(c)
+    if c.startswith("760"):
+        f = B2.thrust_angular(c)
+        return f, f["B"], f["r_s_min"], "2"
+    if c.startswith("222") or c.startswith("223"):
+        f = B2.spherical(c)
+        return f, f["B"], f["r_s_min"], f["series"]
+    if c.startswith("1") or (c.startswith("2") and len(c.rstrip("K")) == 4):
+        f = B2.self_aligning(c)
+        return f, f["B"], f["r_s_min"], f["series"]
     if c.startswith("7"):
         f = B2.angular(c)
         return f, f["B"], f["r_s_min"], f["series"]
@@ -82,7 +91,8 @@ def _radial(code):
     if c.startswith("3"):
         f = B2.tapered(c)
         return f, f["T"], f["r1s_min"], c[2]
-    raise NotInTable(f"ložisko {code}: radiální typy 60xx-64xx, 72xx/73xx, NU/NJ/NUP/N, 302xx-323xx; axiální: thrust_bearing()")
+    raise NotInTable(f"ložisko {code}: 60xx-64xx, 12xx/13xx/22xx/23xx(K), 72xx/73xx, 7602xx, NU/NJ/NUP/N, "
+                     "222xx/223xx, 302xx-323xx; axiální válečková: thrust_bearing()")
 
 
 def bearing(code, undercut=None):
@@ -123,6 +133,12 @@ def shaft_seal(d, D=None):
     """Hřídelový těsnicí kroužek (ČSN 02 9401): returns d, D (housing bore), b (width), options [(D, b)]."""
     from .full import seals as SE
     return R(SE.shaft_seal(d, D))
+
+
+def flat_ring(d, d1=None, lens=False):
+    """Plochý (ČSN 02 9310) / čočkovitý (02 9311) těsnicí kroužek pod zátku nebo šroubení: d, d1, t."""
+    from .full import seals as SE
+    return R(SE.flat_ring(d, d1, lens))
 
 
 def o_ring(d1, d2=None):
@@ -207,20 +223,68 @@ def wrench_space(s, kind="open"):
 
 
 def screw(size, kind="socket", length=None):
-    """Screw dimensions: 'socket' ISO 4762, 'hex' ISO 4014/4017, 'csk' ISO 2009."""
-    from .full import fasteners as FA
-    if kind == "socket":
-        return R(FA.socket_screw(size))
+    """Screw dimensions: 'socket' ISO 4762, 'hex' ISO 4014/4017, 'csk' ISO 2009, 'cheese' ISO 1207,
+    'small' ČSN 02 1130, 'pan' ČSN 02 1146. With length: + standard length check and thread length b."""
+    from .full import fasteners as FA, fasteners2 as F2
+    fn = {"socket": FA.socket_screw, "csk": FA.csk_screw, "cheese": F2.cheese_head, "small": F2.small_cyl_head,
+          "pan": F2.pan_head}.get(kind)
     if kind == "hex":
-        return R(FA.hex_screw(size, length))
-    if kind == "csk":
-        return R(FA.csk_screw(size))
-    raise ValueError("kind: socket, hex, csk")
+        out = R(FA.hex_screw(size, length))
+    elif fn:
+        out = R(fn(size))
+    else:
+        raise ValueError("kind: socket, hex, csk, cheese, small, pan")
+    if length is not None:
+        if length not in F2.SCREW_LENGTHS:
+            raise NotInTable(f"délka {length} není v řadě ČSN ISO 888; nejbližší kratší {F2.screw_length(length)}")
+        out.update(l=length, b_general=F2.thread_length(out.d, length))
+    return out
+
+
+def screw_length(wanted):
+    """Largest standard screw length <= wanted (ČSN ISO 888, avoided lengths skipped)."""
+    from .full import fasteners2 as F2
+    return F2.screw_length(wanted)
 
 
 def nut(size, kind="normal"):
-    from .full import fasteners as FA
+    """'normal' ISO 4032 (m1), 'type2' ISO 4033, 'thin' ISO 4035, 'castle' ČSN 02 1411 (+ cotter), 'lock' ISO 7040."""
+    from .full import fasteners as FA, fasteners2 as F2
+    if kind == "castle":
+        return R(F2.castle_nut(size))
+    if kind == "lock":
+        return R(F2.lock_nut(size))
     return R(FA.nut(size, kind))
+
+
+def stud(size, material="steel", length=None):
+    """Stud ČSN 02 1174/1176/1178: e = screw-in end (by material), b = nut-end thread."""
+    from .full import fasteners2 as F2
+    return R(F2.stud(size, material, length))
+
+
+def tab_washer(size):
+    """Pojistná podložka s nosem ČSN 02 1753 + hole for its nose in the part (nose_hole_d / depth)."""
+    from .full import fasteners2 as F2
+    return R(F2.tab_washer(size))
+
+
+def metric_thread(d, P=None):
+    """Metric thread diameters d2 / d1 / d3 (ČSN 01 4013); P None = coarse."""
+    from .full import threads2 as T2
+    return R(T2.metric(d, P))
+
+
+def pipe_thread(size):
+    """Pipe thread G (ISO 228-1): '1/2' -> d, d1, P."""
+    from .full import threads2 as T2
+    return R(T2.pipe_g(size))
+
+
+def tr_thread(d, P=None):
+    """Trapezoidal thread Tr d x P (ČSN 01 4050): d3 screw core, D1 nut bore, D4 nut major; P None = preferred."""
+    from .full import threads2 as T2
+    return R(T2.trapezoidal(d, P))
 
 
 def washer(size):
@@ -256,6 +320,36 @@ def pin(d, length=None, kind="cyl"):
     raise ValueError("kind: cyl, spring, clevis, clevis_plain")
 
 
+def pin2(d, kind="hardened"):
+    """More pins: 'hardened' ISO 8734, 'taper' ISO 2339 (1:50), 'grooved' ISO 8740 / 'grooved8744' / 'grooved8745'."""
+    from .full import pins2 as P2
+    if kind == "hardened":
+        return R(P2.hardened_pin(d))
+    if kind == "taper":
+        return R(P2.taper_pin(d))
+    if kind.startswith("grooved"):
+        return R(P2.grooved_pin(d, kind[7:] or "8740"))
+    raise ValueError("kind: hardened, taper, grooved, grooved8744, grooved8745")
+
+
+def e_clip(shaft_d):
+    """Třmenový pojistný kroužek ČSN 02 2929 for a shaft: groove_d, groove_w, edge_min, s, d_out."""
+    from .full import pins2 as P2
+    return R(P2.e_clip(shaft_d))
+
+
+def rivet(d, kind="round"):
+    """Rivet: 'round' ČSN 02 2301, 'csk' ČSN 02 2311, 'tube' ČSN 02 2380; hole_d to drill in the parts."""
+    from .full import pins2 as P2
+    return R(P2.rivet(d, kind))
+
+
+def feather_key(d, screws=2):
+    """Pero výměnné ČSN 02 2570/2575 (held by screws in the keyseat): b, h, t, t1, holes, screw."""
+    from .full import pins2 as P2
+    return R(P2.feather_key(d, screws))
+
+
 def cotter(for_d=None, d0=None, kind="clevis"):
     """Cotter pin ISO 1234: by its own size d0, or the right size for a clevis pin / bolt of diameter for_d."""
     from .full import pins as PI
@@ -281,6 +375,35 @@ def vbelt_pulley(section, dp, grooves=1):
     return R(g, grooves=grooves, M=round((grooves - 1) * g["e"] + 2 * g["f"], 2))
 
 
+def narrow_vbelt(section):
+    """Úzký klínový řemen SPZ/SPA/SPB/SPC (lp, l0, h) + which classic pulley groove it runs in."""
+    from .full import drives2 as D2
+    return R(D2.narrow_vbelt(section))
+
+
+def timing_pulley(kind, z, width=None):
+    """Synchronní řemenice MXL/XXL/XL/L/H/XH/XXH with z teeth: dw, da (outer), groove; belt widths/height."""
+    from .full import drives2 as D2
+    return R(D2.timing_pulley(kind, z, width))
+
+
+def timing_center_distance(kind, z1, z2, Lw):
+    from .full import drives2 as D2
+    return D2.timing_center_distance(kind, z1, z2, Lw)
+
+
+def rope_sheave(rope_d):
+    """Groove of a rope sheave for steel rope d (ČSN 27 1820): r, a, b, c, e, r1-r3."""
+    from .full import drives2 as D2
+    return R(D2.rope_sheave(rope_d))
+
+
+def rope_drum(rope_d):
+    """Rope drum groove for rope d: r, a (depth), pitch t, r1."""
+    from .full import drives2 as D2
+    return R(D2.rope_drum(rope_d))
+
+
 def chain(code):
     """Roller chain ČSN 02 3311 ('08B', '10B' ...)."""
     from .full import drives as DR
@@ -291,6 +414,155 @@ def sprocket(code, z, strands=1):
     """Sprocket for chain `code` with z teeth (book formulas): d pitch, da tip range, df root, bf1 tooth width."""
     from .full import drives as DR
     return R(DR.sprocket(code, z, strands))
+
+
+# ------------------------------------------------------------------ gears, springs
+def gear(m, z, x=0.0, beta=0.0):
+    """Cylindrical gear (normal module m, z teeth, shift x, helix beta deg): d, da, df, db, h. Module must be standard."""
+    from .full import gears as GE
+    return R(GE.spur(m, z, x, beta))
+
+
+def gear_pair(m, z1, z2, x1=0.0, x2=0.0, beta=0.0):
+    """Gear pair: centre distance aw (= a without shift) and both gears (da shortened by dy when shifted)."""
+    from .full import gears as GE
+    out = R(GE.spur_pair(m, z1, z2, x1, x2, beta))
+    out["gear1"], out["gear2"] = R(out["gear1"]), R(out["gear2"])
+    return out
+
+
+def bevel_pair(m, z1, z2, b=None, sigma=90.0):
+    """Straight bevel pair (outer module m): cone angles delta1/2, de1/2, dae1/2, Re, b_max = Re/3."""
+    from .full import gears as GE
+    return R(GE.bevel_pair(m, z1, z2, b, sigma))
+
+
+def worm_pair(m, u=None, z1=None, z2=None, q=None, x=0.0):
+    """Worm drive (axial module m): pick u from the book table or give z1, z2, q. d1, da1, d2, da2, dae2, a, b1, b2."""
+    from .full import gears as GE
+    return R(GE.worm_pair(m, u, z1, z2, q, x))
+
+
+def disc_spring(D, d=None, t=None):
+    """Talířová pružina ČSN 02 6063: D, d, t, H free height, s_max = H - t."""
+    from .full import springs as SP
+    return R(SP.disc(D, d, t))
+
+
+def helical_spring(wire_d, D_out, n_active, L0=None, kind="compression"):
+    """Helical spring envelope for the model: D_in, D, solid length Lc (practice rule, flagged)."""
+    from .full import springs as SP
+    return R(SP.helical(wire_d, D_out, n_active, L0, kind))
+
+
+# ------------------------------------------------------------------ profiles and stock
+def profile(code):
+    """Steel section by designation: 'L 50x5', 'L 50x50x5', 'L 60x40x5', 'I 160', 'IPE 200', 'U 100', 'UE 120',
+    'T 40', 'TR 4HR 40x40x3' / 'JEKL 40x20x2', 'TR 38x2' (round tube), 'DN 25' (threaded pipe), 'KR 20', 'PLO 40x10'.
+    Returns the section dimensions + A [mm2] + kg_m."""
+    import re
+    from .full import profiles as PR
+    s = str(code).upper().replace(",", ".").replace("Ø", "").replace("×", "X").strip()
+    nums = [float(x) for x in re.findall(r"[\d.]+", s)]
+    nums = [int(x) if x == int(x) else x for x in nums]
+    if s.startswith("L"):
+        if len(nums) == 2:
+            return R(PR.angle(nums[0], None, nums[1]))
+        return R(PR.angle(nums[0], nums[1], nums[2]))
+    for k in ("IPE", "UE", "I", "U", "T"):
+        if s.startswith(k) and not s.startswith("TR"):
+            return R(PR.beam(k, nums[0]))
+    if "4HR" in s or s.startswith(("JEKL", "OBD")):
+        nums = [n for n in nums if n != 4] if "4HR" in s else nums
+        if len(nums) == 2:
+            return R(PR.hollow(nums[0], None, nums[1]))
+        return R(PR.hollow(*nums[:3]))
+    if s.startswith("DN"):
+        return R(PR.pipe(nums[0]))
+    if s.startswith("TR"):
+        return R(PR.tube(nums[0], nums[1]))
+    if s.startswith("KR"):
+        return R(PR.bar_round(nums[0]))
+    if s.startswith("PLO"):
+        return R(PR.bar_flat(nums[0], nums[1]))
+    raise ValueError(f"profil {code!r}: L, I, IPE, U, UE, T, JEKL/TR 4HR, TR, DN, KR, PLO")
+
+
+def sheet(t):
+    """Nearest standard steel sheet thickness >= t (ČSN 42 5301 / 42 5310)."""
+    from .full import profiles as PR
+    return PR.sheet_thickness(t)
+
+
+def profile_section(code):
+    """Closed 2D section (cq.Workplane on XY, centred on the web / tube axis, outer bounding box at nominal size).
+    Fillets R are drawn for hollow sections; for rolled sections the root radii are kept, flange slopes are
+    flattened to the nominal flange thickness (below 0.1 mm resolution at the web, envelope unchanged)."""
+    cq = _cq()
+    p = profile(code)
+    wp = cq.Workplane("XY")
+    k = p.get("kind")
+    if k == "hollow":
+        outer = wp.rect(p.b, p.a)
+        sec = outer.extrude(1)
+        if p.R_out > 0:
+            sec = sec.edges("|Z").fillet(min(p.R_out, p.b / 2 - 0.01))
+        inner = wp.rect(p.b - 2 * p.t, p.a - 2 * p.t).extrude(1)
+        if p.R_in > 0:
+            inner = inner.edges("|Z").fillet(min(p.R_in, (p.b - 2 * p.t) / 2 - 0.01))
+        return sec.cut(inner)
+    if "D" in p and "t" in p and "dn" in p or (k in ("welded", "seamless")):
+        return wp.circle(p.D / 2).circle(p.D / 2 - p.t).extrude(1)
+    if k == "L":
+        a, b, t = p.a, p.b, p.t
+        pts = [(0, 0), (b, 0), (b, t), (t, t), (t, a), (0, a)]
+        sec = wp.polyline(pts).close().extrude(1)
+        try:
+            sec = sec.edges("|Z").edges(cq.selectors.NearestToPointSelector((t, t, 0.5))).fillet(p.R)
+        except Exception:  # noqa: BLE001
+            pass
+        return sec
+    if k in ("I", "IPE"):
+        h, b, tw, tf = p.h, p.b, p.t_web, p.t_flange
+        pts = [(-b / 2, -h / 2), (b / 2, -h / 2), (b / 2, -h / 2 + tf), (tw / 2, -h / 2 + tf), (tw / 2, h / 2 - tf),
+               (b / 2, h / 2 - tf), (b / 2, h / 2), (-b / 2, h / 2), (-b / 2, h / 2 - tf), (-tw / 2, h / 2 - tf),
+               (-tw / 2, -h / 2 + tf), (-b / 2, -h / 2 + tf)]
+        return _root_fillets(wp.polyline(pts).close().extrude(1), p.R,
+                             [(sx * tw / 2, sy * (h / 2 - tf)) for sx in (-1, 1) for sy in (-1, 1)])
+    if k in ("U", "UE"):
+        h, b, tw, tf = p.h, p.b, p.t_web, p.t_flange
+        pts = [(0, -h / 2), (b, -h / 2), (b, -h / 2 + tf), (tw, -h / 2 + tf), (tw, h / 2 - tf), (b, h / 2 - tf),
+               (b, h / 2), (0, h / 2)]
+        return _root_fillets(wp.polyline(pts).close().extrude(1), p.R, [(tw, -h / 2 + tf), (tw, h / 2 - tf)])
+    if k == "T":
+        h, b, t = p.h, p.b, p.t_web
+        pts = [(-b / 2, h), (b / 2, h), (b / 2, h - t), (t / 2, h - t), (t / 2, 0), (-t / 2, 0), (-t / 2, h - t),
+               (-b / 2, h - t)]
+        return wp.polyline(pts).close().extrude(1)
+    if "b" in p and "h" in p:
+        return wp.rect(p.b, p.h).extrude(1)
+    if "D" in p:
+        return wp.circle(p.D / 2).extrude(1)
+    raise ValueError(f"profil {code}: řez neumím")
+
+
+def _root_fillets(sec, R, pts):
+    """Fillet the inner (web-flange) corners at the given XY points; skipped if the kernel refuses."""
+    cq = _cq()
+    for x, y in pts:
+        try:
+            sec = sec.edges("|Z").edges(cq.selectors.NearestToPointSelector((x, y, 0.5))).fillet(R * 0.999)
+        except Exception:  # noqa: BLE001
+            pass
+    return sec
+
+
+def profile_bar(code, length):
+    """Straight bar of the section along +Z, length [mm]."""
+    sec = profile_section(code)
+    face = sec.faces("<Z").val()
+    import cadquery as cq
+    return cq.Workplane("XY").add(cq.Solid.extrudeLinear(face, cq.Vector(0, 0, length)))
 
 
 # ------------------------------------------------------------------ shaft ends, centres, gaps
