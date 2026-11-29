@@ -20,7 +20,8 @@ from cadtools.parts import apply_colors  # noqa: E402
 
 import fz_parts as P  # noqa: E402
 from fz_chain import ChainPath, link_loc, local_pt  # noqa: E402
-from fz_common import (Builder, IDENT, box, cyl, cut_all, frame, hole_tools, move, proto, wp, CB, CLR, TAP)  # noqa: E402
+from fz_common import (Builder, IDENT, box, cyl, cut_all, frame, hole_tools, lib, lib_anchor, move, proto, wp, CB, CLR, TAP,
+                       tap_depth)  # noqa: E402
 
 # --- Detail ---
 DETAIL = 3  # level of detail: 1 = no fasteners / chains, 2 = + fasteners, plain chain links, 3 = everything [-] 1..3
@@ -83,8 +84,8 @@ STOPS_X = [RAIL_X0 - 25.0, RAIL_X0 + RAIL_XL + 25.0]
 def frame_beam(rail_hx, feet_x, stops_x):
     b = P.beam_profile_solid(BEAM_L)
     t = hole_tools([(x - BEAM_X0, 0, 160) for x in rail_hx], TAP["M5"], 14, (0, 0, -1))
-    t += hole_tools([(x - BEAM_X0, 0, 0) for x in feet_x], TAP["M12"], 20, (0, 0, 1))
-    t += hole_tools([(x - BEAM_X0, sy * 15.0, 160) for x in stops_x for sy in (-1, 1)], TAP["M6"], 15, (0, 0, -1))
+    t += hole_tools([(x - BEAM_X0, 0, 0) for x in feet_x], TAP["M12"], 30, (0, 0, 1))      # through the 30 mm bottom wall
+    t += hole_tools([(x - BEAM_X0, sy * 15.0, 160) for x in stops_x for sy in (-1, 1)], TAP["M6"], tap_depth("M6"), (0, 0, -1))
     return cut_all(b, t)
 
 
@@ -124,7 +125,7 @@ for ex, up in ((BEAM_X0, (-1, 0, 0)), (BEAM_X0 + BEAM_L, (1, 0, 0))):
 def foot_parts():
     pad = wp(cyl(30, 5))
     base = wp(cyl(28, 20, (0, 0, 5))).edges(">Z").chamfer(2.0)
-    base = cut_all(base, hole_tools([(0, 0, 25)], TAP["M12"], 15, (0, 0, -1)))
+    base = cut_all(base, hole_tools([(0, 0, 25)], TAP["M12"], 17, (0, 0, -1)))
     return pad, base
 
 
@@ -136,7 +137,8 @@ for fx in FEET_X:
         k = "F" if fx < 0 else "B"
         B.add(f"FOOT_PAD_{k}{n}", pad, move(o), color="rubber", sub=S_FRAME + "/Feet", typ="purchased")
         B.add(f"FOOT_BASE_{k}{n}", fbase, move(o), color="steel", sub=S_FRAME + "/Feet", typ="purchased")
-        fast("DIN 976 M12x60", (o[0], o[1], 12.0), (0, 0, 1), f"FOOT_STUD_M12x60_{k}{n}", S_FRAME + "/Feet")
+        # stud 80: 13 in the steel base, 28 in the beam (aluminium: >= 2d = 24, ČSN 02 1051)
+        fast("DIN 976 M12x80", (o[0], o[1], 8.0), (0, 0, 1), f"FOOT_STUD_M12x80_{k}{n}", S_FRAME + "/Feet")
         fast("ISO 4032 M12", (o[0], o[1], FOOT_H - 10.8), (0, 0, 1), f"FOOT_NUT_M12_{k}{n}", S_FRAME + "/Feet")
 
 
@@ -157,18 +159,25 @@ for i, sx in enumerate(STOPS_X):
         B.add(nm, sblk, loc, color="alu_anod", sub=S_FRAME, typ="custom", mat=AL6082)
         B.add(nm + "_BUFFER", sbuf, loc, color="rubber", sub=S_FRAME, typ="purchased")
         for dy in (-15, 15):
-            fast("ISO 4762 M6x45", (sx, sy * BEAM_Y + dy, BEAM_TOP + 42 - CB["M6"][1]), (0, 0, 1), nm + "_M6x45", S_FRAME)
+            fast("ISO 4762 M6x50", (sx, sy * BEAM_Y + dy, BEAM_TOP + 42 - CB["M6"][1]), (0, 0, 1), nm + "_M6x50", S_FRAME)
 
 # =============================================================== table: supports, brackets, T-slot bars
 SUP_Y0, SUP_L, SUP_Z0 = -(BEAM_Y - 40), 2 * (BEAM_Y - 40), 95.0
 
 
+BAR_N, BAR_W, BAR_H = 8, 100.0, 25.0
+BAR_Y = [-(BAR_N - 1) * BAR_W / 2 + k * BAR_W for k in range(BAR_N)]
+BAR_CB = 8.5            # counterbore depth of the bar screws in the support bottom (engagement 13.5 in the 13.7 bar floor)
+
+
 @cached_part
-def support_profile(L):
-    return P.cross_support_solid(L)
+def support_profile(L, bar_y):
+    """Support with the table-bar screws from below: counterbored in the bottom face, through 80 mm."""
+    return cut_all(P.cross_support_solid(L), hole_tools([(0, y - SUP_Y0, 0) for y in bar_y], CLR["M6"], 80, (0, 0, 1),
+                                                         cb_d=CB["M6"][0], cb_h=BAR_CB))
 
 
-sup = support_profile(SUP_L)
+sup = support_profile(SUP_L, BAR_Y)
 
 
 def angle_bracket():
@@ -215,7 +224,6 @@ for i, xs in enumerate(XS_SUP):
             fast("ISO 4762 M8x16", ps, (sx, 0, 0), "TABLE_BRK_M8x16", S_TABLE)
             slot_nut_at(snut8, (xs + sx * 20, ps[1], 115.0), (-sx, 0, 0), (0, 0, 1), "TABLE_SN_M8", S_TABLE)
 
-BAR_N, BAR_W, BAR_H = 8, 100.0, 25.0
 BAR_Z0 = SUP_Z0 + 80.0                 # 175
 TABLE_TOP = BAR_Z0 + BAR_H              # 200
 
@@ -223,17 +231,16 @@ TABLE_TOP = BAR_Z0 + BAR_H              # 200
 @cached_part
 def table_bar(L, xs_sup):
     b = P.table_bar_solid(L, BAR_W, BAR_H)
-    return cut_all(b, hole_tools([(x + L / 2, 0, BAR_H - 11.3) for x in xs_sup], CLR["M6"], 20, (0, 0, -1)))
+    # tapped from below through the 13.7 mm floor under the slot (screw from under the support)
+    return cut_all(b, hole_tools([(x + L / 2, 0, 0) for x in xs_sup], TAP["M6"], BAR_H - 11.3, (0, 0, 1)))
 
 
 bar = table_bar(TABLE_L, XS_SUP)
-BAR_Y = [-(BAR_N - 1) * BAR_W / 2 + k * BAR_W for k in range(BAR_N)]
 for k, by in enumerate(BAR_Y):
     B.add(f"TABLE_BAR_{k + 1}", bar, move((-TABLE_L / 2, by, BAR_Z0)), color="alu", sub=S_TABLE, typ="purchased",
           mat=AL6082)
     for xs in XS_SUP:
-        fast("ISO 4762 M6x25", (xs, by, BAR_Z0 + BAR_H - 11.3), (0, 0, 1), "TABLE_BAR_M6x25", S_TABLE)
-        slot_nut_at(snut6, (xs, by, BAR_Z0), (0, 0, -1), (1, 0, 0), "TABLE_BAR_SN_M6", S_TABLE)
+        fast("ISO 4762 M6x85", (xs, by, SUP_Z0 + BAR_CB), (0, 0, -1), "TABLE_BAR_M6x85", S_TABLE)
 
 # =============================================================== workpiece, clamps, wrench (loose on the table)
 WP = (300.0, 200.0, 20.0)
@@ -342,7 +349,7 @@ def bk_set(pre, sub, fl, sl):
     if D_FAST:
         for a in (45, 135, 225, 315):
             c, s = math.cos(math.radians(a)) * 18.5, math.sin(math.radians(a)) * 18.5
-            B.std("ISO 4762 M3x8", (c, s, 25 + 1.6), (0, 0, 1), base=pre + "BK_COVER_M3x8", sub=sub, frame_loc=fl * sl)
+            B.std("ISO 4762 M3x8", (c, s, 30 - CB["M3"][1]), (0, 0, 1), base=pre + "BK_COVER_M3x8", sub=sub, frame_loc=fl * sl)
 
 
 def bf_set(pre, sub, fl, sl):
@@ -379,7 +386,7 @@ def motor_set(pre, sub, fl, mount_o, axis, xdir, mount_screws_into=True):
     if D_FAST:
         for sx in (-1, 1):
             for sy in (-1, 1):
-                B.std("ISO 4762 M5x16", (sx * 23.57, sy * 23.57, -6.4), (0, 0, -1), base=pre + "MOTOR_M5x16", sub=sub,
+                B.std("ISO 4762 M5x20", (sx * 23.57, sy * 23.57, -6.4), (0, 0, -1), base=pre + "MOTOR_M5x20", sub=sub,
                       frame_loc=mo)
     coupling_set(pre, sub, ml, (0, 0, 5.0), (0, 0, 1), (1, 0, 0))
 
@@ -426,11 +433,12 @@ def gantry_foot(side):
     t = hole_tools([(xb + dx, yr + dy, G_FOOT_Z[1]) for xb in XBLK for dx in (-18, 18) for dy in (-16, 16)],
                    CLR["M5"], 20, (0, 0, -1), cb_d=CB["M5"][0], cb_h=CB["M5"][1])
     t += hole_tools([(dx, side * XS_Y + dy, G_FOOT_Z[1]) for dx in (-10, 10) for dy in (-18, 18)], CLR["M6"], 20, (0, 0, -1))
-    t += hole_tools([(x, yr, G_FOOT_Z[1]) for x in (-115, 0, 115)], CLR["M8"], 20, (0, 0, -1))
-    if side < 0:
-        t += hole_tools([(15, -600 + dy, G_FOOT_Z[1]) for dy in (-10, 10)], CLR["M5"], 20, (0, 0, -1))   # X chain end
+    t += hole_tools([(x, yr, G_FOOT_Z[0]) for x in (-115, 0, 115)], CLR["M8"], 20, (0, 0, 1),
+                    cb_d=CB["M8"][0], cb_h=CB["M8"][1])                                         # side plate screws from below
+    if side < 0:   # X chain moving end: countersunk screws from inside the bracket
+        t += hole_tools([(15, -600 + dy, G_FOOT_Z[0]) for dy in (-10, 10)], TAP["M5"], tap_depth("M5"), (0, 0, 1))
     else:
-        t += hole_tools([(dx, 565, 260) for dx in (-8, 8)], TAP["M4"], 8, (0, -1, 0))
+        t += hole_tools([(dx, 565, 260) for dx in (-8, 8)], TAP["M4"], tap_depth("M4"), (0, -1, 0))
     return cut_all(b, t)
 
 
@@ -443,10 +451,10 @@ def gantry_side(side):
     yo = y1 if side > 0 else y0                      # outer face
     b = box(-130, 130, y0, y1, G_FOOT_Z[1], G_SIDE_Z1)
     b = b.edges("|Y").chamfer(3.0)
-    t = hole_tools([(x, side * BEAM_Y, G_FOOT_Z[1]) for x in (-115, 0, 115)], TAP["M8"], 15, (0, 0, 1))
+    t = hole_tools([(x, side * BEAM_Y, G_FOOT_Z[1]) for x in (-115, 0, 115)], TAP["M8"], tap_depth("M8"), (0, 0, 1))
     t += hole_tools([(x, yo, GB_Z0 + z) for x, z in GB_SCREWS], CLR["M8"], 20, (0, -side, 0))
     t += hole_tools([(-90, yo, 400.0)], 12.5, 20, (0, -side, 0))                       # Y limit sensor
-    pk = box(-110, 110, yo - side * 8, yo + side, 290, 380).edges("|Y").fillet(10.0)
+    pk = box(-110, 110, yo - side * 8, yo + side, 300, 390).edges("|Y").fillet(10.0)   # above the M8 holes (drill 24)
     t.append(pk.val())
     if side > 0:
         t.append(cyl(15.0, 30, (YS_X, y0 - 5, YS_Z), (0, 1, 0)))
@@ -467,8 +475,8 @@ def gantry_beam():
     for zr in (35.0, 165.0):
         t += hole_tools([(-45, y + 435, zr) for y in YR_HY], TAP["M5"], 14, (1, 0, 0))
     for k, (yz, th) in (("BK", (YSUP_Y["BK"], 25.0)), ("BF", (YSUP_Y["BF"], 20.0))):
-        t += hole_tools([(-8, yz - th / 2 + 435, 100 + dz) for dz in (-23, 23)], TAP["M5"], 11, (1, 0, 0))
-    t += hole_tools([(dx, 15.0 + 15.0 + 435, 200) for dx in (-10, 10)], TAP["M5"], 10, (0, 0, -1))   # Y chain end
+        t += hole_tools([(-8, yz - th / 2 + 435, 100 + dz) for dz in (-23, 23)], TAP["M5"], 14, (1, 0, 0))   # through to the cavity
+    t += hole_tools([(dx, 15.0 + 15.0 + 435, 200) for dx in (-10, 10)], TAP["M5"], tap_depth("M5"), (0, 0, -1))   # Y chain end
     return cut_all(b, t)
 
 
@@ -483,7 +491,7 @@ for side, nm in ((-1, "L"), (1, "R")):
             for dy in (-16, 16):
                 fast("ISO 4762 M5x25", (xb + dx, yr + dy, G_FOOT_Z[1] - CB["M5"][1]), (0, 0, 1), "G_XBLK_M5x25", S_G, fl=GL)
     for x in (-115, 0, 115):
-        fast("ISO 4762 M8x30", (x, yr, G_FOOT_Z[0]), (0, 0, -1), "G_SIDE_M8x30", S_G, fl=GL)
+        fast("ISO 4762 M8x30", (x, yr, G_FOOT_Z[0] + CB["M8"][1]), (0, 0, -1), "G_SIDE_M8x30", S_G, fl=GL)
     yo = 455.0 if side > 0 else -455.0
     for x, z in GB_SCREWS:
         fast("ISO 4762 M8x45", (x, yo, GB_Z0 + z), (0, side, 0), "G_BEAM_M8x45", S_G, fl=GL)
@@ -511,7 +519,7 @@ bk_set("G_Y_", S_G, GL, move((YS_X, YSUP_Y["BK"], YS_Z)) * sup_y)
 if D_FAST:
     for k, (yz, th) in (("BK", (YSUP_Y["BK"], 25.0)), ("BF", (YSUP_Y["BF"], 20.0))):
         for dz in (-23, 23):
-            B.std("ISO 4762 M5x50", (YS_X - 20 + 5.5, yz - th / 2, YS_Z + dz), (-1, 0, 0), base=f"G_Y_{k}_M5x50", sub=S_G,
+            B.std("ISO 4762 M5x55", (YS_X - 20 + CB["M5"][1], yz - th / 2, YS_Z + dz), (-1, 0, 0), base=f"G_Y_{k}_M5x55", sub=S_G,
                   frame_loc=GL)
 motor_set("G_Y_", S_G, GL, (YS_X, 455.0, YS_Z), (0, 1, 0), (1, 0, 0))
 
@@ -521,11 +529,12 @@ CAR_Z = (330.0, 850.0)
 CAR_W = 110.0
 POCKET = 31.0           # half width of the front pocket (Z screw, nut, supports)
 POCKET_D = 21.0         # its depth
-YBLK = (-52.0, 52.0)
+YBLK = (-56.0, 56.0)    # carriage screws clear of the front pocket
 ZR_Y = 87.0
 ZRAIL_Z0, ZRAIL_L = 340.0, 500.0
 ZS_X = -110.0
 ZSUP_Z = {"BK": 840.0, "BF": 365.0}
+YCH_LEG_T = 6.0         # Y chain bracket leg on the carriage back (the Z BK bolts pass it)
 YB_HOLES = [(yb + dy, zr + dz) for yb in YBLK for zr in YR_Z for dy in (-18, 18) for dz in (-16, 16)]
 ADP_SCREWS = [(sy * 42.0, YS_Z + dz) for sy in (-1, 1) for dz in (-20, 20)]
 ZR_HZ = [ZRAIL_Z0 + z for z in P.rail_holes(ZRAIL_L)]
@@ -544,7 +553,9 @@ def carriage():
     t += hole_tools([(CAR_X[0], y, z) for y, z in ADP_SCREWS], CLR["M6"], 30, (1, 0, 0), cb_d=CB["M6"][0], cb_h=CB["M6"][1])
     t += hole_tools([(CAR_X[0], sy * ZR_Y, z) for sy in (-1, 1) for z in ZR_HZ], TAP["M5"], 14, (1, 0, 0))
     for k, (zz, th) in (("BK", (ZSUP_Z["BK"], 25.0)), ("BF", (ZSUP_Z["BF"], 20.0))):
-        t += hole_tools([(CAR_X[0] + POCKET_D, dy, zz - th / 2) for dy in (-23, 23)], TAP["M5"], 6, (1, 0, 0))
+        # through the 9 mm pocket wall, nuts behind (a tapped 9 mm wall is < 2d in aluminium)
+        t += hole_tools([(CAR_X[0] + POCKET_D, dy, zz - th / 2) for dy in (-23, 23)], CLR["M5"], CAR_X[1] - CAR_X[0] - POCKET_D,
+                        (1, 0, 0))
     t += hole_tools([(-90, sy * 45, CAR_Z[1]) for sy in (-1, 1)], TAP["M6"], 15, (0, 0, -1))
     t.append(cyl(15.0, 20, (ZS_X, 0, 835), (0, 0, 1)))
     t += hole_tools([(-75.0, sy * 40, 825.0) for sy in (-1, 1)], TAP["M5"], 11, (-1, 0, 0))
@@ -566,7 +577,7 @@ for y, z in YB_HOLES:
 @cached_part
 def y_adapter():
     b = box(-75, -59, -55, 55, YS_Z - 32, YS_Z + 32).edges("|X").chamfer(1.5)
-    t = hole_tools([(-75, y, z) for y, z in ADP_SCREWS], TAP["M6"], 14, (1, 0, 0))
+    t = hole_tools([(-75, y, z) for y, z in ADP_SCREWS], TAP["M6"], 16, (1, 0, 0))   # through (M6x40: 16 engaged)
     t += hole_tools([(-75, y, YS_Z + dz) for y in (-10, 10) for dz in (-18, 18)], CLR["M6"], 16, (1, 0, 0),
                     cb_d=CB["M6"][0], cb_h=CB["M6"][1])
     return cut_all(b, t)
@@ -574,7 +585,7 @@ def y_adapter():
 
 B.add("Y_NUT_ADAPTER", y_adapter(), YL, color="alu_anod", sub=S_Y, typ="custom", mat=AL6082)
 for y, z in ADP_SCREWS:
-    fast("ISO 4762 M6x35", (CAR_X[0] + CB["M6"][1], y, z), (-1, 0, 0), "Y_ADP_M6x35", S_Y, fl=YL)
+    fast("ISO 4762 M6x40", (CAR_X[0] + CB["M6"][1], y, z), (-1, 0, 0), "Y_ADP_M6x40", S_Y, fl=YL)
 for y in (-10, 10):
     for dz in (-18, 18):
         fast("ISO 4762 M6x20", (-75 + CB["M6"][1], y, YS_Z + dz), (-1, 0, 0), "Y_HS_M6x20", S_Y, fl=YL)
@@ -595,9 +606,12 @@ bf_set("Y_Z_", S_Y, YL, move((ZS_X, 0, ZSUP_Z["BF"])) * sup_z)
 bk_set("Y_Z_", S_Y, YL, move((ZS_X, 0, ZSUP_Z["BK"])) * sup_z)
 if D_FAST:
     for k, (zz, th) in (("BK", (ZSUP_Z["BK"], 25.0)), ("BF", (ZSUP_Z["BF"], 20.0))):
+        back = CAR_X[1] + (YCH_LEG_T if k == "BK" else 0.0)     # BK: also through the Y chain bracket leg
+        code = "ISO 4762 M5x65" if k == "BK" else "ISO 4762 M5x55"
         for dy in (-23, 23):
-            B.std("ISO 4762 M5x45", (ZS_X - 20 + 5.5, dy, zz - th / 2), (-1, 0, 0), base=f"Y_Z_{k}_M5x45", sub=S_Y,
+            B.std(code, (ZS_X - 20 + CB["M5"][1], dy, zz - th / 2), (-1, 0, 0), base=f"Y_Z_{k}_{code[-5:]}", sub=S_Y,
                   frame_loc=YL)
+            B.std("ISO 4032 M5", (back, dy, zz - th / 2), (1, 0, 0), base=f"Y_Z_{k}_NUT_M5", sub=S_Y, frame_loc=YL)
 
 BR_Z = (CAR_Z[1], CAR_Z[1] + 15.0)
 
@@ -634,7 +648,7 @@ def z_plate():
     t += hole_tools([(ZPL_X[0], dy, z) for dy in (-18, 18) for z in (160, 180)], CLR["M6"], 20, (1, 0, 0))
     t += hole_tools([(ZPL_X[1], dy, z) for dy in (-40, 40) for z in (15, 45)], CLR["M6"], 20, (-1, 0, 0))
     t.append(box(ZPL_X[0] - 1, ZPL_X[0] + 6, -40, 40, 220, 330).edges("|X").fillet(8).val())    # front pocket
-    t += hole_tools([(ZPL_X[1], 80 + dy, 342.5) for dy in (-8, 8)], CLR["M5"], 20, (-1, 0, 0))     # Z chain end
+    t += hole_tools([(ZPL_X[0], 80 + dy, 342.5) for dy in (-8, 8)], TAP["M5"], tap_depth("M5"), (1, 0, 0))   # Z chain end (front)
     return cut_all(b, t)
 
 
@@ -657,7 +671,7 @@ def spindle_holder():
     t = [cyl(P.SP_D / 2, HOLDER_H + 2, (SP_X, 0, -1)), box(-276, SP_X - 30, -1.0, 1.0, -1, HOLDER_H + 1).val()]
     t += hole_tools([(-265, 60, z) for z in (15, 45)], CLR["M6"], 60, (0, -1, 0), cb_d=CB["M6"][0], cb_h=CB["M6"][1])
     t += hole_tools([(-265, 0, z) for z in (15, 45)], TAP["M6"], 22, (0, -1, 0), start_out=1.5)
-    t += hole_tools([(ZPL_X[0], dy, z) for dy in (-40, 40) for z in (15, 45)], TAP["M6"], 14, (-1, 0, 0))
+    t += hole_tools([(ZPL_X[0], dy, z) for dy in (-40, 40) for z in (15, 45)], TAP["M6"], tap_depth("M6"), (-1, 0, 0))
     return cut_all(b, t)
 
 
@@ -666,7 +680,7 @@ for z in (15, 45):
     fast("ISO 4762 M6x70", (-265, 60 - CB["M6"][1], z), (0, 1, 0), "Z_HOLDER_CLAMP_M6x70", S_Z, fl=ZL)
 for dy in (-40, 40):
     for z in (15, 45):
-        fast("ISO 4762 M6x30", (ZPL_X[1], dy, z), (1, 0, 0), "Z_HOLDER_M6x30", S_Z, fl=ZL)
+        fast("ISO 4762 M6x35", (ZPL_X[1], dy, z), (1, 0, 0), "Z_HOLDER_M6x35", S_Z, fl=ZL)
 
 sp = proto("spindle", P.spindle_parts)
 spl = ZL * move((SP_X, 0, -50.0))
@@ -741,7 +755,7 @@ CX_Z0 = 66.0 + 3.0 + LINK_XY["outer_h"] / 2          # lower run centre 83
 CX_N = 25                                            # links
 cx = ChainPath(215.0, XG, CX_N, CHAIN_PITCH, CHAIN_R, (0, CX_Y, CX_Z0), (1, 0, 0), (0, 0, 1))
 CX_FIX_HOLES = [(15.0, dy, "csk") for dy in (-10, 10)]       # through the trough, nuts below
-CX_MOV_HOLES = [(15.0, dy, "tap") for dy in (-10, 10)]       # screws from the foot plate top
+CX_MOV_HOLES = [(15.0, dy, "csk") for dy in (-10, 10)]       # into tapped holes in the foot plate
 CX_FIX_X = 215.0 + 15.0                                       # where the fixed flange screws are (world X)
 
 
@@ -780,8 +794,8 @@ if ef:
         B.std("ISO 10642 M5x10", p, (0, 0, 1), base="CHX_END_M5x10", sub=S_CX)
         B.std("ISO 4032 M5", (p[0], p[1], 64.0), (0, 0, -1), base="CHX_END_NUT_M5", sub=S_CX)
     for x, y, _ in CX_MOV_HOLES:
-        p = end_pt(ef[1], (x, y, 0))
-        B.std("ISO 4762 M5x22", (p[0] - XG, p[1], G_FOOT_Z[1]), (0, 0, 1), base="G_CHX_M5x22", sub=S_G, frame_loc=GL)
+        p = end_pt(ef[1], (x, y, -LINK_XY["outer_h"] / 2))
+        B.std("ISO 10642 M5x16", p, ef[1][2], base="G_CHX_END_M5x16", sub=S_G)
 
 # Y chain: lower run in a tray on the gantry beam top, fixed bracket on the beam top beyond the tray end,
 # moving bracket under an arm on the carriage back.
@@ -790,7 +804,7 @@ CY_FIX = 15.0                                            # fixed end pivot Y (be
 CY_N = 19
 cy = ChainPath(CY_FIX, YC, CY_N, CHAIN_PITCH, CHAIN_R, (0, 0, CY_Z0), (0, 1, 0), (0, 0, 1))
 CY_FIX_HOLES = [(15.0, dy, "csk") for dy in (-10, 10)]       # into tapped holes in the beam top (between its slots)
-CY_MOV_HOLES = [(15.0, dy, "tap") for dy in (-10, 10)]
+CY_MOV_HOLES = [(15.0, dy, "csk") for dy in (-10, 10)]   # through the arm, nuts on top
 TRAY_SCREWS_Y = (-330.0, -130.0)
 
 
@@ -816,9 +830,10 @@ YCH_ARM_Z = (CY_Z0 + 2 * CHAIN_R + LINK_XY["outer_h"] / 2 + 3.0, CY_Z0 + 2 * CHA
 
 
 def y_chain_bracket():
-    leg = box(-75, -69, -50, 50, 800, 840)
+    leg = box(-75, -75 + YCH_LEG_T, -50, 50, 800, 840)
     arm = box(-75, 26, -30, 30, *YCH_ARM_Z)
     t = hole_tools([(-69, dy, 825) for dy in (-40, 40)], CLR["M5"], 6, (-1, 0, 0))
+    t += hole_tools([(-69, dy, ZSUP_Z["BK"] - 12.5) for dy in (-23, 23)], CLR["M5"], 6, (-1, 0, 0))   # Z BK through-bolts
     t += hole_tools([(dx, 15.0, YCH_ARM_Z[1]) for dx in (-10, 10)], CLR["M5"], 6, (0, 0, -1))
     return cut_all(leg.union(arm), t)
 
@@ -829,12 +844,15 @@ ef = chain("CHY_", S_CY, GL, cy, LINK, LINK_XY, [(4.0, y) for y in (-12, 0, 12)]
 if ef:
     for x, y, _ in CY_FIX_HOLES:
         p = end_pt(ef[0], (x, y, -LINK_XY["outer_h"] / 2))
-        B.std("ISO 10642 M5x12", p, (0, 0, 1), base="G_CHY_END_M5x12", sub=S_CY, frame_loc=GL)
+        B.std("ISO 10642 M5x16", p, (0, 0, 1), base="G_CHY_END_M5x16", sub=S_CY, frame_loc=GL)
     B.add("Y_CHY_BRACKET", proto("ychb", y_chain_bracket), YL, color="alu", sub=S_Y, typ="custom", mat=AL5083)
     for dy in (-40, 40):
         B.std("ISO 4762 M5x16", (-69, dy, 825), (1, 0, 0), base="Y_CHY_M5x16", sub=S_Y, frame_loc=YL)
-    for dx in (-10, 10):
-        B.std("ISO 4762 M5x8", (dx, 15.0, YCH_ARM_Z[1]), (0, 0, 1), base="Y_CHY_END_M5x8", sub=S_Y, frame_loc=YL)
+    for x, y, _ in CY_MOV_HOLES:
+        p = end_pt(ef[1], (x, y, -LINK_XY["outer_h"] / 2))
+        B.std("ISO 10642 M5x16", p, ef[1][2], base="Y_CHY_END_M5x16", sub=S_Y, frame_loc=GL)
+        q = end_pt(ef[1], (x, y, -LINK_XY["outer_h"] / 2 - 3.0 - 6.0))     # flange 3 + arm 6
+        B.std("ISO 4032 M5", q, tuple(-c for c in ef[1][2]), base="Y_CHY_END_NUT_M5", sub=S_Y, frame_loc=GL)
 
 # Z chain: fixed bracket on a hanger from the motor bracket, moving bracket on the Z plate front
 CZ_R = 40.0
@@ -845,7 +863,7 @@ CZ_N = 15
 CZ_TOP = 832.0
 CZ_MOV_Z = 330.0                                        # moving pivot above the Z plate bottom
 cz = ChainPath(CZ_TOP, ZP + CZ_MOV_Z, CZ_N, LINK_Z["pitch"], CZ_R, (CZ_A, CZ_Y, 0), (0, 0, 1), (1, 0, 0))
-CZ_HOLES = [(12.5, dy, "tap") for dy in (-8, 8)]
+CZ_HOLES = [(12.5, dy, "csk") for dy in (-8, 8)]   # countersunk from inside the brackets
 HANG_X = CZ_A - LINK_Z["outer_h"] / 2 - 3.0              # hanger inner face (on the bracket flange)
 
 
@@ -865,23 +883,25 @@ if ef:
     B.add("Y_CHZ_HANGER", proto("zhanger", z_hanger), YL, color="alu", sub=S_Y, typ="custom", mat=AL5083)
     for dy in (-10, 10):
         B.std("ISO 4762 M5x16", (-140, CZ_Y + dy, BR_Z[1] + 6), (0, 0, 1), base="Y_CHZ_M5x16", sub=S_Y, frame_loc=YL)
-    for dy in (-8, 8):
-        B.std("ISO 4762 M5x8", (HANG_X - 6, CZ_Y + dy, CZ_TOP + 12.5), (-1, 0, 0), base="Y_CHZ_END_M5x8", sub=S_Y,
-              frame_loc=YL)
-        B.std("ISO 4762 M5x22", (ZPL_X[1], CZ_Y + dy, CZ_MOV_Z + 12.5), (1, 0, 0), base="Z_CHZ_END_M5x22", sub=S_Z,
-              frame_loc=ZL)
+    r = LINK_Z["outer_h"] / 2
+    for x, y, _ in CZ_HOLES:
+        B.std("ISO 10642 M5x16", end_pt(ef[0], (x, y, -r)), ef[0][2], base="Y_CHZ_END_M5x16", sub=S_Y, frame_loc=YL)
+        B.std("ISO 4032 M5", end_pt(ef[0], (x, y, -r - 3.0 - 6.0)), tuple(-c for c in ef[0][2]), base="Y_CHZ_END_NUT_M5",
+              sub=S_Y, frame_loc=YL)
+        B.std("ISO 10642 M5x16", end_pt(ef[1], (x, y, -r)), ef[1][2], base="Z_CHZ_END_M5x16", sub=S_Z, frame_loc=YL)
 
 # =============================================================== limit sensors
-sens = proto("sensor", P.sensor_m12, 80.0)
-NUT12_M = 6.0           # ISO 4035 M12 height
+SENSOR = "SENSOR M12x80"          # library part: M12x1 body, sensing cap inside the thread
+SENSOR_NUT = "ISO 8675 M12x1.25"   # thin fine nut whose bore clears the cap (the library has no M12x1 sensor nut)
+NUT12_M = 6.0
 
 
 def sensor_set(name, sub, fl, face_o, axis, nuts_at):
     sl = fl * frame(face_o, (1, 0, 0) if abs(axis[0]) < 0.9 else (0, 1, 0), axis)
-    B.add(name + "_FACE", sens["face"], sl, color="blue", sub=sub, typ="electrical", std="inductive M12x1 PNP NO")
-    B.add(name, sens["body"], sl, color="steel", sub=sub, typ="electrical")
+    a = lib_anchor(SENSOR, "face")
+    B.add(name, lib(SENSOR), sl * move((-a[0], -a[1], -a[2])), sub=sub, typ="electrical", std=SENSOR + " PNP NO")
     for z in nuts_at:
-        B.std("ISO 4035 M12", (0, 0, z), (0, 0, 1), base=name + "_NUT_M12", sub=sub, frame_loc=sl)
+        B.std(SENSOR_NUT, (0, 0, z), (0, 0, 1), base=name + "_NUT_M12", sub=sub, frame_loc=sl)
 
 
 def x_sensor_bracket():
@@ -907,7 +927,7 @@ def x_flag():
 B.add("G_SENS_X_FLAG", cut_all(proto("xflag", x_flag), hole_tools([(dx, 568, 260) for dx in (-8, 8)], CLR["M4"], 3, (0, -1, 0))),
       GL, color="steel", sub=S_G, typ="custom", mat=STEEL)
 for dx in (-8, 8):
-    fast("ISO 7380 M4x8", (dx, 568.0, 260.0), (0, 1, 0), "G_FLAG_M4x8", S_G, fl=GL)
+    fast("ISO 7380 M4x12", (dx, 568.0, 260.0), (0, 1, 0), "G_FLAG_M4x12", S_G, fl=GL)
 for side in (-1, 1):
     nm = f"G_SENS_Y_{'L' if side < 0 else 'R'}"
     sensor_set(nm, S_G, GL, (-90.0, side * 414.0, 400.0), (0, side, 0), (435 - 414 - NUT12_M, 455 - 414))

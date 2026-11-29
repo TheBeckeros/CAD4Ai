@@ -214,6 +214,23 @@ def revolve_z(profile_rz):
     return cq.Solid.revolve(face, 360, v(0, 0, 0), v(0, 0, 1))
 
 
-TAP = {"M3": 2.5, "M4": 3.3, "M5": 4.2, "M6": 5.0, "M8": 6.8, "M10": 8.5, "M12": 10.2}
-CLR = {"M3": 3.4, "M4": 4.5, "M5": 5.5, "M6": 6.6, "M8": 9.0, "M10": 11.0, "M12": 13.5}
-CB = {"M3": (6.5, 3.4), "M4": (8.0, 4.4), "M5": (9.5, 5.4), "M6": (11.0, 6.5), "M8": (14.0, 8.6), "M10": (17.5, 10.8)}
+# ---------------------------------------------------------------- holes from the engineering tables (strojtab)
+from cadtools.strojtab import light as st  # noqa: E402
+
+_M = ("M3", "M4", "M5", "M6", "M8", "M10", "M12")
+TAP = {m: st.thread(m).tap_drill for m in _M}            # tap drill = internal thread (CAD4Ai convention)
+CLR = {m: st.screw_hole(m).hole_d for m in _M}           # ČSN 02 1021 medium series
+
+
+def _cb(m):
+    """ISO 4762 counterbore ČSN 02 1024 (D1, depth t2); the M3 row has no t2: head height + 0.4."""
+    h = st.screw_hole(m, "socket")
+    return h.cb_d, max(h.cb_depth, round(st.screw(m)["k"] + 0.4, 1))
+
+
+CB = {m: _cb(m) for m in _M}
+
+
+def tap_depth(m):
+    """Blind tapped hole in aluminium (ČSN 02 1051): drill depth; the full thread is st.stud_hole(..).thread_depth."""
+    return st.stud_hole(m, "aluminium").drill_depth

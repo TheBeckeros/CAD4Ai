@@ -34,6 +34,7 @@ Motion: G_SIDE_L slide X (with G_), Y_CARRIAGE slide Y on G_SIDE_L (with Y_), Z_
 - Two X motors (gantry squareness), X screws outside the beams at Y ±530, X nuts hang under the foot plates.
 - Y screw in a channel in the beam front face; the nut housing on a 16 mm adapter behind the carriage.
 - Z: rails on the carriage, carriages on the Z slide; screw in a pocket of the carriage; motor on top.
+- Chain brackets: countersunk M5 from inside the bracket, never a thread in the plastic flange.
 - Chains: X in a trough beside the left beam, Y in a tray on the beam top, Z hanging beside the slide; fixed end
   of X / Y in the middle of the travel, link counts 25 / 19 / 15.
 
@@ -44,16 +45,27 @@ carriages and nuts -> Y carriage plate, Z rails, Z screw, motor bracket -> Z car
 with holder -> sensors, chains (brackets bolted), spindle, workholding. Checked sequence: cad-explode
 `sequence.py` (bench_out/frezka_x1000.explode.json, 91 steps).
 
-## Checks (2026-11-29) and open faults
-- Collisions 0 (527 thread engagements), expect 10/10, both extreme poses collision free.
-- attach: no misgroup / cross; floating = spindle rotor parts (spindle bearings not modelled), two circlips (0.05 gap).
-- access: 58 fasteners can never come out (design), 85 need another part first (order).
-- Design faults to fix: (1) table bar bolts sit in the T-slot under the lip: bolt from below; (2) Y carriage
-  screws next to the front pocket (Y ±34): counterbore cuts the pocket wall, move the carriages to Y ±56;
-  (3) motor mount: the two screws on the window floor are under the window roof: counterbore all four from the
-  motor face; (4) Z chain moving bracket screw at Y 88 behind the Z rail: screw it from the front;
-  (5) sensor caps larger than the nut bore (use the SENSOR library part); (6) EN AW-5083 density was steel
-  (fixed in the plugin).
+## Checks (2026-11-29, after the engineering-table pass) and open faults
+- Collisions 0 (526 thread engagements), expect 10/10, both extreme poses (0/0/0, 1000/600/150) collision free.
+- attach: no misgroup / cross; floating = spindle rotor parts only (spindle bearings not modelled).
+- access: 0 fasteners that can never come out (was 58), 97 need another part first (order).
+- Thread audit: every screw in an own aluminium part engages >= the ČSN 02 1051 depth (2d); left: KM1 nuts on the
+  steel ball screws (not an Al thread).
+
+## Engineering tables (cadtools.strojtab), applied 2026-11-29
+- `fz_common.py`: CLR / CB / TAP come from the tables (ČSN 02 1021 holes, 02 1024 counterbores t2; the M3 row has
+  no t2: head + 0.4); `tap_depth(m)` = blind tapped hole in Al (02 1051). No hole sizes written by hand.
+- Tapped holes deepened / screws lengthened: feet stud M12x80 through the 30 mm beam wall, stops M6x50, motor
+  M5x20, gantry side M8 from below (counterbored, pocket raised to Z 300..390), Y supports M5x55 (through to the
+  beam cavity), Y nut adapter M6x40 (through), holder M6x35, flag M4x12.
+- Z supports on the 9 mm carriage pocket wall: through-bolts with nuts behind (BK also through the Y chain leg).
+- BK spacer sleeve OD = 7201 shaft shoulder 16.5 (ČSN 02 4625); BF 6001 seat / shoulders and DIN 471 12 groove
+  checked against the tables (in tolerance).
+- Fixed faults (1)-(5): table bars bolted from under the supports (M6x85, counterbored, tapped bar floor);
+  Y carriages at Y ±56; motor mount access holes Ø11 for all four screws; every chain bracket fastened by
+  countersunk screws from inside (tapped part or nut outside); limit sensors = library SENSOR M12x80.
+- Open: sensor nuts are ISO 8675 M12x1.25 (the library has no M12x1 sensor nut); edge chamfers not moved to
+  the preferred series (cosmetic).
 
 ## Lessons (from building this model)
 - Holes and screws made separately drifted apart: 139 collisions in the first export. Make joints in one call.

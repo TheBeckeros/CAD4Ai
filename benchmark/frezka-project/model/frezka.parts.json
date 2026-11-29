@@ -108,10 +108,10 @@
    "type": "purchased",
    "subassembly": "Frame/Feet"
   },
-  "FOOT_STUD_M12x60_FL_01": {
+  "FOOT_STUD_M12x80_FL_01": {
    "type": "fastener",
    "subassembly": "Frame/Feet",
-   "standard": "DIN 976 M12x60"
+   "standard": "DIN 976 M12x80"
   },
   "FOOT_NUT_M12_FL_01": {
    "type": "fastener",
@@ -126,10 +126,10 @@
    "type": "purchased",
    "subassembly": "Frame/Feet"
   },
-  "FOOT_STUD_M12x60_FR_01": {
+  "FOOT_STUD_M12x80_FR_01": {
    "type": "fastener",
    "subassembly": "Frame/Feet",
-   "standard": "DIN 976 M12x60"
+   "standard": "DIN 976 M12x80"
   },
   "FOOT_NUT_M12_FR_01": {
    "type": "fastener",
@@ -144,10 +144,10 @@
    "type": "purchased",
    "subassembly": "Frame/Feet"
   },
-  "FOOT_STUD_M12x60_BL_01": {
+  "FOOT_STUD_M12x80_BL_01": {
    "type": "fastener",
    "subassembly": "Frame/Feet",
-   "standard": "DIN 976 M12x60"
+   "standard": "DIN 976 M12x80"
   },
   "FOOT_NUT_M12_BL_01": {
    "type": "fastener",
@@ -162,10 +162,10 @@
    "type": "purchased",
    "subassembly": "Frame/Feet"
   },
-  "FOOT_STUD_M12x60_BR_01": {
+  "FOOT_STUD_M12x80_BR_01": {
    "type": "fastener",
    "subassembly": "Frame/Feet",
-   "standard": "DIN 976 M12x60"
+   "standard": "DIN 976 M12x80"
   },
   "FOOT_NUT_M12_BR_01": {
    "type": "fastener",
@@ -181,15 +181,15 @@
    "type": "purchased",
    "subassembly": "Frame"
   },
-  "STOP_X_FL_M6x45_01": {
+  "STOP_X_FL_M6x50_01": {
    "type": "fastener",
    "subassembly": "Frame",
-   "standard": "ISO 4762 M6x45"
+   "standard": "ISO 4762 M6x50"
   },
-  "STOP_X_FL_M6x45_02": {
+  "STOP_X_FL_M6x50_02": {
    "type": "fastener",
    "subassembly": "Frame",
-   "standard": "ISO 4762 M6x45"
+   "standard": "ISO 4762 M6x50"
   },
   "STOP_X_FR": {
    "type": "custom",
@@ -200,15 +200,15 @@
    "type": "purchased",
    "subassembly": "Frame"
   },
-  "STOP_X_FR_M6x45_01": {
+  "STOP_X_FR_M6x50_01": {
    "type": "fastener",
    "subassembly": "Frame",
-   "standard": "ISO 4762 M6x45"
+   "standard": "ISO 4762 M6x50"
   },
-  "STOP_X_FR_M6x45_02": {
+  "STOP_X_FR_M6x50_02": {
    "type": "fastener",
    "subassembly": "Frame",
-   "standard": "ISO 4762 M6x45"
+   "standard": "ISO 4762 M6x50"
   },
   "STOP_X_BL": {
    "type": "custom",
@@ -219,15 +219,15 @@
    "type": "purchased",
    "subassembly": "Frame"
   },
-  "STOP_X_BL_M6x45_01": {
+  "STOP_X_BL_M6x50_01": {
    "type": "fastener",
    "subassembly": "Frame",
-   "standard": "ISO 4762 M6x45"
+   "standard": "ISO 4762 M6x50"
   },
-  "STOP_X_BL_M6x45_02": {
+  "STOP_X_BL_M6x50_02": {
    "type": "fastener",
    "subassembly": "Frame",
-   "standard": "ISO 4762 M6x45"
+   "standard": "ISO 4762 M6x50"
   },
   "STOP_X_BR": {
    "type": "custom",
@@ -238,15 +238,15 @@
    "type": "purchased",
    "subassembly": "Frame"
   },
-  "STOP_X_BR_M6x45_01": {
+  "STOP_X_BR_M6x50_01": {
    "type": "fastener",
    "subassembly": "Frame",
-   "standard": "ISO 4762 M6x45"
+   "standard": "ISO 4762 M6x50"
   },
-  "STOP_X_BR_M6x45_02": {
+  "STOP_X_BR_M6x50_02": {
    "type": "fastener",
    "subassembly": "Frame",
-   "standard": "ISO 4762 M6x45"
+   "standard": "ISO 4762 M6x50"
   },
   "TABLE_SUPPORT_1": {
    "type": "custom",
@@ -778,440 +778,240 @@
    "subassembly": "Frame/Table",
    "material": "EN AW-6082 T6"
   },
-  "TABLE_BAR_M6x25_01": {
+  "TABLE_BAR_M6x85_01": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_SN_M6_01": {
+  "TABLE_BAR_M6x85_02": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_M6x25_02": {
+  "TABLE_BAR_M6x85_03": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_SN_M6_02": {
+  "TABLE_BAR_M6x85_04": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_M6x25_03": {
+  "TABLE_BAR_M6x85_05": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_03": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
-  },
-  "TABLE_BAR_M6x25_04": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_04": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
-  },
-  "TABLE_BAR_M6x25_05": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_05": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
   "TABLE_BAR_2": {
    "type": "purchased",
    "subassembly": "Frame/Table",
    "material": "EN AW-6082 T6"
   },
-  "TABLE_BAR_M6x25_06": {
+  "TABLE_BAR_M6x85_06": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_SN_M6_06": {
+  "TABLE_BAR_M6x85_07": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_M6x25_07": {
+  "TABLE_BAR_M6x85_08": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_SN_M6_07": {
+  "TABLE_BAR_M6x85_09": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_M6x25_08": {
+  "TABLE_BAR_M6x85_10": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_08": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
-  },
-  "TABLE_BAR_M6x25_09": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_09": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
-  },
-  "TABLE_BAR_M6x25_10": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_10": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
   "TABLE_BAR_3": {
    "type": "purchased",
    "subassembly": "Frame/Table",
    "material": "EN AW-6082 T6"
   },
-  "TABLE_BAR_M6x25_11": {
+  "TABLE_BAR_M6x85_11": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_SN_M6_11": {
+  "TABLE_BAR_M6x85_12": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_M6x25_12": {
+  "TABLE_BAR_M6x85_13": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_SN_M6_12": {
+  "TABLE_BAR_M6x85_14": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_M6x25_13": {
+  "TABLE_BAR_M6x85_15": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_13": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
-  },
-  "TABLE_BAR_M6x25_14": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_14": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
-  },
-  "TABLE_BAR_M6x25_15": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_15": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
   "TABLE_BAR_4": {
    "type": "purchased",
    "subassembly": "Frame/Table",
    "material": "EN AW-6082 T6"
   },
-  "TABLE_BAR_M6x25_16": {
+  "TABLE_BAR_M6x85_16": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_SN_M6_16": {
+  "TABLE_BAR_M6x85_17": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_M6x25_17": {
+  "TABLE_BAR_M6x85_18": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_SN_M6_17": {
+  "TABLE_BAR_M6x85_19": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_M6x25_18": {
+  "TABLE_BAR_M6x85_20": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_18": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
-  },
-  "TABLE_BAR_M6x25_19": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_19": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
-  },
-  "TABLE_BAR_M6x25_20": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_20": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
   "TABLE_BAR_5": {
    "type": "purchased",
    "subassembly": "Frame/Table",
    "material": "EN AW-6082 T6"
   },
-  "TABLE_BAR_M6x25_21": {
+  "TABLE_BAR_M6x85_21": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_SN_M6_21": {
+  "TABLE_BAR_M6x85_22": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_M6x25_22": {
+  "TABLE_BAR_M6x85_23": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_SN_M6_22": {
+  "TABLE_BAR_M6x85_24": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_M6x25_23": {
+  "TABLE_BAR_M6x85_25": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_23": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
-  },
-  "TABLE_BAR_M6x25_24": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_24": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
-  },
-  "TABLE_BAR_M6x25_25": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_25": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
   "TABLE_BAR_6": {
    "type": "purchased",
    "subassembly": "Frame/Table",
    "material": "EN AW-6082 T6"
   },
-  "TABLE_BAR_M6x25_26": {
+  "TABLE_BAR_M6x85_26": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_SN_M6_26": {
+  "TABLE_BAR_M6x85_27": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_M6x25_27": {
+  "TABLE_BAR_M6x85_28": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_SN_M6_27": {
+  "TABLE_BAR_M6x85_29": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_M6x25_28": {
+  "TABLE_BAR_M6x85_30": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_28": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
-  },
-  "TABLE_BAR_M6x25_29": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_29": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
-  },
-  "TABLE_BAR_M6x25_30": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_30": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
   "TABLE_BAR_7": {
    "type": "purchased",
    "subassembly": "Frame/Table",
    "material": "EN AW-6082 T6"
   },
-  "TABLE_BAR_M6x25_31": {
+  "TABLE_BAR_M6x85_31": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_SN_M6_31": {
+  "TABLE_BAR_M6x85_32": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_M6x25_32": {
+  "TABLE_BAR_M6x85_33": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_SN_M6_32": {
+  "TABLE_BAR_M6x85_34": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_M6x25_33": {
+  "TABLE_BAR_M6x85_35": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_33": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
-  },
-  "TABLE_BAR_M6x25_34": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_34": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
-  },
-  "TABLE_BAR_M6x25_35": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_35": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
   "TABLE_BAR_8": {
    "type": "purchased",
    "subassembly": "Frame/Table",
    "material": "EN AW-6082 T6"
   },
-  "TABLE_BAR_M6x25_36": {
+  "TABLE_BAR_M6x85_36": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_SN_M6_36": {
+  "TABLE_BAR_M6x85_37": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_M6x25_37": {
+  "TABLE_BAR_M6x85_38": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_SN_M6_37": {
+  "TABLE_BAR_M6x85_39": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
-  "TABLE_BAR_M6x25_38": {
+  "TABLE_BAR_M6x85_40": {
    "type": "fastener",
    "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_38": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
-  },
-  "TABLE_BAR_M6x25_39": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_39": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
-  },
-  "TABLE_BAR_M6x25_40": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "ISO 4762 M6x25"
-  },
-  "TABLE_BAR_SN_M6_40": {
-   "type": "fastener",
-   "subassembly": "Frame/Table",
-   "standard": "slot nut 8 M6"
+   "standard": "ISO 4762 M6x85"
   },
   "WORKPIECE": {
    "type": "other",
@@ -1717,25 +1517,25 @@
    "type": "purchased",
    "subassembly": "X axis/Left/Motor"
   },
-  "XL_MOTOR_M5x16_01": {
+  "XL_MOTOR_M5x20_01": {
    "type": "fastener",
    "subassembly": "X axis/Left",
-   "standard": "ISO 4762 M5x16"
+   "standard": "ISO 4762 M5x20"
   },
-  "XL_MOTOR_M5x16_02": {
+  "XL_MOTOR_M5x20_02": {
    "type": "fastener",
    "subassembly": "X axis/Left",
-   "standard": "ISO 4762 M5x16"
+   "standard": "ISO 4762 M5x20"
   },
-  "XL_MOTOR_M5x16_03": {
+  "XL_MOTOR_M5x20_03": {
    "type": "fastener",
    "subassembly": "X axis/Left",
-   "standard": "ISO 4762 M5x16"
+   "standard": "ISO 4762 M5x20"
   },
-  "XL_MOTOR_M5x16_04": {
+  "XL_MOTOR_M5x20_04": {
    "type": "fastener",
    "subassembly": "X axis/Left",
-   "standard": "ISO 4762 M5x16"
+   "standard": "ISO 4762 M5x20"
   },
   "XL_CPL_HUB_A": {
    "type": "purchased",
@@ -1909,25 +1709,25 @@
    "type": "purchased",
    "subassembly": "X axis/Right/Motor"
   },
-  "XR_MOTOR_M5x16_01": {
+  "XR_MOTOR_M5x20_01": {
    "type": "fastener",
    "subassembly": "X axis/Right",
-   "standard": "ISO 4762 M5x16"
+   "standard": "ISO 4762 M5x20"
   },
-  "XR_MOTOR_M5x16_02": {
+  "XR_MOTOR_M5x20_02": {
    "type": "fastener",
    "subassembly": "X axis/Right",
-   "standard": "ISO 4762 M5x16"
+   "standard": "ISO 4762 M5x20"
   },
-  "XR_MOTOR_M5x16_03": {
+  "XR_MOTOR_M5x20_03": {
    "type": "fastener",
    "subassembly": "X axis/Right",
-   "standard": "ISO 4762 M5x16"
+   "standard": "ISO 4762 M5x20"
   },
-  "XR_MOTOR_M5x16_04": {
+  "XR_MOTOR_M5x20_04": {
    "type": "fastener",
    "subassembly": "X axis/Right",
-   "standard": "ISO 4762 M5x16"
+   "standard": "ISO 4762 M5x20"
   },
   "XR_CPL_HUB_A": {
    "type": "purchased",
@@ -2715,25 +2515,25 @@
    "subassembly": "Gantry",
    "standard": "ISO 4762 M3x8"
   },
-  "G_Y_BK_M5x50_01": {
+  "G_Y_BK_M5x55_01": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 4762 M5x50"
+   "standard": "ISO 4762 M5x55"
   },
-  "G_Y_BK_M5x50_02": {
+  "G_Y_BK_M5x55_02": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 4762 M5x50"
+   "standard": "ISO 4762 M5x55"
   },
-  "G_Y_BF_M5x50_01": {
+  "G_Y_BF_M5x55_01": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 4762 M5x50"
+   "standard": "ISO 4762 M5x55"
   },
-  "G_Y_BF_M5x50_02": {
+  "G_Y_BF_M5x55_02": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 4762 M5x50"
+   "standard": "ISO 4762 M5x55"
   },
   "G_Y_MOTOR_MOUNT": {
    "type": "custom",
@@ -2785,25 +2585,25 @@
    "type": "purchased",
    "subassembly": "Gantry/Motor"
   },
-  "G_Y_MOTOR_M5x16_01": {
+  "G_Y_MOTOR_M5x20_01": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 4762 M5x16"
+   "standard": "ISO 4762 M5x20"
   },
-  "G_Y_MOTOR_M5x16_02": {
+  "G_Y_MOTOR_M5x20_02": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 4762 M5x16"
+   "standard": "ISO 4762 M5x20"
   },
-  "G_Y_MOTOR_M5x16_03": {
+  "G_Y_MOTOR_M5x20_03": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 4762 M5x16"
+   "standard": "ISO 4762 M5x20"
   },
-  "G_Y_MOTOR_M5x16_04": {
+  "G_Y_MOTOR_M5x20_04": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 4762 M5x16"
+   "standard": "ISO 4762 M5x20"
   },
   "G_Y_CPL_HUB_A": {
    "type": "purchased",
@@ -3044,16 +2844,6 @@
    "subassembly": "Gantry/Y carriage",
    "standard": "ISO 4762 M5x35"
   },
-  "Y_BLK_M5x12_01": {
-   "type": "fastener",
-   "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M5x12"
-  },
-  "Y_BLK_M5x12_02": {
-   "type": "fastener",
-   "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M5x12"
-  },
   "Y_BLK_M5x35_03": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
@@ -3063,26 +2853,6 @@
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
    "standard": "ISO 4762 M5x35"
-  },
-  "Y_BLK_M5x12_03": {
-   "type": "fastener",
-   "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M5x12"
-  },
-  "Y_BLK_M5x12_04": {
-   "type": "fastener",
-   "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M5x12"
-  },
-  "Y_BLK_M5x12_05": {
-   "type": "fastener",
-   "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M5x12"
-  },
-  "Y_BLK_M5x12_06": {
-   "type": "fastener",
-   "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M5x12"
   },
   "Y_BLK_M5x35_05": {
    "type": "fastener",
@@ -3094,16 +2864,6 @@
    "subassembly": "Gantry/Y carriage",
    "standard": "ISO 4762 M5x35"
   },
-  "Y_BLK_M5x12_07": {
-   "type": "fastener",
-   "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M5x12"
-  },
-  "Y_BLK_M5x12_08": {
-   "type": "fastener",
-   "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M5x12"
-  },
   "Y_BLK_M5x35_07": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
@@ -3114,30 +2874,70 @@
    "subassembly": "Gantry/Y carriage",
    "standard": "ISO 4762 M5x35"
   },
+  "Y_BLK_M5x35_09": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x35"
+  },
+  "Y_BLK_M5x35_10": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x35"
+  },
+  "Y_BLK_M5x35_11": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x35"
+  },
+  "Y_BLK_M5x35_12": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x35"
+  },
+  "Y_BLK_M5x35_13": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x35"
+  },
+  "Y_BLK_M5x35_14": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x35"
+  },
+  "Y_BLK_M5x35_15": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x35"
+  },
+  "Y_BLK_M5x35_16": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x35"
+  },
   "Y_NUT_ADAPTER": {
    "type": "custom",
    "subassembly": "Gantry/Y carriage",
    "material": "EN AW-6082 T6"
   },
-  "Y_ADP_M6x35_01": {
+  "Y_ADP_M6x40_01": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M6x35"
+   "standard": "ISO 4762 M6x40"
   },
-  "Y_ADP_M6x35_02": {
+  "Y_ADP_M6x40_02": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M6x35"
+   "standard": "ISO 4762 M6x40"
   },
-  "Y_ADP_M6x35_03": {
+  "Y_ADP_M6x40_03": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M6x35"
+   "standard": "ISO 4762 M6x40"
   },
-  "Y_ADP_M6x35_04": {
+  "Y_ADP_M6x40_04": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M6x35"
+   "standard": "ISO 4762 M6x40"
   },
   "Y_HS_M6x20_01": {
    "type": "fastener",
@@ -3379,25 +3179,45 @@
    "subassembly": "Gantry/Y carriage",
    "standard": "ISO 4762 M3x8"
   },
-  "Y_Z_BK_M5x45_01": {
+  "Y_Z_BK_M5x65_01": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M5x45"
+   "standard": "ISO 4762 M5x65"
   },
-  "Y_Z_BK_M5x45_02": {
+  "Y_Z_BK_NUT_M5_01": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M5x45"
+   "standard": "ISO 4032 M5"
   },
-  "Y_Z_BF_M5x45_01": {
+  "Y_Z_BK_M5x65_02": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M5x45"
+   "standard": "ISO 4762 M5x65"
   },
-  "Y_Z_BF_M5x45_02": {
+  "Y_Z_BK_NUT_M5_02": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M5x45"
+   "standard": "ISO 4032 M5"
+  },
+  "Y_Z_BF_M5x55_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x55"
+  },
+  "Y_Z_BF_NUT_M5_01": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4032 M5"
+  },
+  "Y_Z_BF_M5x55_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4762 M5x55"
+  },
+  "Y_Z_BF_NUT_M5_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4032 M5"
   },
   "Y_MOTOR_BRACKET": {
    "type": "custom",
@@ -3464,25 +3284,25 @@
    "type": "purchased",
    "subassembly": "Gantry/Y carriage/Motor"
   },
-  "Y_Z_MOTOR_M5x16_01": {
+  "Y_Z_MOTOR_M5x20_01": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M5x16"
+   "standard": "ISO 4762 M5x20"
   },
-  "Y_Z_MOTOR_M5x16_02": {
+  "Y_Z_MOTOR_M5x20_02": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M5x16"
+   "standard": "ISO 4762 M5x20"
   },
-  "Y_Z_MOTOR_M5x16_03": {
+  "Y_Z_MOTOR_M5x20_03": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M5x16"
+   "standard": "ISO 4762 M5x20"
   },
-  "Y_Z_MOTOR_M5x16_04": {
+  "Y_Z_MOTOR_M5x20_04": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M5x16"
+   "standard": "ISO 4762 M5x20"
   },
   "Y_Z_CPL_HUB_A": {
    "type": "purchased",
@@ -3876,25 +3696,25 @@
    "subassembly": "Gantry/Y carriage/Z slide",
    "standard": "ISO 4762 M6x70"
   },
-  "Z_HOLDER_M6x30_01": {
+  "Z_HOLDER_M6x35_01": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 4762 M6x30"
+   "standard": "ISO 4762 M6x35"
   },
-  "Z_HOLDER_M6x30_02": {
+  "Z_HOLDER_M6x35_02": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 4762 M6x30"
+   "standard": "ISO 4762 M6x35"
   },
-  "Z_HOLDER_M6x30_03": {
+  "Z_HOLDER_M6x35_03": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 4762 M6x30"
+   "standard": "ISO 4762 M6x35"
   },
-  "Z_HOLDER_M6x30_04": {
+  "Z_HOLDER_M6x35_04": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 4762 M6x30"
+   "standard": "ISO 4762 M6x35"
   },
   "Z_SPINDLE_BODY": {
    "type": "purchased",
@@ -4626,15 +4446,15 @@
    "subassembly": "Chains/X",
    "standard": "ISO 4032 M5"
   },
-  "G_CHX_M5x22_01": {
+  "G_CHX_END_M5x16_01": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 4762 M5x22"
+   "standard": "ISO 10642 M5x16"
   },
-  "G_CHX_M5x22_02": {
+  "G_CHX_END_M5x16_02": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 4762 M5x22"
+   "standard": "ISO 10642 M5x16"
   },
   "G_CHY_TRAY": {
    "type": "custom",
@@ -5123,15 +4943,15 @@
    "type": "electrical",
    "subassembly": "Chains/Y/Cables"
   },
-  "G_CHY_END_M5x12_01": {
+  "G_CHY_END_M5x16_01": {
    "type": "fastener",
    "subassembly": "Chains/Y",
-   "standard": "ISO 10642 M5x12"
+   "standard": "ISO 10642 M5x16"
   },
-  "G_CHY_END_M5x12_02": {
+  "G_CHY_END_M5x16_02": {
    "type": "fastener",
    "subassembly": "Chains/Y",
-   "standard": "ISO 10642 M5x12"
+   "standard": "ISO 10642 M5x16"
   },
   "Y_CHY_BRACKET": {
    "type": "custom",
@@ -5148,15 +4968,25 @@
    "subassembly": "Gantry/Y carriage",
    "standard": "ISO 4762 M5x16"
   },
-  "Y_CHY_END_M5x8_01": {
+  "Y_CHY_END_M5x16_01": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M5x8"
+   "standard": "ISO 10642 M5x16"
   },
-  "Y_CHY_END_M5x8_02": {
+  "Y_CHY_END_NUT_M5_01": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M5x8"
+   "standard": "ISO 4032 M5"
+  },
+  "Y_CHY_END_M5x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 10642 M5x16"
+  },
+  "Y_CHY_END_NUT_M5_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4032 M5"
   },
   "CHZ_LINK01_R": {
    "type": "other",
@@ -5523,49 +5353,55 @@
    "subassembly": "Gantry/Y carriage",
    "standard": "ISO 4762 M5x16"
   },
-  "Y_CHZ_END_M5x8_01": {
+  "Y_CHZ_END_M5x16_01": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M5x8"
+   "standard": "ISO 10642 M5x16"
   },
-  "Z_CHZ_END_M5x22_01": {
-   "type": "fastener",
-   "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 4762 M5x22"
-  },
-  "Y_CHZ_END_M5x8_02": {
+  "Y_CHZ_END_NUT_M5_01": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4762 M5x8"
+   "standard": "ISO 4032 M5"
   },
-  "Z_CHZ_END_M5x22_02": {
+  "Z_CHZ_END_M5x16_01": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 4762 M5x22"
+   "standard": "ISO 10642 M5x16"
+  },
+  "Y_CHZ_END_M5x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 10642 M5x16"
+  },
+  "Y_CHZ_END_NUT_M5_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage",
+   "standard": "ISO 4032 M5"
+  },
+  "Z_CHZ_END_M5x16_02": {
+   "type": "fastener",
+   "subassembly": "Gantry/Y carriage/Z slide",
+   "standard": "ISO 10642 M5x16"
   },
   "SENS_X_MIN_BRACKET": {
    "type": "custom",
    "subassembly": "X axis/Right",
    "material": "S235"
   },
-  "SENS_X_MIN_FACE": {
-   "type": "electrical",
-   "subassembly": "X axis/Right",
-   "standard": "inductive M12x1 PNP NO"
-  },
   "SENS_X_MIN": {
    "type": "electrical",
-   "subassembly": "X axis/Right"
+   "subassembly": "X axis/Right",
+   "standard": "SENSOR M12x80 PNP NO"
   },
   "SENS_X_MIN_NUT_M12_01": {
    "type": "fastener",
    "subassembly": "X axis/Right",
-   "standard": "ISO 4035 M12"
+   "standard": "ISO 8675 M12x1.25"
   },
   "SENS_X_MIN_NUT_M12_02": {
    "type": "fastener",
    "subassembly": "X axis/Right",
-   "standard": "ISO 4035 M12"
+   "standard": "ISO 8675 M12x1.25"
   },
   "SENS_X_MIN_M6x12_01": {
    "type": "fastener",
@@ -5582,24 +5418,20 @@
    "subassembly": "X axis/Right",
    "material": "S235"
   },
-  "SENS_X_MAX_FACE": {
-   "type": "electrical",
-   "subassembly": "X axis/Right",
-   "standard": "inductive M12x1 PNP NO"
-  },
   "SENS_X_MAX": {
    "type": "electrical",
-   "subassembly": "X axis/Right"
+   "subassembly": "X axis/Right",
+   "standard": "SENSOR M12x80 PNP NO"
   },
   "SENS_X_MAX_NUT_M12_01": {
    "type": "fastener",
    "subassembly": "X axis/Right",
-   "standard": "ISO 4035 M12"
+   "standard": "ISO 8675 M12x1.25"
   },
   "SENS_X_MAX_NUT_M12_02": {
    "type": "fastener",
    "subassembly": "X axis/Right",
-   "standard": "ISO 4035 M12"
+   "standard": "ISO 8675 M12x1.25"
   },
   "SENS_X_MAX_M6x12_01": {
    "type": "fastener",
@@ -5616,72 +5448,60 @@
    "subassembly": "Gantry",
    "material": "S235"
   },
-  "G_FLAG_M4x8_01": {
+  "G_FLAG_M4x12_01": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 7380 M4x8"
+   "standard": "ISO 7380 M4x12"
   },
-  "G_FLAG_M4x8_02": {
+  "G_FLAG_M4x12_02": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 7380 M4x8"
-  },
-  "G_SENS_Y_L_FACE": {
-   "type": "electrical",
-   "subassembly": "Gantry",
-   "standard": "inductive M12x1 PNP NO"
+   "standard": "ISO 7380 M4x12"
   },
   "G_SENS_Y_L": {
    "type": "electrical",
-   "subassembly": "Gantry"
+   "subassembly": "Gantry",
+   "standard": "SENSOR M12x80 PNP NO"
   },
   "G_SENS_Y_L_NUT_M12_01": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 4035 M12"
+   "standard": "ISO 8675 M12x1.25"
   },
   "G_SENS_Y_L_NUT_M12_02": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 4035 M12"
-  },
-  "G_SENS_Y_R_FACE": {
-   "type": "electrical",
-   "subassembly": "Gantry",
-   "standard": "inductive M12x1 PNP NO"
+   "standard": "ISO 8675 M12x1.25"
   },
   "G_SENS_Y_R": {
    "type": "electrical",
-   "subassembly": "Gantry"
+   "subassembly": "Gantry",
+   "standard": "SENSOR M12x80 PNP NO"
   },
   "G_SENS_Y_R_NUT_M12_01": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 4035 M12"
+   "standard": "ISO 8675 M12x1.25"
   },
   "G_SENS_Y_R_NUT_M12_02": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 4035 M12"
-  },
-  "Y_SENS_Z_FACE": {
-   "type": "electrical",
-   "subassembly": "Gantry/Y carriage",
-   "standard": "inductive M12x1 PNP NO"
+   "standard": "ISO 8675 M12x1.25"
   },
   "Y_SENS_Z": {
    "type": "electrical",
-   "subassembly": "Gantry/Y carriage"
+   "subassembly": "Gantry/Y carriage",
+   "standard": "SENSOR M12x80 PNP NO"
   },
   "Y_SENS_Z_NUT_M12_01": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4035 M12"
+   "standard": "ISO 8675 M12x1.25"
   },
   "Y_SENS_Z_NUT_M12_02": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 4035 M12"
+   "standard": "ISO 8675 M12x1.25"
   }
  },
  "chains": [

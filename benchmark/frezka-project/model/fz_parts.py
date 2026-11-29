@@ -8,7 +8,7 @@ import math
 
 import cadquery as cq
 
-from fz_common import (box, cyl, cut_all, hole_tools, prism, revolve_z, tslot_tool, wp, v, TAP, CLR, CB)
+from fz_common import (box, cyl, cut_all, hole_tools, prism, revolve_z, tslot_tool, wp, v, TAP, CLR, CB, st, tap_depth)
 
 # ================================================================ linear guide HGR20 / HGH20CA
 RAIL_W, RAIL_H, RAIL_P, RAIL_E = 20.0, 17.5, 60.0, 20.0
@@ -140,7 +140,7 @@ def support(kind, h_base, h_top, thick):
         t = [cyl(12.5, thick + 1, (0, 0, -0.5)), cyl(14.0, 8.0, (0, 0, (thick - 8) / 2))]
     # base mounting: 2x M5 counterbored from the top face down to the base
     t += hole_tools([(sx * 23.0, h_top, thick / 2) for sx in (-1, 1)], CLR["M5"], h_top + h_base,
-                    (0, -1, 0), cb_d=9.5, cb_h=5.5)
+                    (0, -1, 0), cb_d=CB["M5"][0], cb_h=CB["M5"][1])
     # wall mounting: 2x M5 axial through holes
     t += hole_tools([(sx * 23.0, -h_base + 9.0, thick) for sx in (-1, 1)], CLR["M5"], thick, (0, 0, -1))
     if kind == "BK":  # cover screws M3 on the back face
@@ -154,11 +154,12 @@ def bk_cover():
     c = wp(cyl(22.0, 5.0)).union(wp(cyl(15.9, 3.0, (0, 0, -3.0))))
     t = [cyl(8.5, 10, (0, 0, -4))]
     t += hole_tools([(18.5 * math.cos(math.radians(a)), 18.5 * math.sin(math.radians(a)), 5.0)
-                     for a in (45, 135, 225, 315)], CLR["M3"], 5.0, (0, 0, -1), cb_d=6.5, cb_h=3.4)
+                     for a in (45, 135, 225, 315)], CLR["M3"], 5.0, (0, 0, -1), cb_d=CB["M3"][0], cb_h=CB["M3"][1])
     return cut_all(c, t)
 
 
-def spacer_sleeve(L, ro=8.0, ri=6.05):
+def spacer_sleeve(L, ro=st.bearing("7201").shaft_shoulder_d / 2, ri=6.05):
+    """Spacer between the 7201 inner ring and the screw: OD = bearing shoulder (ČSN 02 4625, 7201: Ø16.5 min)."""
     return wp(cyl(ro, L)).cut(wp(cyl(ri, L + 2, (0, 0, -1))))
 
 
@@ -226,9 +227,10 @@ def motor_mount(L=40.0, shaft_side_d=40.0):
     b = box(-35, 35, -35, 35, 0, L).edges("|Z").chamfer(2.0)
     t = [cyl(shaft_side_d / 2, L + 2, (0, 0, -1)), cyl(19.1, 2.0, (0, 0, L - 2.0))]
     t.append(box(-40, 40, -17, 17, 8, L - 8).val())  # access windows through ±X
-    t += hole_tools([(sx * 23.57, sy * 23.57, L) for sx in (-1, 1) for sy in (-1, 1)], TAP["M5"], 12.0, (0, 0, -1))
+    t += hole_tools([(sx * 23.57, sy * 23.57, L) for sx in (-1, 1) for sy in (-1, 1)], TAP["M5"], tap_depth("M5"), (0, 0, -1))
     t += hole_tools([(x, y, 8.0) for x, y in MOUNT_SCREWS], CLR["M6"], 8.0, (0, 0, -1))
-    t += hole_tools([(0, sy * 27.0, L) for sy in (-1, 1)], 11.0, L - 8.0, (0, 0, -1))
+    # key / screw access from the motor face for all four (also the two under the window roof)
+    t += hole_tools([(x, y, L) for x, y in MOUNT_SCREWS], CB["M6"][0], L - 8.0, (0, 0, -1))
     return cut_all(b, t)
 
 
@@ -352,14 +354,6 @@ def chain_link_parts(pitch, inner_w, outer_h, plate_t=2.8):
     side = cut_all(side, [box(mid - 3.0, mid + 3.0, yi0 - 1, yo1 + 1, -r + 3.0, r - 3.0).val()])  # window
     bar = box(mid - pitch * 0.18, mid + pitch * 0.18, -w0, w0, r - 4.0, r - 0.5)
     return {"side": side, "bar": bar, "width": 2 * yo1}
-
-
-# ================================================================ inductive sensor M12
-def sensor_m12(L=55.0):
-    """Inductive proximity sensor M12x1: sensing face at Z=0 (blue cap), body to Z=L, cable stub."""
-    face = wp(cyl(5.8, 3.0))
-    body = wp(cyl(6.0, L - 3.0, (0, 0, 3.0))).union(wp(cyl(5.0, 12.0, (0, 0, L))))
-    return {"face": face, "body": body}
 
 
 def chain_end_part(pitch, inner_w, outer_h, plate_t, L, fixed, holes, flange_t=3.0):
