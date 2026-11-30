@@ -21,7 +21,7 @@
 5. **Jména:** celek = prefix (`G_` portál, `Y_` vozík, `Z_` osa Z, `SPR_` rotor). Šrouby a podložky dostávají prefix celku, ke kterému patří podle pravidla 2. Díl s vlastním kloubem nesmí začínat prefixem `with` jiného celku.
 6. **Instance ve STEP:** opakované díly jako instance (menší soubor), ale jméno má každá instance vlastní.
 
-## Algoritmus kontroly (`model/attach_audit.py`)
+## Algoritmus kontroly (dnes příkaz `cad4ai attach`)
 
 1. Graf kontaktů: dvojice dílů, které se dotýkají nebo mají závitový záběr (výstup `cad4ai collide`, vzdálenost ≤ 0,05 mm).
 2. Každému dílu přiřadit celek z `motion.json` (nejhlubší kloub, který ho uvádí, jinak FIXED).
@@ -31,7 +31,7 @@
    - **cross:** kontakty mezi celky, které nejsou pohybové rozhraní podle pravidla 3.
 4. Výsledek na této frézce: 0 misgroup, 0 cross mimo ložisko / pouzdro, floating jen kabely (ohebné, leží v řetězu).
 
-Návrh do pluginu: z tohohle udělat příkaz `cad4ai attach M.step` a spouštět ho v hooku po každém exportu, který má `motion` v `parts.json`, stejně jako kontrolu kolizí.
+Hotovo: je to příkaz `cad4ai attach M.cad4ai`; hook ho spouští po exportu u sestav do 400 dílů (u větších ručně).
 
 ## Postup příště (na první dobrou)
 
