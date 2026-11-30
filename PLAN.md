@@ -913,6 +913,49 @@ Série jednotlivých změn frézky (posun portálu X_POS 500 → 650 → 800 →
   bylo celou dobu v booleanech `retain` (OCC počítá na víc jádrech, 190 s CPU). cProfile tohle zkresluje, proto je v
   `checkd.py` vypis zásobníku `CAD4AI_CHECKD_TRACE`.
 
+### 15.7 Pokus s vazbami: osa Z přepsaná na `Mount` (větev `experiment/vazby`, 2026-11-30)
+**Stav: pokus ukončen a větev smazána 2026-11-30 na pokyn uživatele.** Kód `Mount` (`fz_mates.py`, převod osy Z a Y)
+se nepřevzal; ostatní dávka z 15.8 (kontrola šroubů, tvary, `digest`, vysvětlení) je v `main`. Obnova, kdyby bylo
+třeba: commit `d741c4c` (`git branch obnova d741c4c`, platí, dokud ho nesmaže úklid gitu, zhruba 90 dní).
+Závěr pokusu: vazby přinesly spolehlivost (délka šroubu a hloubka děr sledují tloušťku), ne zkrácení zápisu ani
+zrychlení; užitečné jen u velkých sestav, které se často mění.
+Co: nový `fz_mates.py` (`Mount` = body vstupu šroubů, směr, tloušťka desky, velikost šroubu → díry v první části,
+závity ve druhé části, šrouby včetně délky), použito na 3 spoje desky osy Z (držák vřetene, bloky vedení, matice šroubu).
+Žádný řešič: pevná poloha se počítá přímo z bodů (řetěz, ne soustava rovnic; `cq.Assembly.constrain` je pro stovky
+dílů pomalý).
+- **Totožnost:** model sestavený z `Mount` je stejný jako dřív: 1 092 dílů, stejná jména, polohy, tvary (objem, plocha,
+  počet ploch) i barvy, 0 rozdílů.
+- **Změna tloušťky desky** (20 → 30 mm): staré psaní nechá šrouby M5x25 / M6x30 / M6x35 (zašroubování do bloku 0,5 mm
+  u M5) a hloubku děr v desce napevno 20 mm; nové si vybere M5x35 / M6x40 / M6x45 a díry vedou celou deskou.
+  **Oprava původního tvrzení:** chyba nebyla tichá. Stará verze hlásila 24 kolizí (slepé díry) se zavádějící příčinou
+  (chybí díra), kontrola `attach` nehlásila nic. Nová kontrola zašroubování (15.8) hlásí krátké šrouby přímo.
+- **Zápis:** řádků 64 → 65 (není kratší). Vzorec děr psaný vícekrát: `(-40, 40)` 3× → 1×, `(160, 180)` 2× → 1×;
+  napsané kódy šroubů 4 → 1. Zbývá `(15, 45)` 4× a `(-18, 18)` 2× (jiné spoje osy Z: svorky držáku, matice, zatím nepřevedené).
+- **Co vazby nezrychlí:** stavbu (~13 s je import + stavba knihovních dílů). Zrychlí hlavně počet oprav, protože chyba
+  nevznikne, a mohou dát grafu závislostí (15.5) závislosti zdarma.
+- **Nedořešeno / další krok:** (1) kontrola „zašroubování ≥ 1 d" jako `expect` (zachytila by starou verzi),
+  (2) tytéž spoje v ostatních osách (X, Y, rám, stůl), (3) vazby mezi dílci (kolejnice na nosníku, vozík na kolejnici) místo
+  souřadnic, (4) zápis `Mount` do `parts.json`, aby viewer věděl, co k čemu patří (tažení po vazbě).
+
+### 15.8 Dávka z větve `experiment/vazby` (2026-11-30 večer), převzatá do `main`
+| Co | Výsledek (změřeno / ověřeno) |
+|---|---|
+| **Kontrola zašroubování** (`collide.short_engagement`, v `after` jako `SHORT SCREWS`): šroub nebo svorník podle normy musí sahat aspoň 1 d do závitu | výchozí model: 48 nálezů (koncové šrouby bloků M3x16, zašroubování 2,4 z 3 mm), opraveno na M3x18, teď 0; stará verze s tlustou deskou: +20 (M5x25 0,54 z 5 mm), nová verze 0. Maznice, snímače a matice se neposuzují (26 falešných poplachů vyřazeno pravidlem podle normy). Test `test_engagement.py` |
+| **Deterministické tvary:** selektory CadQuery `or` / `and` / odečtení skládaly hrany přes `set()` (pořadí podle adresy) | dvě studená sestavení frézky: 134 tvarů, 0 rozdílů (dřív se při každé přestavbě přepsalo 1 až 5). Test `test_determinism.py` |
+| **`digest`:** jeden klasifikátor tělesa na díl místo na každou díru | 22,8 → 8,5 s na 141 tvarů, výsledky shodné |
+| **`digest`:** díl, který se jen posunul, dostane uložený digest posunutý (šikmé roviny se měří znovu) | digest posunutého modelu shodný s čerstvým (0 rozdílů); posun portálu v kontrolách 41 s → **16 s** (nová poloha) / **6 s** (už viděná poloha) |
+| **Vysvětlení příčiny** (`cadtools/explain.py`): změněné parametry, změněné díly, která strana dvojice se změnila | skutečný případ (karet Y +10 mm): Z_BLK_LLO se posunul o −10, Z_PLATE se nezměnil, hledej změnu Z_BLK_LLO. Test `test_explain.py` |
+| **Vazby (`Mount`) navíc:** osa Y (bloky, adaptér matice, příruba) | model identický (1 092 dílů, 0 rozdílů); karet Y 30 → 40 mm: šrouby M5x45 / M6x50 samy, 0 krátkých šroubů |
+
+**Nález vazeb:** po zesílení karetu Y zbyde 63 kolizí na ose Z (Z_BLK × Z_PLATE, Y_CARRIAGE × Z_Z_NUT_HOUSING).
+Kolejnice Z sledují `CAR_X[0]`, ale rám osy Z `ZL` je zadaný pevnými čísly. Chyba je ve vazbách mezi dílci (kolejnice
+na karetu, deska na bloky), ne ve spojích šroubů. To je další krok vazeb.
+
+**Co v této dávce NENÍ hotové (a proč):**
+- `motion` klíčované relativně: nepoměřeno; `digest` byl hlavní cena (21 z 39 s), `motion` je ~1 s a `retain` už relativní je.
+- Graf dílů s automatickými závislostmi a přírůstkovou přestavbou: velký zásah do skriptů, nezačato.
+- Další spoje na `Mount` (rám, stůl, X): zbývá ~35 míst; převod mezi rámy dílů vyžaduje přepočet souřadnic (nenaprogramováno).
+
 ## 14. Zdroje, které zůstaly mimo tento plán
 
 - `frezka-kritika.txt`, `frezka-retro.txt` v kořeni repa: rozbor modelu frézky a retro postupu (P1–P3). Zůstávají,
