@@ -15,7 +15,12 @@ them again in any placed / rotated copy by a transform-invariant signature (surf
 and every library part without its own colour gets its family colour. Thread rings are found by geometry
 (screws.thread_faces).
 """
+import contextlib
+import hashlib
+import io
+import json
 import math
+import os
 import re
 import unicodedata
 
@@ -267,12 +272,43 @@ def apply_colors(assy):
         rings = [f for s in shapes for f in screws.thread_faces(s)]
         subs += [(f, screws.THREAD_DARK) for f in rings if id(f) not in done]
         return body, subs, bool(rings)
+    def cached_look(obj):
+        """look() remembered on disk by the shapes' BREP hash: an unchanged part is not measured again next build."""
+        shapes = [s for s in (obj.vals() if isinstance(obj, cq.Workplane) else [obj]) if isinstance(s, cq.Shape)]
+        try:
+            key, maps = _color_key(shapes)
+        except Exception:  # noqa: BLE001 - no cache, just measure
+            return look(obj)
+        f = os.path.join(_color_dir(), key + ".json")
+        try:
+            with open(f, encoding="utf-8") as fh:
+                d = json.load(fh)
+            subs = [(cq.Shape.cast(maps[si].FindKey(fi + 1)), tuple(c)) for si, fi, c in d["subs"]]
+            return (tuple(d["body"]) if d["body"] else None), subs, d["rings"]
+        except (OSError, ValueError, KeyError, IndexError):
+            pass
+        body, subs, rings = look(obj)
+        out = []
+        for face, c in subs:
+            for si, m in enumerate(maps):
+                i = m.FindIndex(face.wrapped)
+                if i:
+                    out.append([si, i - 1, list(c)])
+                    break
+        if len(out) == len(subs):
+            with contextlib.suppress(OSError):
+                os.makedirs(os.path.dirname(f), exist_ok=True)
+                tmp = f"{f}.{os.getpid()}.tmp"
+                with open(tmp, "w", encoding="utf-8") as fh:
+                    json.dump({"body": list(body) if body else None, "subs": out, "rings": rings}, fh)
+                os.replace(tmp, f)
+        return body, subs, rings
     for _, node in assy.traverse():
         if node.obj is None:
             continue
         k = id(node.obj)
         if k not in memo:
-            memo[k] = (node.obj, look(node.obj))   # the object is kept so its id is not reused meanwhile
+            memo[k] = (node.obj, cached_look(node.obj))   # the object is kept so its id is not reused meanwhile
         body, subs, rings = memo[k][1]
         if node.color is None and body:
             node.color = cq.Color(*body)
@@ -282,9 +318,47 @@ def apply_colors(assy):
         for f, c in subs:
             if tuple(c) in (screws.THREAD_SHADE, screws.THREAD_DARK):     # thread: a shade darker than the part
                 c = tuple(round(v * THREAD_FACTOR, 4) for v in base)
-            node.addSubshape(f, color=cq.Color(*c))
+            node._subshape_colors[f] = cq.Color(*c)   # = addSubshape without its per-face isSubshape search (f is a face of node.obj)
         n += len(subs)
     return n
+
+
+def _color_dir():
+    from .core import CACHE
+    return os.path.join(CACHE, "colors")
+
+
+_COLOR_VERSION = None
+
+
+def _color_version():
+    """Changes when the colouring rules change (this module, screws, the library families)."""
+    global _COLOR_VERSION
+    if _COLOR_VERSION is None:
+        here = os.path.dirname(os.path.abspath(__file__))
+        names = sorted(f for f in os.listdir(here) if f in ("famreg.py", "screws.py") or f.startswith("lib_"))
+        stamp = "|".join(f"{f}:{os.path.getsize(os.path.join(here, f))}:{int(os.path.getmtime(os.path.join(here, f)))}"
+                         for f in names)
+        _COLOR_VERSION = hashlib.sha1(stamp.encode()).hexdigest()[:8]
+    return _COLOR_VERSION
+
+
+def _color_key(shapes):
+    """(cache key, face maps) of a part's shapes: sha1 of their BREP text (version 1, no triangles)."""
+    from OCP.BRepTools import BRepTools
+    from OCP.TopAbs import TopAbs_FACE
+    from OCP.TopExp import TopExp
+    from OCP.TopTools import TopTools_FormatVersion, TopTools_IndexedMapOfShape
+    h = hashlib.sha1(_color_version().encode())
+    maps = []
+    for s in shapes:
+        buf = io.BytesIO()
+        BRepTools.Write_s(s.wrapped, buf, False, False, TopTools_FormatVersion.TopTools_FormatVersion_VERSION_1)
+        h.update(buf.getvalue())
+        m = TopTools_IndexedMapOfShape()
+        TopExp.MapShapes_s(s.wrapped, TopAbs_FACE, m)
+        maps.append(m)
+    return h.hexdigest()[:20], maps
 
 
 # ---------------------------------------------------------------- search and tree

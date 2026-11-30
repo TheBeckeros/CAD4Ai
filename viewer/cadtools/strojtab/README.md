@@ -1,6 +1,6 @@
 # strojtab — strojnické tabulky pro modelování (součást pluginu CAD4Ai: cadtools.strojtab)
 
-Zdroj: Leinveber, Vávra: Strojnické tabulky (Albra 2003), sken `Documents\CAD4Ai\STROJNICKÉ TABULKY.pdf`
+Zdroj: Leinveber, Vávra: Strojnické tabulky (Albra 2003), sken `Documents\CAD4Ai-zdroje\STROJNICKÉ TABULKY.pdf` (mimo repo, ať se nekopíruje do instalace pluginu)
 (881 stran, jen obrázky; strana PDF = strana knihy + 12). Účel: model, ve kterém sedí rozměry a spoje
 (rozlišení ~0,1 mm, tolerance se nemodelují, vůle z tabulek jsou v geometrii).
 
