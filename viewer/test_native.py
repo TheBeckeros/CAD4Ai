@@ -972,6 +972,8 @@ def test_pack(tmp):
     cache = os.path.join(path, "mesh")
     assert sorted(n.split("-q")[0] for n in os.listdir(cache)) == sorted(shapes)
 
+    assert json.loads(packed[4:4 + struct.unpack_from("<I", packed)[0]])["v"] == 2   # each mesh once
+    packed = native.expand_pack(packed)   # = what the browser builds from it
     size, = struct.unpack_from("<I", packed)
     header = json.loads(packed[4:4 + size])
     loaded = native.load(path)

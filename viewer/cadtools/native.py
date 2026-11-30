@@ -314,6 +314,8 @@ _BY_HASH = {}   # h -> shape read in this process: a long-lived process (checkd)
 
 def _shape_by_hash(folder, h):
     s = _BY_HASH.get(h)
+    if s is not None and not os.path.isfile(os.path.join(folder, "shapes", h + ".brep")):
+        raise FileNotFoundError(h)   # pruned by a re-save: the caller reads the new manifest
     if s is None:
         s = _read_shape(folder, h)
         if len(_BY_HASH) > 5000:
@@ -501,33 +503,68 @@ def _shape_mesh(folder, h, quality, cached_only, shapes_dir):
 
 
 def _pack(folder, cached_only, shapes_dir):
-    import numpy as np
+    """Pack v2: every solid's mesh once (in its shape's frame) + the parts placing it (3x4 matrix, colours). The
+    browser places the copies itself (app.js unpackMesh): a model of many equal parts sends each mesh once."""
     instances = list(_named_instances(_model_manifest(folder)))
     quality = _mesh_quality(instances)
     meshes = {}
-    parts, arrays = [], []
+    heads, arrays, parts = [], [], []
     for ins, shape, names in instances:
         h = ins["shape"]
         if h not in meshes:
-            meshes[h] = _shape_mesh(folder, h, quality, cached_only, shapes_dir)
-        local = meshes[h]
-        if local is None:
-            return None
-        if len(local) != len(names):
+            local = _shape_mesh(folder, h, quality, cached_only, shapes_dir)
+            if local is None:
+                return None
+            ids = []
+            for head, positions, normals, index in local:
+                ids.append(len(heads))
+                heads.append({"np": head["np"], "nn": head["nn"], "ni": head["ni"],
+                              "fr": [[first, last] for first, last, _ in head["fr"]], "faces": [f for _, _, f in head["fr"]]})
+                arrays.extend((positions.astype("<f4").tobytes(), normals.astype("<f4").tobytes(), index))
+            meshes[h] = ids
+        ids = meshes[h]
+        if len(ids) != len(names):
             raise ValueError(f"wrong solid count for shape {h}")
-        mx = np.asarray(ins["m"], dtype=float)
-        rotation, shift = mx[:, :3].T, mx[:, 3]
         color = _linear_rgb(ins.get("color"))
         face_colors = ins.get("face_colors", shape.get("face_colors", {}))
-        for name, (head, positions, normals, index) in zip(names, local):
-            ranges = [[first, last, _linear_rgb(face_colors.get(face))] for first, last, face in head["fr"]]
-            parts.append({**head, "name": name, "path": list(ins.get("path") or []), "color": color, "fr": ranges})
-            arrays.extend(((positions @ rotation + shift).astype("<f4").tobytes(),
-                           (normals @ rotation).astype("<f4").tobytes(), index))
+        m = [x for row in ins["m"] for x in row]
+        for name, mi in zip(names, ids):
+            fc = [_linear_rgb(face_colors.get(f)) for f in heads[mi]["faces"]]
+            parts.append({"name": name, "path": list(ins.get("path") or []), "color": color, "mesh": mi, "m": m,
+                          "fc": fc if any(fc) else None})
     # Hide the common enclosing assembly in the parts tree, as for the browser's STEP reader.
     common = list(os.path.commonprefix([part["path"] for part in parts])) if parts else []
     for part in parts:
         part["path"] = part["path"][len(common):]
+    for hd in heads:
+        del hd["faces"]
+    return _mesh_blob({"v": 2, "meshes": heads, "parts": parts}, arrays)
+
+
+def expand_pack(blob):
+    """A v2 pack as the v1 pack it stands for (one mesh per part, placed): what app.js unpackMeshV2 makes of it."""
+    import numpy as np
+    size, = struct.unpack_from("<I", blob)
+    head = json.loads(blob[4:4 + size])
+    if head["v"] != 2:
+        return blob
+    o, meshes = 4 + size + (-size % 4), []
+    for h in head["meshes"]:
+        pos = np.frombuffer(blob, "<f4", count=h["np"], offset=o).reshape(-1, 3)
+        o += 4 * h["np"]
+        nor = np.frombuffer(blob, "<f4", count=h["nn"], offset=o).reshape(-1, 3)
+        o += 4 * h["nn"]
+        idx = blob[o:o + 4 * h["ni"]]
+        o += 4 * h["ni"]
+        meshes.append((h, pos, nor, idx))
+    parts, arrays = [], []
+    for p in head["parts"]:
+        h, pos, nor, idx = meshes[p["mesh"]]
+        m = np.asarray(p["m"], dtype=float).reshape(3, 4)
+        fc = p.get("fc") or [None] * len(h["fr"])
+        parts.append({"np": h["np"], "nn": h["nn"], "ni": h["ni"], "name": p["name"], "path": p["path"],
+                      "color": p["color"], "fr": [[a, b, c] for (a, b), c in zip(h["fr"], fc)]})
+        arrays.extend(((pos @ m[:, :3].T + m[:, 3]).astype("<f4").tobytes(), (nor @ m[:, :3].T).astype("<f4").tobytes(), idx))
     return _mesh_blob({"v": 1, "parts": parts}, arrays)
 
 

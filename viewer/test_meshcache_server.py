@@ -46,7 +46,7 @@ with tempfile.TemporaryDirectory() as t, patch.dict(os.environ):
     assert req("GET", "/api/meshcache?path=" + quote(os.path.join(folder, "manifest.json"))) == (200, pack)
     end = 4 + int.from_bytes(pack[:4], "little")
     header = json.loads(pack[4:end])
-    assert header["v"] == 1 and [p["name"] for p in header["parts"]] == [name]
+    assert header["v"] == 2 and [p["name"] for p in header["parts"]] == [name]
     assert req("POST", native_q, pack)[0] != 200   # the browser no longer stores meshes
 
     # a STEP is converted by the server once (with or without native=1); the browser no longer reads STEP

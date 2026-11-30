@@ -165,6 +165,7 @@ const toThreeParts = raw => raw.map(p => ({
 function unpackMesh(buf) {
   const dv = new DataView(buf), hlen = dv.getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hlen)));
+  if (head.v === 2) return unpackMeshV2(buf, head, 4 + ((hlen + 3) & ~3));
   if (head.v !== 1) throw new Error('mesh cache version');
   let o = 4 + ((hlen + 3) & ~3);
   return head.parts.map(h => {
@@ -173,6 +174,38 @@ function unpackMesh(buf) {
     if (h.nn >= 0) { normals = new Float32Array(buf, o, h.nn); o += 4 * h.nn; }
     const index = new Uint32Array(buf, o, h.ni); o += 4 * h.ni;
     return { name: h.name, path: h.path, color: h.color, positions, normals, index, faceRanges: h.fr.map(([first, last, color]) => ({ first, last, color })) };
+  });
+}
+// v2: each mesh once (in its shape's frame) + parts that place it with a 3x4 matrix: copies are made here
+function unpackMeshV2(buf, head, o) {
+  const meshes = head.meshes.map(h => {
+    const positions = new Float32Array(buf, o, h.np); o += 4 * h.np;
+    const normals = h.nn >= 0 ? new Float32Array(buf, o, h.nn) : null; o += 4 * Math.max(h.nn, 0);
+    const index = new Uint32Array(buf, o, h.ni); o += 4 * h.ni;
+    return { positions, normals, index, fr: h.fr };
+  });
+  return head.parts.map(p => {
+    const g = meshes[p.mesh], m = p.m;
+    const ident = m[0] === 1 && m[5] === 1 && m[10] === 1 && !m[1] && !m[2] && !m[3] && !m[4] && !m[6] && !m[7] && !m[8] && !m[9] && !m[11];
+    let positions = g.positions, normals = g.normals;
+    if (!ident) {
+      positions = new Float32Array(g.positions.length);
+      normals = g.normals ? new Float32Array(g.normals.length) : null;
+      for (let i = 0; i < positions.length; i += 3) {
+        const x = g.positions[i], y = g.positions[i + 1], z = g.positions[i + 2];
+        positions[i] = m[0] * x + m[1] * y + m[2] * z + m[3];
+        positions[i + 1] = m[4] * x + m[5] * y + m[6] * z + m[7];
+        positions[i + 2] = m[8] * x + m[9] * y + m[10] * z + m[11];
+        if (normals) {
+          const a = g.normals[i], b = g.normals[i + 1], c = g.normals[i + 2];
+          normals[i] = m[0] * a + m[1] * b + m[2] * c;
+          normals[i + 1] = m[4] * a + m[5] * b + m[6] * c;
+          normals[i + 2] = m[8] * a + m[9] * b + m[10] * c;
+        }
+      }
+    }
+    return { name: p.name, path: p.path, color: p.color, positions, normals, index: g.index,
+      faceRanges: g.fr.map(([first, last], k) => ({ first, last, color: p.fc ? p.fc[k] : null })) };
   });
 }
 async function readNativeParts(path, convert = false) {
