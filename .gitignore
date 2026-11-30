@@ -10,3 +10,9 @@ benchmark/**/.viewer-data/
 benchmark/**/viewer/
 benchmark/**/history/
 benchmark/**/model/*.motion.json
+
+# generated models (a build writes them next to its script; they are not source)
+*.cad4ai/
+examples/knihovna/knihovna.parts.json
+*.prof
+*.out

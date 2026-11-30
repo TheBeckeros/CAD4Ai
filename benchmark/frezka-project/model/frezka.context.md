@@ -51,7 +51,7 @@ with holder -> sensors, chains (brackets bolted), spindle, workholding. Checked 
 - access: 16 "design" = circlips (pliers), KM1 + MB1 (keyway), coupling set screws: tool limits (axial
   pull only), not design faults; 97 need another part first (order).
 - Thread audit: every screw in an own aluminium part engages >= the ČSN 02 1051 depth (2d).
-- Review notes and status: ../../../frezka-kritika.txt (CAD4Ai root).
+- Review notes and status: ../notes/frezka-kritika.txt.
 
 ## Engineering tables (cadtools.strojtab) and the bearing review, 2026-11-29
 - `fz_common.py`: CLR / CB / TAP from the tables (ČSN 02 1021 / 1024 / 1051); `tap_depth(m)`; every tap-drill

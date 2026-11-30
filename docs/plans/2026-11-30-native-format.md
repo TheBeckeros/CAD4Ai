@@ -12,7 +12,7 @@ server builds `/api/meshcache` packs with it.
 **Tech Stack:** Python 3.13, CadQuery 2.8 / OCP, numpy; viewer `app.js` (three.js); tests are scripts
 `viewer/test_*.py` run as `python test_x.py [name...]`.
 
-**Spec:** `docs/superpowers/specs/2026-11-30-native-format-design.md`
+**Spec:** `docs/specs/2026-11-30-native-format-design.md`
 
 ## Global Constraints
 

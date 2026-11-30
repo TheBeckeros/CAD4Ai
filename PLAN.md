@@ -458,7 +458,7 @@ po náhradě STEPu posunutou revizí plugin vypíše posunuté datumy a dotčen�
   max. 25 s, pak pozadí); `pairs_reused` = vše při beze změny ✔ (3372/3372).
 
 ### F1: vlastní formát modelu (rozhodnuto 2026-11-30, viz R1)
-Plán provedení: `docs/superpowers/plans/2026-11-30-native-format.md` (11 úkolů); R6, R9 a V7 přesunuty do F1b.
+Plán provedení: `docs/plans/2026-11-30-native-format.md` (11 úkolů); R6, R9 a V7 přesunuty do F1b.
 - [x] návrh formátu: přípona složky, verze, obsah a umístění vedlejších souborů
 - [x] Pack and Go z nativní složky s volitelným STEPem, historií a použitými vlastními knihovními rodinami.
       `test_project_portable.py` ověřuje přestavbu s prázdným `CAD4AI_HOME` a načtení hlavní geometrie bez CadQuery.
@@ -595,8 +595,8 @@ Plán provedení: `docs/superpowers/plans/2026-11-30-native-format.md` (11 úkol
     provedení **s agenty na úkoly** (skill `superpowers:subagent-driven-development`: implementér + recenzent na každý
     úkol, na konci revize celé větve na nejsilnějším modelu). R6, R9 a V7 přesunuty do **F1b**.
   - **Dokumenty (commitnuté na větvi `experiment/plan-vylepseni`):** návrh
-    `docs/superpowers/specs/2026-11-30-native-format-design.md` (e70e94c), plán 11 úkolů
-    `docs/superpowers/plans/2026-11-30-native-format.md` (d3a03e3).
+    `docs/specs/2026-11-30-native-format-design.md` (e70e94c), plán 11 úkolů
+    `docs/plans/2026-11-30-native-format.md` (d3a03e3).
   - **Záznam postupu (ledger):** `.superpowers/sdd/2026-11-30-native-format/progress.md` (lokální, git ho ignoruje přes
     `.git/info/exclude`); tamtéž zadání úkolů `task-N-brief.md` a zprávy `task-N-report.md`. Při navázání: přečíst
     ledger, `git log`, a pokračovat prvním úkolem bez řádku `Task N: complete`.
@@ -958,9 +958,9 @@ na karetu, deska na bloky), ne ve spojích šroubů. To je další krok vazeb.
 
 ## 14. Zdroje, které zůstaly mimo tento plán
 
-- `frezka-kritika.txt`, `frezka-retro.txt` v kořeni repa: rozbor modelu frézky a retro postupu (P1–P3). Zůstávají,
-  protože odkazuje `benchmark/frezka-project/model/frezka.context.md`; jejich závěry jsou v kapitole 2 a pravidlech
-  `docs/design-rules.md`.
+- `benchmark/frezka-project/notes/frezka-kritika.txt`, `frezka-retro.txt`: rozbor modelu frézky a retro postupu
+  (P1–P3). Zůstávají, protože odkazuje `benchmark/frezka-project/model/frezka.context.md`; jejich závěry jsou
+  v kapitole 2 a pravidlech `docs/design-rules.md`.
 - `benchmark/frezka-project/LESSONS.md`, `model/frezka.context.md`, `docs/design-rules.md`.
 
 ---
