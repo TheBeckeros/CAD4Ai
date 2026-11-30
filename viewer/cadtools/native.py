@@ -568,11 +568,84 @@ def install_redirect():
     cq.Shape.exportStep = step_wrap(cq.Shape.exportStep)
 
 
+def to_assembly(path):
+    """The model folder as a cq.Assembly that exports the STEP 0.39 wrote: one part object per shape hash reused by all
+    its instances (shared representations in the STEP), a nested assembly per `path` level with the real names, the
+    instance's placement, colour and face colours. Instances are walked in manifest order; a new assembly node starts
+    wherever the path leaves and re-enters a name, so the order (and the ~k numbering of repeated names) is kept."""
+    import cadquery as cq
+    from OCP.TopoDS import TopoDS_Iterator
+    folder = folder_of(path)
+    m = read_manifest(folder)
+    if m.get("format") != "cad4ai" or m.get("v") != 1:
+        raise ValueError(f"{folder}: not a CAD4Ai model of format v1")
+    parts = {}  # h -> (Workplane of the shape's solids, its faces by index)
+
+    def part(h):
+        if h not in parts:
+            shp = _read_shape(folder, h)
+            it, kids = TopoDS_Iterator(shp), []
+            while it.More():
+                kids.append(cq.Shape.cast(it.Value()))
+                it.Next()
+            top = [cq.Shape.cast(shp)] if int(shp.ShapeType()) > 0 or not kids else kids  # a compound: its members
+            fm = _face_map(shp)
+            parts[h] = (cq.Workplane("XY").newObject(top), [cq.Face(fm.FindKey(i)) for i in range(1, fm.Extent() + 1)])
+        return parts[h]
+
+    def location(mx):
+        from OCP.gp import gp_Trsf
+        from OCP.TopLoc import TopLoc_Location
+        t = gp_Trsf()
+        t.SetValues(*mx[0], *mx[1], *mx[2])
+        return cq.Location(TopLoc_Location(t))
+
+    stem = m.get("name") or os.path.splitext(os.path.basename(folder))[0]
+    if not m["instances"]:
+        raise ValueError(f"{folder}: no instances")
+    first = (m["instances"][0].get("path") or [stem])[0]
+    root = {"name": first, "kids": []}
+    stack = [root]  # open assembly nodes, root first
+    for ins in m["instances"]:
+        names = list(ins.get("path") or []) or [first]
+        k = 0
+        while k < len(stack) and k < len(names) and stack[k]["name"] == names[k]:
+            k += 1
+        k = max(k, 1)
+        del stack[k:]
+        for nm in names[k:]:
+            node = {"name": nm, "kids": []}
+            stack[-1]["kids"].append(node)
+            stack.append(node)
+        stack[-1]["kids"].append(ins)
+
+    def build(node):  # bottom-up: cq.Assembly.add(assembly) copies what it is given
+        asm = cq.Assembly(name=node["name"])
+        for kid in node["kids"]:
+            if "kids" in kid:
+                asm.add(build(kid))
+                continue
+            wp, faces = part(kid["shape"])
+            fc = kid.get("face_colors", m["shapes"][kid["shape"]].get("face_colors")) or {}
+            rgb = kid.get("color")
+            asm.add(wp, name=kid["name"], loc=location(kid["m"]), color=cq.Color(*rgb) if rgb else None)
+            for i, c in fc.items():
+                asm.children[-1].addSubshape(faces[int(i)], color=cq.Color(*c))
+        return asm
+    return build(root)
+
+
 def write_step(obj, out):
-    """A real STEP of a CadQuery object (no native redirect; the sandbox's CAD4AI_OUT rewrite still applies)."""
+    """A real STEP of a CadQuery object or of a model folder (no native redirect; the sandbox's CAD4AI_OUT rewrite
+    still applies)."""
     import cadquery as cq
     if isinstance(obj, str):
-        raise NotImplementedError("write_step of a model folder needs to_assembly (task 4)")
+        m = read_manifest(obj)
+        one = m["instances"][0] if len(m["instances"]) == 1 else {}
+        if one and not one.get("path") and one["m"] == IDENTITY and not one.get("color") and not one.get("face_colors")                 and not m["shapes"][one["shape"]].get("face_colors"):
+            obj = cq.Shape.cast(_read_shape(folder_of(obj), one["shape"]))  # a lone shape: a STEP without assembly
+        else:
+            obj = to_assembly(obj)
     _BYPASS[0] += 1
     try:
         if isinstance(obj, cq.Assembly):

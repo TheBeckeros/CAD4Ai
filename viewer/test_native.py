@@ -22,6 +22,9 @@ redirect   a model script (outside viewer/) that exports STEP saves <name>.cad4a
            exporters.export, Shape.exportStep, a .cad4ai target; other formats untouched; CAD4AI_STEP=1, tests inside
            viewer/ and write_step keep real STEP; cadtools imported before or after cadquery; runpy
 sandbox    a sandbox / preview run (CAD4AI_OUT) never writes the real model, in either import order
+fidelity   STEP written from a native save (cad4ai export CLI, export.export) equals the STEP 0.39 wrote directly:
+           names, paths, volumes, read_colors, styled-item colour histogram, STEP instancing; Czech names; convert CLI;
+           other formats from a folder. fidelity_router (slow, argument `slow`): frezka.py built both ways
 expect     expect() rules are evaluated on the native folder at exit; result file for the .cad4ai path
 """
 import json
@@ -570,12 +573,9 @@ a = cq.Assembly(name="m"); a.add(cq.Workplane().box(10, 10, 10), name="RAIL")
 native.write_step(a, {os.path.join(d2, "w.step")!r})
 native.write_step(cq.Workplane().box(5, 5, 5), {os.path.join(d2, "v.step")!r})
 a.export({os.path.join(d2, "č.step")!r})
-try:
-    native.write_step({d2!r}, "z.step")
-except NotImplementedError:
-    print("folder refused")
+native.write_step({os.path.join(d2, "č.cad4ai")!r}, {os.path.join(d2, "f.step")!r})            # a folder: task 4
 """))
-    assert os.path.isfile(os.path.join(d2, "w.step")) and os.path.isfile(os.path.join(d2, "v.step"))
+    assert all(os.path.isfile(os.path.join(d2, f)) for f in ("w.step", "v.step", "f.step"))
     assert native.is_native(os.path.join(d2, "č.cad4ai")) and not os.path.exists(os.path.join(d2, "č.step"))
     code = (f"import sys; sys.path.insert(0, {HERE!r})\nimport cadquery as cq\n"        # python -c: no __file__, active
             "from cadtools import native\ncq.exporters.export(cq.Workplane().box(1,1,1), 'c.step')")
@@ -656,14 +656,236 @@ expect("NOPE").size(1, 1, 1)
     assert os.path.isfile(rf)
 
 
+# ---------------------------------------------------------------- fidelity (task 4)
+
+def _entities(step):
+    """{id: (NAME, args text)} of a STEP's DATA section."""
+    import re
+    text = open(step, encoding="utf-8", errors="replace").read()
+    data = text[text.index("DATA;"):]
+    return {int(m.group(1)): (m.group(2).upper(), m.group(3))
+            for m in re.finditer(r"#(\d+)\s*=\s*([A-Za-z0-9_]+)\s*\((.*?)\)\s*;", data, re.S)}
+
+
+def _style_hist(step):
+    """Histogram {(r, g, b): n} of the colours that STYLED_ITEMs reference: follows the references of a styled item's
+    style list (all arguments but the styled item itself) down to COLOUR_RGB."""
+    import re
+    ent = _entities(step)
+    hist = {}
+    for _, (nm, args) in ent.items():
+        if nm != "STYLED_ITEM":
+            continue
+        refs = [int(x) for x in re.findall(r"#(\d+)", args)[:-1]]  # the last reference is the styled item
+        seen, todo, cols = set(), refs, set()
+        while todo:
+            i = todo.pop()
+            if i in seen or i not in ent:
+                continue
+            seen.add(i)
+            n, a = ent[i]
+            if n == "COLOUR_RGB":
+                cols.add(tuple(round(float(x), 6) for x in a.split(",")[1:4]))
+            else:
+                todo += [int(x) for x in re.findall(r"#(\d+)", a)]
+        for c in cols:
+            hist[c] = hist.get(c, 0) + 1
+    return hist
+
+
+def _step_counts(step):
+    """STEP instancing as the file has it: entity counts (representations, products, usages, solids) and the number of
+    distinct referred shape labels / placed references of an XCAF read."""
+    from collections import Counter
+    from OCP.IFSelect import IFSelect_RetDone
+    from OCP.STEPCAFControl import STEPCAFControl_Reader
+    from OCP.TCollection import TCollection_ExtendedString
+    from OCP.TDF import TDF_Label, TDF_LabelSequence
+    from OCP.TDocStd import TDocStd_Document
+    from OCP.XCAFDoc import XCAFDoc_DocumentTool
+    c = Counter(n for n, _ in _entities(step).values())
+    doc = TDocStd_Document(TCollection_ExtendedString("XmlOcaf"))
+    rd = STEPCAFControl_Reader()
+    rd.SetNameMode(True)
+    assert rd.ReadFile(step) == IFSelect_RetDone and rd.Transfer(doc)
+    st = XCAFDoc_DocumentTool.ShapeTool_s(doc.Main())
+    labels, parts, refs = set(), set(), [0]
+
+    def walk(lab):
+        ref = lab
+        if st.IsReference_s(lab):
+            ref = TDF_Label()
+            st.GetReferredShape_s(lab, ref)
+            refs[0] += 1
+        labels.add(ref.Tag())
+        if not st.IsAssembly_s(ref):
+            parts.add(ref.Tag())
+        if st.IsAssembly_s(ref):
+            seq = TDF_LabelSequence()
+            st.GetComponents_s(ref, seq)
+            for i in range(1, seq.Length() + 1):
+                walk(seq.Value(i))
+    roots = TDF_LabelSequence()
+    st.GetFreeShapes(roots)
+    for i in range(1, roots.Length() + 1):
+        walk(roots.Value(i))
+    return {"products": c["PRODUCT"], "nauo": c["NEXT_ASSEMBLY_USAGE_OCCURRENCE"], "solids": c["MANIFOLD_SOLID_BREP"],
+            "shape_reps": c["SHAPE_REPRESENTATION"] + c["ADVANCED_BREP_SHAPE_REPRESENTATION"],
+            "labels": len(labels), "parts": len(parts), "refs": refs[0]}
+
+
+def _compare_steps(ref, new, rel=1e-9, max_merged=0):
+    """Everything the 0.39 STEP carries, compared between two STEP files. Returns (worst relative volume diff,
+    colour histogram, instancing counts)."""
+    import stepcolors
+    from cadtools import core
+    A, B = core.load(ref), core.load(new)
+
+    def sig(i):  # a sub-assembly the STEP writer leaves unnamed reads back as its entity number: not comparable
+        return i.name, "/".join("#" if x.isdigit() else x for x in i.path.split("/")), i.owner
+    assert [sig(i) for i in A] == [sig(i) for i in B], [(sig(x), sig(y)) for x, y in zip(A, B) if sig(x) != sig(y)][:5]
+    worst = 0.0
+    for a_, b_ in zip(A, B):
+        va, _, ca = core.props(a_.shape)
+        vb, _, cb = core.props(b_.shape)
+        d = abs(va - vb) / max(1.0, abs(va))
+        worst = max(worst, d)
+        assert d < rel and max(abs(x - y) for x, y in zip(ca, cb)) < 1e-3, (a_.name, va, vb, ca, cb)
+    ca, cb = stepcolors.read_colors(ref), stepcolors.read_colors(new)
+    assert ca.keys() == cb.keys() and all(max(abs(x - y) for x, y in zip(ca[k], cb[k])) < 1e-6 for k in ca), (ca, cb)
+    ha, hb = _style_hist(ref), _style_hist(new)
+    na, nb = _step_counts(ref), _step_counts(new)
+    # A native model stores a shape once per content (BREP hash): part objects of the model script that are distinct
+    # but identical in content were separate STEP labels in 0.39 and are one label now (fewer, never more, and no
+    # more than `max_merged`). Placed references and usages are equal.
+    merged = na["parts"] - nb["parts"]
+    assert 0 <= merged <= max_merged, (na, nb)
+    for k in ("labels", "products", "shape_reps"):
+        assert na[k] - nb[k] == merged, (k, na, nb)
+    assert nb["refs"] == na["refs"] and nb["nauo"] == na["nauo"] and nb["solids"] <= na["solids"], (na, nb)
+    na["merged"] = merged
+    # the styled items of a merged label go with it: equal colour histograms unless labels merged, then the new one is
+    # smaller in exactly the colours of the merged parts (no colour appears, none vanishes)
+    diff = {k: ha.get(k, 0) - hb.get(k, 0) for k in set(ha) | set(hb)}
+    assert all(v >= 0 for v in diff.values()) and set(hb) == set(ha), diff
+    assert merged or not any(diff.values()), diff
+    assert sum(diff.values()) >= merged and sum(1 for v in diff.values() if v) <= merged, (diff, merged)
+    return worst, ha, na
+
+
+def _cli(*args):
+    import subprocess
+    r = subprocess.run([sys.executable, os.path.join(HERE, "cad4ai.py"), *args], capture_output=True, text=True,
+                       encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    return r
+
+
+def test_fidelity(tmp):
+    import cadquery as cq
+    import export
+    from cadtools import core, native
+    d = os.path.join(tmp, "Moje modely")
+    os.makedirs(d, exist_ok=True)
+    a = _demo()
+    a.children[0].add(cq.Workplane().box(5, 5, 5), name="ŠROUB M5 č.1", loc=cq.Location((20, 0, 0)))  # in Frame
+    a.add(cq.Workplane().box(5, 5, 5), name="ŠROUB M5 č.1", loc=cq.Location((0, 0, 50)), color=cq.Color(0.2, 0.4, 0.6))
+    ref = os.path.join(d, "držák 0.39.step")
+    a.export(ref)                                           # inside viewer/: real STEP, as 0.39 wrote it
+    f = native.save(a, os.path.join(d, "držák.cad4ai"))
+    new = os.path.join(d, "držák nový.step")
+    export.export(f, "step", new)
+    worst, hist, counts = _compare_steps(ref, new)
+    assert len(hist) >= 3 and counts["refs"] > counts["labels"] - 1 and counts["labels"] >= 5, (hist, counts)
+    print(f"  demo: {len(core.load(ref))} solids, worst relative volume diff {worst:.2e}, colours {len(hist)}, {counts}")
+    # the CLI: default out next to the folder; manifest path accepted; one short line
+    r = _cli("export", os.path.join(f, "manifest.json"))
+    assert r.returncode == 0 and r.stdout.strip() == f"exported {os.path.join(d, 'držák.step')}", (r.stdout, r.stderr)
+    _compare_steps(ref, os.path.join(d, "držák.step"))
+    # convert: a faithful copy of the converted folder
+    out = os.path.join(d, "kopie.cad4ai")
+    r = _cli("convert", ref, "--out", out)
+    assert r.returncode == 0 and r.stdout.strip() == f"converted {out}", (r.stdout, r.stderr)
+    r = _cli("convert", ref)
+    dflt = os.path.join(d, "držák 0.39.cad4ai")
+    assert r.returncode == 0 and os.path.isdir(dflt) and native.is_native(dflt), (r.stdout, r.stderr)
+    cache = native.from_step(ref)
+    assert native.read_manifest(out) == native.read_manifest(cache) and sorted(
+        os.listdir(os.path.join(out, "shapes"))) == sorted(os.listdir(os.path.join(cache, "shapes")))
+    # STEP -> folder -> STEP. (CadQuery writes a non-ASCII name as raw UTF-8 bytes and OCC reads them back as Latin-1,
+    # so such a name is mojibake in every STEP read; a second trip would encode it again: ASCII model here.)
+    asc = os.path.join(d, "ascii.step")
+    _demo().export(asc)
+    cp = os.path.join(d, "ascii.cad4ai")
+    assert _cli("convert", asc).returncode == 0
+    back = os.path.join(d, "zpet.step")
+    export.export(cp, "step", back)
+    _compare_steps(asc, back)
+    # a lone shape stays a lone shape; other formats come from the folder
+    lone = native.save(cq.Workplane().box(10, 20, 30).faces(">Z").hole(4), os.path.join(d, "kostka.cad4ai"))
+    ls = os.path.join(d, "kostka.step")
+    export.export(lone, "step", ls)
+    assert [(i.name, i.path) for i in core.load(ls)] == [("kostka", "")], [(i.name, i.path) for i in core.load(ls)]
+    for fmt, ext in (("stl", ".stl"), ("glb", ".glb"), ("brep", ".brep"), ("step-merged", ".merged.step")):
+        o = os.path.join(d, "m" + ext)
+        export.export(f, fmt, o)
+        assert os.path.getsize(o) > 1000, fmt
+    assert _cli("export", ref).returncode != 0              # a STEP is not a folder
+
+
+REL_ROUTER = 1e-9   # measured worst 6.6e-14 (both STEPs come from one writer)
+
+
+def test_fidelity_router(tmp):
+    """frezka.py built twice from a temp copy: CAD4AI_STEP=1 (0.39: real STEP) and normally (native folder)."""
+    import shutil
+    import subprocess
+    import export
+    from cadtools import install
+    install.sync()                                          # ~/.CAD4Ai/lib = this checkout's cadtools
+    src = os.path.join(os.path.dirname(HERE), "benchmark", "frezka-project", "model")
+    runs = {}
+    for k, env in (("step", {"CAD4AI_STEP": "1"}), ("native", {})):
+        w = os.path.join(tmp, "router_" + k)
+        shutil.copytree(src, w, ignore=shutil.ignore_patterns("__pycache__", "bench_out"))
+        for fn in os.listdir(w):
+            if fn.startswith("frezka.") and not fn.endswith(".py"):
+                os.remove(os.path.join(w, fn))
+        e = {**os.environ, **env, "PYTHONIOENCODING": "utf-8", "CAD4AI_HOME": os.path.join(tmp, "home_" + k)}
+        e.pop("CAD4AI_OUT", None)
+        e.pop("FREZKA_OUT", None)
+        t0 = time.time()
+        r = subprocess.run([sys.executable, os.path.join(w, "frezka.py")], cwd=w, env=e, capture_output=True,
+                           text=True, encoding="utf-8")
+        runs[k] = time.time() - t0
+        assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
+        if k == "native":
+            assert "[CAD4Ai] saved frezka.cad4ai" in r.stdout, r.stdout[-1500:]
+            assert not os.path.exists(os.path.join(w, "frezka.step"))
+        else:
+            assert os.path.isfile(os.path.join(w, "frezka.step"))
+    t0 = time.time()
+    new = os.path.join(tmp, "router_export.step")
+    export.export(os.path.join(tmp, "router_native", "frezka.cad4ai"), "step", new)
+    t_exp = time.time() - t0
+    t0 = time.time()
+    worst, hist, counts = _compare_steps(os.path.join(tmp, "router_step", "frezka.step"), new, rel=REL_ROUTER, max_merged=10)
+    print(f"  router: build STEP {runs['step']:.1f} s, build native {runs['native']:.1f} s, export {t_exp:.1f} s, "
+          f"compare {time.time() - t0:.1f} s; worst relative volume diff {worst:.2e}; colours {len(hist)}; {counts}")
+
+
 TESTS = {"roundtrip": test_roundtrip_names, "repeat": test_repeat, "colours": test_colours,
          "dedup": test_dedup_and_resave, "race": test_race, "czech": test_czech, "lone": test_lone,
          "from_step": test_from_step, "fp": test_fingerprint_free, "parts_info": test_parts_info,
          "convrace": test_convert_race, "prune": test_prune, "redirect": test_redirect_script,
-         "sandbox": test_sandbox_never_real, "expect": test_expect_native}
+         "sandbox": test_sandbox_never_real, "expect": test_expect_native, "fidelity": test_fidelity}
+SLOW = {"fidelity_router": test_fidelity_router}
 
 if __name__ == "__main__":
-    pick = sys.argv[1:] or list(TESTS)
+    TESTS.update(SLOW)
+    names = [n for n in sys.argv[1:] if n != "slow"]
+    pick = names or [n for n in TESTS if n not in SLOW]
+    if "slow" in sys.argv[1:] and not any(n in SLOW for n in pick):
+        pick += list(SLOW)
     with tempfile.TemporaryDirectory() as tmp:
         os.environ["CAD4AI_HOME"] = os.path.join(tmp, "home")   # caches of this run only
         for n in pick:

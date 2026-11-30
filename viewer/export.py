@@ -123,7 +123,20 @@ def write_step_merged(src, out):
         raise RuntimeError("STEP writer failed")
 
 
+def _native_source(src):
+    try:
+        from cadtools import native
+    except ImportError:
+        return None
+    return native.folder_of(src) if native.is_native(src) else None
+
+
 def export(src, fmt, out, quality="normal"):
+    """src: a .step / .stp, an .stl, or a native model folder .cad4ai (or its manifest): the STEP written from a folder
+    is the one CAD4Ai 0.39 wrote directly (names, colours, face colours, assembly levels, shape reuse)."""
+    folder = _native_source(src)
+    if folder:
+        return export_native(folder, fmt, out, quality)
     is_step = src.lower().endswith((".step", ".stp"))
     if (fmt == "step" and is_step) or (fmt == "stl" and not is_step):
         shutil.copy2(src, out)  # same format: keep the original bytes (names, colours, assembly)
@@ -136,9 +149,35 @@ def export(src, fmt, out, quality="normal"):
             raise RuntimeError("the exporter wrote nothing")
         return
     import cadquery as cq
-    tol, ang = QUALITY[quality]
     vals = cq.importers.importStep(src).vals()
     shape = vals[0] if len(vals) == 1 else cq.Compound.makeCompound(vals)
+    write_shape(shape, src, fmt, out, quality)
+
+
+def export_native(folder, fmt, out, quality="normal"):
+    from cadtools import native
+    if fmt == "step":
+        native.write_step(folder, out)
+    elif fmt == "step-merged":
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            tmp = native.write_step(folder, os.path.join(d, "m.step"))
+            write_step_merged(tmp, out)
+    else:
+        import cadquery as cq
+        if fmt in ("glb", "gltf"):
+            tol, ang = QUALITY[quality]
+            native.to_assembly(folder).export(out, "GLTF", tolerance=tol, angularTolerance=ang)
+        else:
+            shape = cq.Compound.makeCompound([cq.Shape.cast(i.shape) for i in native.load(folder)])
+            write_shape(shape, folder, fmt, out, quality)
+    if not os.path.isfile(out) or os.path.getsize(out) == 0:
+        raise RuntimeError("the exporter wrote nothing")
+
+
+def write_shape(shape, src, fmt, out, quality):
+    import cadquery as cq
+    tol, ang = QUALITY[quality]
     if fmt == "iges":
         from OCP.IGESControl import IGESControl_Writer
         w = IGESControl_Writer("MM", 1)  # 1 = B-rep solids, not trimmed surfaces only
@@ -149,7 +188,7 @@ def export(src, fmt, out, quality="normal"):
     elif fmt == "obj":
         write_obj(shape, out, tol, ang)
     elif fmt in ("glb", "gltf"):
-        cq.Assembly(shape, name=os.path.splitext(os.path.basename(src))[0]).export(
+        cq.Assembly(shape, name=os.path.splitext(os.path.basename(src.rstrip("/\\")))[0]).export(
             out, "GLTF", tolerance=tol, angularTolerance=ang)
     else:
         kind = {"brep": "BREP", "stl": "STL", "3mf": "3MF", "amf": "AMF", "wrl": "VRML", "step": "STEP"}[fmt]

@@ -27,6 +27,8 @@
   cad4ai dfm      M.step PART [--process print|mill|mould] [--min-wall 1.2] [--up 0,0,1]
   cad4ai optimize S.py --vary W=1..6 --minimize mass [--subject "fem.max_disp_mm<0.2"] [--fem "..."]
   cad4ai views    M.step [--highlight A B] [--size 900]   one labelled 2x2 PNG
+  cad4ai export   M.cad4ai [--format step|step-merged|glb|stl|..] [--out P]   STEP etc. from a native model folder
+  cad4ai convert  X.step [--out X.cad4ai]   a STEP as a native model folder
   cad4ai index    [folders..]  /  cad4ai find "text"      search your own CadQuery scripts
 Results are cached (~/.CAD4Ai/cache); a second call on an unchanged file is instant.
 """
@@ -381,6 +383,36 @@ def cmd_views(a):
     core.emit(views.render(a.step, a.size, a.highlight))
 
 
+def cmd_export(a):
+    import export
+    from cadtools import native
+    fmt = a.format
+    ext = export.FORMATS[fmt][0]
+    if not native.is_native(a.model):
+        raise ValueError(f"{a.model} is not a native model folder ({native.EXT})")
+    folder = native.folder_of(a.model)
+    out = os.path.abspath(a.out or os.path.splitext(folder)[0] + ext)
+    export.export(folder, fmt, out, a.quality)
+    print(f"exported {out}")
+
+
+def cmd_convert(a):
+    import shutil
+    from cadtools import native
+    if not a.step.lower().endswith((".step", ".stp")):
+        raise ValueError(f"{a.step} is not a STEP file")
+    out = os.path.abspath(a.out or native.folder_of(a.step))
+    if not out.lower().endswith(native.EXT):
+        raise ValueError(f"the target of a conversion is a {native.EXT} folder: {out}")
+    src = native.from_step(a.step)  # cached: converted once per file version
+    tmp = out + f".{os.getpid()}.tmp"
+    shutil.copytree(src, tmp)
+    if os.path.isdir(out):
+        shutil.rmtree(out)
+    os.replace(tmp, out)
+    print(f"converted {out}")
+
+
 def cmd_index(a):
     from cadtools import index
     core.emit(index.build(a.folders or None))
@@ -468,6 +500,12 @@ def main(argv=None):
     s = add("views", cmd_views, "step")
     s.add_argument("--highlight", nargs="*")
     s.add_argument("--size", type=int, default=900)
+    s = add("export", cmd_export, "model")
+    s.add_argument("--format", default="step", choices=sorted(__import__("export").FORMATS))
+    s.add_argument("--quality", default="normal", choices=("coarse", "normal", "fine"))
+    s.add_argument("--out")
+    s = add("convert", cmd_convert, "step")
+    s.add_argument("--out")
     s = add("index", cmd_index)
     s.add_argument("folders", nargs="*")
     s = add("find", cmd_find)
