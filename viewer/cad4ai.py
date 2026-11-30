@@ -1,32 +1,32 @@
 """cad4ai - local CAD tools for Claude: heavy work on this PC, a few lines of JSON back.
 
-  cad4ai summary  M.step [--full]           parts, sizes, masses, hole patterns (text)  | --json for all
-  cad4ai diff     M.step                    what changed since the previous version of this model
-  cad4ai collide  M.step [--limit 0.5] [--parts A B]   all-pairs collisions / clearances (all cores)
-  cad4ai holes    M.step PART               holes, patterns, shafts, planes of one part
-  cad4ai dist     M.step A B                minimum distance between two parts
-  cad4ai section  M.step "Z=20" [--parts ..] section areas + SVG
-  cad4ai mass     M.step                    mass table (parts.json materials)
-  cad4ai verify   M.step [--level 2|3] [--script S.py]   B-rep validity + collisions (+ DFM, FEM if asked)
-  cad4ai after    M.step                    short report after a rebuild (diff + validity + new collisions)
+  cad4ai summary  M.cad4ai [--full]           parts, sizes, masses, hole patterns (text)  | --json for all
+  cad4ai diff     M.cad4ai                    what changed since the previous version of this model
+  cad4ai collide  M.cad4ai [--limit 0.5] [--parts A B]   all-pairs collisions / clearances (all cores)
+  cad4ai holes    M.cad4ai PART               holes, patterns, shafts, planes of one part
+  cad4ai dist     M.cad4ai A B                minimum distance between two parts
+  cad4ai section  M.cad4ai "Z=20" [--parts ..] section areas + SVG
+  cad4ai mass     M.cad4ai                    mass table (parts.json materials)
+  cad4ai verify   M.cad4ai [--level 2|3] [--script S.py]   B-rep validity + collisions (+ DFM, FEM if asked)
+  cad4ai after    M.cad4ai                    short report after a rebuild (diff + validity + new collisions)
   cad4ai doctor   S.py                      run a failing script, find the line, bisect fillet/chamfer
   cad4ai lint     S.py [--info]             static check before running (names, fillets, hole sizes, params)
   cad4ai new      S.py [--title ..]         script skeleton: params, assembly, export, expect(), std, cache
-  cad4ai partsjson M.step                   fill in missing parts.json entries
-  cad4ai report   M.step                    everything the checks know about a model (viewer Checks window)
-  cad4ai variants M.step                    design variants side by side (mass, size, collisions, expect)
+  cad4ai partsjson M.cad4ai                   fill in missing parts.json entries
+  cad4ai report   M.cad4ai                    everything the checks know about a model (viewer Checks window)
+  cad4ai variants M.cad4ai                    design variants side by side (mass, size, collisions, expect)
   cad4ai lib      candidates | accept ID | dismiss ID | new ID [title] | families   own library families
   cad4ai std      "ISO 4762 M5x16" | hole M5 | key 30 | list [--step]
-  cad4ai motion   M.step [--force]          motion.json from parts.json "motion" keys (press/rotate/hinge/slide)
-  cad4ai attach   M.step                    what holds every part; does it move with its holder (motion groups)
-  cad4ai access   M.step                    can every screw / nut come out along its axis (assembly / service)
-  cad4ai retain   M.step                    shaft parts held both ways, fittable, bearing pairs opposed, set screws on the shaft
-  cad4ai stack    M.step PART               every part on PART's axis: position along it, inner / outer radius
+  cad4ai motion   M.cad4ai [--force]          motion.json from parts.json "motion" keys (press/rotate/hinge/slide)
+  cad4ai attach   M.cad4ai                    what holds every part; does it move with its holder (motion groups)
+  cad4ai access   M.cad4ai                    can every screw / nut come out along its axis (assembly / service)
+  cad4ai retain   M.cad4ai                    shaft parts held both ways, fittable, bearing pairs opposed, set screws on the shaft
+  cad4ai stack    M.cad4ai PART               every part on PART's axis: position along it, inner / outer radius
   cad4ai vendor   V.step                    mounting interface of a purchased part
-  cad4ai fem      M.step PART --fix xmin --load "xmax=0,0,-100" [--material al] [--elements 60000]
-  cad4ai dfm      M.step PART [--process print|mill|mould] [--min-wall 1.2] [--up 0,0,1]
+  cad4ai fem      M.cad4ai PART --fix xmin --load "xmax=0,0,-100" [--material al] [--elements 60000]
+  cad4ai dfm      M.cad4ai PART [--process print|mill|mould] [--min-wall 1.2] [--up 0,0,1]
   cad4ai optimize S.py --vary W=1..6 --minimize mass [--subject "fem.max_disp_mm<0.2"] [--fem "..."]
-  cad4ai views    M.step [--highlight A B] [--size 900]   one labelled 2x2 PNG
+  cad4ai views    M.cad4ai [--highlight A B] [--size 900]   one labelled 2x2 PNG
   cad4ai export   M.cad4ai [--format step|step-merged|glb|stl|..] [--out P]   STEP etc. from a native model folder
   cad4ai convert  X.step [--out X.cad4ai] [--force]   a STEP as a native model folder
   cad4ai index    [folders..]  /  cad4ai find "text"      search your own CadQuery scripts
@@ -530,6 +530,10 @@ def main(argv=None):
         install.sync()  # ~/.CAD4Ai/lib follows this plugin version (model scripts import from there)
     except Exception:  # noqa: BLE001
         pass
+    if a.cmd != "convert" and isinstance(getattr(a, "step", None), str):
+        from cadtools import native  # one spelling of a native model (folder / trailing separator / manifest)
+        if native.is_native(a.step):
+            a.step = native.folder_of(a.step)
     try:
         a.fn(a)
     except SystemExit:

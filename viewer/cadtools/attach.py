@@ -51,7 +51,7 @@ def contacts(step, limit=0.0):
 
 
 def _groups(step):
-    f = os.path.splitext(step)[0] + ".motion.json"
+    f = core.side_base(step) + ".motion.json"
     try:
         with open(f, encoding="utf-8") as fh:
             mj = json.load(fh)

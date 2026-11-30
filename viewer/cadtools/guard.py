@@ -16,8 +16,9 @@ from . import core
 
 
 def _script_for(step):
-    folder = os.path.dirname(os.path.abspath(step))
-    stem = os.path.splitext(os.path.basename(step))[0].split("@", 1)[0]
+    side = os.path.abspath(core.side_base(step))
+    folder = os.path.dirname(side)
+    stem = os.path.basename(side).split("@", 1)[0]
     best = None
     for n in os.listdir(folder):
         if n.endswith(".py") and not n.startswith(".cad4ai_"):
@@ -27,7 +28,7 @@ def _script_for(step):
                     src = f.read()
             except OSError:
                 continue
-            if stem + ".step" in src or f'"{stem}' in src:
+            if stem + ".step" in src or stem + ".cad4ai" in src or f'"{stem}' in src:
                 m = os.path.getmtime(p)
                 if best is None or m > best[0]:
                     best = (m, p)

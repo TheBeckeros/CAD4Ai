@@ -70,12 +70,16 @@ def variants(step):
     """All design variants of a model (name@label.step) side by side."""
     from . import digest, collide
     import glob
-    base = os.path.splitext(step)[0].split("@", 1)[0]
-    files = sorted(set([base + ".step"] + glob.glob(glob.escape(base) + "@*.step")))
+    base = core.side_base(step).split("@", 1)[0]
+    cands = [base + ".cad4ai", base + ".step"] + glob.glob(glob.escape(base) + "@*.cad4ai") + glob.glob(glob.escape(base) + "@*.step")
+    files, seen = [], set()
+    for f in sorted(set(cands)):   # one row per variant; the native model wins over a STEP of the same name
+        stem = os.path.splitext(f)[0]
+        if stem not in seen and os.path.exists(f):
+            seen.add(stem)
+            files.append(f if f.endswith(".cad4ai") or not os.path.exists(stem + ".cad4ai") else stem + ".cad4ai")
     rows = []
     for f in files:
-        if not os.path.isfile(f):
-            continue
         try:
             d = digest.digest(f)
             c = collide.check(f, 0.0) if 1 < d["parts_n"] <= 5000 else {"collisions": []}
@@ -97,7 +101,7 @@ def variants(step):
 
 def save_parts_json(step, updates):
     """Merge {part: {key: value}} into <model>.parts.json (empty value removes the key)."""
-    p = os.path.splitext(step)[0].split("@", 1)[0] + ".parts.json"
+    p = core.side_base(step).split("@", 1)[0] + ".parts.json"
     try:
         with open(p, encoding="utf-8") as f:
             data = json.load(f)
