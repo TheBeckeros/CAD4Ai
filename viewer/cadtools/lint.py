@@ -154,11 +154,11 @@ def lint(script):
                         add(node.lineno, "error", f"assembly name \"{kw.value.value}\" is constant inside a loop - names must be unique (use an f-string with the index)")
     if not exports and params and "import" in src and not re.search(r"^def |^class ", src, re.M) or \
             (not exports and params and "__main__" in src):
-        add(0, "warn", "no export/save call found - the viewer and checks need a .step")
+        add(0, "warn", "no export/save call found - the viewer and checks need a .cad4ai")
     for node in exports:
         for a in list(node.args) + [k.value for k in node.keywords]:
             if isinstance(a, ast.Constant) and isinstance(a.value, str) and "." in a.value[-6:]:
-                if not a.value.lower().endswith((".step", ".stp", ".json", ".svg", ".png")):
+                if not a.value.lower().endswith((".cad4ai", ".step", ".stp", ".json", ".svg", ".png")):
                     add(node.lineno, "warn", f"export to {a.value} - models are exported as STEP")
                 if os.path.isabs(a.value):
                     add(node.lineno, "info", f"absolute export path {a.value} - relative to the script is portable")

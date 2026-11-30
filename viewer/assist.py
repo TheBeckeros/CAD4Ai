@@ -221,10 +221,13 @@ def check_model(step):
 # ---------------------------------------------------------------- sweeps
 
 def sweep(cur, name, values, write_params, run_script, parse_params):
-    """Rebuild the model for each value of one parameter, saving <model>@<NAME>=<v>.step; then restore."""
+    """Rebuild the model for each value of one parameter, saving <model>@<NAME>=<v>.cad4ai (or .step); then restore."""
     script, step = cur.get("script"), cur.get("step") or cur.get("path")
-    if not script or not step or not step.lower().endswith((".step", ".stp")):
-        raise ValueError("needs a parametric script that exports a .step")
+    if step:
+        from cadtools import native
+        step = native.folder_of(step) if native.is_native(step) else step
+    if not script or not step or not step.lower().endswith((".cad4ai", ".step", ".stp")):
+        raise ValueError("needs a parametric script that exports a .cad4ai")
     p = next((x for x in parse_params(script) if x["name"] == name), None)
     if not p or p["type"] == "bool":
         raise ValueError(f"no numeric parameter {name}")
@@ -242,7 +245,11 @@ def sweep(cur, name, values, write_params, run_script, parse_params):
                 continue
             label = f"{name}={('%g' % v)}"
             out = f"{base}@{label}{ext}"
-            shutil.copy2(step, out)
+            if os.path.isdir(step):   # a native model is a folder
+                shutil.rmtree(out, ignore_errors=True)
+                shutil.copytree(step, out)
+            else:
+                shutil.copy2(step, out)
             made.append(out)
     finally:
         write_params(script, {name: p["value"]})

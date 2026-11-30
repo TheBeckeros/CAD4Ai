@@ -63,8 +63,8 @@ def guess(inst):
 
 
 def has_script(step):
-    folder = os.path.dirname(os.path.abspath(step))
-    stem = os.path.splitext(os.path.basename(step))[0]
+    side = os.path.abspath(core.side_base(step))
+    folder, stem = os.path.dirname(side), os.path.basename(side)
     try:
         for n in os.listdir(folder):
             if n.endswith(".py") and not n.startswith(".cad4ai_"):
@@ -83,7 +83,7 @@ def fill_parts_json(step, only_with_script=True):
     model = core.load(step)
     if len(model) < 2:
         return []
-    p = os.path.splitext(step)[0].split("@", 1)[0] + ".parts.json"
+    p = core.side_base(step).split("@", 1)[0] + ".parts.json"
     try:
         with open(p, encoding="utf-8") as f:
             data = json.load(f)
@@ -113,7 +113,7 @@ def fill_parts_json(step, only_with_script=True):
 
 TEMPLATE = '''"""{title}
 
-Built by CadQuery; exports {name}.step (+ {name}.parts.json is filled in by CAD4Ai).
+Built by CadQuery; exports {name}.cad4ai (+ {name}.parts.json is filled in by CAD4Ai).
 """
 import os
 import sys
@@ -140,7 +140,7 @@ def base():
 
 assy = cq.Assembly(name="{name}")
 assy.add(base(), name="base", color=cq.Color(0.7, 0.72, 0.75))
-assy.export("{name}.step")
+assy.export("{name}.cad4ai")
 
 expect("base").size(WIDTH, DEPTH, THICK).holes(4, d=HOLE)
 expect.no_collisions()

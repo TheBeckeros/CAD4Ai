@@ -1,13 +1,14 @@
 """Claude Code hooks of CAD4Ai (token savers). Reads the hook JSON on stdin, prints the hook answer.
 
   start  SessionStart: one line telling Claude where the cad4ai tools are.
-  pre    PreToolUse(Read): refuse reading .step/.stp/.stl/.iges/.brep as text (huge, useless tokens);
+  pre    PreToolUse(Read): refuse reading .step/.stp/.stl/.iges/.brep and anything inside a .cad4ai model folder
+         as text (huge, useless tokens);
          point to `cad4ai summary` instead.
          PreToolUse(Bash|PowerShell): note when the command started (only STEPs it writes are checked).
   post   PostToolUse / PostToolUseFailure (Bash|PowerShell):
          - a CadQuery script the command ran ended with a traceback -> `cad4ai doctor` runs at once and
            Claude gets the failing line, the cause and a working value (no trial-and-error rounds);
-         - .step files the command wrote -> `cad4ai after` (diff, validity, collisions, expect() results,
+         - .cad4ai models (or .step files) the command wrote -> `cad4ai after` (diff, validity, collisions, expect() results,
            unrelated changes, parts.json filled in). It runs as a background job: the hook waits up to
            CAD4AI_HOOK_WAIT seconds (25); a slower check (big assembly) goes on and its report comes with
            a later command, only if the model was not changed meanwhile.
@@ -28,7 +29,8 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLI = os.path.join(HERE, "cad4ai.py")
 APP_HOME = os.environ.get("CAD4AI_HOME") or os.path.join(os.path.expanduser("~"), ".CAD4Ai")
-CAD_EXT = (".step", ".stp", ".stl", ".iges", ".igs", ".brep", ".3mf", ".obj")
+NATIVE = ".cad4ai"   # a native model is a folder <name>.cad4ai/ (manifest.json written last)
+CAD_EXT = (".cad4ai", ".step", ".stp", ".stl", ".iges", ".igs", ".brep", ".3mf", ".obj")
 SKIP = {".git", "node_modules", "__pycache__", "venv", ".venv", ".CAD4Ai", "history"}
 PY_IN_CMD = re.compile(r"\"([^\"]+\.py)\"|'([^']+\.py)'|(\S+\.py)\b")
 
@@ -65,10 +67,12 @@ def out(obj):
 
 
 def _is_cad_folder(cwd, limit=3000):
-    """A folder with STEP files or CadQuery scripts (top two levels); elsewhere the hooks stay silent."""
+    """A folder with .cad4ai models, STEP files or CadQuery scripts (top two levels); elsewhere the hooks stay silent."""
     seen = 0
     base = cwd.rstrip("\\/").count(os.sep)
     for root, dirs, files in os.walk(cwd):
+        if any(d.lower().endswith(NATIVE) for d in dirs):
+            return True
         dirs[:] = [d for d in dirs if d not in SKIP and not d.startswith(".")]
         if root.count(os.sep) - base >= 2:
             dirs[:] = []
@@ -118,9 +122,13 @@ def start(ev):
     out({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext":
          f'CAD4Ai local tools (heavy work on this PC, short JSON back): python "{CLI}" <summary|diff|collide|holes|dist|'
          'section|mass|verify|doctor|lint|new|std|vendor|fem|dfm|optimize|views|find> ... (skill cad-tools). '
-         'Hooks already report: doctor on a failing script, diff/validity/collisions/expect() after a .step export, '
-         'lint after writing a script. Model scripts import helpers via '
-         'sys.path.insert(0, os.path.expanduser("~/.CAD4Ai/lib")) (never the versioned plugin path).'}})
+         'Hooks already report: doctor on a failing script, diff/validity/collisions/expect() after a .cad4ai export, '
+         'lint after writing a script. Models are saved natively: the script ends with assy.export("<name>.cad4ai") '
+         '(variants <name>@<label>.cad4ai); an old .export("x.step") writes x.cad4ai too. STEP only on request '
+         '(the Export menu of the viewer or: cad4ai export M.cad4ai --format step). Never read files inside a .cad4ai '
+         'folder as text, use cad4ai summary. Model scripts import helpers via '
+         'sys.path.insert(0, os.path.expanduser("~/.CAD4Ai/lib")) (never the versioned plugin path).'
+}})
 
 
 CMDS = os.path.join(APP_HOME, "cache", "hook", "cmd")
@@ -166,14 +174,24 @@ def _cmd_start_time(ev):
     return t
 
 
+def _model_of(p):
+    """The .cad4ai folder a path is or lies in (manifest, shapes/..), else None."""
+    parts = os.path.normpath(p).split(os.sep)
+    for i, seg in enumerate(parts):
+        if seg.lower().endswith(NATIVE) and len(seg) > len(NATIVE):
+            return os.sep.join(parts[:i + 1]) if i else None
+    return None
+
+
 def pre(ev):
     if ev.get("tool_name") in ("Bash", "PowerShell") or "command" in (ev.get("tool_input") or {}):
         _cmd_started(ev)
         return
     p = (ev.get("tool_input") or {}).get("file_path", "")
-    if p.lower().endswith(CAD_EXT):
+    m = _model_of(p)
+    if m or p.lower().endswith(CAD_EXT):
         out({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-             "permissionDecisionReason": f'CAD files are not read as text (tokens). Use: python "{CLI}" summary "{p}" '
+             "permissionDecisionReason": f'CAD files are not read as text (tokens). Use: python "{CLI}" summary "{m or p}" '
                                          '(or holes/dist/section/views).'}})
 
 
@@ -181,11 +199,21 @@ def _state_file(cwd):
     return os.path.join(APP_HOME, "cache", "hook", hashlib.sha1(cwd.lower().encode()).hexdigest()[:16] + ".json")
 
 
-def _recent_steps(cwd, since, limit=4000):
-    found, seen = [], 0
+def _recent_models(cwd, since, limit=4000):
+    """Models written since `since`: .cad4ai folders (their manifest's mtime, it is written last) and .step/.stp
+    files, newest first. A STEP loses to a .cad4ai of the same stem unless the STEP is newer than its manifest (the
+    same rule as hooks/register.tsx); variants (@) are skipped; a model folder is never descended into."""
+    native, steps, seen = {}, {}, 0
     base_depth = cwd.rstrip("\\/").count(os.sep)
     for root, dirs, files in os.walk(cwd):
-        dirs[:] = [d for d in dirs if d not in SKIP and not d.startswith(".")]
+        for d in dirs:
+            if d.lower().endswith(NATIVE) and "@" not in d:
+                p = os.path.join(root, d)
+                try:
+                    native[os.path.splitext(p)[0].lower()] = (p, os.path.getmtime(os.path.join(p, "manifest.json")))
+                except OSError:
+                    pass
+        dirs[:] = [d for d in dirs if d not in SKIP and not d.startswith(".") and not d.lower().endswith(NATIVE)]
         if root.count(os.sep) - base_depth >= 4:
             dirs[:] = []
         for f in files:
@@ -193,13 +221,21 @@ def _recent_steps(cwd, since, limit=4000):
             if f.lower().endswith((".step", ".stp")) and "@" not in f:
                 p = os.path.join(root, f)
                 try:
-                    if os.path.getmtime(p) > since:
-                        found.append(p)
+                    steps[p] = os.path.getmtime(p)
                 except OSError:
                     pass
         if seen > limit:
             break
-    return sorted(found, key=os.path.getmtime, reverse=True)
+    found = {}
+    for key, (p, t) in native.items():
+        st = next((v for q, v in steps.items() if os.path.splitext(q)[0].lower() == key), None)
+        if t > since and not (st is not None and st > t):   # a newer STEP replaces the native model
+            found[p] = t
+    for p, t in steps.items():
+        n = native.get(os.path.splitext(p)[0].lower())
+        if t > since and (n is None or t > n[1]):
+            found[p] = t
+    return sorted(found, key=found.get, reverse=True)
 
 
 def _run_cli(args, timeout=150):
@@ -214,12 +250,12 @@ def _run_cli(args, timeout=150):
 # ---------------------------------------------------------------- background checks (B3)
 
 def _fkey(p):
-    """Version of a file (the same as cadtools.core.file_key)."""
+    """Version of a file or of a native model folder, by its manifest (the same as cadtools.core.file_key)."""
     try:
-        st = os.stat(p)
+        st = os.stat(os.path.join(p, "manifest.json") if os.path.isdir(p) else p)
     except OSError:
         return None
-    return f"{os.path.abspath(p).lower()}|{st.st_mtime_ns}|{st.st_size}"
+    return f"{os.path.abspath(os.path.join(p, 'manifest.json') if os.path.isdir(p) else p).lower()}|{st.st_mtime_ns}|{st.st_size}"
 
 
 def _job_dir(cwd):
@@ -301,7 +337,7 @@ def _kill_tree(p):
 
 
 def job(_ev):
-    """Runner of one background check: `cad4ai after STEP`, result to <job>.out.json; ends early on <job>.cancel."""
+    """Runner of one background check: `cad4ai after MODEL`, result to <job>.out.json; ends early on <job>.cancel."""
     jp = sys.argv[2]
     try:
         with open(jp, encoding="utf-8") as f:
@@ -481,12 +517,12 @@ def post(ev):
                 since = max(json.load(f)["t"], now - 600)
         except (OSError, ValueError, KeyError):
             since = now - 120
-    steps = _recent_steps(cwd, since)
+    steps = _recent_models(cwd, since)
     # a model script run from elsewhere (python "D:\\work\\panel\\panel.py"): its folder counts too
     below = lambda p, d: os.path.normcase(p).startswith(os.path.normcase(d) + os.sep)  # noqa: E731
     for d in _script_dirs(ev, cwd):
         if not below(d, cwd) and os.path.normcase(d) != os.path.normcase(cwd):
-            steps += [p for p in _recent_steps(d, since, limit=500) if p not in steps]
+            steps += [p for p in _recent_models(d, since, limit=500) if p not in steps]
     steps.sort(key=os.path.getmtime, reverse=True)
     os.makedirs(os.path.dirname(sf), exist_ok=True)
     with open(sf, "w", encoding="utf-8") as f:
@@ -510,7 +546,7 @@ def post(ev):
                            "(big model) and go on in the background; their report comes with a later command. "
                            "No need to wait or to run them yourself.")
     if len(steps) > 2:
-        reports.append(f"[CAD4Ai] +{len(steps) - 2} more changed STEP files not checked")
+        reports.append(f"[CAD4Ai] +{len(steps) - 2} more changed models not checked")
     if reports:
         out({"hookSpecificOutput": {"hookEventName": event, "additionalContext": "\n".join(reports)[:3500]}})
 

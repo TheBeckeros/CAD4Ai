@@ -341,13 +341,20 @@ class Inst:
         return (self.info or {}).get("material", "")
 
 
+def side_base(path):
+    """The path of a model without extension, the stem its side files hang on (<stem>.parts.json, .motion.json,
+    .explode.json, .context.md). For a native model every spelling gives the same stem next to the folder:
+    x.cad4ai, with a trailing separator, or x.cad4ai/manifest.json."""
+    p = os.path.normpath(path)
+    if os.path.basename(p).lower() == "manifest.json":
+        p = os.path.dirname(p)
+    return os.path.splitext(p)[0]
+
+
 def parts_info(step):
     """`parts` of <model>.parts.json beside the model file or folder (a manifest path means its folder); a variant
     <model>@<label> falls back to <model>.parts.json."""
-    p = os.path.normpath(step)
-    if os.path.basename(p).lower() == "manifest.json":
-        p = os.path.dirname(p)
-    base = os.path.splitext(p)[0]
+    base = side_base(step)
     for cand in (base + ".parts.json", base.split("@", 1)[0] + ".parts.json"):
         try:
             with open(cand, encoding="utf-8") as f:
