@@ -540,11 +540,12 @@ Plán provedení: `docs/superpowers/plans/2026-11-30-native-format.md` (11 úkol
 - **2026-11-30 (F1 rozpracováno — KDE NAVÁZAT):**
   - **NAVÁZÁNÍ (sezení ukončeno kvůli limitu):** přečíst ledger `.superpowers/sdd/2026-11-30-native-format/progress.md`
     (rozhodnutí R1–R12, odložené drobné nálezy pro závěrečnou revizi) a `git log`. Hotovo a zrecenzováno: úkoly
-    1, 2, 3, 4, 10. Úkol 7 (server, Opus) se dělal v hlavní kopii (commit `F1 task 7…`, zpráva `task-7-report.md`,
-    oddíl LEFT TO DO); úkoly 5+6 (nástroje + hook) ve worktree `.claude/worktrees/f1-task56`, větev `f1-task56`
-    (zpráva `task-56-report.md`). **Dál:** (1) dokončit, co zprávy uvádějí v LEFT TO DO; (2) recenze úkolu 7
-    (`review-package` od 467cce5) a úkolů 5+6 (od 74690c4 na větvi `f1-task56`); (3) sloučit `f1-task56` do
-    `experiment/plan-vylepseni` (lokálně, bez push); (4) úkoly 8 (app.js, ověřit v prohlížeči na malém demu),
+    1, 2, 3, 4, 10. **Úkoly 5+6** (nástroje, postranní soubory, hook) hotové a sloučené (9163f3e, testy
+    `test_native_tools.py` 6/6 po sloučení), **recenze chybí** (rozsah 74690c4..024d115). **Úkol 7 jen část 1**
+    (d1906e3: otevírání, seznam modelů, `current()`, varianty, hledání skriptu; recenze chybí, rozsah 467cce5..d1906e3
+    bez PLAN.md). Zbývá z úkolu 7 (zpráva `task-7-report.md`, oddíl LEFT TO DO): `native.pack` (sRGB → lineární,
+    cache `mesh/<h>-q<k>.bin`), `/api/meshcache` a `/api/stepcolors` pro složku, test `pack` — **bez toho prohlížeč
+    nativní model nezobrazí**. **Dál:** (1) dokončit úkol 7; (2) recenze úkolů 5+6 a 7; (3) úkoly 8 (app.js, ověřit v prohlížeči na malém demu),
     9 (historie, Pack and Go, náhled; odstranit dočasné `CAD4AI_STEP=1` v `runner.py` — R8), 11 (celá sada
     `viewer/test_*.py`, bez frézky — R11); (5) závěrečná revize celé větve na Opusu. Frézka a `bench.py --cycle`
     se neměří (rozhodnutí uživatele), zůstávají otevřené.
