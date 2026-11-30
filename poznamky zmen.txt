@@ -1,9 +1,0 @@
-UI změny:
-Přidat k sestavam tlačítko aby se všechny záložky a podsestavy minimalizovaly.
-Smazat ze 3D okna jak je vlevo dole vedle xyz axis ta poučka orientace v preview, to by bylo v nastavení normalne.
-Přidat podporu pro tablet pokud to jde, dva prsty od sebe zoom, jeden prst otačení, dva prsty jezdící společně pohyb modelu.
-Přidat tlačítko co dá claudovy do chatu příkaz na vytvoření kusovníku ze seznamu včetně odkazů na kupované díly, prostě detailní výstup.
-
-
-implementace McMasterr?
-Naši knihovnu předvytvořených modelu upravit nebo obohatit o ty věci co byly součástí studia strojnických tabulek.
