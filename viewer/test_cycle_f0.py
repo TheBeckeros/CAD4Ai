@@ -224,6 +224,7 @@ def test_hook(tmp):
     _cmd(home, proj, "t0", "ls")                         # the hook has run in this folder before
     time.sleep(1.1)
     _new_version(p)                                      # the viewer / the user rebuilt it between commands
+    time.sleep(0.3)  # the hook allows 50 ms of clock / mtime slack before a command start; a fast CI spawns within it
     out = _cmd(home, proj, "t1", "ls")
     assert "[CAD4Ai]" not in out, "B4: a STEP the command did not write was checked:\n" + out
     out = _cmd(home, proj, "t2", "python hk.py", during=lambda: (time.sleep(1.1), _boxes(proj, "hk", 0.2)))

@@ -537,6 +537,8 @@ Plán provedení: `docs/superpowers/plans/2026-11-30-native-format.md` (11 úkol
 
 ## 11. Deník
 
+- **2026-11-30 (revize po F1):** profil stavby a kontrol frézky, nálezy a pořadí v sekci 15. Největší ceny: `apply_colors` 25 s ze 46 s stavby, přepočet obálek/objemů/ploch v `after` ~39 s z 95 s, i když je manifest už má.
+
 - **2026-11-30 (jednobarevné šrouby):** závitová oblast šroubů a svorníků je jedna válcová plocha v barvě dílu.
   U částečného závitu ji od hladkého dříku odděluje jedna kruhová hrana. Hrana se zachovala v `.cad4ai`, v diváku
   i po exportu STEP. Na frézce se zjednodušilo 468 umístění šroubů a svorníků. Balík sítí klesl ze 133,16 na
@@ -836,6 +838,38 @@ a počet kol oprav. Patří do R8.
   [CADSmith (arXiv 2603.26512)](https://arxiv.org/abs/2603.26512),
   [FEA jako zpětná vazba (arXiv 2605.17448)](https://arxiv.org/pdf/2605.17448),
   [CADDesigner (arXiv 2508.01031)](https://arxiv.org/html/2508.01031v6)
+
+## 15. Revize pluginu po F1 (2026-11-30, změřeno na frézce, 0.40.0)
+
+Cíl: cyklus úpravy ≤ 15 s. Dnes stavba frézky 19–46 s a kontroly po uložení 22 s teplé / 95 s studené.
+Měřeno cProfile na `frezka.py` (vše z cache, 17/17 `@cached_part` zásahů) a na `cad4ai after frezka.cad4ai`.
+
+### 15.1 Výkon (podle změřené ceny, nejdřív to největší)
+| # | Nález (měření) | Návrh | Odhad |
+|---|---|---|---|
+| P1 | `apply_colors` = **25 s ze 46 s stavby**. Pro každý uzel znovu hledá závity a malované plochy (plocha každé plochy, `MapShapesAndAncestors`), paměť jen podle `id(obj)`, takže 1 091 dílů = 1 091 výpočtů | Barvy jako vlastnost **tvaru**: počítat jednou na unikátní tvar (hash z uložení) a pamatovat na disku podle hashe; malování plochy při stavbě (jako teď u šroubů) místo hledání po stavbě | −20 s stavby |
+| P2 | `after` přepočítává obálku (`AddOptimal` 20 s), plochu (11 s) a objem (8 s) každého dílu, přitom manifest je už má pro každý tvar | `core.Inst` ponese hash tvaru a matici; obálka, objem, plocha a těžiště se odvodí z manifestu transformací. OCC jen pro změněné tvary | −35 s studeně, −10 s teple |
+| P3 | Čekání na workery kolizí 32 s (spawn + import OCP v každém) | Teplý proces („model service“) v serveru vieweru: drží načtený model po tvarech, slouží hooku, nástrojům i vieweru (riziko 4 v sekci 10) | −10 až −30 s |
+| P4 | Každý proces importuje přes CadQuery i `vtk` a `ezdxf` (~2 s), procesů je v cyklu několik | Líný import / zástupné moduly pro `vtk` a `ezdxf`, když je nic nepotřebuje | −2 s na proces |
+| P5 | `BRepTools.Write` u nezměněných tvarů jen kvůli hashi (1,4 s) | Hash z klíče `@cached_part` (riziko 2), zápis jen nových tvarů | −1 s |
+| P6 | Viewer: balík sítí rozbaluje každé umístění (frézka 80 MB), stránka se ptá serveru každých 1,2 s (+ 3 s, 4 s) | V7: jedna síť na tvar + matice, `InstancedMesh`; změny tlačit přes SSE místo dotazování | 80 → ~10 MB, méně zátěže |
+
+### 15.2 Spolehlivost vývoje (dnešní zkušenosti)
+- **D1 kopie knihovny:** skripty berou `cadtools` z `~/.CAD4Ai/lib`, kterou `install.sync()` plní z **nainstalovaného** pluginu, ne z repa. Úprava v repu se do modelů nedostane (dnes: tmavé závity „nefungovaly“). Návrh: v `~/.CAD4Ai/lib` jen tenký zavaděč, který načte `cadtools` z aktivního zdroje (repo při vývoji, instalace jinak).
+- **D2 starý server:** server vieweru běží dál se starým kódem i po aktualizaci (dnes 404 na nový formát). Návrh: server hlídá verzi / čas změny svých souborů a sám se restartuje; viewer to už detekuje („Running 0.40.0, installed 0.39.0“), jen nic neudělá.
+- **D3 instalace pluginu kopíruje `STROJNICKÉ TABULKY.pdf` (1 GB)** do cache pluginu. Přesunout mimo repo, nebo vyloučit z instalace.
+- **D4 CI je červené** od nahrání 0.40: `test_native` (barvy závitů, opraveno lokálně), `test_native_tools` (Windows úklid temp, opraveno lokálně), `test_cycle_f0` B4 jen v CI (lokálně prochází i s čistým domovem; prověřit časování hooku).
+
+### 15.3 Úklid po STEPu
+- Viewer: čtení STEPu v prohlížeči (`occt-import-js`, 7,4 MB WASM, `readStep`, `step_colors`, STEP větev `/api/meshcache`) je jen záloha. Cizí STEP už server umí převést do nativního formátu (`native=1`) → odstranit.
+- `plugin.json`, README a skilly pořád popisují plugin jako „viewer pro STEP“: přepsat na `.cad4ai` (STEP = import/export).
+- `core._load` ponechat převod STEP → nativní (cizí STEP, R9).
+
+### 15.4 Pořadí
+1. D1, D2, D4 (levné, bez nich se ladí naslepo).
+2. P1 + P2 (největší změřená cena, společný princip: **vše počítat jednou na unikátní tvar, klíčem je hash tvaru**).
+3. P4, P5, úklid 15.3.
+4. P3 model service a P6 / V7 (větší přestavba; po P1–P2 znovu změřit, kolik zbývá do 15 s).
 
 ## 14. Zdroje, které zůstaly mimo tento plán
 

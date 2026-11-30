@@ -183,7 +183,7 @@ TESTS = {"cli_after": test_cli_after, "summary_motion": test_summary_motion, "li
 
 if __name__ == "__main__":
     pick = sys.argv[1:] or list(TESTS)
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         os.environ["CAD4AI_HOME"] = os.path.join(tmp, "home")
         for n in pick:
             t0 = time.time()
