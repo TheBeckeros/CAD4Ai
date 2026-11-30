@@ -547,12 +547,17 @@ Plán provedení: `docs/superpowers/plans/2026-11-30-native-format.md` (11 úkol
   - **Záznam postupu (ledger):** `.superpowers/sdd/2026-11-30-native-format/progress.md` (lokální, git ho ignoruje přes
     `.git/info/exclude`); tamtéž zadání úkolů `task-N-brief.md` a zprávy `task-N-report.md`. Při navázání: přečíst
     ledger, `git log`, a pokračovat prvním úkolem bez řádku `Task N: complete`.
-  - **Stav (ukončeno uživatelem 2026-11-30):** Úkol 1 (`native.save` / `native.load`) byl u implementéra (Opus)
-    **přerušen před dokončením**: žádný commit, žádná zpráva. Rozdělaná práce je v **`git stash`**
-    („F1 task 1 WIP (interrupted): core.py, native.py, test_native.py“), pracovní kopie je čistá a funkční.
-    **Navázání:** `git stash list` → `git stash pop` (nebo `git stash show -p stash@{0}` na prohlídku), pak pustit
-    implementéra úkolu 1 s pokynem navázat na rozdělané soubory (nebo je zahodit a začít znovu), potom recenzent
-    (rozsah 7351e3e..HEAD bez PLAN.md) a úkoly 2–11. Úkoly 2–11 čekají.
+  - **Stav:** navázáno 2026-11-30 (stash vybalen). Hotovo a zrecenzováno: **úkol 1** (dfd0d62, `native.save` /
+    `native.load`), **úkol 2** (2795848, převod STEP → nativní složka v cache, `core.load` čte nativně). Aktuální
+    stav vždy v ledgeru (první úkol bez řádku `Task N: complete`).
+  - **Naměřeno (frézka, 1129 dílů):** nativní uložení 3,7 s poprvé / 1,0 s při přeuložení (STEP export 4,0 s);
+    načtení 1,2 s (STEP 7,0 s); první převod STEP 10,2 s (dnes 7,15 s), převedený z cache 1,0 s; jména, vlastníci,
+    cesty, materiály i barvy 1091/1091 shodné.
+  - **Rozhodnutí při provedení:** R4 barvy v manifestu jsou sRGB tak, jak je uživatel píše do `cq.Color` (prohlížeč
+    a `stepcolors` chtějí lineární → převádí úkol 7). R5 složka cache `native/<klíč modelu>-<sha>/`, nová verze STEPu
+    nahradí starší převod. Známé: díly se skořepinou dostanou při každém sestavení nový hash (jen ztráta
+    deduplikace, správnost ne); 12 dílů frézky se liší od čtení STEPu o ≤ 0,18 mm³ (ztráta je ve STEPu) → test
+    věrnosti v úkolu 4 potřebuje toleranci.
   - **Ověřeno před plánem (pokusy):** `toCAF` (XCAF dokument CadQuery) padá v OCP při čtení jmen → formát se zapisuje
     průchodem stromu `cq.Assembly`; jména dílů vycházejí stejně jako ze STEPu, uzel s vlastním tvarem i potomky dává
     `<jméno>_part`; dnešní čtení STEPu dává podsestavám čísla místo jmen (nativní formát nese skutečná jména).
