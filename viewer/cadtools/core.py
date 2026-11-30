@@ -263,11 +263,12 @@ FLEX = __import__("re").compile(r"kabel|cable|lank|wire|vodi[cč]|p[aá]sek|stra
 
 
 class Inst:
-    __slots__ = ("name", "shape", "key", "info", "path", "owner")
+    __slots__ = ("name", "shape", "key", "info", "path", "owner", "fp")
 
-    def __init__(self, name, shape, key, info, path, owner=None):
+    def __init__(self, name, shape, key, info, path, owner=None, fp=None):
         self.name, self.shape, self.key, self.info, self.path = name, shape, key, info, path
         self.owner = owner or name  # one STEP instance; its solids share the owner
+        self.fp = fp  # placed-part fingerprint known without measuring (native model: shape hash + matrix)
 
     @property
     def type(self):
@@ -308,6 +309,35 @@ def _info_for(info, name):
     return info[best] if best else {}
 
 
+def solids_of(shape):
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopAbs import TopAbs_SOLID
+    exp, out = TopExp_Explorer(shape, TopAbs_SOLID), []
+    while exp.More():
+        out.append(exp.Current())
+        exp.Next()
+    return out
+
+
+def add_leaf(out, used, info, nm, shape, key, path, fp=None):
+    """Append the solids of one assembly leaf to `out`, named as the STEP read has always named them (shared by the
+    STEP and the native reader): several solids -> name#k, a leaf name met again -> name~k (`used` counts the
+    names); the solids of one leaf share the owner."""
+    solids = solids_of(shape)
+    if not solids:
+        return
+    base = nm
+    if base in used:
+        used[base] += 1
+        base = f"{nm}~{used[nm]}"
+    else:
+        used[base] = 1
+    for i, s in enumerate(solids):
+        one = len(solids) == 1
+        out.append(Inst(base if one else f"{base}#{i + 1}", s, f"{key}:{i}", _info_for(info, nm), path, base,
+                        fp if fp is None or one else f"{fp}#{i + 1}"))
+
+
 _LOADED = {}
 
 
@@ -332,8 +362,6 @@ def _load(step):
     from OCP.TDataStd import TDataStd_Name
     from OCP.IFSelect import IFSelect_RetDone
     from OCP.TopLoc import TopLoc_Location
-    from OCP.TopExp import TopExp_Explorer
-    from OCP.TopAbs import TopAbs_SOLID
 
     if step.lower().endswith(".stl"):
         raise ValueError("STL has no B-rep; the tools need a STEP")
@@ -350,24 +378,6 @@ def _load(step):
         return a.Get().ToExtString() if lab.FindAttribute(TDataStd_Name.GetID_s(), a) else ""
 
     out, used = [], {}
-
-    def add(nm, shp, key, path):
-        exp = TopExp_Explorer(shp, TopAbs_SOLID)
-        solids = []
-        while exp.More():
-            solids.append(exp.Current())
-            exp.Next()
-        if not solids:
-            return
-        base = nm
-        if base in used:
-            used[base] += 1
-            base = f"{nm}~{used[nm]}"
-        else:
-            used[base] = 1
-        for i, s in enumerate(solids):
-            n = base if len(solids) == 1 else f"{base}#{i + 1}"
-            out.append(Inst(n, s, f"{key}:{i}", _info_for(info, nm), path, base))
 
     def walk(lab, loc, path):
         ref = lab
@@ -389,7 +399,7 @@ def _load(step):
         shp = st.GetShape_s(ref)
         if not loc.IsIdentity():
             shp = shp.Moved(loc)
-        add(nm, shp, str(ref.Tag()), "/".join(path))
+        add_leaf(out, used, info, nm, shp, str(ref.Tag()), "/".join(path))
 
     roots = TDF_LabelSequence()
     st.GetFreeShapes(roots)
