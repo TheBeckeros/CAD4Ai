@@ -123,6 +123,9 @@ def _patch():
     def rec(p):
         p = os.path.abspath(str(p))
         if p.lower().endswith((".step", ".stp")):
+            from . import native
+            if native._DONE[0] and native.redirect_active():
+                return  # the redirect saved a native model instead (it recorded the folder): no STEP was written
             _EXPORTS.append(p)
 
     orig = ex.export

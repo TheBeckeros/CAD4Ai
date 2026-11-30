@@ -641,6 +641,16 @@ expect("NOPE").size(1, 1, 1)
     assert os.path.isfile(rf), rf
     j = json.load(open(rf, encoding="utf-8"))
     assert j["n"] == 3 and j["ok"] == 2 and j["key"] == core.file_key(os.path.join(d, "m.cad4ai")), j
+    for first in ("cadtools", "cadquery"):                 # an old m.step beside the model must not be checked
+        d3 = os.path.join(tmp, "exp_old_" + first)
+        os.makedirs(d3)
+        with open(os.path.join(d3, "m.step"), "w") as f:
+            f.write("STALE")
+        _run(_script(d3, "x.py", body, first), env)
+        rf3 = expect.result_file(os.path.join(d3, "m.cad4ai"))
+        assert os.path.isfile(rf3) and not os.path.exists(expect.result_file(os.path.join(d3, "m.step"))), first
+        assert json.load(open(rf3, encoding="utf-8"))["ok"] == 2
+        assert open(os.path.join(d3, "m.step")).read() == "STALE"
     os.remove(rf)                                          # a direct native.save is an export too
     r = _run(_script(d, "y.py", body.replace('a.export("m.step")', 'native.save(a, "m.cad4ai")')), env)
     assert os.path.isfile(rf)
