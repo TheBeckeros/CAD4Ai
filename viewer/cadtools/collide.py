@@ -118,12 +118,67 @@ def fingerprint(inst):
     return fp
 
 
+def _pose(fp):
+    """(shape id, rotation, translation) of a native part's fingerprint "<hash>|<12 matrix numbers>[#solid]", else None."""
+    try:
+        h, m = fp.split("|", 1)
+        m, _, suf = m.partition("#")
+        v = [float(x) for x in m.split(",")]
+        if len(v) != 12:
+            return None
+        rot = tuple(round(v[i], 4) + 0.0 for i in (0, 1, 2, 4, 5, 6, 8, 9, 10))
+        return f"{h}#{suf}", rot, (v[3], v[7], v[11])
+    except ValueError:
+        return None
+
+
+def _who(fp):
+    """What identifies a part apart from where it stands: shape + orientation (the fingerprint itself for others)."""
+    p = _pose(fp)
+    return fp if p is None else f"{p[0]}|{p[1]}"
+
+
+def pair_key(fa, fb):
+    """Key of a pair's stored result. Native parts: both shapes, both orientations and the offset between them -
+    NOT where the pair stands, so a pair that moved as one (a gantry along its rail) or came back to an earlier
+    place is not measured again. Other fingerprints: the two of them, sorted."""
+    pa, pb = _pose(fa), _pose(fb)
+    if pa is None or pb is None:
+        return "§".join(sorted((fa, fb)))
+    first, second = sorted((pa, pb), key=lambda p: (p[0], p[1], p[2]))
+    d = tuple(round(y - x, 4) + 0.0 for x, y in zip(first[2], second[2]))
+    return f"R|{first[0]}|{first[1]}|{second[0]}|{second[1]}|{d}"
+
+
+def _first_t(fa, fb):
+    """Translation of the pair's canonical first part (the reference its stored points are shifted from)."""
+    pa, pb = _pose(fa), _pose(fb)
+    return min((pa, pb), key=lambda p: (p[0], p[1], p[2]))[2] if pa and pb else None
+
+
+def known_pairs(step, margin=0.1):
+    """[(Inst a, Inst b, stored result)] for the pairs of the current model whose boxes come within `margin` and
+    whose result is stored (shifted to where the pair stands now)."""
+    model = core.load(step)
+    prev = pair_results(step)
+    bbs = [core.bbox(i.shape, False) for i in model]
+    fps = [fingerprint(i) for i in model]
+    out = []
+    for x in range(len(model)):
+        for y in range(x + 1, len(model)):
+            if _overlap(bbs[x], bbs[y], margin):
+                r = prev.get(pair_key(fps[x], fps[y]))
+                if isinstance(r, dict):
+                    out.append((model[x], model[y], r))
+    return out
+
+
 def _pairs_file(step):
     return os.path.join(core.CACHE, "collide_pairs", core.model_key(step.split("@", 1)[0]) + ".json")
 
 
 # the stored pair results are computed by these functions only: a library update keeps them
-PAIRS_VERSION = core.code_version(_pair, fingerprint, core.props, core.bbox, core.r)
+PAIRS_VERSION = core.code_version(_pair, fingerprint, _pose, pair_key, core.props, core.bbox, core.r)
 
 
 def pair_results(step):
@@ -154,17 +209,22 @@ def check(step, limit=0.5, names=None, parallel=True):
         # previous results by fingerprint pair: distances are stored whatever the limit, the limit filters here
         pf = _pairs_file(step)
         prev = pair_results(step)
-        pk = lambda a, b: "§".join(sorted((fps[a], fps[b])))  # noqa: E731
+        pk = lambda a, b: pair_key(fps[a], fps[b])  # noqa: E731
         found, todo, reused = [], [], 0
 
         def take(a, b, r):
-            if r and r.get("d", r.get("dist", 0.0)) <= limit:   # the exact distance, not the rounded one
+            # the exact distance, not the rounded one; 1e-6 mm of slack: parts that touch measure 0 or float noise
+            # (4e-31, 1e-15 ...) depending on where they stand, and that must not decide what is reported
+            if r and r.get("d", r.get("dist", 0.0)) <= limit + 1e-6:
                 r = dict(r)
-                # names may differ (renamed / reordered) - map by fingerprint
-                if fps[a] == r.get("fa"):
+                # names may differ (renamed / reordered) - map by what identifies the part (shape + orientation)
+                if _who(fps[a]) == r.get("fa"):
                     r["a"], r["b"] = a, b
                 else:
                     r["a"], r["b"] = b, a
+                t_now, t_then = _first_t(fps[a], fps[b]), r.get("ta")
+                if t_now is not None and t_then is not None and r.get("at") is not None:   # the pair moved as one
+                    r["at"] = core.r([c + n - o for c, n, o in zip(r["at"], t_now, t_then)])
                 found.append(r)
         for a, b in pairs:
             k = pk(a, b)
@@ -184,13 +244,18 @@ def check(step, limit=0.5, names=None, parallel=True):
         else:
             m = {i.name: i for i in model}
             results = [(a, b, _pair(m[a], m[b])) for a, b in todo]
-        live = set(fps.values())
-        # every pair measured before whose two parts still exist stays (another limit asks for it next time)
-        store = {k: v for k, v in prev.items() if isinstance(v, dict) and all(f in live for f in k.split("§"))}
+        # every pair measured before stays (another limit asks for it next time; a part that moved away and comes
+        # back finds its pairs again); the oldest go when there are far more than the model has pairs
+        store = {k: v for k, v in prev.items() if isinstance(v, dict)}
+        if len(store) > max(20000, 6 * len(pairs)):
+            store = dict(list(store.items())[-max(20000, 6 * len(pairs)):])
         for a, b, r in results:
             if r is None:
                 continue  # not computable: tried again next time
-            r["fa"] = fps[a]
+            r["fa"] = _who(fps[a])
+            t0 = _first_t(fps[a], fps[b])
+            if t0 is not None:
+                r["ta"] = list(t0)
             store[pk(a, b)] = r
             take(a, b, r)
         if not names or store.keys() - prev.keys():
@@ -201,8 +266,9 @@ def check(step, limit=0.5, names=None, parallel=True):
             os.replace(tmp, pf)
         byname = {i.name: i for i in model}
         coll, fast, flex, selfov, touch, clear = [], [], [], {}, [], []
-        for f in sorted(found, key=lambda f: (-f.get("overlap_mm3", 0), f["dist"])):
+        for f in sorted(found, key=lambda f: (-f.get("overlap_mm3", 0), f["dist"], f["a"], f["b"])):
             f.pop("fa", None)
+            f.pop("ta", None)
             f.pop("d", None)
             A, B = byname[f["a"]], byname[f["b"]]
             if f["kind"] == "COLLISION":

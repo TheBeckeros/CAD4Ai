@@ -35,18 +35,14 @@ def _key(n, info):
 def contacts(step, limit=0.0):
     """[(owner a, owner b, dist, overlap_mm3)] of every touching / overlapping pair (cached collision pairs)."""
     collide.check(step, limit)
-    model = core.load(step)
-    fp = {collide.fingerprint(i): i for i in model}
     out = {}
-    for k, r in collide.pair_results(step).items():
-        if not r or r.get("dist", 1) > max(limit, 0.1):
+    for ia, ib, r in collide.known_pairs(step, max(limit, 0.1)):
+        if not r or r.get("dist", 1) > max(limit, 0.1) or ia.owner == ib.owner:
             continue
-        fa, fb = k.split("§")
-        if fa in fp and fb in fp and fp[fa].owner != fp[fb].owner:
-            a, b = sorted((fp[fa].owner, fp[fb].owner))
-            o = out.get((a, b))
-            if not o or r.get("overlap_mm3", 0) > o[1]:
-                out[(a, b)] = (r.get("dist", 0.0), r.get("overlap_mm3", 0.0))
+        a, b = sorted((ia.owner, ib.owner))
+        o = out.get((a, b))
+        if not o or r.get("overlap_mm3", 0) > o[1]:
+            out[(a, b)] = (r.get("dist", 0.0), r.get("overlap_mm3", 0.0))
     return [(a, b, d, v) for (a, b), (d, v) in out.items()]
 
 

@@ -1136,6 +1136,11 @@
    "subassembly": "Workholding",
    "motion": "free"
   },
+  "WRENCH_ER20_GRIP": {
+   "type": "other",
+   "subassembly": "Workholding",
+   "material": "NBR 70 Shore A"
+  },
   "X_RAIL_L": {
    "type": "purchased",
    "subassembly": "X axis/Left",

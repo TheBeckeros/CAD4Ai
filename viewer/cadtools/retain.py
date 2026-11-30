@@ -281,6 +281,16 @@ def _one(model, info, own, k, sols, cand_owners, touch):
     return issues, brg
 
 
+def _rel(fp, t0):
+    """A native fingerprint with its position taken relative to t0 (shape, orientation, offset): the same
+    neighbourhood stands elsewhere or came back, and the key stays. Other fingerprints are kept as they are."""
+    from . import collide
+    p = collide._pose(fp)
+    if p is None or t0 is None:
+        return fp
+    return f"{p[0]}|{p[1]}|{tuple(round(a - b, 4) + 0.0 for a, b in zip(p[2], t0))}"
+
+
 def _cand_key(model, info, own, k, sols, cand_owners):
     """What the result of one shaft part depends on: its kind and label, its solids, and every part within the
     reach of its checks (bounding box grown by 1.1 mm) with name, role and fingerprint."""
@@ -288,6 +298,9 @@ def _cand_key(model, info, own, k, sols, cand_owners):
     from . import collide
     bs = [_box(s) for s in sols]
     b = [min(x[i] for x in bs) - 1.1 for i in range(3)] + [max(x[i] for x in bs) + 1.1 for i in range(3, 6)]
+    from .collide import _pose
+    p0 = _pose(collide.fingerprint(sols[0]))
+    t0 = p0[2] if p0 else None   # the neighbourhood is described relative to the part itself
     near = []
     for j in model:
         if j.owner == own:
@@ -295,8 +308,8 @@ def _cand_key(model, info, own, k, sols, cand_owners):
         c = _box(j)
         if b[3] < c[0] or c[3] < b[0] or b[4] < c[1] or c[4] < b[1] or b[5] < c[2] or c[5] < b[2]:
             continue
-        near.append(f"{j.owner}:{j.owner in cand_owners}:{collide.fingerprint(j)}")
-    s = "\n".join([k, _label(sols[0], info), str(NUDGE)] + sorted(collide.fingerprint(x) for x in sols) +
+        near.append(f"{j.owner}:{j.owner in cand_owners}:{_rel(collide.fingerprint(j), t0)}")
+    s = "\n".join([k, _label(sols[0], info), str(NUDGE)] + sorted(_rel(collide.fingerprint(x), t0) for x in sols) +
                   sorted(near))
     return hashlib.sha1(s.encode()).hexdigest()
 
@@ -361,6 +374,9 @@ def retain(step):
             issues += iss
             if brg:
                 bearings.append(brg)
+        for kk, vv in prev.items():   # what was known before stays: a part that comes back finds its result again
+            if kk not in store and len(store) < 4 * len(cands) + 200:
+                store[kk] = vv
         if store.keys() != prev.keys():
             os.makedirs(os.path.dirname(sf), exist_ok=True)
             tmp = sf + f".{os.getpid()}.tmp"

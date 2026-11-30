@@ -26,6 +26,7 @@ INFO = os.path.join(APP_HOME, "cache", "checkd.json")
 IDLE = 30 * 60
 LOCK = threading.Lock()
 STATE = {"last": time.time()}
+LAST = {}   # timing of the last call() answered by a warm process (a development aid)
 
 
 def code_stamp():
@@ -39,8 +40,15 @@ def code_stamp():
     return newest
 
 
-def run(args, cwd):
+def run(args, cwd, profile=None):
     import cad4ai
+    if profile:   # dump cProfile stats of this one request to the given file (a development aid)
+        import cProfile
+        pr = cProfile.Profile()
+        try:
+            return pr.runcall(run, args, cwd)
+        finally:
+            pr.dump_stats(profile)
     out = io.StringIO()
     code = 0
     old = os.getcwd()
@@ -69,11 +77,20 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(403)
             return
         req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        t0, c0 = time.time(), time.process_time()
+        if os.environ.get("CAD4AI_CHECKD_TRACE"):   # a development aid: every 15 s the stacks of all threads
+            import faulthandler
+            faulthandler.dump_traceback_later(15, repeat=True, file=open(os.environ["CAD4AI_CHECKD_TRACE"], "a"))
         with LOCK:
+            waited = time.time() - t0
             STATE["last"] = time.time()
-            code, out = run(req.get("args") or [], req.get("cwd"))
+            code, out = run(req.get("args") or [], req.get("cwd"), req.get("profile"))
             STATE["last"] = time.time()
-        body = json.dumps({"code": code, "out": out}).encode()
+        if os.environ.get("CAD4AI_CHECKD_TRACE"):
+            import faulthandler
+            faulthandler.cancel_dump_traceback_later()
+        body = json.dumps({"code": code, "out": out, "ms": round((time.time() - t0) * 1000), "waited_ms": round(waited * 1000),
+                           "cpu_ms": round((time.process_time() - c0) * 1000)}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
@@ -105,7 +122,7 @@ def main():
                 os.remove(INFO)
 
 
-def call(args, cwd=None, timeout=3600):
+def call(args, cwd=None, timeout=3600, profile=None):
     """Run a cad4ai command in the warm process: (code, stdout) or None when there is none (the caller runs it
     itself). Starts one for next time when none is running or its code is outdated."""
     import urllib.request
@@ -115,9 +132,10 @@ def call(args, cwd=None, timeout=3600):
         if info.get("code") != code_stamp():
             raise OSError("outdated")
         r = urllib.request.urlopen(urllib.request.Request(
-            f"http://127.0.0.1:{info['port']}/run", data=json.dumps({"args": args, "cwd": cwd}).encode(),
+            f"http://127.0.0.1:{info['port']}/run", data=json.dumps({"args": args, "cwd": cwd, "profile": profile}).encode(),
             headers={"Content-Type": "application/json"}), timeout=timeout)
         d = json.loads(r.read())
+        LAST.update(ms=d.get("ms"), waited_ms=d.get("waited_ms"), cpu_ms=d.get("cpu_ms"))
         return d["code"], d["out"]
     except (OSError, ValueError, KeyError):
         start()

@@ -123,8 +123,14 @@ def test_b5(tmp):
     assert core.module_version("a", pkg) != v2
     # the collision pair cache does not depend on library code at all
     from cadtools import collide
-    assert collide.PAIRS_VERSION == core.code_version(collide._pair, collide.fingerprint, core.props, core.bbox,
-                                                      core.r)
+    assert collide.PAIRS_VERSION == core.code_version(collide._pair, collide.fingerprint, collide._pose,
+                                                      collide.pair_key, core.props, core.bbox, core.r)
+    # R6: a pair is keyed by shapes, orientations and the offset between them, not by where it stands
+    a, b = "h1|1,0,0,5,0,1,0,0,0,0,1,0", "h2|1,0,0,25,0,1,0,3,0,0,1,0"
+    moved = ("h1|1,0,0,105,0,1,0,0,0,0,1,0", "h2|1,0,0,125,0,1,0,3,0,0,1,0")
+    assert collide.pair_key(a, b) == collide.pair_key(*moved) == collide.pair_key(b, a)
+    assert collide.pair_key(a, b) != collide.pair_key(a, "h2|1,0,0,26,0,1,0,3,0,0,1,0")
+    assert collide.pair_key("12.0|3.0", "4.0|5.0") == "§".join(sorted(("12.0|3.0", "4.0|5.0")))   # non-native: as before
 
 
 def test_b2(tmp):
