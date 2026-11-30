@@ -131,7 +131,7 @@ def test_b2(tmp):
     import cadquery as cq
     from cadtools import famreg, screws
     from cadtools.std import part
-    s = part("ISO 4762 M5x16")
+    s = part("ISO 4032 M5")
     a = cq.Assembly(name="b2")
     for k in range(6):
         a.add(s, name=f"S{k}", loc=cq.Location((20 * k, 0, 0)))

@@ -116,7 +116,7 @@ function resize() {
 new ResizeObserver(resize).observe(view);
 
 // ================================================================= state
-const model = { info: null, parts: [], radius: 10, center: new THREE.Vector3(), bbox: null, source: '' };
+const model = { info: null, parts: [], radius: 10, center: new THREE.Vector3(), bbox: null, source: '', exact: false };
 let tool = 'select';
 let penColor = '#ff3b30';
 const selection = [];       // {type, part, id, local:[x,y,z]}
@@ -224,6 +224,16 @@ function unpackMesh(buf) {
     return { name: h.name, path: h.path, color: h.color, positions, normals, index, faceRanges: h.fr.map(([first, last, color]) => ({ first, last, color })) };
   });
 }
+async function readNativeParts(path, convert = false) {
+  const q = new URLSearchParams({ path });
+  if (convert) q.set('native', '1');
+  const r = await fetch('/api/meshcache?' + q, { cache: 'no-store' });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Could not load the CAD4Ai mesh');
+  const parts = unpackMesh(await r.arrayBuffer());
+  if (!parts.length) throw new Error('The model has no solids');
+  return toThreeParts(parts);
+}
+
 async function readStepParts(path) {
   const q = '?path=' + encodeURIComponent(path);
   let key = null;
@@ -349,16 +359,23 @@ async function loadModel(info, keepCamera) {
   if (model.info && tabKey(model.info.path) !== tabKey(info.path)) rememberTabCamera();
   $('loading').classList.add('on');
   await seedProjectState(info);
-  let srcs, source;
-  try {
+  let srcs, source, exact = false;
+  if (info.format === 'cad4ai') {
+    srcs = await readNativeParts(info.step || info.path);
+    source = 'CAD4Ai (exact faces and edges)';
+    exact = true;
+  } else try {
     if (info.step && info.stepMtimeMs >= info.mtimeMs - 120000) {
-      srcs = await readStep(info.step); source = 'STEP (exact faces and edges)';
+      try { srcs = await readNativeParts(info.step, true); }
+      catch { srcs = await readStep(info.step); }
+      source = 'STEP (exact faces and edges)';
+      exact = true;
     } else throw new Error('bez STEP');
   } catch (e) {
     srcs = await readStl(info.path); source = info.step ? 'STL (STEP failed to load)' : 'STL (estimated faces)';
   }
   // reference mesh (e.g. a scan) shown as an extra part: <model>.ref.stl next to the model
-  const refPath = info.path.replace(/\.(stl|step|stp)$/i, '.ref.stl');
+  const refPath = info.path.replace(/\.(cad4ai|stl|step|stp)$/i, '.ref.stl');
   if (refPath !== info.path) {
     const r = await fetch('/api/file?path=' + encodeURIComponent(refPath), { cache: 'no-store' });
     if (r.ok) {
@@ -380,7 +397,7 @@ async function loadModel(info, keepCamera) {
   model.bbox = box;
   model.center = box.getCenter(new THREE.Vector3());
   model.radius = box.getBoundingSphere(new THREE.Sphere()).radius || 10;
-  model.info = info; model.source = source;
+  model.info = info; model.source = source; model.exact = exact;
   const size = box.getSize(new THREE.Vector3());
   const g = Math.pow(10, Math.ceil(Math.log10(Math.max(size.x, size.y, 1) * 2)));
   grid.scale.setScalar(g); grid.position.set(0, 0, box.min.z);
@@ -412,9 +429,9 @@ async function loadModel(info, keepCamera) {
 // ============================================================== model tabs
 // Open models as tabs along the bottom. A tab is just the model's path: switching calls /api/open, so
 // parameters, notes, versions and paint go to that model's own files. The camera is kept per tab.
-// Variants (name@label.step) share one tab that follows the variant picked.
+// Variants (name@label.cad4ai) share one tab that follows the variant picked.
 const TABS_KEY = 'cadp.mtabs';
-const tabKey = path => path.replace(/@[^\\/]*(\.(step|stp|stl))$/i, '$1').toLowerCase();
+const tabKey = path => path.replace(/@[^\\/]*(\.(cad4ai|step|stp|stl))$/i, '$1').toLowerCase();
 let mtabs = (() => { try { return JSON.parse(localStorage.getItem(TABS_KEY) || '[]'); } catch { return []; } })();
 const saveTabs = () => { try { localStorage.setItem(TABS_KEY, JSON.stringify(mtabs)); } catch { /* per-viewer convenience */ } };
 function tabCamera() {
@@ -429,7 +446,7 @@ function tabLoaded(info, keepCamera) {
   const key = tabKey(info.path);
   let t = mtabs.find(x => x.key === key);
   if (!t) { t = { key }; mtabs.push(t); if (mtabs.length > 20) mtabs.splice(0, mtabs.length - 20); }
-  t.path = info.path; t.name = info.name.replace(/\.(step|stp|stl)$/i, '');
+  t.path = info.path; t.name = info.name.replace(/\.(cad4ai|step|stp|stl)$/i, '');
   let restored = false;
   if (!keepCamera && t.cam) {
     ortho.zoom = t.cam.z || 1; ortho.updateProjectionMatrix();
@@ -1820,8 +1837,8 @@ function renderParts() {
   renderMass();
 }
 // =============================================================== variants
-// <base>@<label>.step files in one folder are design variants of one part (server: variants_of)
-const variantBase = p => p.replace(/[^\\/]*$/, '') + p.replace(/^.*[\\/]/, '').replace(/\.(step|stp|stl)$/i, '').split('@')[0];
+// <base>@<label>.cad4ai models in one folder are design variants of one part (server: variants_of)
+const variantBase = p => p.replace(/[^\\/]*$/, '') + p.replace(/^.*[\\/]/, '').replace(/\.(cad4ai|step|stp|stl)$/i, '').split('@')[0];
 let variants = { items: [] };
 async function loadVariants() {
   try { variants = await api('/api/variants'); } catch { variants = { items: [] }; }
@@ -1915,15 +1932,18 @@ function clearGhost() {
 }
 async function loadGhost(id) {
   try {
-    // STEP-only models keep no STL in their versions: mesh the STEP into one triangle soup
+    // Exact models keep their original geometry in history. Build one triangle soup for comparison.
     const v0 = versions.find(x => x.id === id);
-    const kind = v0?.hasStl === false ? 'step' : 'stl';
-    const buf = await (await fetch(`/api/history/file?id=${encodeURIComponent(id)}&kind=${kind}`, { cache: 'no-store' })).arrayBuffer();
+    const kind = v0?.hasNative ? 'cad4ai' : v0?.hasStl === false ? 'step' : 'stl';
+    const r = await fetch(`/api/history/file?id=${encodeURIComponent(id)}&kind=${kind}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error('This version has no saved geometry');
+    const buf = await r.arrayBuffer();
     let geo;
     if (kind === 'stl') geo = new STLLoader().parse(buf);
     else {
       const soup = [];
-      for (const m of await parseStep(buf)) for (const k of m.index) soup.push(m.positions[k * 3], m.positions[k * 3 + 1], m.positions[k * 3 + 2]);
+      const parts = kind === 'cad4ai' ? unpackMesh(buf) : await parseStep(buf);
+      for (const m of parts) for (const k of m.index) soup.push(m.positions[k * 3], m.positions[k * 3 + 1], m.positions[k * 3 + 2]);
       geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(soup, 3));
       geo.computeVertexNormals();
@@ -3023,7 +3043,24 @@ function applySceneState({ scene, camera: cam }) {
   }
   renderParts(); updateSection();
 }
-async function saveProject(saveAs) {
+function openPackAndGo() {
+  if (!model.info) return toast('No model is loaded.', true);
+  if ($('bProjectAs').disabled) return;
+  openPop($('bProjectAs'), `<form style="padding:6px">
+    ${model.info.format === 'cad4ai' ? '<label><input name="withStep" type="checkbox"> Also add STEP for other CAD</label>' : ''}
+    <div class="row"><button type="submit" class="primary">Choose folder…</button></div>
+  </form>`, el => {
+    const form = el.querySelector('form');
+    form.onsubmit = e => {
+      e.preventDefault();
+      const withStep = !!form.elements.withStep?.checked;
+      closePop();
+      saveProject(true, withStep);
+    };
+    form.querySelector('button').focus();
+  });
+}
+async function saveProject(saveAs, withStep = false) {
   if (!model.info) return toast('No model is loaded.', true);
   if ($('bProject').disabled) return;
   const storage = {};
@@ -3040,7 +3077,7 @@ async function saveProject(saveAs) {
     : 'Saving…');
   try {
     if (shown) await checkLatest();   // the preview is on screen before it is saved
-    const r = await api('/api/project/save', { state, as: saveAs });
+    const r = await api('/api/project/save', { state, as: saveAs, with_step: withStep });
     // this browser already shows what was saved: do not apply it again on the next reload
     if (!r.cancelled && r.mode !== 'current') try { localStorage.setItem('cadp.seeded:' + model.info.path, state.id); } catch { /* ignore */ }
     if (r.cancelled) toast('Saving the project was cancelled.');
@@ -3052,7 +3089,7 @@ async function saveProject(saveAs) {
       toast(`Saved: ${r.changes.join(', ')}${r.mode === 'updated' ? ` · project updated` : ''}${failed}`, !!failed);
       loadVersions(); afterRebuildChecks();
     } else if (r.mode === 'current') {
-      toast('Saved. This model is not in a project folder; Save As… makes one (with dimensions, views and paint).');
+      toast('Saved. Pack and Go… collects the model, dimensions, views and paint in a project folder.');
     } else {
       const warn = (r.log || []).some(l => l.startsWith('WARNING'));
       toast(`Project ${r.mode === 'updated' ? 'updated' : 'saved'}: ${r.path} · ${(r.log || []).join(' · ')}`, warn);
@@ -3138,11 +3175,11 @@ async function reloadModel() {
 }
 $('bOpen').onclick = openFile;
 $('bProject').onclick = () => saveProject(false);
-$('bProjectAs').onclick = () => saveProject(true);
+$('bProjectAs').onclick = openPackAndGo;
 addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.code !== 'KeyS') return;
   e.preventDefault();   // not the browser's "save page"
-  saveProject(e.shiftKey);
+  if (e.shiftKey) openPackAndGo(); else saveProject(false);
 });
 $('bShot').onclick = () => saveShot().catch(e => toast('Could not save the screenshot: ' + e.message, true));
 $('bFit').onclick = () => setView('', true, camera.position.clone().sub(controls.target).normalize().toArray());
@@ -3978,7 +4015,7 @@ function runCollisions() {
   setAnalysis('collide');
   // paint: grey everywhere, orange where surfaces meet, red where one part is inside the other
   // STEP is meshed with a chord error of 0.15 % of the model size: round parts in bores dip in by up to that much
-  const meshTol = model.source.startsWith('STEP') ? model.bbox.min.distanceTo(model.bbox.max) * 0.0015 : 0;
+  const meshTol = model.exact ? model.bbox.min.distanceTo(model.bbox.max) * 0.0015 : 0;
   const mark = new Map(model.parts.map(p => [p.index, { touch: new Set(), inside: new Set() }]));
   for (const { a, b, r } of res) {
     for (const v of r.touchA) mark.get(a.index).touch.add(v); for (const v of r.touchB) mark.get(b.index).touch.add(v);
@@ -4146,7 +4183,7 @@ const SETTINGS_UI = [
   { sec: 'Storage' },
   { k: 'history.keep', label: 'Versions kept per model', num: [5, 500],
     t: n => n === 30 ? 'ok:Recommended (30). Does not affect tokens.' : n < 30 ? 'warn:Less disk space, fewer versions to go back to. Tokens unaffected.' : 'warn:More versions to go back to, more disk space. Tokens unaffected.',
-    x: 'Every rebuild or export stores a version (STEP + script) in <span class="mono">~/.CAD4Ai/history</span>: one place for all models and sessions, never inside a project or the app folder. Older versions beyond this number are deleted. One version of a large assembly can take several MB.' },
+    x: 'Every model save stores a version with its script in <span class="mono">~/.CAD4Ai/history</span>. Native versions share unchanged shapes. Older versions beyond this limit are removed.' },
   { sec: 'Quick change (right-click menu)' },
   { k: 'quick.screenshot', label: 'Screenshot with a quick change', bool: true,
     t: { false: 'ok:Recommended. The clicked face says where; ~1.5k tokens saved.', true: 'warn:Cost +1.5k tokens, quality +0–5 % (only helps for vague sentences).' },
@@ -4639,7 +4676,7 @@ async function renderComputeWin() {
     + card('Manufacturability – DFM', `<div class="fgrid"><label>Part<select id="dPart">${opts}</select></label><label>Process<select id="dProc"><option value="print">3D print</option><option value="mill">milling</option><option value="mould">moulding</option></select></label></div>
       <div class="row"><button class="primary" id="dRun">Check</button><span class="muted">Wall thickness by rays on the exact B-rep, overhangs, draft, radii.</span></div><div id="dOut"></div>`, false)
     + card('Optimise parameters', '<div id="oBody" class="muted">Loading the script parameters…</div>', false)
-    + card('Compare design variants', `<div class="row"><button class="primary" id="vRun">Compare</button><span class="muted">All name@label.step variants of this model side by side.</span></div><div id="vOut"></div>`, false);
+    + card('Compare design variants', `<div class="row"><button class="primary" id="vRun">Compare</button><span class="muted">All name@label.cad4ai variants of this model side by side.</span></div><div id="vOut"></div>`, false);
   $('fRun').onclick = async () => {
     try {
       const r = await runJob({ tool: 'fem', part: $('fPart').value, fix: $('fFix').value.split(';').map(s => s.trim()).filter(Boolean), load: $('fLoad').value.split(';').map(s => s.trim()).filter(Boolean), material: $('fMat').value.trim(), elements: +$('fEl').value }, $('fOut'), 'FEM');

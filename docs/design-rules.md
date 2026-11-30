@@ -132,10 +132,12 @@ on the left, what on the right, and from which side it went in:
 
 ## 13. A thread looks like a thread
 
-Every threaded zone gets the cosmetic rings of the library screws (P/2 wide; `cadtools.screws._bands` in a
-revolve profile, cut with `clean=False` - clean merges the rings back into one face): tapped holes, nuts, ball
-screws and their nuts (lead / 2), trapezoidal screws (Tr), threaded shaft ends (M x1 under a lock nut), sensor
-bodies, grease nipples. `screws.thread_faces` colours them (it knows metric, fine, ST, KM, ball screw leads and Tr).
+Use one cylindrical face at the nominal diameter for each threaded zone on a standard screw. Keep the same
+colour across the screw. A circular edge marks the transition to a plain shank. Keep `clean=False` when
+revolving or cutting the profile so OpenCascade preserves that edge.
+
+Tapped holes, nuts and the dedicated motion families can use cosmetic rings from `cadtools.screws._bands`.
+`screws.thread_faces` finds those rings for colouring.
 
 ## 14. Tables, measurements, then "done"
 

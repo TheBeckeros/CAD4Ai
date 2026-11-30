@@ -1,7 +1,7 @@
 # CAD4Ai: plán vylepšení (hlavní dokument)
 
-Stav k 2026-11-30, plugin 0.39.0. **F0 hotová** na větvi `experiment/plan-vylepseni` (výsledky v Deníku), F1–F5 zatím
-neimplementované.
+Stav k 2026-11-30, plugin 0.40.0. **F0 hotová** na větvi `experiment/plan-vylepseni`. Implementace F1 je ověřená
+na malých modelech a změřená na frézce. Cíl 15 s pro celý cyklus zůstává otevřený (viz Deník).
 Tento soubor je **jediný plán a jediné místo s poznámkami** (původní poznámky, analýza i první návrhy jsou sem sloučené
 a smazané). Měřicí skripty jsou v `benchmark/cycle/`.
 Nové nápady, rozhodnutí a výsledky měření se připisují sem (sekce 11, Deník).
@@ -457,18 +457,18 @@ po náhradě STEPu posunutou revizí plugin vypíše posunuté datumy a dotčen�
 - **Měřítko:** cyklus frézky z ~6 min na ≤ 90 s ✔ (68 s beze změny, 79 s upínka); hook nikdy timeout ✔ (čeká
   max. 25 s, pak pozadí); `pairs_reused` = vše při beze změny ✔ (3372/3372).
 
-### F1: vlastní formát modelu (rozhodnuto 2026-11-30, viz R1) — ROZPRACOVÁNO, kde navázat: Deník 2026-11-30 (F1)
+### F1: vlastní formát modelu (rozhodnuto 2026-11-30, viz R1)
 Plán provedení: `docs/superpowers/plans/2026-11-30-native-format.md` (11 úkolů); R6, R9 a V7 přesunuty do F1b.
-- [ ] návrh formátu: jméno / přípona složky, verze, co leží uvnitř, kde jsou vedlejší soubory (otázky 8–10)
-- [ ] Pack and Go: přejmenovat dnešní Save As projektu (`project.py`), obsah z nativní složky, volitelný STEP,
-      ověřit knihovní rodiny a CadQuery na čistém PC (test z `test_project_portable.py`)
-- [ ] R1 manifest + tvary + sítě; `core.load` z nativního formátu; B8
-- [ ] zápis ze skriptů (patch `cq.Assembly.export` / `save`); převod STEP → nativní pro skripty bez knihovny a cizí STEPy
-- [ ] viewer: Open, Save, Save As jen nativní; Export (menu) vyrobí STEP (V9)
+- [x] návrh formátu: přípona složky, verze, obsah a umístění vedlejších souborů
+- [x] Pack and Go z nativní složky s volitelným STEPem, historií a použitými vlastními knihovními rodinami.
+      `test_project_portable.py` ověřuje přestavbu s prázdným `CAD4AI_HOME` a načtení hlavní geometrie bez CadQuery.
+- [x] R1 manifest + tvary + sítě; `core.load` z nativního formátu; B8
+- [x] zápis ze skriptů (patch `cq.Assembly.export` / `save`); převod STEP → nativní pro skripty bez knihovny a cizí STEPy
+- [x] viewer: nativní Open a Save, Pack and Go, Export do STEP, historie, obnovení verze a náhled parametrů (V9)
 - [ ] věrnost Exportu STEP: porovnání se STEPem ze starého zápisu (díly, objemy, jména instancí, barvy, podsestavy) na frézce a formě
 - [ ] R9 základ: import cizího STEPu jako zástavby (role `context`, jen pro čtení, převod jednou), kontroly bez párů uvnitř
       zástavby, odlišné zobrazení ve vieweru; ve F2–F3 pojmenované datumy (`iface`), diff revizí zástavby a `impact`
-- [ ] hooky a pokyny pro Clauda přepsat z „STEP“ na nativní formát (grep, viz R1 bod 2 a 3)
+- [x] hooky a pokyny pro Clauda přepsat z „STEP“ na nativní formát (viz R1 bod 2 a 3)
 - [ ] R6 cache párů podle relativní polohy
 - [ ] V7 viewer po tvarech + instancování
 - **Měřítko:** cyklus ≤ 15 s; změna upínky = 1 nový tvar; posun `X_POS` přepočítá jen páry přes rozhraní.
@@ -536,6 +536,43 @@ Plán provedení: `docs/superpowers/plans/2026-11-30-native-format.md` (11 úkol
 ---
 
 ## 11. Deník
+
+- **2026-11-30 (jednobarevné šrouby):** závitová oblast šroubů a svorníků je jedna válcová plocha v barvě dílu.
+  U částečného závitu ji od hladkého dříku odděluje jedna kruhová hrana. Hrana se zachovala v `.cad4ai`, v diváku
+  i po exportu STEP. Na frézce se zjednodušilo 468 umístění šroubů a svorníků. Balík sítí klesl ze 133,16 na
+  76,60 MiB, podklady pro barvení se zpracovaly za 9,5 s. Sestava prošla validitou, vykázala 0 kolizí a
+  530 očekávaných závitových spojů.
+
+- **2026-11-30 (měření F1 na frézce na žádost uživatele):** DETAIL 3, 1 129 těles, 133 unikátních tvarů,
+  pracovní strom nad `6c3720a`. Testy běžely v samostatné kopii s vlastní cache.
+  - `fidelity_router`: sestavení do STEP 44,4 s, do `.cad4ai` 31,5 s, zpětný export do STEP 9,4 s.
+    Shodné názvy, cesty, barvy a instance. Největší relativní rozdíl objemu 6,60 × 10⁻¹⁴.
+    Čtyři dvojice geometricky identických STEP produktů se sloučily. Porovnání na formě zůstává otevřené.
+  - Geometrie přes `/api/meshcache`: první požadavek 17,7 s, opakovaný 1,9 s, odpověď 133,16 MiB.
+    Všechny názvy a barvy se načetly, včetně 17 937 obarvených rozsahů stěn. Časy jsou za přípravu a přenos po localhostu.
+    Nativní kopie z Plochy se v nové kartě Codexu zobrazila za 13,2 s od zahájení navigace.
+  - Posun `WRENCH_ER20` o 60 mm přes Params: sestavení náhledu 24,4 s, uložení 0,37 s, nové načtení geometrie
+    po uložení 4,8 s. Změnila se jen poloha klíče. Pět dalších hashů vzniklo opětovnou serializací z `@cached_part`
+    na prvním teplém běhu. Rozdíly směrových hodnot byly nejvýše 1,11 × 10⁻¹⁶. Měřené vlastnosti zůstaly stejné.
+  - Historie vrátila původní manifest i skript a poskytla geometrii uložené verze pro porovnání. Pack and Go s volitelným
+    STEPem trval 56,6 s. Balík poskytl všech 1 129 dílů pod Pythonem `-S` a šel přestavět s čistým `CAD4AI_HOME`.
+  - `bench.py --cycle`: první běh 369,6 s (sestavení 32,3, export 3,6, `after` 337,3). První opakování bez změny
+    97,9 s (sestavení 25,9, export 1,3, `after` 72,0, 3 198 / 3 372 párů přepoužito, 5 tvarů přepsáno).
+    Změna upínky 70 → 80 mm 47,6 s (sestavení 25,5, export 1,1, `after` 22,1, 3 356 / 3 372 párů přepoužito,
+    právě 1 nový tvar). Ve všech třech případech 0 kolizí. Nativní data bez sítí 8,75 MB.
+  - `bench.py --levels 3 --warm`: `summary` 68,5 s, `collide` 128,1 s, `verify` 2,7 s, `motion` 12,0 s,
+    `section` 7,8 s, `mass` 11,0 s. Vše prošlo. 0 kolizí, 530 očekávaných závitových spojů a 10 kloubů.
+  - Opraveny měřicí skripty, aby používaly `.cad4ai` a lokální revizi nástrojů. Sledování závislostí už nehlásí
+    interní cache při vlastním `CAD4AI_HOME` jako závislost mimo projekt. Záznamy jsou pod `.CAD4Ai/f1-router-validation/`.
+
+- **2026-11-30 (navázání v Codexu):** dokončeny úkoly 7–9 a ověření na malých modelech. Chromium vykreslil
+  model s českými názvy a barvami. Ověřen posuv dílu v panelu Motion, nabídka Export a volba STEP v Pack and Go.
+  Historie sdílí tvary, podporuje porovnání a obnovení včetně starších STEP verzí a přenáší se při přechodu na `.cad4ai`.
+  Revize úkolů 5–9 našla a vedla k opravě výběru variant, průchodu parametrů, otevírání modelu z indexu skriptů
+  a zachování zobrazení STEPů bez těles. Celá sada Python skončila 17/18 a testy JavaScriptu prošly. Stejný pád
+  `test_motion.py` u osy `DVIRKA_SERVISNI` se potvrdil na výchozím commitu `6c3720a`.
+  Pack and Go přenáší tvary odkazované přenesenými verzemi. Lokální úložiště zatím ponechává i tvary z odstraněných verzí.
+  Podle R11 zůstává otevřené měření frézky a finální porovnání věrnosti na velkých sestavách.
 
 - **2026-11-30 (F1 rozpracováno — KDE NAVÁZAT):**
   - **PRAVIDLO OD UŽIVATELE (R13): nejdřív rychle postavit PROTOTYP, testy a recenze až potom.** Pořadí: (1) dokončit úkol 7 (`native.pack`, `/api/meshcache`, `/api/stepcolors` pro složku), (2) úkol 8 (`app.js` ukáže nativní model), (3) ručně ověřit na malém demu v prohlížeči, že se model zobrazí, (4) úkol 9 (historie, Pack and Go, náhled; odstranit `CAD4AI_STEP=1` v `runner.py`), (5) až teď testy (`test_pack`, `test_server_native`, celá sada `viewer/test_*.py`), recenze úkolů 5+6 a 7–9 a závěrečná revize na Opusu. Implementéři bez TDD, jen ruční kontrola na malém modelu. Frézku neměřit (R11).

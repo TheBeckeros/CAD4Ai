@@ -402,7 +402,6 @@ def _bs_build(d):
     if "fixed" not in d:
         return F.body_color(F.revolve([(0, 0), (r - 0.5, 0), (r, 0.5), (r, d["L"] - 0.5), (r - 0.5, d["L"]), (0, d["L"])]),
                             (0.70, 0.69, 0.67))
-    from .screws import _bands
     from .strojtab import light as st
     L = d["L"]
     a = d["seat_flo"] / 2
@@ -413,11 +412,10 @@ def _bs_build(d):
            (r - 0.5, d["seat_flo_L"]), (r, d["seat_flo_L"] + 0.5)]
     zf = L - d["drive_L"] - d["thread_L"] - d["seat_fix_L"]
     b = d["seat_fix"] / 2
-    pts += _bands(r, d["seat_flo_L"] + 0.5, zf - 0.5, d["lead"] / 2)[:-1]          # cosmetic ball thread (lead / 2 rings)
-    pts += [(r, zf - 0.5), (r - 0.5, zf), (b, zf), (b, zf + d["seat_fix_L"])]
-    pts += _bands(b, zf + d["seat_fix_L"], L - d["drive_L"], 0.5)                     # M x1 lock nut thread
+    # One cylinder for the ball thread and one for the lock-nut thread.
+    pts += [(r, zf - 0.5), (r - 0.5, zf), (b, zf), (b, zf + d["seat_fix_L"]), (b, L - d["drive_L"])]
     pts += [(d["drive_d"] / 2, L - d["drive_L"]), (d["drive_d"] / 2, L - 0.5), (d["drive_d"] / 2 - 0.5, L), (0, L)]
-    return F.body_color(F.revolve(pts, clean=False), (0.70, 0.69, 0.67))   # clean would merge the rings
+    return F.body_color(F.revolve(pts, clean=False), (0.70, 0.69, 0.67))   # preserve the edge at the lock-nut thread
 
 
 register(Family("BALLSCREW", "Kuličkový šroub (hřídel) s obrobenými konci", "Pohony/Kuličkové šrouby", words=["BALLSCREW"],
@@ -427,7 +425,7 @@ register(Family("BALLSCREW", "Kuličkový šroub (hřídel) s obrobenými konci"
                 aliases="kuličkový šroub hřídel ball screw shaft end machining", ptype="purchased",
                 source=TYPICAL + " (end machining derived from the BK / BF bores)", status="typical",
                 anchors=lambda d: {"end_a": (0, 0, 0), "end_b": (0, 0, d["L"]), "axis": "+Z; floating end at Z = 0"},
-                note="Thread zone: cosmetic rings (lead / 2). With BKxx-BFxx: floating end = BF bore + snap ring groove, fixed end = BK bore "
+                note="Thread zones: plain cylindrical faces. With BKxx-BFxx: floating end = BF bore + snap ring groove, fixed end = BK bore "
                      "+ M x1 lock nut zone + drive journal (d1 - 2)."))
 
 for _k, _tab, _title in (("BK", BK, "Ložisková jednotka pevná BK"), ("BF", BF, "Ložisková jednotka volná BF")):
@@ -586,9 +584,8 @@ def _sen_parse(g, token, kw):
 
 def _sen_build(d):
     import cadquery as cq
-    from .screws import _bands
     r = d["d"] / 2
-    body = F.revolve([(0, 1.0), (r, 1.0)] + _bands(r, 1.0, d["L"], d["P"] / 2) + [(0, d["L"])], clean=False)   # cosmetic M x P thread
+    body = F.revolve([(0, 1.0), (r, 1.0), (r, d["L"]), (0, d["L"])], clean=False)
     face = F.ring(d["face_d"] / 2, 0, 1.0, 0.0)          # sensing cap: inside the thread, so the nuts run off the end
     tail = F.ring(d["d"] / 2 * 0.8, 0, 10.0, d["L"])
     F.paint(face, BLUE)

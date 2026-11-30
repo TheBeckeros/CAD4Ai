@@ -13,39 +13,98 @@ plugin updates) with:
 std.dims() / std.part() / parts.place() find these families automatically (after the built-in ones), and
 the viewer's Libraries tab lists them. `cad4ai lib new <id>` writes a skeleton to fill in.
 """
+import contextlib
 import importlib.util
 import os
 import re
+import sys
 
 from . import core
 
 DIR = os.path.join(core.APP_HOME, "library", "families")
-_CACHE = {"t": 0, "fams": []}
+_CACHE = {"stamp": None, "fams": []}
+_TRACE = []
+
+
+def directories(model_dir=None):
+    """Project families take precedence for a packed model, with the user's library as fallback."""
+    if model_dir is None:
+        # runpy supplies the model script here only during a rebuild. Browsing a pack must not import its Python.
+        script = getattr(sys.modules.get("__main__"), "__file__", None)
+        model_dir = os.path.dirname(os.path.abspath(script)) if script else ""
+    if os.path.basename(model_dir).lower() == "model":
+        root = os.path.dirname(model_dir)
+        if os.path.isfile(os.path.join(root, "viewer-state.json")):
+            return (os.path.join(root, "library", "families"), DIR)
+    return (DIR,)
+
+
+@contextlib.contextmanager
+def trace_usage():
+    """Record only families selected during a traced build and their family-relative inputs."""
+    seen = set()
+    _TRACE.append(seen)
+    _CACHE["stamp"] = None  # capture import-time dependencies, even in an already-warm runner
+    try:
+        yield seen
+    finally:
+        _TRACE.pop()
+
+
+def _trace_reads():
+    if _TRACE:
+        from . import preview
+        return preview.trace()
+    return contextlib.nullcontext(())
+
+
+def _remember(path, reads=()):
+    if not _TRACE:
+        return
+    folder = os.path.realpath(os.path.dirname(path))
+    for file in (path, *reads):
+        resolved = os.path.realpath(file)
+        if not os.path.normcase(resolved).startswith(os.path.normcase(folder) + os.sep) or not os.path.isfile(file):
+            continue
+        relative = os.path.relpath(file, os.path.dirname(path))
+        if "__pycache__" not in relative.split(os.sep):
+            for trace in _TRACE:
+                trace.add((file, relative))
 
 
 def families(reload=False):
     """Loaded user families (re-read when a file changed)."""
-    try:
-        files = sorted(f for f in os.listdir(DIR) if f.endswith(".py") and not f.startswith("_"))
-    except OSError:
-        return []
-    stamp = max([os.path.getmtime(os.path.join(DIR, f)) for f in files] or [0])
-    if not reload and _CACHE["t"] == stamp and _CACHE["fams"]:
+    files, names = [], set()
+    for folder in directories():
+        try:
+            entries = sorted(os.listdir(folder))
+        except OSError:
+            continue
+        for name in entries:
+            key = os.path.normcase(name)
+            if name.endswith(".py") and not name.startswith("_") and key not in names:
+                files.append(os.path.join(folder, name))
+                names.add(key)
+    stamp = [(p, os.path.getmtime(p)) for p in files]
+    if not reload and _CACHE["stamp"] == stamp:
         return _CACHE["fams"]
-    fams = []
-    for f in files:
-        p = os.path.join(DIR, f)
+    fams, ids = [], set()
+    for p in files:
+        f = os.path.basename(p)
         try:
             spec = importlib.util.spec_from_file_location(f"cad4ai_userfam_{f[:-3]}", p)
             mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
+            with _trace_reads() as reads:
+                spec.loader.exec_module(mod)
             fam = dict(getattr(mod, "FAMILY", {}))
             fam.setdefault("id", f[:-3])
-            fam["_mod"], fam["_file"] = mod, p
-            fams.append(fam)
+            fam["_mod"], fam["_file"], fam["_reads"] = mod, p, tuple(reads)
         except Exception as e:  # noqa: BLE001 - a broken user file must not break the library
-            fams.append({"id": f[:-3], "title": f"{f} (error: {type(e).__name__}: {e})", "_file": p, "broken": True})
-    _CACHE.update(t=stamp, fams=fams)
+            fam = {"id": f[:-3], "title": f"{f} (error: {type(e).__name__}: {e})", "_file": p, "broken": True}
+        if fam["id"] not in ids:
+            fams.append(fam)
+            ids.add(fam["id"])
+    _CACHE.update(stamp=stamp, fams=fams)
     return fams
 
 
@@ -54,6 +113,7 @@ def match(code):
         if fam.get("broken") or not fam.get("pattern"):
             continue
         if re.search(fam["pattern"], code, re.I):
+            _remember(fam["_file"], fam["_reads"])
             return fam
     return None
 
@@ -62,7 +122,9 @@ def dims(code):
     fam = match(code)
     if not fam:
         raise ValueError(f"unknown part code: {code}")
-    d = dict(fam["_mod"].dims(code))
+    with _trace_reads() as reads:
+        d = dict(fam["_mod"].dims(code))
+    _remember(fam["_file"], reads)
     d.setdefault("std", fam.get("title") or fam["id"])
     d.setdefault("family", fam["id"])
     return d
@@ -72,7 +134,10 @@ def part(code):
     fam = match(code)
     if not fam:
         raise ValueError(f"no geometry for {code}")
-    return fam["_mod"].part(code)
+    with _trace_reads() as reads:
+        result = fam["_mod"].part(code)
+    _remember(fam["_file"], reads)
+    return result
 
 
 TEMPLATE = '''"""{title}
@@ -121,6 +186,6 @@ def new_family(fid, title=None, aliases="", note=""):
     with open(p, "w", encoding="utf-8") as f:
         f.write(TEMPLATE.format(fid=fid, title=title or fid, aliases=aliases.replace('"', "'"),
                                 pattern=fid.upper(), note=note.replace('"', "'")))
-    _CACHE["t"] = 0
+    _CACHE["stamp"] = None
     return p
 

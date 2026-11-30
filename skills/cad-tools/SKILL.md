@@ -32,8 +32,9 @@ A detailed model is a product someone builds and services, not a picture. Full r
    `edge_min` beyond it (`strojtab.circlip`), fixed / floating bearing on purpose, seats open from one side,
    angular pairs opposed, set screws on a shaft flat, KM + MB with a keyway, nut thread up to the journal.
    `cad4ai retain` (loose / groove / mount / tandem / setscrew), `cad4ai stack M.cad4ai PART` (the axis as a table).
-10. **Threads look like threads**: every threaded zone gets the cosmetic P/2 rings (tapped holes, nuts, ball
-   screws + nuts, Tr, shaft threads; `screws._bands`, cut with `clean=False`).
+10. **Screw threads**: use one same-colour cylindrical face per threaded zone and a circular edge at the
+   plain shank. Preserve the edge with `clean=False`. Tapped holes, nuts and motion families can use
+   cosmetic rings from `screws._bands`.
 11. **Measured, then "done"**: never write "OK" without a measurement; verify each fix the way the fault was
    found; a warning (floating, 0.05 gap, unexpected change) is a fault until explained; look at close-ups of
    the critical details (`cad4ai views --highlight`). Functional reviews: strongest model, high effort.
@@ -91,10 +92,9 @@ before the script. Sections:
   `st.cut_circlip_groove`, `st.keyseat_cutter`, `st.undercut_cutter`, `st.screw_hole_cutter`.
   Table values win over generic gaps; a size not in a table raises NotInTable (pick a standard size).
   All columns, sources and known misprints: cadtools.strojtab.full, `python -m cadtools.strojtab.validate`.
-- Library parts are real geometry 1:1 except the thread (screws: underhead fillet, washer face, chamfers,
-  socket with drill point, thread length b by the standard; nuts: double chamfer, countersinks). The thread
-  surface is split into P/2 rings. Call `apply_colors(assy)` right before `assy.export()`: body colour by
-  family, seals / nylon inserts / balls coloured, every other thread ring dark. Never model a helix thread.
+- Library parts preserve standard geometry and thread lengths. Screw threads use a smooth cylinder at the
+  nominal diameter. Call `apply_colors(assy)` before export to apply family colours, seals, inserts, balls and
+  the cosmetic rings used by other families. Use cosmetic thread geometry for assembly models.
 - parts.json: missing entries are added automatically after each export (type, standard, subassembly);
   write only what cannot be guessed (material, special types).
 - Moving parts: put one word in parts.json while modelling, nothing else:

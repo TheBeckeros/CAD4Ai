@@ -64,10 +64,13 @@ def trace():
 
 
 @contextlib.contextmanager
-def redirect(root, out):
+def redirect(root, out, script=None):
+    from . import native
+
     root, out = os.path.abspath(root), os.path.abspath(out)
     files = {}  # real target -> preview file
     keys = {}   # normcased real target -> real target
+    destinations = {}  # normcased preview path -> real target
     real_open, io_open, real_replace, real_rename = builtins.open, io.open, os.replace, os.rename
 
     def below(p, folder):
@@ -85,7 +88,13 @@ def redirect(root, out):
         q = os.path.join(out, rel)
         os.makedirs(os.path.dirname(q), exist_ok=True)
         keys[os.path.normcase(p)], files[p] = p, q
+        destinations[os.path.normcase(q)] = p
         return q
+
+    def native_target(path):
+        p = os.path.abspath(path)
+        folder = native.folder_of(destinations.get(os.path.normcase(p), p))
+        return target(folder), native._source(folder, script)
 
     def open_(file, mode="r", *a, **k):
         if isinstance(file, (str, bytes, os.PathLike)):
@@ -134,6 +143,7 @@ def redirect(root, out):
         return g
 
     try:
+        patch(native, "_PREVIEW_DEST", native_target)
         patch(builtins, "open", open_)
         patch(io, "open", open_)
         patch(os, "replace", moving(real_replace))
@@ -155,5 +165,5 @@ def redirect(root, out):
         for obj, name, old in reversed(undo):
             setattr(obj, name, old)
         # redirected targets that were never written are not part of the preview
-        for p in [p for p, q in files.items() if not os.path.isfile(q)]:
+        for p in [p for p, q in files.items() if not os.path.isfile(q) and not native.is_native(q)]:
             del files[p]

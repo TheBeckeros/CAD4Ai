@@ -67,19 +67,28 @@ def build(step):
 
 
 def variants(step):
-    """All design variants of a model (name@label.step) side by side."""
-    from . import digest, collide
-    import glob
+    """All exact design variants of a model, keeping the newest file for each stem."""
+    from . import digest, collide, native
     base = core.side_base(step).split("@", 1)[0]
-    cands = [base + ".cad4ai", base + ".step"] + glob.glob(glob.escape(base) + "@*.cad4ai") + glob.glob(glob.escape(base) + "@*.step")
-    files, seen = [], set()
-    for f in sorted(set(cands)):   # one row per variant; the native model wins over a STEP of the same name
-        stem = os.path.splitext(f)[0]
-        if stem not in seen and os.path.exists(f):
-            seen.add(stem)
-            files.append(f if f.endswith(".cad4ai") or not os.path.exists(stem + ".cad4ai") else stem + ".cad4ai")
+    folder, base_name = os.path.split(base)
+    found = {}
+    for name in os.listdir(folder or "."):
+        stem, ext = os.path.splitext(name)
+        if stem != base_name and not stem.startswith(base_name + "@"):
+            continue
+        f = os.path.join(folder, name)
+        is_native = ext.lower() == native.EXT
+        if (is_native and native.is_native(f)) or (ext.lower() in (".step", ".stp") and os.path.isfile(f)):
+            try:
+                mtime = os.stat(os.path.join(f, native.MANIFEST) if is_native else f).st_mtime_ns
+            except FileNotFoundError:
+                continue
+            candidate = (mtime, is_native, f)
+            if stem not in found or candidate > found[stem]:
+                found[stem] = candidate
     rows = []
-    for f in files:
+    for stem in sorted(found):
+        _, _, f = found[stem]
         try:
             d = digest.digest(f)
             c = collide.check(f, 0.0) if 1 < d["parts_n"] <= 5000 else {"collisions": []}

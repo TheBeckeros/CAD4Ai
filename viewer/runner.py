@@ -8,7 +8,9 @@ a temporary copy with those parameter values, all writes into `out`, reply has f
 starting with RESULT followed by JSON {ok, code, stdout, stderr, ms}. Anything else the script or
 OpenCascade writes straight to the file descriptor arrives as other lines and is ignored by the server.
 """
+import builtins
 import contextlib
+import importlib
 import io
 import json
 import os
@@ -39,7 +41,8 @@ def _below(p, folder):
 # Python itself, installed packages, the plugin and ~/.CAD4Ai: never the script's own files, even when the script
 # sits in a folder above them (a model in the home folder must not re-import CadQuery on every run)
 _FOREIGN = [os.path.normcase(os.path.abspath(p)) for p in (sys.prefix, sys.base_prefix, os.path.dirname(os.path.abspath(__file__)),
-                                                           os.path.join(os.path.expanduser("~"), ".CAD4Ai"))]
+                                                           os.path.join(os.path.expanduser("~"), ".CAD4Ai"),
+                                                           os.environ.get("CAD4AI_HOME")) if p]
 
 
 def _foreign(p):
@@ -48,6 +51,8 @@ def _foreign(p):
 
 
 def run(script):
+    from cadtools import native
+
     folder = os.path.dirname(os.path.abspath(script))
     out, err = io.StringIO(), io.StringIO()
     code, t0 = 0, time.time()
@@ -55,10 +60,21 @@ def run(script):
     sys.path.insert(0, folder)
     os.chdir(folder)
     sys.argv = [script]
-    # F1 transition: the viewer server still opens a model.step; drop this line when it reads the native folder
-    # (PLAN.md F1 later tasks), then the runner's scripts save native like every other model script
-    prev_step = os.environ.get("CAD4AI_STEP")
-    os.environ["CAD4AI_STEP"] = "1"
+    # CadQuery's patched export functions survive between runs. A pure CadQuery script must still write STEP.
+    real_import, real_import_module = builtins.__import__, importlib.import_module
+    previous_redirect = native._RUN_REDIRECT
+    native._RUN_REDIRECT = False
+
+    def track_import(load):
+        def importing(name, *a, **k):
+            result = load(name, *a, **k)
+            if name == "cadtools" or name.startswith("cadtools."):
+                native._RUN_REDIRECT = True
+            return result
+        return importing
+
+    builtins.__import__ = track_import(real_import)
+    importlib.import_module = track_import(real_import_module)
     try:
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             runpy.run_path(script, run_name="__main__")
@@ -70,16 +86,15 @@ def run(script):
         traceback.print_exc(file=err)
         code = 1
     finally:
+        builtins.__import__ = real_import
+        importlib.import_module = real_import_module
         ex = sys.modules.get("cadtools.expect")  # design-intent checks of this run (see cadtools/expect.py)
         if ex is not None:
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), contextlib.suppress(Exception):
                 ex.flush()
         os.chdir(cwd)
         sys.argv = argv
-        if prev_step is None:
-            os.environ.pop("CAD4AI_STEP", None)
-        else:
-            os.environ["CAD4AI_STEP"] = prev_step
+        native._RUN_REDIRECT = previous_redirect
         with contextlib.suppress(ValueError):
             sys.path.remove(folder)
         # helper modules next to the script or in its subfolders (lib/) are imported fresh next time, so edits
@@ -108,7 +123,7 @@ def run_preview(script, values, out):
             src = set_in_source(f.read(), values)
         with open(copy, "w", encoding="utf-8") as f:
             f.write(src)
-        with preview.redirect(folder, out) as files:
+        with preview.redirect(folder, out, script) as files:
             res = run(copy)
         res["stderr"] = res["stderr"].replace(copy, os.path.abspath(script))
         res["files"] = dict(files)
@@ -120,19 +135,20 @@ def run_preview(script, values, out):
             os.remove(copy)
 
 
-def run_trace(script, out):
+def run_trace(script, out, values=None):
     """Build once without touching the model's files (writes go to `out`) and list what the build read:
     files and the script's own modules, below its folder (`deps`) or elsewhere (`outside`). A saved project
     copies the deps, so it rebuilds the same on another PC."""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from cadtools import preview
+    from cadtools import preview, userlib
     folder = os.path.dirname(os.path.abspath(script))
-    with preview.trace() as read:
-        res = run_preview(script, {}, out)
+    family_dirs = tuple(os.path.abspath(p) for p in userlib.directories(folder))
+    with userlib.trace_usage() as families, preview.trace() as read:
+        res = run_preview(script, values or {}, out)
     deps, outside = set(LAST_MODULES), set()
     for p in read:
         if not os.path.isfile(p) or os.path.basename(p).startswith(".cad4ai_") or "__pycache__" in p \
-                or _foreign(p) or _below(p, os.path.abspath(out)):
+                or _foreign(p) or _below(p, os.path.abspath(out)) or any(_below(p, d) for d in family_dirs):
             continue
         if _below(p, folder):
             deps.add(p)
@@ -140,13 +156,13 @@ def run_trace(script, out):
             outside.add(p)
     deps.discard(os.path.abspath(script))
     res.pop("files", None)
-    res.update(deps=sorted(deps), outside=sorted(outside))
+    res.update(deps=sorted(deps), outside=sorted(outside), families=sorted(families))
     return res
 
 
 def handle(req):
     if req.get("trace"):
-        return run_trace(req["script"], req["trace"]["out"])
+        return run_trace(req["script"], req["trace"]["out"], req["trace"].get("values"))
     pv = req.get("preview")
     return run_preview(req["script"], pv["values"], pv["out"]) if pv else run(req["script"])
 

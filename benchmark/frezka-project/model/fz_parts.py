@@ -88,12 +88,11 @@ KM_ZONE = (37.0, 23.0)      # M12x1 thread from behind MB1 up to the drive journ
 
 
 def ball_screw(L, d=16.0, lead=5.0, fixed_len=63.0, drive_len=23.0):
-    """Ball screw along local +Z from 0 (floating end) to L (drive end); cosmetic thread rings (lead / 2, M12x1 0.5).
+    """Ball screw along local +Z from 0 (floating end) to L (drive end), with smooth thread zones.
     Floating end: full Ø12 for 1.5 beyond the DIN 471 12 groove (ČSN 02 2930: Ø11.5 x 1.1, >= 1.0), 6001 seat to
     Z 10.6, shoulder Ø14 (ČSN 02 4625: 14..15) to Z 12, thread from 13.
     Fixed end: thread ends at L - fixed_len (a Ø16.5 spacer gives the 7201 its shoulder), Ø12 seat, M12x1 zone
     under MB1 + KM1 with the MB keyway on +x, Ø10 drive end with a 0.5 flat on +x for the coupling set screw."""
-    from cadtools.screws import _bands
     r = d / 2
     c = st.circlip(12)
     g, w = c.groove_d / 2 + 0.002, c.groove_w      # ring preloaded onto the groove bottom (0.002 overlap: held)
@@ -101,10 +100,8 @@ def ball_screw(L, d=16.0, lead=5.0, fixed_len=63.0, drive_len=23.0):
     zt1 = L - fixed_len - 0.5
     pts = [(0, 0), (5.7, 0), (6.0, 0.3), (6.0, 1.5), (g, 1.5), (g, 1.5 + w), (6.0, 1.5 + w), (6.0, 10.6),
            (sh, 10.6), (sh, 12.0), (r, 13.0)]
-    pts += _bands(r, 13.0, zt1, lead / 2)
-    pts += [(r - 0.5, L - fixed_len), (6.0, L - fixed_len), (6.0, L - KM_ZONE[0])]
-    pts += _bands(6.0, L - KM_ZONE[0], L - KM_ZONE[1], 0.5)
-    pts += [(5.0, L - drive_len), (5.0, L - 0.5), (4.5, L), (0, L)]     # bands end at (6, L - drive_len)
+    pts += [(r, zt1), (r - 0.5, L - fixed_len), (6.0, L - fixed_len), (6.0, L - KM_ZONE[0])]
+    pts += [(6.0, L - KM_ZONE[1]), (5.0, L - drive_len), (5.0, L - 0.5), (4.5, L), (0, L)]
     s = revolve_z(pts)
     tools = [box(4.5, 6.0, -6, 6, L - 16.0, L + 1).val(),                             # set screw flat
              box(3.95, 7.0, -1.6, 1.6, L - KM_ZONE[0] - 0.5, L - 30.5).val()]             # MB1 tab keyway

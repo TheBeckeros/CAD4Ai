@@ -6,9 +6,8 @@ Real details: underhead fillet, thread length b by the standard, tip chamfer / p
 118 deg drill point, slot, cross recess, hexalobular), head chamfers, washer faces, nut double chamfer and 120 deg
 countersinks.
 
-Thread: not a helix. The threaded surface (nominal diameter on screws, tap drill bore in nuts - the CAD4Ai
-convention) is split into rings P/2 wide; apply_colors / thread_colors colours every other ring dark and the
-body metal, like a cosmetic thread. Rings are found by radius + width, so placed / rotated copies work too.
+External screw threads use a smooth cylinder at the nominal diameter. A circular edge marks its transition
+to the plain shank. Nut bores use the tap-drill diameter and can still have cosmetic rings for colouring.
 """
 import math
 
@@ -94,12 +93,12 @@ def tip_profile(d, P, L, tip="chamfer", dp=None, z_len=None):
 
 
 def shank(d, P, L, z_top, thread_top, tip="chamfer", **tipkw):
-    """Profile from the tip up the shank to (d/2, z_top): tip, P/2 thread rings up to thread_top, plain above."""
+    """Profile from the tip via the thread end to the top, one segment per cylindrical surface."""
     r = d / 2
     segs, z0 = tip_profile(d, P, L, tip, **tipkw)
     top = min(thread_top, z_top)
     if top > z0 + 1e-6:
-        segs += _bands(r, z0, top, P / 2)
+        segs.append((r, top))
     if z_top > max(top, z0) + 1e-6:
         segs.append((r, z_top))
     return segs
@@ -322,7 +321,7 @@ def set_screw(d, P, L, point, drive_kind, **h):
 
 
 def stud(d, P, L, bm, b=None):
-    """Stud (DIN 938/939/835/940): metal end bm to -Z from Z=0, nut end L to +Z; DIN 976 rod: bm = 0, full."""
+    """Stud (DIN 938/939/835/940): one cylinder per threaded end, with a plain middle. DIN 976 rod: bm = 0, full."""
     import cadquery as cq
     r = d / 2
     ch = min(0.7 * P, r * 0.3)
@@ -330,12 +329,8 @@ def stud(d, P, L, bm, b=None):
     b = b if b is not None else L
     segs = [(0, -bm), (r - ch, -bm), (r, -bm + ch)]
     if bm > 0:
-        segs += _bands(r, -bm + ch, -0.5 * P, P / 2)
-        segs += [(r, top - b)] if top - b > 0 else []
-        z0 = max(top - b, 0)
-    else:
-        z0 = -bm + ch
-    segs += _bands(r, z0 if bm > 0 else -bm + ch, top - ch, P / 2)
+        segs += [(r, -0.5 * P), (r, max(top - b, 0))]
+    segs.append((r, top - ch))
     segs += [(r - ch, top), (0, top)]
     return _revolve(cq, segs)
 
@@ -469,6 +464,6 @@ def thread_faces(shape):
 
 
 def thread_colors(assy, metal=METAL, dark=THREAD_DARK):
-    """Colour a cq.Assembly before export: library part colours, painted faces and every other thread ring dark."""
+    """Colour a cq.Assembly, including alternating cosmetic rings on parts that still have them."""
     from .famreg import apply_colors
     return apply_colors(assy)

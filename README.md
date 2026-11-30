@@ -54,9 +54,9 @@ Language models can write good CAD code, but they cannot *see* what they built, 
 
 ### 3D viewer
 
-Opens in a pane next to the chat (`/CAD4Ai`) or standalone in any browser. Models (`.cad4ai` folders, or a STEP converted once) are tessellated in the
-browser with OpenCascade (occt-import-js) and rendered with three.js, while selection works on the exact
-B-rep topology.
+Opens in a pane next to the chat (`/CAD4Ai`) or standalone in a browser. The local viewer server tessellates
+`.cad4ai` models with OpenCascade and caches meshes per shape. STEP inputs are converted and cached on first open.
+The browser renders the meshes with three.js and preserves the B-rep face boundaries for selection.
 
 - **Exact selection** of faces, edges and vertices with type, size, axis and clicked point.
 - **CAD-style navigation**: orbit about the point under the cursor, zoom to the cursor, grab-pan,
@@ -100,7 +100,7 @@ B-rep topology.
   becomes a slider. Groups come from `# --- Name ---` lines, and you can search, pin and reset them.
   A warm CadQuery process rebuilds small models in about 0.2 s. A change is only a preview: the files stay as
   they are until **Save changes** (or **Save**) writes what is on screen, and **Discard** goes back.
-- **Pack and Go** (project *Save As*): copies the `.cad4ai` folder, side files, script, local modules, history, notes, viewer state and an offline viewer; optionally also a STEP for other CAD.
+- **Pack and Go** copies the `.cad4ai` folder, side files, script, local modules, history, notes, viewer state and an offline viewer. You can also include a STEP file for another CAD application.
 - **Versions**: every rebuild or export is kept (model and script) and can be compared in 3D or restored.
 - **Design variants**: save `part@A-light.cad4ai`, `part@B-ribbed.cad4ai`, … and the viewer shows a switcher.
   You pick one, and Claude continues with it.
@@ -144,8 +144,8 @@ The **Checks** and **Compute** windows (tabs at the top) show what the hooks han
 
 ### Standard-part library
 
-More than 135 families placed with one call. The geometry is real at 1:1 scale except the thread, which is split into P/2
-rings and coloured.
+More than 135 families placed with one call. Screws use smooth thread cylinders in the body colour. A circular edge marks
+the boundary between a partial thread and the plain shank.
 
 | Group | Examples |
 |---|---|

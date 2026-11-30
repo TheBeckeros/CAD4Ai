@@ -8,12 +8,16 @@ TopExp.MapShapes(shape, FACE) order (= TopExp_Explorer order without repeats) of
 A STEP is read through the same format: `from_step` converts it once per file version into the cache (the manifest
 `_write` makes for a save, names by `leaf_name` as the STEP read has always given them) and `load` reads that.
 """
+import contextlib
 import hashlib
 import io
 import json
 import math
 import os
+import re
+import struct
 import sys
+import tempfile
 import time
 
 from . import core
@@ -67,7 +71,18 @@ def read_manifest(path):
     return _patient(_read_json, os.path.join(folder_of(path), MANIFEST))
 
 
+def _model_manifest(folder):
+    m = read_manifest(folder)
+    if m.get("format") != "cad4ai" or m.get("v") != 1:
+        raise ValueError(f"{folder}: not a CAD4Ai model of format v1 (format {m.get('format')!r}, v {m.get('v')!r};"
+                         f" a newer v is from a newer CAD4Ai)")
+    return m
+
+
 # ---------------------------------------------------------------- save
+
+_PREVIEW_DEST = None  # set only while the warm runner is building a parameter preview
+
 
 def save(obj, path):
     """Write a cq.Assembly / Workplane / Shape as the native model `path` (.cad4ai; a .step / .stp target becomes
@@ -75,11 +90,13 @@ def save(obj, path):
     folder = folder_of(path)
     if not folder.lower().endswith(EXT):
         raise ValueError(f"a native model is a {EXT} folder (or a .step / .stp target): {path}")
-    out = os.environ.get("CAD4AI_OUT")
-    if out:  # a sandbox / preview run never reaches the real model, whatever wrapped the export first
+    source = None
+    if _PREVIEW_DEST is not None:
+        folder, source = _PREVIEW_DEST(path)
+    elif out := os.environ.get("CAD4AI_OUT"):
         folder = os.path.join(out, os.path.basename(folder))
     stem = os.path.splitext(os.path.basename(folder))[0]
-    _write(folder, stem, _leaves(obj, stem))
+    _write(folder, stem, _leaves(obj, stem), source=source)
     ex = sys.modules.get(__package__ + ".expect")
     if ex is not None:
         ex.record_export(folder)
@@ -204,8 +221,8 @@ def _plugin_version():
         return None
 
 
-def _source(folder):
-    main = getattr(sys.modules.get("__main__"), "__file__", None)
+def _source(folder, main=None):
+    main = main or getattr(sys.modules.get("__main__"), "__file__", None)
     if not main:
         return {}
     try:
@@ -277,11 +294,11 @@ def _write(folder, name, leaves, source=None, known=None):
 _FRESH = {}  # folder -> {h: shape} of the STEP this process just converted: its load needs no read-back
 
 
-def _read_shape(folder, h):
+def _read_shape(folder, h, shapes_dir=None):
     from OCP.BRep import BRep_Builder
     from OCP.BRepTools import BRepTools
     from OCP.TopoDS import TopoDS_Shape
-    p = os.path.join(folder, "shapes", h + ".brep")
+    p = os.path.join(shapes_dir or os.path.join(folder, "shapes"), h + ".brep")
     s = TopoDS_Shape()
     BRepTools.Read_s(s, io.BytesIO(_patient(_read_bytes, p)), BRep_Builder())
     if s.IsNull():
@@ -302,10 +319,7 @@ def load(path, side=None):
     folder = folder_of(path)
     fresh = _FRESH.pop(folder, {})
     for retry in (False, True):
-        m = read_manifest(folder)
-        if m.get("format") != "cad4ai" or m.get("v") != 1:
-            raise ValueError(f"{folder}: not a CAD4Ai model of format v1 (format {m.get('format')!r}, v {m.get('v')!r};"
-                             f" a newer v is from a newer CAD4Ai)")
+        m = _model_manifest(folder)
         try:
             shapes = {h: fresh[h] if h in fresh else _read_shape(folder, h)
                       for h in dict.fromkeys(i["shape"] for i in m["instances"])}
@@ -325,6 +339,201 @@ def load(path, side=None):
             shp = shp.Moved(TopLoc_Location(t))
         core.add_leaf(out, used, info, ins["name"], shp, h, "/".join(ins.get("path") or []), f"{h}|{_mkey(mx)}")
     return out
+
+
+# ---------------------------------------------------------------- viewer mesh pack
+
+MESH_ANGLE = 0.3
+MESH_VERSION = 1  # layout of the private, shape-local cache
+
+
+def _linear_rgb(rgb):
+    if rgb is None:
+        return None
+    return [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+
+
+def _named_instances(manifest):
+    used = {}
+    for ins in manifest["instances"]:
+        shape = manifest["shapes"][ins["shape"]]
+        _, names = core.leaf_names(used, ins["name"], shape["solids"])
+        if names:
+            yield ins, shape, names
+
+
+def colors(path):
+    """Native names and linear part colours in the same solid order as load and pack."""
+    out = {"names": [], "colors": {}}
+    for ins, _, names in _named_instances(_model_manifest(folder_of(path))):
+        out["names"].extend(names)
+        if (color := _linear_rgb(ins.get("color"))) is not None:
+            out["colors"].update(dict.fromkeys(names, color))
+    return out
+
+
+def _mesh_quality(instances):
+    """Quarter-octave bins of model deflection in micrometres; local meshes use the binned value."""
+    import numpy as np
+    minima, maxima = [], []
+    for ins, shape, _ in instances:
+        if shape["bbox"] is None:
+            continue
+        bounds = np.asarray(shape["bbox"], dtype=float).reshape(2, 3)
+        mx = np.asarray(ins["m"], dtype=float)
+        r = mx[:, :3]
+        center = r @ bounds.mean(axis=0) + mx[:, 3]
+        half_extent = np.abs(r) @ ((bounds[1] - bounds[0]) * 0.5)
+        minima.append(center - half_extent)
+        maxima.append(center + half_extent)
+    diag = np.linalg.norm(np.max(maxima, axis=0) - np.min(minima, axis=0)) if minima else 0.0
+    return round(4 * math.log2(max(1e-4, 0.0015 * diag) * 1000))
+
+
+def _mesh_blob(header, arrays):
+    """Little-endian header and aligned position, normal and index buffers (app.js unpackMesh)."""
+    head = json.dumps(header, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return b"".join([struct.pack("<I", len(head)), head, bytes(-len(head) % 4), *arrays])
+
+
+def _local_mesh_blob(shape, deflection):
+    import numpy as np
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepLib import BRepLib_ToolTriangulatedShape
+    from OCP.BRepMesh import BRepMesh_IncrementalMesh
+    from OCP.TopAbs import TopAbs_REVERSED
+    from OCP.TopLoc import TopLoc_Location
+
+    fmap = _face_map(shape)
+    BRepMesh_IncrementalMesh(shape, deflection, False, MESH_ANGLE, True)
+    parts, arrays = [], []
+    for solid in core.solids_of(shape):
+        positions, normals, triangles, ranges = [], [], [], []
+        for face in core.faces(solid):
+            loc = TopLoc_Location()
+            tri = BRep_Tool.Triangulation_s(face, loc)
+            if tri is None or not tri.NbTriangles():
+                continue
+            BRepLib_ToolTriangulatedShape.ComputeNormals_s(face, tri)
+            trsf = loc.Transformation()
+            reverse = face.Orientation() == TopAbs_REVERSED
+            start, first = len(positions), len(triangles)
+            for k in range(1, tri.NbNodes() + 1):
+                positions.append(tri.Node(k).Transformed(trsf).Coord())
+                direction = tri.Normal(k).Transformed(trsf)
+                normals.append((direction.Reversed() if reverse else direction).Coord())
+            for k in range(1, tri.NbTriangles() + 1):
+                a, b, c = tri.Triangle(k).Get()
+                triangles.append((start + a - 1, start + (c if reverse else b) - 1, start + (b if reverse else c) - 1))
+            ranges.append([first, len(triangles) - 1, str(fmap.FindIndex(face) - 1)])
+        parts.append({"fr": ranges, "np": 3 * len(positions), "nn": 3 * len(normals), "ni": 3 * len(triangles)})
+        arrays.extend((np.asarray(positions, dtype="<f4").tobytes(), np.asarray(normals, dtype="<f4").tobytes(),
+                       np.asarray(triangles, dtype="<u4").tobytes()))
+    return _mesh_blob({"v": MESH_VERSION, "angle": MESH_ANGLE, "parts": parts}, arrays)
+
+
+def _read_local_mesh(blob):
+    import numpy as np
+    size, = struct.unpack_from("<I", blob)
+    head = json.loads(blob[4:4 + size])
+    if (head["v"], head["angle"]) != (MESH_VERSION, MESH_ANGLE):
+        raise ValueError("shape mesh cache version")
+    offset, parts = 4 + size + (-size % 4), []
+    for h in head["parts"]:
+        positions = np.frombuffer(blob, dtype="<f4", count=h["np"], offset=offset).reshape(-1, 3)
+        offset += 4 * h["np"]
+        normals = np.frombuffer(blob, dtype="<f4", count=h["nn"], offset=offset).reshape(-1, 3)
+        offset += 4 * h["nn"]
+        end = offset + 4 * h["ni"]
+        parts.append((h, positions, normals, memoryview(blob)[offset:end]))
+        offset = end
+    if offset != len(blob):
+        raise ValueError("shape mesh cache size")
+    return parts
+
+
+def _write_mesh_cache(path, blob):
+    tmp = None
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=os.path.dirname(path), suffix=".tmp", delete=False) as f:
+            tmp = f.name
+            f.write(blob)
+        os.replace(tmp, path)
+    except OSError:
+        pass  # a read-only project can still be rendered
+    finally:
+        if tmp:
+            with contextlib.suppress(OSError):
+                os.remove(tmp)
+
+
+def _shape_mesh(folder, h, quality, cached_only, shapes_dir):
+    if not re.fullmatch(r"[0-9a-f]{16}", h):
+        raise ValueError(f"invalid shape hash: {h}")
+    root = os.path.dirname(shapes_dir) if shapes_dir else folder
+    path = os.path.join(root, "mesh", f"{h}-q{quality}.bin")
+    try:
+        return _read_local_mesh(_read_bytes(path))
+    except (OSError, ValueError, KeyError, struct.error):
+        if cached_only:
+            return None
+    shape = _read_shape(folder, h, shapes_dir)
+    blob = _local_mesh_blob(shape, 2 ** (quality / 4) / 1000)
+    _write_mesh_cache(path, blob)
+    return _read_local_mesh(blob)
+
+
+def _pack(folder, cached_only, shapes_dir):
+    import numpy as np
+    instances = list(_named_instances(_model_manifest(folder)))
+    quality = _mesh_quality(instances)
+    meshes = {}
+    parts, arrays = [], []
+    for ins, shape, names in instances:
+        h = ins["shape"]
+        if h not in meshes:
+            meshes[h] = _shape_mesh(folder, h, quality, cached_only, shapes_dir)
+        local = meshes[h]
+        if local is None:
+            return None
+        if len(local) != len(names):
+            raise ValueError(f"wrong solid count for shape {h}")
+        mx = np.asarray(ins["m"], dtype=float)
+        rotation, shift = mx[:, :3].T, mx[:, 3]
+        color = _linear_rgb(ins.get("color"))
+        face_colors = ins.get("face_colors", shape.get("face_colors", {}))
+        for name, (head, positions, normals, index) in zip(names, local):
+            ranges = [[first, last, _linear_rgb(face_colors.get(face))] for first, last, face in head["fr"]]
+            parts.append({**head, "name": name, "path": list(ins.get("path") or []), "color": color, "fr": ranges})
+            arrays.extend(((positions @ rotation + shift).astype("<f4").tobytes(),
+                           (normals @ rotation).astype("<f4").tobytes(), index))
+    # Hide the common enclosing assembly in the parts tree, as for the browser's STEP reader.
+    common = list(os.path.commonprefix([part["path"] for part in parts])) if parts else []
+    for part in parts:
+        part["path"] = part["path"][len(common):]
+    return _mesh_blob({"v": 1, "parts": parts}, arrays)
+
+
+def pack(path, *, cached_only=False, shapes_dir=None):
+    """Build the browser's v1 mesh pack. History can supply a shared shapes_dir beside its mesh cache.
+
+    The cache-only path never imports OCCT and returns None on a miss.
+    """
+    folder = folder_of(path)
+    try:
+        return _pack(folder, cached_only, shapes_dir)
+    except FileNotFoundError:
+        # A save can replace the manifest and prune an old shape while the pack is reading it.
+        return _pack(folder, cached_only, shapes_dir)
+
+
+def prebuilt_pack_path(path):
+    """The portable browser pack for this exact manifest, readable with the Python standard library."""
+    folder = folder_of(path)
+    manifest = _patient(_read_bytes, os.path.join(folder, MANIFEST))
+    version = hashlib.sha256(manifest).hexdigest()[:16]
+    return os.path.join(folder, "mesh", f"view-{version}.bin")
 
 
 # ---------------------------------------------------------------- STEP conversion
@@ -432,21 +641,25 @@ def _complete(folder):
     return m.get("v") == 1 and all(os.path.isfile(os.path.join(sdir, h + ".brep")) for h in m.get("shapes") or {})
 
 
-def from_step(step):
+def from_step(step, *, cached_only=False, cache=None):
     """The native model of a STEP, converted once per file version (and converter code) into
     CACHE/native/<model key>-<version key>/<stem>.cad4ai; the conversions of older versions of that STEP are removed.
     Several processes at once (hook job, viewer, CLI): the first converts under a lock file, the others wait and take
     its folder (a crashed converter's lock is taken over after 2 min). Correctness does not rest on the lock: the
     manifest, written last and atomically, makes a folder complete, and shape files are content-addressed, so two
-    writers of one version write the same files. Side files stay next to the STEP (core.load passes it as `side`)."""
+    writers of one version write the same files. Side files stay next to the STEP (core.load passes it as `side`).
+    With cached_only, return None if this STEP version has no complete native conversion. Give a preview's
+    temporary cache folder for ephemeral inputs."""
     step = os.path.abspath(step)
     stem = os.path.splitext(os.path.basename(step))[0]
     mk = core.model_key(step)
     unit = mk + "-" + hashlib.sha1(f"{core.file_key(step)}|{core.module_version(__name__)}".encode()).hexdigest()[:16]
-    root = os.path.join(core.CACHE, "native")
+    root = os.path.join(core.CACHE, "native") if cache is None else cache
     folder = os.path.join(root, unit, stem + EXT)
     if _complete(folder):
         return folder
+    if cached_only:
+        return None
     os.makedirs(root, exist_ok=True)
     lk = os.path.join(root, unit + ".lock")
     fd, done = core.lock(lk, lambda: folder if _complete(folder) else None, stale=120)
@@ -488,10 +701,13 @@ def _inside(path, root):
         return False
 
 
+_RUN_REDIRECT = None  # the warm runner starts each script before it imports cadtools
+
+
 def redirect_active():
     """Checked at call time. Off for write_step, with CAD4AI_STEP=1, and when the running __main__ script is one of the
     plugin's own tools / tests (inside viewer/); a model script (also run by runpy) or python -c: on."""
-    if _BYPASS[0] or os.environ.get("CAD4AI_STEP") == "1":
+    if _BYPASS[0] or _RUN_REDIRECT is False or os.environ.get("CAD4AI_STEP") == "1":
         return False
     f = getattr(sys.modules.get("__main__"), "__file__", None)
     return not (f and _inside(f, _VIEWER))

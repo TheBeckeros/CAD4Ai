@@ -453,6 +453,6 @@ def apply_colors(assy):
 
 
 def thread_colors(assy):
-    """Colour the thread rings of all library screws / nuts in a cq.Assembly; call right before export."""
+    """Apply library colours, including dark bands on threaded parts that have them."""
     from .screws import thread_colors as _tc
     return _tc(assy)

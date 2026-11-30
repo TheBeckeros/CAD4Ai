@@ -268,7 +268,7 @@ def tool(code, kind, **kw):
 
 
 def apply_colors(assy):
-    """Library colours for a cq.Assembly: body colour, seals / inserts, every other thread ring dark. Call before export."""
+    """Apply body and detail colours to a cq.Assembly before export."""
     from .famreg import apply_colors as _ac
     return _ac(assy)
 
@@ -278,7 +278,7 @@ def _legacy_part(code):
     d = dims(code)
     std = d.get("std", "")
     if std in ("ISO 4762", "ISO 4017", "ISO 10642", "ISO 7380", "ISO 4029") and d.get("L"):
-        from . import screws  # real geometry, thread as P/2 rings (screws.thread_colors colours them)
+        from . import screws
         return screws.screw(d)
     if std in ("ISO 4032", "ISO 4035"):
         from . import screws
@@ -368,8 +368,7 @@ def _legacy_part(code):
 
 
 def thread_colors(assy):
-    """Colour the thread rings of all library screws / nuts in a cq.Assembly (dark every other P/2 ring, body
-    metal); call right before assy.export(). See screws.py."""
+    """Apply library colours, including dark bands on threaded parts that have them."""
     from .screws import thread_colors as _tc
     return _tc(assy)
 
@@ -380,7 +379,7 @@ def step_file(code):
     import cadquery as cq
     from .famreg import apply_colors as _ac
     safe = re.sub(r"[^A-Za-z0-9.]+", "_", code.strip())
-    p = os.path.join(core.CACHE, "std", safe + ".v3.step")  # v3: registry families, colours
+    p = os.path.join(core.CACHE, "std", safe + ".v4.step")  # v4: smooth screw threads
     if not os.path.isfile(p):
         os.makedirs(os.path.dirname(p), exist_ok=True)
         assy = cq.Assembly(name=safe + "_preview")   # never the part's own name (bearing codes have no spaces)

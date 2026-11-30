@@ -9,6 +9,7 @@ hook_native      a command that writes m.cad4ai is reported as [CAD4Ai] m.cad4ai
                  a STEP newer than the manifest is
 hook_read_denied PreToolUse Read of m.cad4ai/manifest.json is denied and points to cad4ai summary; session hint
                  says .cad4ai; a folder with only a .cad4ai counts as a CAD folder
+variants         variant checks choose the newest exact model, including .stp
 """
 import json
 import os
@@ -149,7 +150,7 @@ def test_hook_read_denied(tmp):
     home = os.path.join(tmp, "hookhome2")
     proj = os.path.join(tmp, "rproj")
     f = _model(proj, "m")
-    for p in (os.path.join(f, "manifest.json"), os.path.join(f, "shapes", "x.brep"), f):
+    for p in (os.path.join(f, "manifest.json"), os.path.join(f, "shapes", "x.brep"), f, "m.cad4ai/manifest.json"):
         txt, o = _hook(home, "pre", {"tool_name": "Read", "cwd": proj, "tool_input": {"file_path": p}})
         assert o.get("permissionDecision") == "deny" and "cad4ai" in txt and "summary" in txt, (p, txt)
     txt, o = _hook(home, "pre", {"tool_name": "Read", "cwd": proj,
@@ -159,8 +160,26 @@ def test_hook_read_denied(tmp):
     assert 'export("<name>.cad4ai")' in txt, txt
 
 
+def test_variants(tmp):
+    import cadquery as cq
+    from cadtools import native, report
+
+    d = os.path.join(tmp, "variants")
+    main = _model(d, "demo")
+    var = _model(d, "demo@light")
+    step = os.path.join(d, "demo@light.stp")
+    native.write_step(cq.Workplane().box(2, 3, 4), step)
+    mtime = os.path.getmtime(os.path.join(var, native.MANIFEST))
+    os.utime(step, (mtime + 2, mtime + 2))
+    rows = report.variants(main)["variants"]
+    assert [(r["file"], r["parts"]) for r in rows] == [(main, 2), (step, 1)], rows
+    os.utime(step, (mtime - 2, mtime - 2))
+    assert report.variants(main)["variants"][1]["file"] == var
+
+
 TESTS = {"cli_after": test_cli_after, "summary_motion": test_summary_motion, "lint_native": test_lint_native,
-         "new_template": test_new_template, "hook_native": test_hook_native, "hook_read_denied": test_hook_read_denied}
+         "new_template": test_new_template, "hook_native": test_hook_native, "hook_read_denied": test_hook_read_denied,
+         "variants": test_variants}
 
 if __name__ == "__main__":
     pick = sys.argv[1:] or list(TESTS)

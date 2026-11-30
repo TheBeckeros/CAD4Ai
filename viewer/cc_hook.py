@@ -179,7 +179,7 @@ def _model_of(p):
     parts = os.path.normpath(p).split(os.sep)
     for i, seg in enumerate(parts):
         if seg.lower().endswith(NATIVE) and len(seg) > len(NATIVE):
-            return os.sep.join(parts[:i + 1]) if i else None
+            return os.sep.join(parts[:i + 1])
     return None
 
 
@@ -256,6 +256,13 @@ def _fkey(p):
     except OSError:
         return None
     return f"{os.path.abspath(os.path.join(p, 'manifest.json') if os.path.isdir(p) else p).lower()}|{st.st_mtime_ns}|{st.st_size}"
+
+
+def _model_mtime(p):
+    try:
+        return os.path.getmtime(os.path.join(p, "manifest.json") if p.lower().endswith(NATIVE) else p)
+    except OSError:
+        return 0.0
 
 
 def _job_dir(cwd):
@@ -523,7 +530,7 @@ def post(ev):
     for d in _script_dirs(ev, cwd):
         if not below(d, cwd) and os.path.normcase(d) != os.path.normcase(cwd):
             steps += [p for p in _recent_models(d, since, limit=500) if p not in steps]
-    steps.sort(key=os.path.getmtime, reverse=True)
+    steps.sort(key=_model_mtime, reverse=True)
     os.makedirs(os.path.dirname(sf), exist_ok=True)
     with open(sf, "w", encoding="utf-8") as f:
         json.dump({"t": now}, f)

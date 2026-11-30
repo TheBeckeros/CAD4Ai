@@ -174,8 +174,7 @@ def cut_all(body, tools):
 
 
 def threaded_cyl(r, h, P, p0, dn, z_from=0.0):
-    """Cylinder r x h from p0 along dn whose side is split into P/2 rings from z_from on (cosmetic thread, like the
-    library screws: cadtools.screws.thread_faces colours every other ring)."""
+    """Cylinder r x h from p0 along dn with P/2 cosmetic rings over a tapped bore from z_from on."""
     from cadtools.screws import _bands
     prof = [(0, 0), (r, 0)] + ([(r, z_from)] if z_from > 1e-6 else []) + _bands(r, z_from, h, P / 2) + [(0, h)]
     s = revolve_z(prof).moved(frame(p0, perp(dn), dn))

@@ -27,6 +27,8 @@ fidelity   STEP written from a native save (cad4ai export CLI, export.export) eq
            other formats from a folder; convert never overwrites without --force. fidelity_router (slow, argument `slow`): frezka.py built both ways
 multiroot  a STEP with two free root assemblies converts and exports with the same names, paths and both roots free
 expect     expect() rules are evaluated on the native folder at exit; result file for the .cad4ai path
+pack       viewer binary mesh v1: native names and groups, placements, face ranges and linear colours, shape reuse
+history    native versions share shapes, can be compared and restored, and can restore an older STEP version
 """
 import json
 import os
@@ -40,7 +42,7 @@ sys.path.insert(0, HERE)
 
 
 def _demo(post_h=30):
-    """Sub-assembly Frame (RAIL + 3 library screws with thread rings), POST (a union, turned), PAIR (2 solids), ARM
+    """Sub-assembly Frame (RAIL + 3 library screws), POST (a union, turned), PAIR (2 solids), ARM
     with its own shape and a child TIP (turned)."""
     import cadquery as cq
     from cadtools import famreg
@@ -130,22 +132,45 @@ def _face_sig(face):
 
 
 def test_colours(tmp):
+    import cadquery as cq
     from OCP.BRep import BRep_Builder
+    from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
     from OCP.BRepTools import BRepTools
     from OCP.TopoDS import TopoDS_Shape
-    from cadtools import core, native, screws
+    from cadtools import core, famreg, native, screws
+    from cadtools.std import part
     a = _demo()
+    nut = part("ISO 4032 M5")
+    a.add(nut, name="NUT")
+    a.add(part("ISO 4014 M8x50"), name="PARTIAL", color=cq.Color(0.2, 0.3, 0.5))
+    famreg.apply_colors(a)
     f = native.save(a, os.path.join(tmp, "c.cad4ai"))
     m = native.read_manifest(f)
     rail = next(i for i in m["instances"] if i["name"] == "RAIL")
     assert max(abs(x - y) for x, y in zip(rail["color"], [0.3, 0.3, 0.35])) < 1e-6 and len(rail["color"]) == 3, rail
     assert next(i for i in m["instances"] if i["name"] == "POST").get("color") is None
-    inst = next(i for i in m["instances"] if i["name"] == "RAIL_M5x16_0")
-    screw = m["shapes"][inst["shape"]]
-    assert screw["face_colors"] and all(len(c) == 3 for c in screw["face_colors"].values())
-    rings = next(n for k, n in a.traverse() if k == "RAIL_M5x16_0")._subshape_colors
-    assert len(screw["face_colors"]) == len(rings), (len(screw["face_colors"]), len(rings))
-    assert all(max(abs(x - y) for x, y in zip(c, screws.THREAD_DARK)) < 1e-6 for c in screw["face_colors"].values())
+    for inst in (i for i in m["instances"] if i["name"].startswith("RAIL_M5x16_")):
+        assert all(abs(x - y) < 1e-6 for x, y in zip(inst["color"], screws.METAL)), inst
+        assert not m["shapes"][inst["shape"]]["face_colors"], inst
+    partial = next(i for i in m["instances"] if i["name"] == "PARTIAL")
+    assert all(abs(x - y) < 1e-6 for x, y in zip(partial["color"], (0.2, 0.3, 0.5))), partial
+    assert not m["shapes"][partial["shape"]]["face_colors"], partial
+    shape = cq.Shape.cast(next(i.shape for i in native.load(f) if i.name == "PARTIAL"))
+    assert shape.isValid()
+    shank = [face for face in shape.Faces() if face.geomType() == "CYLINDER"
+             and abs(BRepAdaptor_Surface(face.wrapped).Cylinder().Radius() - 4.0) < 1e-6]
+    thread_end = -50 + screws.thread_length("ISO 4014", 8, 50)
+    assert len(shank) == 2
+    boundary = [edge for edge in shape.Edges() if edge.geomType() == "CIRCLE"
+                and abs(BRepAdaptor_Curve(edge.wrapped).Circle().Location().Z() - thread_end) < 1e-6]
+    assert len(boundary) == 1
+    assert all(any(e.wrapped.IsSame(boundary[0].wrapped) for e in face.Edges()) for face in shank)
+    inst = next(i for i in m["instances"] if i["name"] == "NUT")
+    nut_shape = m["shapes"][inst["shape"]]
+    assert nut_shape["face_colors"] and all(len(c) == 3 for c in nut_shape["face_colors"].values())
+    rings = next(n for k, n in a.traverse() if k == "NUT")._subshape_colors
+    assert len(nut_shape["face_colors"]) == len(rings), (len(nut_shape["face_colors"]), len(rings))
+    assert all(max(abs(x - y) for x, y in zip(c, screws.THREAD_DARK)) < 1e-6 for c in nut_shape["face_colors"].values())
     assert not any("face_colors" in i for i in m["instances"])               # copies coloured as their shape
     # the indices name the ring faces of the stored BREP as any OCC reader sees it (TopExp_Explorer order, no repeats)
     shp = TopoDS_Shape()
@@ -154,8 +179,8 @@ def test_colours(tmp):
     for fc in core.faces(shp):
         if not any(fc.IsSame(o) for o in order):
             order.append(fc)
-    assert len(order) == screw["faces"]
-    assert sorted(_face_sig(order[int(k)]) for k in screw["face_colors"]) == sorted(_face_sig(s.wrapped) for s in rings)
+    assert len(order) == nut_shape["faces"]
+    assert sorted(_face_sig(order[int(k)]) for k in nut_shape["face_colors"]) == sorted(_face_sig(s.wrapped) for s in rings)
 
 
 def test_dedup_and_resave(tmp):
@@ -887,21 +912,25 @@ def test_fidelity_router(tmp):
     import shutil
     import subprocess
     import export
-    from cadtools import install
-    install.sync()                                          # ~/.CAD4Ai/lib = this checkout's cadtools
     src = os.path.join(os.path.dirname(HERE), "benchmark", "frezka-project", "model")
     runs = {}
     for k, env in (("step", {"CAD4AI_STEP": "1"}), ("native", {})):
         w = os.path.join(tmp, "router_" + k)
-        shutil.copytree(src, w, ignore=shutil.ignore_patterns("__pycache__", "bench_out"))
-        for fn in os.listdir(w):
-            if fn.startswith("frezka.") and not fn.endswith(".py"):
-                os.remove(os.path.join(w, fn))
+        os.makedirs(w)
+        for fn in ("fz_common.py", "fz_parts.py", "fz_chain.py"):
+            shutil.copy2(os.path.join(src, fn), w)
+        with open(os.path.join(src, "frezka.py"), encoding="utf-8") as f:
+            source = f.read().replace('os.path.expanduser("~/.CAD4Ai/lib")', repr(HERE), 1)
+        script = os.path.join(w, "frezka.py")
+        with open(script, "w", encoding="utf-8") as f:
+            f.write(source)
         e = {**os.environ, **env, "PYTHONIOENCODING": "utf-8", "CAD4AI_HOME": os.path.join(tmp, "home_" + k)}
         e.pop("CAD4AI_OUT", None)
         e.pop("FREZKA_OUT", None)
+        if k == "native":
+            e.pop("CAD4AI_STEP", None)
         t0 = time.time()
-        r = subprocess.run([sys.executable, os.path.join(w, "frezka.py")], cwd=w, env=e, capture_output=True,
+        r = subprocess.run([sys.executable, script], cwd=w, env=e, capture_output=True,
                            text=True, encoding="utf-8")
         runs[k] = time.time() - t0
         assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
@@ -920,6 +949,79 @@ def test_fidelity_router(tmp):
           f"compare {time.time() - t0:.1f} s; worst relative volume diff {worst:.2e}; colours {len(hist)}; {counts}")
 
 
+def test_pack(tmp):
+    import struct
+    import numpy as np
+    import cadquery as cq
+    from cadtools import core, famreg, native
+    from cadtools.std import part as std_part
+    a = _demo()
+    a.add(std_part("ISO 4032 M5"), name="NUT")
+    famreg.apply_colors(a)
+    wheel = cq.Assembly(name="Wheel").add(cq.Workplane().cylinder(4, 7), name="ŠROUB M5 č.1", color=cq.Color(0.5, 0.5, 0.5))
+    a.add(wheel, name="W1", loc=cq.Location((-40, 35, 0)))
+    a.add(wheel, name="W2", loc=cq.Location((-40, -35, 0), (0, 1, 0), 90))
+    path = native.save(a, os.path.join(tmp, "Moje modely", "držák.cad4ai"))
+    assert native.pack(path, cached_only=True) is None
+    packed = native.pack(path)
+    assert native.pack(path, cached_only=True) == packed
+    shapes = native.read_manifest(path)["shapes"]
+    cache = os.path.join(path, "mesh")
+    assert sorted(n.split("-q")[0] for n in os.listdir(cache)) == sorted(shapes)
+
+    size, = struct.unpack_from("<I", packed)
+    header = json.loads(packed[4:4 + size])
+    loaded = native.load(path)
+    names = [p.name for p in loaded]
+    assert header["v"] == 1 and [p["name"] for p in header["parts"]] == names
+    assert "PAIR#2" in names and "ŠROUB M5 č.1~2" in names
+    colors = native.colors(path)
+    assert colors["names"] == names
+    bounds = np.array([core.bbox(p.shape) for p in loaded]).reshape(-1, 2, 3)
+    # Allow the deflection and the conservative boxes of rotated shapes used to choose it.
+    tolerance = 0.003 * np.linalg.norm(bounds[:, 1, :].max(axis=0) - bounds[:, 0, :].min(axis=0))
+    offset = 4 + ((size + 3) & ~3)
+    for part, inst, (lowest, highest) in zip(header["parts"], loaded, bounds):
+        name = part["name"]
+        assert part["path"] == inst.path.split("/")[1:], part
+        assert part["color"] == colors["colors"].get(name)
+        positions = np.frombuffer(packed, "<f4", count=part["np"], offset=offset).reshape(-1, 3)
+        offset += 4 * part["np"]
+        normals = np.frombuffer(packed, "<f4", count=part["nn"], offset=offset).reshape(-1, 3)
+        offset += 4 * part["nn"]
+        triangles = np.frombuffer(packed, "<u4", count=part["ni"], offset=offset).reshape(-1, 3)
+        offset += 4 * part["ni"]
+        assert len(positions) == len(normals) and len(triangles) > 0
+        assert np.all(positions >= lowest - tolerance) and np.all(positions <= highest + tolerance), name
+        assert np.allclose(np.linalg.norm(normals, axis=1), 1), name
+        assert triangles.max() < len(positions)
+        end = 0
+        for first, last, _ in part["fr"]:
+            assert first == end and first <= last
+            end = last + 1
+        assert end == len(triangles)
+        if name.startswith("ŠROUB"):
+            assert np.allclose(part["color"], [0.21404114] * 3), part
+        if name == "RAIL_M5x16_0":
+            assert part["color"] and all(color is None for _, _, color in part["fr"]), part
+        if name == "NUT":
+            from cadtools import screws
+            face_colors = [color for _, _, color in part["fr"] if color is not None]
+            expected = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in screws.THREAD_DARK]
+            assert face_colors and np.allclose(face_colors, expected), part
+        if name == "RAIL":  # outward normals and triangle winding agree, including reversed box faces
+            pts = positions[triangles]
+            cross = np.cross(pts[:, 1] - pts[:, 0], pts[:, 2] - pts[:, 0])
+            assert np.all(np.einsum("ij,ij->i", cross, normals[triangles[:, 0]]) > 0)
+    assert offset == len(packed)
+
+    cache_file = os.path.join(cache, os.listdir(cache)[0])
+    with open(cache_file, "wb") as f:
+        f.write(b"truncated")
+    assert native.pack(path, cached_only=True) is None
+    assert native.pack(path) == native.pack(path, cached_only=True)
+
+
 def test_server_native(tmp):
     """The viewer server on a temp data dir: /api/open takes a .cad4ai folder (or its manifest) with a Czech name in a
     folder with a space; /api/latest reports format cad4ai, the folder as path and step, the manifest's times and the
@@ -928,7 +1030,6 @@ def test_server_native(tmp):
     import http.client
     import threading
     import cadquery as cq
-    from urllib.parse import quote
     from cadtools import native
     import server as S
     S.Handler.log_message = lambda *a: None
@@ -977,13 +1078,95 @@ def test_server_native(tmp):
         assert sorted(i["label"] for i in var["items"]) == ["base", "lehký"], var
         assert next(i for i in var["items"] if i["label"] == "base")["path"] == f, var
         assert S.current()["format"] == "cad4ai"
+        action = {"action": "model-of-script", "path": os.path.join(proj, "držák.py")}
+        assert S.plugin_action(action, True)["ok"] and S.current()["path"] == f
         os.utime(step, None)                        # the STEP is now newer than the manifest: it wins
         os.utime(step, (time.time() + 50, time.time() + 50))
         base = next(i for i in json.loads(req("GET", "/api/variants")[1])["items"] if i["label"] == "base")
         assert base["path"] == step, base
+        assert S.plugin_action(action, True)["ok"] and S.current()["path"] == step
         st, _ = req("POST", "/api/open", json.dumps({"path": step}))
         assert st == 200 and json.loads(req("GET", "/api/latest")[1])["format"] == "step"
-        assert quote(f)  # the path survives URL quoting (used by the mesh endpoints, LEFT TO DO)
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_history(tmp):
+    import gzip
+    import http.client
+    import struct
+    import threading
+    from pathlib import Path
+
+    import cadquery as cq
+    from cadtools import native
+    import server as S
+
+    root = Path(tmp) / "native-history"
+    root.mkdir()
+    S.STATE["data"] = str(root / "data")
+    S.assist.APP_HOME = str(root / "home")
+    S.Handler.log_message = lambda *a: None
+    model = root / "table.cad4ai"
+    manifest = model / "manifest.json"
+    a = cq.Assembly(name="table").add(cq.Workplane().box(20, 15, 2), name="Top")
+    native.save(a, model)
+    first_data = manifest.read_bytes()
+    S.open_model(str(model))
+    first = S.snapshot_if_changed(S.current())
+    time.sleep(0.02)
+    a.add(cq.Workplane().cylinder(10, 1), name="Pin")
+    native.save(a, model)
+    second_data = manifest.read_bytes()
+    second = S.snapshot_if_changed(S.current())
+    hdir = Path(S.history_dir(str(model)))
+    assert first != second
+    assert (hdir / first / "manifest.json").read_bytes() == first_data
+    assert (hdir / second / "manifest.json").read_bytes() == second_data
+    assert len(list((hdir / "shapes").glob("*.brep"))) == 2
+
+    srv = S.ThreadingHTTPServer(("127.0.0.1", 0), S.Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    def req(method, url, body=None):
+        c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=60)
+        try:
+            c.request(method, url, body=json.dumps(body) if body else None)
+            r = c.getresponse()
+            data = r.read()
+            assert r.status == 200, (r.status, data[:300])
+            return data
+        finally:
+            c.close()
+
+    try:
+        versions = json.loads(req("GET", "/api/history"))
+        assert [(v["id"], v["hasNative"]) for v in versions] == [(first, True), (second, True)]
+        pack = req("GET", f"/api/history/file?id={first}&kind=cad4ai")
+        n, = struct.unpack_from("<I", pack)
+        assert [p["name"] for p in json.loads(pack[4:4 + n])["parts"]] == ["Top"]
+        req("POST", "/api/history/restore", {"id": first})
+        assert manifest.read_bytes() == first_data
+        assert [p.name for p in native.load(model)] == ["Top"]
+
+        legacy = hdir / "20000101-000000-000"
+        legacy.mkdir()
+        step = root / "old.step"
+        native.write_step(a, str(step))
+        (legacy / "model.step.gz").write_bytes(gzip.compress(step.read_bytes()))
+        (legacy / "meta.json").write_text('{"time":0,"hasStep":true}', encoding="utf-8")
+        req("POST", "/api/history/restore", {"id": legacy.name})
+        assert [p.name for p in native.load(model)] == ["Top", "Pin"]
+
+        step = root / "plate.step"
+        native.write_step(a, str(step))
+        req("POST", "/api/open", {"path": str(step)})
+        old = json.loads(req("GET", "/api/latest"))["version"]
+        os.utime(step, (time.time() - 2,) * 2)
+        native_model = native.save(a, root / "plate.cad4ai")
+        req("POST", "/api/open", {"path": native_model})
+        assert any(v["id"] == old and v["hasStep"] for v in json.loads(req("GET", "/api/history")))
     finally:
         srv.shutdown()
         srv.server_close()
@@ -994,7 +1177,7 @@ TESTS = {"roundtrip": test_roundtrip_names, "repeat": test_repeat, "colours": te
          "from_step": test_from_step, "fp": test_fingerprint_free, "parts_info": test_parts_info,
          "convrace": test_convert_race, "prune": test_prune, "redirect": test_redirect_script,
          "sandbox": test_sandbox_never_real, "expect": test_expect_native, "fidelity": test_fidelity, "multiroot": test_multiroot,
-         "server_native": test_server_native}
+         "pack": test_pack, "server_native": test_server_native, "history": test_history}
 SLOW = {"fidelity_router": test_fidelity_router}
 
 if __name__ == "__main__":

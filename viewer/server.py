@@ -347,15 +347,19 @@ def plugin_action(body, local):
                 return {"ok": False, "error": "not a model file"}
             open_model(p)
             return {"ok": True}
-        if act == "model-of-script":  # the STEP a script exports (same folder, named in the script)
+        if act == "model-of-script":  # the model a script exports (same folder, named in the script)
             sp = _script_path(body.get("path"))
             folder = os.path.dirname(sp)
             src = open(sp, encoding="utf-8", errors="replace").read() if os.path.isfile(sp) else ""
-            steps = [os.path.join(folder, f) for f in os.listdir(folder) if f.lower().endswith((".step", ".stp")) and
-                     "@" not in f and os.path.splitext(f)[0] in src] if os.path.isdir(folder) else []
-            if not steps:
-                return {"ok": False, "error": "no exported STEP found next to the script"}
-            open_model(max(steps, key=os.path.getmtime))
+            models = []
+            for f in os.listdir(folder) if src else []:
+                stem, ext = os.path.splitext(f)
+                p = os.path.join(folder, f)
+                if ext.lower() in (".cad4ai", ".step", ".stp") and "@" not in stem and stem in src and is_model(p):
+                    models.append((model_stat(p).st_mtime_ns, ext.lower() == ".cad4ai", p))
+            if not models:
+                return {"ok": False, "error": "no exported model found next to the script"}
+            open_model(max(models)[2])
             return {"ok": True}
         if act == "open-script":
             if not local:
@@ -522,6 +526,7 @@ def lenient_json(text, path_keys=("path",)):
 def open_model(path):
     path = model_path(path)
     st = model_stat(path)
+    inherit_step_history(path)
     write_json(os.path.join(STATE["data"], "latest.json"),
                {"path": path, "name": os.path.basename(path), "mtimeMs": st.st_mtime * 1000, "size": st.st_size})
 
@@ -648,11 +653,53 @@ def history_dir(model_path):
     return os.path.join(assist.APP_HOME, "history", history_key(model_path))
 
 
+def history_versions(hdir):
+    return sorted(e for e in os.listdir(hdir) if re.fullmatch(r"[0-9-]+", e)
+                  and os.path.isfile(os.path.join(hdir, e, "meta.json")))
+
+
+def merge_history(source, target):
+    if not os.path.isdir(source) or os.path.normcase(source) == os.path.normcase(target):
+        return
+    with LOCK:
+        shapes = os.path.join(source, "shapes")
+        if os.path.isdir(shapes):
+            shutil.copytree(shapes, os.path.join(target, "shapes"), dirs_exist_ok=True)
+        for vid in history_versions(source):
+            dest = os.path.join(target, vid)
+            if not os.path.isfile(os.path.join(dest, "meta.json")):
+                shutil.copytree(os.path.join(source, vid), dest, dirs_exist_ok=True)
+
+
+def inherit_history(from_path, to_path):
+    """Keep the saved versions when a rebuild switches a STEP model to its native folder."""
+    import_project_history(from_path)
+    merge_history(history_dir(from_path), history_dir(to_path))
+
+
+_STEP_HISTORY_IMPORTED = set()
+
+
+def inherit_step_history(path):
+    """An external native save can be opened without going through the parameter runner."""
+    if not path.lower().endswith(".cad4ai"):
+        return
+    step = sibling_step(path)
+    if step and model_stat(step).st_mtime_ns <= model_stat(path).st_mtime_ns:
+        key = history_dir(path)
+        with LOCK:
+            if key in _STEP_HISTORY_IMPORTED:
+                return
+            inherit_history(step, path)
+            prune_history(key)
+            _STEP_HISTORY_IMPORTED.add(key)
+
+
 def prune_history(hdir, keep=None):
     """Keep the newest `keep` versions of a model (setting history.keep); older ones are deleted."""
     keep = keep or assist.load_settings()["history.keep"]
     try:
-        entries = sorted(e for e in os.listdir(hdir) if os.path.isdir(os.path.join(hdir, e)))
+        entries = history_versions(hdir)
     except OSError:
         return 0
     old = entries[:-keep] if keep > 0 and len(entries) > keep else []
@@ -732,11 +779,15 @@ def hist_restore(p, dst):
         shutil.copy2(p, dst)
 
 
+def copy_native_version(source_manifest, source_shapes, target_manifest, target_shapes):
+    return PROJ.copy_native_version(source_manifest, source_shapes, target_manifest, target_shapes)
+
+
 def compress_history(hdir):
     """gzip the model files of every version but the newest (STEP text shrinks several times)."""
     import gzip
     try:
-        entries = sorted(e for e in os.listdir(hdir) if os.path.isdir(os.path.join(hdir, e)))
+        entries = history_versions(hdir)
     except OSError:
         return
     for e in entries[:-1]:
@@ -761,10 +812,12 @@ def snapshot_if_changed(cur):
     with LOCK:
         hdir = history_dir(cur["path"])
         os.makedirs(hdir, exist_ok=True)
-        entries = sorted(e for e in os.listdir(hdir) if os.path.isdir(os.path.join(hdir, e)))
+        entries = history_versions(hdir)
+        is_native = cur.get("format") == "cad4ai"
         if entries:
             last = read_json(os.path.join(hdir, entries[-1], "meta.json"), {})
-            if abs(last.get("mtimeMs", 0) - cur["mtimeMs"]) < 1 and last.get("size") == cur["size"]:
+            if (abs(last.get("mtimeMs", 0) - cur["mtimeMs"]) < 1 and last.get("size") == cur["size"]
+                    and (not is_native or last.get("hasNative"))):
                 return entries[-1]
         vid = stamp()
         vdir = os.path.join(hdir, vid)
@@ -772,7 +825,16 @@ def snapshot_if_changed(cur):
         is_stl = cur["path"].lower().endswith(".stl")
         if is_stl:  # a STEP-only model is stored once, as model.step
             shutil.copy2(cur["path"], os.path.join(vdir, "model.stl"))
-        if cur.get("step") and os.path.isfile(cur["step"]):  # a native folder: its history is Task 9's
+        if is_native:
+            model = cur["path"]
+            try:
+                copy_native_version(os.path.join(model, "manifest.json"), os.path.join(model, "shapes"),
+                                    os.path.join(vdir, "manifest.json"), os.path.join(hdir, "shapes"))
+            except FileNotFoundError:
+                # A save can prune the shapes listed by the previous manifest.
+                shutil.rmtree(vdir, ignore_errors=True)
+                return None
+        elif cur.get("step") and os.path.isfile(cur["step"]):
             shutil.copy2(cur["step"], os.path.join(vdir, "model.step"))
         params = []
         if cur.get("script"):
@@ -783,12 +845,13 @@ def snapshot_if_changed(cur):
                 params = []
         label = STATE.pop("pending_label", None) if STATE.get("pending_label") else None
         STATE["pending_label"] = None
-        prune_history(hdir)
         write_json(os.path.join(vdir, "meta.json"), {
             "id": vid, "time": time.time(), "label": label or "export",
             "mtimeMs": cur["mtimeMs"], "size": cur["size"], "params": params,
-            "model": cur["path"], "hasStep": bool(cur.get("step") and os.path.isfile(cur["step"])), "hasStl": is_stl, "hasScript": bool(cur.get("script")),
+            "model": cur["path"], "hasNative": is_native, "hasStep": bool(cur.get("step") and os.path.isfile(cur["step"])),
+            "hasStl": is_stl, "hasScript": bool(cur.get("script")),
         })
+        prune_history(hdir)
         return vid
 
 
@@ -873,6 +936,42 @@ def step_colors(path):
         except (subprocess.SubprocessError, ValueError) as e:
             return {"colors": {}, "error": str(e)}
     return COLOR_CACHE[key]
+
+
+def native_mesh_pack(path, *, convert=False, shapes_dir=None):
+    """Assemble cached local meshes here and leave OCC conversion and tessellation to another process."""
+    from cadtools import native
+    if not convert and not shapes_dir and PROJ.project_root(native.folder_of(path)):
+        try:
+            with open(native.prebuilt_pack_path(path), "rb") as f:
+                return f.read()
+        except FileNotFoundError:
+            pass
+    folder = native.from_step(path, cached_only=True) if convert else path
+    if folder:
+        try:
+            cached = native.pack(folder, cached_only=True, shapes_dir=shapes_dir)
+            if cached is not None:
+                return cached
+        except FileNotFoundError:
+            if not convert:
+                raise
+            # A conversion of a newer STEP may have pruned this cached folder.
+    code = (
+        "import sys; from cadtools import native; "
+        "path = native.from_step(sys.argv[1]) if sys.argv[2] == 'step' else sys.argv[1]; "
+        "sys.stdout.buffer.write(native.pack(path, shapes_dir=sys.argv[3] or None))"
+    )
+    result = subprocess.run(
+        [sys.executable, "-B", "-c", code, os.path.abspath(path), "step" if convert else "native",
+         os.path.abspath(shapes_dir) if shapes_dir else ""],
+        cwd=HERE, capture_output=True, timeout=300,
+        creationflags=0x08000000 if os.name == "nt" else 0,
+    )
+    if result.returncode:
+        detail = result.stderr.decode("utf-8", errors="replace").strip().splitlines()
+        raise ValueError(detail[-1] if detail else "could not build native mesh")
+    return result.stdout
 
 
 def run_script_cold(script):
@@ -1009,7 +1108,7 @@ def active_preview(cur):
             or _norm(pv["target"]) != _norm(cur.get("step") or cur["path"]):
         return None
     try:
-        if (os.path.getmtime(pv["script"]), os.path.getmtime(pv["target"])) == pv["stamp"]:
+        if (os.path.getmtime(pv["script"]), model_stat(pv["target"]).st_mtime) == pv["stamp"]:
             return pv
     except OSError:
         pass
@@ -1017,20 +1116,67 @@ def active_preview(cur):
     return None
 
 
-def overlay_preview(pv, model_dir):
-    """Save As: put the previewed files and values into the copy in model_dir; the original stays."""
+def copy_preview_file(source, target):
+    from cadtools import native
+
+    if native.is_native(source):
+        copy_native_version(os.path.join(source, native.MANIFEST), os.path.join(source, "shapes"),
+                            os.path.join(target, native.MANIFEST), os.path.join(target, "shapes"))
+    else:
+        folder = os.path.dirname(target)
+        os.makedirs(folder, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=folder, delete=False) as tmp:
+            staged = tmp.name
+        try:
+            shutil.copyfile(source, staged)
+            os.replace(staged, target)
+        finally:
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(staged)
+
+
+def rebuild_model(cur):
+    """Rebuild the source and follow a legacy script's first native save."""
+    from cadtools import native
+
+    target = cur.get("step") or cur["path"]
+    candidate = os.path.splitext(target)[0] + native.EXT
+    before = model_stat(candidate).st_mtime_ns if native.is_native(candidate) else None
+    res = run_script(cur["script"])
+    if res["ok"] and _norm(candidate) != _norm(target) and native.is_native(candidate):
+        if model_stat(candidate).st_mtime_ns != before:
+            inherit_history(cur["path"], candidate)
+            open_model(candidate)
+    return res
+
+
+def overlay_preview(pv, model_dir, model=None):
+    """Put previewed outputs and parameter values into the packed copy and return its model path."""
+    from cadtools import native
+
     src = os.path.dirname(os.path.abspath(pv["script"]))
     for target, q in pv["files"].items():
+        if model and _norm(target) == _norm(pv["write_target"]):
+            if native.is_native(q):
+                model = native.folder_of(model)
+                if not model.lower().endswith(native.EXT):
+                    model = os.path.splitext(model)[0] + native.EXT
+            elif native.is_native(model):
+                q = native.from_step(q, cache=os.path.join(pv["out"], "native"))
+            copy_preview_file(q, model)
+            continue
         rel = os.path.relpath(target, src) if os.path.splitdrive(target)[0] == os.path.splitdrive(src)[0] else ".."
-        if rel.startswith(".."):
+        if rel == ".." or rel.startswith(".." + os.sep):
             continue  # written outside the model's folder: not part of the project
         dst = os.path.join(model_dir, rel)
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        shutil.copyfile(q, dst)
+        copy_preview_file(q, dst)
     write_params(os.path.join(model_dir, os.path.basename(pv["script"])), pv["values"])
+    return model
 
 
 def make_preview(cur, values):
+    from cadtools import native
+
     script, target = cur["script"], cur.get("step") or cur["path"]
     known = {p["name"]: p for p in parse_params(script)}
 
@@ -1041,31 +1187,51 @@ def make_preview(cur, values):
     if not values:
         drop_preview()
         return {"ok": True, "changes": [], "skipped": True}
-    stamps = (os.path.getmtime(script), os.path.getmtime(target))
+    stamps = (os.path.getmtime(script), model_stat(target).st_mtime)
     out = tempfile.mkdtemp(prefix="cad4ai_pv_")
     res = RUNNER.run(script, preview={"values": values, "out": out})
     files = res.pop("files", {})
-    step = next((q for p, q in files.items() if _norm(p) == _norm(target)), None)
-    if res["ok"] and not step:
+    base = _norm(os.path.splitext(target)[0])
+    write_target = next((p for p in files if _norm(p) == _norm(target)), None)
+    if write_target is None:
+        for p, output in files.items():
+            if _norm(os.path.splitext(p)[0]) != base:
+                continue
+            if native.is_native(output) or (native.is_native(target) and p.lower().endswith((".step", ".stp"))):
+                write_target = p
+                break
+    if res["ok"] and not write_target:
         res.update(ok=False, stderr=res["stderr"] + f"\nThe script did not export {os.path.basename(target)}.")
     if not res["ok"]:
         shutil.rmtree(out, ignore_errors=True)
         return res
+    step = files[write_target]
+    if native.is_native(target) and not native.is_native(step):
+        # A packaged STEP can still be rebuilt by its original, pure-CadQuery script.
+        try:
+            step = native.from_step(step, cache=os.path.join(out, "native"))
+        except Exception as e:  # noqa: BLE001
+            shutil.rmtree(out, ignore_errors=True)
+            res.update(ok=False, stderr=f"{res['stderr']}\nCannot convert the STEP preview: {e}")
+            return res
+        del files[write_target]
+        write_target = target
+        files[write_target] = step
     drop_preview()
     STATE["preview"] = {"script": script, "target": target, "values": values, "out": out, "files": files,
-                        "step": step, "stamp": stamps}
+                        "step": step, "stamp": stamps, "write_target": write_target}
     res["changes"] = [f"{k} {text(k, known[k]['value'])}\u2192{text(k, v)}" for k, v in values.items()]
     return res
 
 
-def trace_build(cur):
+def trace_build(cur, values=None):
     """One build of the model's script that writes nothing into its folder, to learn what it reads (Save As copies
     that into the project). None without a script or while another run holds the runner."""
     if not cur.get("script") or not RUN_LOCK.acquire(blocking=False):
         return None
     out = tempfile.mkdtemp(prefix="cad4ai_tr_")
     try:
-        return RUNNER.run(cur["script"], timeout=900, trace={"out": out})
+        return RUNNER.run(cur["script"], timeout=900, trace={"out": out, "values": values or {}})
     finally:
         RUN_LOCK.release()
         shutil.rmtree(out, ignore_errors=True)
@@ -1078,16 +1244,19 @@ def save_preview(cur):
         return None
     snapshot_if_changed(cur)  # keep the original state as a version
     failed = []
-    for target, q in sorted(pv["files"].items(), key=lambda kv: _norm(kv[0]) != _norm(pv["target"])):
+    write_target = pv["write_target"]
+    for target, q in sorted(pv["files"].items(), key=lambda kv: _norm(kv[0]) != _norm(write_target)):
         try:
-            os.makedirs(os.path.dirname(target), exist_ok=True)
-            shutil.copyfile(q, target)
+            copy_preview_file(q, target)
         except OSError as e:
-            if _norm(target) == _norm(pv["target"]):
+            if _norm(target) == _norm(write_target):
                 return {"ok": False, "error": f"cannot write {os.path.basename(target)}: {e}"}
             failed.append(os.path.basename(target))  # e.g. a table open in Excel
     changes = write_params(pv["script"], pv["values"])
     STATE["pending_label"] = "parameters: " + ", ".join(changes)
+    if _norm(write_target) != _norm(pv["target"]):
+        inherit_history(cur["path"], write_target)
+        open_model(write_target)
     drop_preview()
     snapshot_if_changed(current())
     return {"ok": True, "changes": changes, "failed": failed}
@@ -1156,16 +1325,16 @@ def import_project_history(model):
     key = os.path.normcase(os.path.abspath(model))
     if key in _HIST_IMPORTED:
         return
-    _HIST_IMPORTED.add(key)
     root = PROJ.project_root(model)
     src = os.path.join(root, "history") if root else ""
     if not src or not os.path.isdir(src):
         return
     dst = history_dir(model)
-    for vid in os.listdir(src):
-        if os.path.isdir(os.path.join(src, vid)) and not os.path.exists(os.path.join(dst, vid)):
-            with contextlib.suppress(OSError):
-                shutil.copytree(os.path.join(src, vid), os.path.join(dst, vid))
+    with LOCK:
+        if key in _HIST_IMPORTED:
+            return
+        merge_history(src, dst)
+        _HIST_IMPORTED.add(key)
 
 
 _HIST_IMPORTED = set()
@@ -1618,8 +1787,11 @@ class Handler(BaseHTTPRequestHandler):
                 if cur:
                     cur["version"] = snapshot_if_changed(cur)
                     pv = active_preview(cur)
-                    if pv:  # show the preview STEP; path and side files stay those of the model
-                        cur.update(step=pv["step"], stepMtimeMs=os.path.getmtime(pv["step"]) * 1000, preview=True)
+                    if pv:  # path and side files stay those of the model
+                        preview_path = pv["step"]
+                        cur.update(step=preview_path, stepMtimeMs=model_stat(preview_path).st_mtime * 1000, preview=True)
+                        if preview_path.lower().endswith(".cad4ai"):
+                            cur["format"] = "cad4ai"
                 return self._send(200, cur)
             if url.path == "/api/file":
                 path = (q.get("path") or [""])[0]
@@ -1676,10 +1848,15 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, assist.check_model(step))
                 except (subprocess.SubprocessError, OSError) as e:
                     return self._send(200, {"ok": False, "error": str(e)})
-            if url.path == "/api/meshcache":  # the viewer's parts of a STEP version, read once (see app.js readStepParts)
+            if url.path == "/api/meshcache":  # the viewer's parts in the v1 binary format (app.js unpackMesh)
+                from cadtools import native
                 path = (q.get("path") or [""])[0]
+                if native.is_native(path):
+                    return self._send(200, native_mesh_pack(path), "application/octet-stream")
                 if not path.lower().endswith((".step", ".stp")) or not os.path.isfile(path):
                     return self._send(404, {"error": "not found"})
+                if q.get("native") == ["1"]:
+                    return self._send(200, native_mesh_pack(path, convert=True), "application/octet-stream")
                 key = mesh_key(path)
                 f = os.path.join(mesh_dir(), key + ".bin")
                 if os.path.isfile(f):
@@ -1688,7 +1865,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self._file(f)
                 return self._send(404, {"key": key})
             if url.path == "/api/stepcolors":
+                from cadtools import native
                 path = (q.get("path") or [""])[0]
+                if native.is_native(path):
+                    return self._send(200, native.colors(path))
                 if not path.lower().endswith((".step", ".stp")) or not os.path.isfile(path):
                     return self._send(404, {"error": "not found"})
                 return self._send(200, step_colors(path))
@@ -1718,11 +1898,12 @@ class Handler(BaseHTTPRequestHandler):
                 cur = current()
                 if not cur:
                     return self._send(200, [])
+                inherit_step_history(cur["path"])
                 import_project_history(cur["path"])
                 hdir = history_dir(cur["path"])
                 items = []
                 if os.path.isdir(hdir):
-                    for e in sorted(os.listdir(hdir)):
+                    for e in history_versions(hdir):
                         meta = read_json(os.path.join(hdir, e, "meta.json"), None)
                         if meta:
                             items.append(meta)
@@ -1731,9 +1912,17 @@ class Handler(BaseHTTPRequestHandler):
                 cur = current()
                 vid = (q.get("id") or [""])[0]
                 kind = (q.get("kind") or ["stl"])[0]
-                if not cur or not re.match(r"^[0-9-]+$", vid) or kind not in ("stl", "step"):
+                if not cur or not re.fullmatch(r"[0-9-]+", vid) or kind not in ("stl", "step", "cad4ai"):
                     return self._send(404, {"error": "not found"})
-                p = hist_file(os.path.join(history_dir(cur["path"]), vid), f"model.{kind}")
+                hdir = history_dir(cur["path"])
+                vdir = os.path.join(hdir, vid)
+                if kind == "cad4ai":
+                    manifest = os.path.join(vdir, "manifest.json")
+                    if not os.path.isfile(manifest):
+                        return self._send(404, {"error": "version has no native geometry"})
+                    pack = native_mesh_pack(vdir, shapes_dir=os.path.join(hdir, "shapes"))
+                    return self._send(200, pack, "application/octet-stream")
+                p = hist_file(vdir, f"model.{kind}")
                 if not p:
                     return self._send(404, {"error": "not found"})
                 return self._send(200, hist_bytes(p), "application/octet-stream")
@@ -1902,38 +2091,52 @@ class Handler(BaseHTTPRequestHandler):
                     state = body.get("state") if isinstance(body.get("state"), dict) else {}
                     importlib.reload(PROJ)  # a running viewer picks up project.py changes without a restart
                     dest = body.get("dest")
-                    if not body.get("as") and not dest:  # Save never asks for a folder, that is Save As
+                    if not body.get("as") and not dest:  # Save never asks for a folder, that is Pack and Go
                         if not PROJ.project_root(cur["path"]):  # a loose model: its files are where they are
                             return self._send(200, {"ok": True, "mode": "current", "path": cur["path"], "log": log})
                         root = PROJ.update(cur, history_dir(cur["path"]), annotations_for(cur["path"]), state, log)
                         return self._send(200, {**(applied or {}), "ok": True, "mode": "updated", "path": root, "log": log})
+                    with_step = body.get("with_step") is True
+                    if with_step and not cur.get("step"):
+                        return self._send(400, {"error": "STEP export requires a CAD4Ai or STEP model"})
                     if not dest:
                         r = subprocess.run([sys.executable, "-B", os.path.join(HERE, "project.py"), "--ask"], capture_output=True,
-                                           text=True, timeout=900, creationflags=0x08000000 if os.name == "nt" else 0)
+                                           encoding="utf-8", timeout=900, creationflags=0x08000000 if os.name == "nt" else 0)
                         dest = (r.stdout or "").strip().splitlines()[-1] if (r.stdout or "").strip() else ""
                     if not dest:
                         return self._send(200, {"cancelled": True})
                     if not os.path.isdir(dest):
                         return self._send(400, {"error": f"folder does not exist: {dest}"})
+                    packed_name = os.path.basename(cur["path"])
+
+                    def pack_preview(staged_model):
+                        nonlocal packed_name
+                        prepared = overlay_preview(pv, os.path.dirname(staged_model), staged_model)
+                        if prepared != staged_model:  # a legacy model was rebuilt as CAD4Ai
+                            packed_name = os.path.basename(prepared)
+                        return prepared
+
+                    snapshot_if_changed(cur)
                     root = PROJ.save(cur, dest, history_dir(cur["path"]), annotations_for(cur["path"]), state, log,
-                                     trace=trace_build(cur))
+                                     trace=trace_build(cur, pv["values"] if pv else None), with_step=with_step,
+                                     prepare=pack_preview if pv else None,
+                                     mesh_pack=native_mesh_pack)
                     # work goes on in the new project; the original stays where it was
-                    model = os.path.join(root, "model", os.path.basename(cur["path"]))
-                    if not os.path.isfile(model):
+                    model = os.path.join(root, "model", packed_name)
+                    if not is_model(model):
                         model = os.path.join(root, "model", os.path.basename(cur["step"]))
-                    if os.path.isdir(history_dir(cur["path"])):
-                        shutil.copytree(history_dir(cur["path"]), history_dir(model), dirs_exist_ok=True)
                     if cur.get("script"):
                         with open(cur["script"], encoding="utf-8", errors="replace") as f:
                             text = f.read().replace("\\\\", "/").replace("\\", "/").lower()
                         if os.path.dirname(cur["path"]).replace("\\", "/").lower() in text:
                             log.append("WARNING: the script contains the old folder path, it may still export there")
                     open_model(model)
-                    if pv:  # Save As with a preview: the new project holds what was on screen
-                        overlay_preview(pv, os.path.dirname(model))
+                    if os.path.isdir(history_dir(cur["path"])):
+                        shutil.copytree(history_dir(cur["path"]), history_dir(model), dirs_exist_ok=True)
+                    if pv:  # Pack and Go with a preview: keep the packed geometry as the latest version
                         drop_preview()
-                        PROJ.update(current(), history_dir(model), annotations_for(model), state, log)
                         snapshot_if_changed(current())
+                        PROJ.update(current(), history_dir(model), annotations_for(model), state, log)
                     return self._send(200, {"ok": True, "mode": "created", "path": root, "log": log})
                 except Exception as e:  # noqa: BLE001
                     return self._send(500, {"ok": False, "error": str(e)[:500]})
@@ -2094,7 +2297,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(409, {"error": "script is already running"})
                 try:
                     vals = [float(v) for v in body.get("values") or []]
-                    return self._send(200, assist.sweep(cur, str(body.get("name", "")), vals, write_params, run_script, parse_params))
+                    return self._send(200, assist.sweep(cur, str(body.get("name", "")), vals, RUNNER.run,
+                                                       copy_preview_file, parse_params))
                 except ValueError as e:
                     return self._send(400, {"error": str(e)})
                 finally:
@@ -2108,12 +2312,20 @@ class Handler(BaseHTTPRequestHandler):
                 if not RUN_LOCK.acquire(blocking=False):
                     return self._send(409, {"error": "script is already running"})
                 try:
+                    if cur["format"] == "cad4ai":
+                        res = make_preview(cur, values)
+                        if res["ok"] and not res.get("skipped"):
+                            applied = save_preview(cur)
+                            if applied is None:
+                                return self._send(409, {"error": "the model changed during the rebuild"})
+                            res.update(applied)
+                        return self._send(200, res)
                     snapshot_if_changed(cur)  # keep the original state as a version
                     changes = write_params(script, values)
                     if not changes:
                         return self._send(200, {"ok": True, "changes": [], "skipped": True})
                     STATE["pending_label"] = "parameters: " + ", ".join(changes)
-                    res = run_script(script)
+                    res = rebuild_model(cur)
                     res["changes"] = changes
                     if res["ok"]:
                         snapshot_if_changed(current())
@@ -2147,20 +2359,40 @@ class Handler(BaseHTTPRequestHandler):
                 vid = str(body.get("id", ""))
                 if not cur or not re.match(r"^[0-9-]+$", vid):
                     return self._send(400, {"error": "bad id"})
-                vdir = os.path.join(history_dir(cur["path"]), vid)
-                if not os.path.isdir(vdir):
+                hdir = history_dir(cur["path"])
+                vdir = os.path.join(hdir, vid)
+                meta = read_json(os.path.join(vdir, "meta.json"), None)
+                if meta is None:
                     return self._send(404, {"error": "version does not exist"})
                 snapshot_if_changed(cur)
-                meta = read_json(os.path.join(vdir, "meta.json"), {})
-                if hist_file(vdir, "model.stl") and cur["path"].lower().endswith(".stl"):
-                    hist_restore(hist_file(vdir, "model.stl"), cur["path"])
-                if hist_file(vdir, "model.step") and cur.get("step"):
-                    hist_restore(hist_file(vdir, "model.step"), cur["step"])
+                native_manifest = os.path.join(vdir, "manifest.json")
+                step = hist_file(vdir, "model.step")
+                stl = hist_file(vdir, "model.stl")
+                if cur["format"] == "cad4ai" and (os.path.isfile(native_manifest) or step):
+                    model = cur["path"]
+                    source_shapes = os.path.join(hdir, "shapes")
+                    if not os.path.isfile(native_manifest):
+                        from cadtools import native
+                        with tempfile.TemporaryDirectory(prefix="cad4ai_restore_") as tmp:
+                            restored_step = os.path.join(tmp, os.path.basename(model)[:-len(native.EXT)] + ".step")
+                            hist_restore(step, restored_step)
+                            converted = native.from_step(restored_step)
+                            copy_native_version(os.path.join(converted, native.MANIFEST), os.path.join(converted, "shapes"),
+                                                os.path.join(model, native.MANIFEST), os.path.join(model, "shapes"))
+                    else:
+                        copy_native_version(native_manifest, source_shapes, os.path.join(model, "manifest.json"),
+                                            os.path.join(model, "shapes"))
+                elif cur["format"] != "cad4ai":
+                    if stl and cur["format"] == "stl":
+                        hist_restore(stl, cur["path"])
+                    if step and cur.get("step"):
+                        hist_restore(step, cur["step"])
                 if os.path.isfile(os.path.join(vdir, "script.py")) and cur.get("script"):
                     shutil.copy2(os.path.join(vdir, "script.py"), cur["script"])
                 now = time.time()
-                os.utime(cur["path"], (now, now))
-                if cur.get("step"):
+                if cur["format"] != "cad4ai":
+                    os.utime(cur["path"], (now, now))
+                if cur.get("step") and cur["format"] != "cad4ai":
                     os.utime(cur["step"], (now, now))
                 STATE["pending_label"] = "restored from version " + time.strftime(
                     "%H:%M:%S", time.localtime(meta.get("time", now)))

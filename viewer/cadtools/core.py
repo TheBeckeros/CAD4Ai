@@ -385,23 +385,22 @@ def solids_of(shape):
     return out
 
 
+def leaf_names(used, name, count):
+    """Owner and solid names of a leaf, sharing the same name counter across the model."""
+    if not count:
+        return name, []
+    used[name] = used.get(name, 0) + 1
+    owner = name if used[name] == 1 else f"{name}~{used[name]}"
+    return owner, [owner] if count == 1 else [f"{owner}#{i + 1}" for i in range(count)]
+
+
 def add_leaf(out, used, info, nm, shape, key, path, fp=None):
-    """Append the solids of one assembly leaf to `out`, named as the STEP read has always named them (shared by the
-    STEP and the native reader): several solids -> name#k, a leaf name met again -> name~k (`used` counts the
-    names); the solids of one leaf share the owner."""
+    """Append the named solids of one assembly leaf; the solids of one leaf share the owner."""
     solids = solids_of(shape)
-    if not solids:
-        return
-    base = nm
-    if base in used:
-        used[base] += 1
-        base = f"{nm}~{used[nm]}"
-    else:
-        used[base] = 1
-    for i, s in enumerate(solids):
-        one = len(solids) == 1
-        out.append(Inst(base if one else f"{base}#{i + 1}", s, f"{key}:{i}", _info_for(info, nm), path, base,
-                        fp if fp is None or one else f"{fp}#{i + 1}"))
+    owner, names = leaf_names(used, nm, len(solids))
+    for i, (name, solid) in enumerate(zip(names, solids)):
+        out.append(Inst(name, solid, f"{key}:{i}", _info_for(info, nm), path, owner,
+                        fp if fp is None or len(solids) == 1 else f"{fp}#{i + 1}"))
 
 
 _LOADED = {}

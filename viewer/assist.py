@@ -7,11 +7,12 @@ history.keep). Model files, their variants and side files (.parts.json, .motion.
 the model; per-session notes and screenshots stay in the session's .CAD4Ai/s-xxx folder.
 """
 import json
+import math
 import os
 import re
-import shutil
 import subprocess
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP_HOME = os.environ.get("CAD4AI_HOME") or os.path.join(os.path.expanduser("~"), ".CAD4Ai")
@@ -220,12 +221,11 @@ def check_model(step):
 
 # ---------------------------------------------------------------- sweeps
 
-def sweep(cur, name, values, write_params, run_script, parse_params):
-    """Rebuild the model for each value of one parameter, saving <model>@<NAME>=<v>.cad4ai (or .step); then restore."""
+def sweep(cur, name, values, run_preview, copy_model, parse_params):
+    """Build each variant from a staged script run, leaving the source and original model intact."""
+    from cadtools import native
+
     script, step = cur.get("script"), cur.get("step") or cur.get("path")
-    if step:
-        from cadtools import native
-        step = native.folder_of(step) if native.is_native(step) else step
     if not script or not step or not step.lower().endswith((".cad4ai", ".step", ".stp")):
         raise ValueError("needs a parametric script that exports a .cad4ai")
     p = next((x for x in parse_params(script) if x["name"] == name), None)
@@ -233,25 +233,36 @@ def sweep(cur, name, values, write_params, run_script, parse_params):
         raise ValueError(f"no numeric parameter {name}")
     if not 1 <= len(values) <= 12:
         raise ValueError("1 to 12 values")
-    base = os.path.splitext(step)[0].split("@", 1)[0]
-    ext = os.path.splitext(step)[1]
+    if not all(math.isfinite(v) for v in values):
+        raise ValueError("parameter values must be finite")
+    stem = os.path.splitext(step)[0]
+    base = os.path.join(os.path.dirname(stem), os.path.basename(stem).split("@", 1)[0])
+    target = os.path.normcase(os.path.abspath(step))
+    stems = {os.path.normcase(os.path.abspath(path)) for path in (base, stem)}
+    model_is_native = native.is_native(step)
     made, errors = [], []
-    try:
-        for v in values:
-            write_params(script, {name: v})
-            res = run_script(script)
+    for v in values:
+        with tempfile.TemporaryDirectory(prefix="cad4ai_sweep_") as tmp:
+            res = run_preview(script, preview={"values": {name: v}, "out": tmp})
             if not res.get("ok"):
                 errors.append(f"{v}: {(res.get('error') or res.get('stderr') or 'failed')[-200:]}")
                 continue
+            produced = {os.path.normcase(os.path.abspath(path)): src for path, src in res.get("files", {}).items()
+                        if path.lower().endswith((native.EXT, ".step", ".stp"))}
+            source = produced.get(target) or next((src for path, src in produced.items()
+                                                   if os.path.splitext(path)[0] in stems), None)
+            if not source:
+                errors.append(f"{v}: the script did not export {os.path.basename(step)}")
+                continue
             label = f"{name}={('%g' % v)}"
-            out = f"{base}@{label}{ext}"
-            if os.path.isdir(step):   # a native model is a folder
-                shutil.rmtree(out, ignore_errors=True)
-                shutil.copytree(step, out)
-            else:
-                shutil.copy2(step, out)
+            try:
+                if model_is_native and not native.is_native(source):
+                    source = native.from_step(source, cache=os.path.join(tmp, "native"))
+                ext = os.path.splitext(source)[1]
+                out = f"{base}@{label}{ext}"
+                copy_model(source, out)
+            except (OSError, ValueError) as e:
+                errors.append(f"{v}: {e}")
+                continue
             made.append(out)
-    finally:
-        write_params(script, {name: p["value"]})
-        run_script(script)
     return {"ok": bool(made), "made": made, "errors": errors}
