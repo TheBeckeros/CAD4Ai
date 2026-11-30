@@ -352,19 +352,16 @@ def job(_ev):
     except (OSError, ValueError):
         return
     cancel, t0 = jp[:-5] + ".cancel", time.time()
-    kw = {"creationflags": NO_WINDOW | 0x00000200} if os.name == "nt" else {"start_new_session": True}
-    p = subprocess.Popen([sys.executable, "-B", CLI, "after", j["step"]], stdout=subprocess.PIPE,
-                         stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True, encoding="utf-8",
-                         errors="replace", **kw)
-    while True:
-        try:
-            so, se = p.communicate(timeout=1.0)
-            break
-        except subprocess.TimeoutExpired:
-            if os.path.exists(cancel) or time.time() - t0 > 3600:
-                _kill_tree(p)
-                _drop(jp, ".cancel", ".out.json")
-                return
+    warm = _warm_after(j["step"], cancel)   # the warm check process (checkd.py): no imports, unchanged shapes known
+    if warm == "cancelled":
+        _drop(jp, ".cancel", ".out.json")
+        return
+    if warm is not None:
+        so, se = warm, ""
+    else:
+        so, se = _cold_after(j["step"], cancel, t0, jp)
+        if so is None:
+            return
     if os.path.exists(cancel):
         _drop(jp, ".cancel", ".out.json")
         return
@@ -373,6 +370,39 @@ def job(_ev):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"text": text, "key": j.get("key"), "done": time.time()}, f, ensure_ascii=False)
     os.replace(tmp, jp[:-5] + ".out.json")
+
+
+def _warm_after(step, cancel):
+    """stdout of `cad4ai after` from the warm process, "cancelled", or None (none running: run it here)."""
+    import threading
+    try:
+        import checkd
+    except Exception:  # noqa: BLE001
+        return None
+    box = {}
+    th = threading.Thread(target=lambda: box.setdefault("r", checkd.call(["after", step])), daemon=True)
+    th.start()
+    while th.is_alive():
+        th.join(1.0)
+        if os.path.exists(cancel):
+            return "cancelled"   # the warm process finishes it; its result is not used
+    r = box.get("r")
+    return r[1] if r else None
+
+
+def _cold_after(step, cancel, t0, jp):
+    kw = {"creationflags": NO_WINDOW | 0x00000200} if os.name == "nt" else {"start_new_session": True}
+    p = subprocess.Popen([sys.executable, "-B", CLI, "after", step], stdout=subprocess.PIPE,
+                         stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True, encoding="utf-8",
+                         errors="replace", **kw)
+    while True:
+        try:
+            return p.communicate(timeout=1.0)
+        except subprocess.TimeoutExpired:
+            if os.path.exists(cancel) or time.time() - t0 > 3600:
+                _kill_tree(p)
+                _drop(jp, ".cancel", ".out.json")
+                return None, None
 
 
 def _result(jp):

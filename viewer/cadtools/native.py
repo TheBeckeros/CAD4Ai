@@ -308,6 +308,20 @@ def _read_shape(folder, h, shapes_dir=None):
     return s
 
 
+_BY_HASH = {}   # h -> shape read in this process: a long-lived process (checkd) reads an unchanged shape once,
+# and the same TShape keeps bbox / props / pair results that core and collide remember per TShape
+
+
+def _shape_by_hash(folder, h):
+    s = _BY_HASH.get(h)
+    if s is None:
+        s = _read_shape(folder, h)
+        if len(_BY_HASH) > 5000:
+            _BY_HASH.clear()
+        _BY_HASH[h] = s
+    return s
+
+
 def _mkey(m):
     return ",".join(repr(round(x, 6) + 0.0) for row in m for x in row)
 
@@ -323,7 +337,7 @@ def load(path, side=None):
     for retry in (False, True):
         m = _model_manifest(folder)
         try:
-            shapes = {h: fresh[h] if h in fresh else _read_shape(folder, h)
+            shapes = {h: fresh[h] if h in fresh else _shape_by_hash(folder, h)
                       for h in dict.fromkeys(i["shape"] for i in m["instances"])}
             break
         except FileNotFoundError:
