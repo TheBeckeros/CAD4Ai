@@ -18,6 +18,11 @@ parts_info <name>.parts.json next to the folder (folder / manifest / trailing se
            the STEP (and its @variant fallback), never from the cache; file_key of a folder follows its manifest
 convrace   two processes converting one STEP version at once: one converts, the other waits and reads its result
 prune      prune_cache removes an old conversion as a whole folder and keeps a recent one
+redirect   a model script (outside viewer/) that exports STEP saves <name>.cad4ai/ instead: Assembly.export / save,
+           exporters.export, Shape.exportStep, a .cad4ai target; other formats untouched; CAD4AI_STEP=1, tests inside
+           viewer/ and write_step keep real STEP; cadtools imported before or after cadquery; runpy
+sandbox    a sandbox / preview run (CAD4AI_OUT) never writes the real model, in either import order
+expect     expect() rules are evaluated on the native folder at exit; result file for the .cad4ai path
 """
 import json
 import os
@@ -506,10 +511,146 @@ def test_prune(tmp):
     assert not os.path.exists(os.path.dirname(new))
 
 
+def _script(folder, name, body, first="cadtools"):
+    """A model script outside viewer/ importing the repo's cadtools (before or after cadquery)."""
+    os.makedirs(folder, exist_ok=True)
+    imp = ("from cadtools import native\nimport cadquery as cq\n" if first == "cadtools"
+           else "import cadquery as cq\nfrom cadtools import native\n")
+    p = os.path.join(folder, name)
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(f"import sys\nsys.path.insert(0, {HERE!r})\n{imp}{body}")
+    return p
+
+
+def _run(script, env=None):
+    import subprocess
+    e = dict(os.environ, PYTHONIOENCODING="utf-8")
+    e.pop("CAD4AI_OUT", None)
+    e.pop("CAD4AI_STEP", None)
+    e.update(env or {})
+    r = subprocess.run([sys.executable, "-B", script], cwd=os.path.dirname(script), capture_output=True,
+                       text=True, encoding="utf-8", errors="replace", env=e)
+    assert r.returncode == 0, r.stderr
+    return r
+
+
+_BODY = """
+a = cq.Assembly(name="m")
+a.add(cq.Workplane().box(10, 10, 10), name="RAIL")
+a.export("m.step")
+cq.exporters.export(cq.Workplane().box(5, 5, 5), "p.step")
+cq.Workplane().box(5, 5, 5).val().exportStep("s.stp")
+a.save("n.step", "STEP")
+cq.exporters.export(cq.Workplane().box(5, 5, 5), "q.stl")
+a.export("k.cad4ai")
+"""
+
+
+def test_redirect_script(tmp):
+    import subprocess
+    from cadtools import native
+    for first in ("cadtools", "cadquery"):
+        d = os.path.join(tmp, "red_" + first)
+        r = _run(_script(d, "x.py", _BODY, first))
+        for n in ("m", "p", "s", "n", "k"):
+            assert native.is_native(os.path.join(d, n + ".cad4ai")), (first, n, os.listdir(d))
+        assert not [f for f in os.listdir(d) if f.endswith((".step", ".stp"))], os.listdir(d)
+        assert os.path.isfile(os.path.join(d, "q.stl"))
+        assert "[CAD4Ai] saved m.cad4ai (native model; STEP via the viewer's Export menu)" in r.stdout, r.stdout
+    d = os.path.join(tmp, "red_env")                       # CAD4AI_STEP=1: real STEP
+    _run(_script(d, "x.py", _BODY), {"CAD4AI_STEP": "1"})
+    assert os.path.isfile(os.path.join(d, "m.step")) and os.path.isfile(os.path.join(d, "s.stp"))
+    assert not os.path.exists(os.path.join(d, "m.cad4ai")) and native.is_native(os.path.join(d, "k.cad4ai"))
+    d = os.path.join(tmp, "red_ws")                        # write_step: real STEP, redirect untouched; Czech + space
+    d2 = os.path.join(d, "složka s mezerou")
+    _run(_script(d, "x.py", f"""
+import os
+os.makedirs({d2!r}, exist_ok=True)
+a = cq.Assembly(name="m"); a.add(cq.Workplane().box(10, 10, 10), name="RAIL")
+native.write_step(a, {os.path.join(d2, "w.step")!r})
+native.write_step(cq.Workplane().box(5, 5, 5), {os.path.join(d2, "v.step")!r})
+a.export({os.path.join(d2, "č.step")!r})
+try:
+    native.write_step({d2!r}, "z.step")
+except NotImplementedError:
+    print("folder refused")
+"""))
+    assert os.path.isfile(os.path.join(d2, "w.step")) and os.path.isfile(os.path.join(d2, "v.step"))
+    assert native.is_native(os.path.join(d2, "č.cad4ai")) and not os.path.exists(os.path.join(d2, "č.step"))
+    code = (f"import sys; sys.path.insert(0, {HERE!r})\nimport cadquery as cq\n"        # python -c: no __file__, active
+            "from cadtools import native\ncq.exporters.export(cq.Workplane().box(1,1,1), 'c.step')")
+    subprocess.run([sys.executable, "-B", "-c", code], cwd=tmp, check=True, capture_output=True)
+    assert native.is_native(os.path.join(tmp, "c.cad4ai")) and not os.path.exists(os.path.join(tmp, "c.step"))
+    # this process is a test inside viewer/: no redirect here
+    import cadquery as cq
+    a = cq.Assembly(name="m")
+    a.add(cq.Workplane().box(10, 10, 10), name="RAIL")
+    p = os.path.join(tmp, "inside.step")
+    a.export(p)
+    assert os.path.isfile(p)
+    d = os.path.join(tmp, "red_runpy")                     # runpy as runner.py does: __main__ is the model script
+    s = _script(d, "x.py", "print('MAINFILE', sys.modules['__main__'].__file__)\n" + _BODY)
+    code = (f"import sys, runpy; sys.path.insert(0, {HERE!r})\nfrom cadtools import native\n"
+            f"runpy.run_path({s!r}, run_name='__main__')")
+    rr = subprocess.run([sys.executable, "-B", "-c", code], cwd=d, capture_output=True, text=True, encoding="utf-8")
+    assert rr.returncode == 0, rr.stderr
+    assert "MAINFILE " + s in rr.stdout and native.is_native(os.path.join(d, "m.cad4ai")), rr.stdout
+
+
+def test_sandbox_never_real(tmp):
+    import shutil
+    from cadtools import native, sandbox
+    real = os.path.join(tmp, "sb_real")
+    for first in ("cadtools", "cadquery"):
+        d = os.path.join(real, first)
+        s = _script(d, "x.py", _BODY, first)
+        res = sandbox.run(s, keep=True)                    # the header (imports cadquery) comes first
+        try:
+            assert res["ok"], res["stderr"]
+            assert sandbox.main_step(res["files"], s) is not None
+            for n in ("m", "p", "s", "n", "k"):
+                assert native.is_native(os.path.join(res["out_dir"], n + ".cad4ai")), (first, res["files"])
+        finally:
+            shutil.rmtree(res["out_dir"], ignore_errors=True)
+        assert os.listdir(d) == ["x.py"], os.listdir(d)    # the real folder is untouched
+        out = os.path.join(tmp, "sb_out_" + first)         # no header: CAD4AI_OUT alone, native.save honours it
+        os.makedirs(out)
+        _run(s, {"CAD4AI_OUT": out})
+        assert native.is_native(os.path.join(out, "m.cad4ai")), os.listdir(out)
+        assert sorted(os.listdir(d)) == ["q.stl", "x.py"], os.listdir(d)   # only the STL (no header = not rewritten)
+    assert sandbox.main_step(["a.step", "x.cad4ai", "x.step"], "x.py") == "x.cad4ai"
+    assert sandbox.main_step(["m.step"], "x.py") == "m.step"
+
+
+def test_expect_native(tmp):
+    from cadtools import core, expect
+    d = os.path.join(tmp, "exp")
+    body = """
+from cadtools.expect import expect
+a = cq.Assembly(name="m")
+a.add(cq.Workplane().box(10, 10, 10), name="RAIL")
+a.export("m.step")
+expect("RAIL").count(1)
+expect("RAIL").size(10, 10, 10)
+expect("NOPE").size(1, 1, 1)
+"""
+    env = {"CAD4AI_HOME": os.environ["CAD4AI_HOME"]}
+    r = _run(_script(d, "x.py", body), env)
+    assert "[expect] 2/3 OK (m.cad4ai)" in r.stderr + r.stdout, (r.stdout, r.stderr)
+    rf = expect.result_file(os.path.join(d, "m.cad4ai"))
+    assert os.path.isfile(rf), rf
+    j = json.load(open(rf, encoding="utf-8"))
+    assert j["n"] == 3 and j["ok"] == 2 and j["key"] == core.file_key(os.path.join(d, "m.cad4ai")), j
+    os.remove(rf)                                          # a direct native.save is an export too
+    r = _run(_script(d, "y.py", body.replace('a.export("m.step")', 'native.save(a, "m.cad4ai")')), env)
+    assert os.path.isfile(rf)
+
+
 TESTS = {"roundtrip": test_roundtrip_names, "repeat": test_repeat, "colours": test_colours,
          "dedup": test_dedup_and_resave, "race": test_race, "czech": test_czech, "lone": test_lone,
          "from_step": test_from_step, "fp": test_fingerprint_free, "parts_info": test_parts_info,
-         "convrace": test_convert_race, "prune": test_prune}
+         "convrace": test_convert_race, "prune": test_prune, "redirect": test_redirect_script,
+         "sandbox": test_sandbox_never_real, "expect": test_expect_native}
 
 if __name__ == "__main__":
     pick = sys.argv[1:] or list(TESTS)

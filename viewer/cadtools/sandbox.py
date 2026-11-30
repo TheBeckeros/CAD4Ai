@@ -151,13 +151,17 @@ def remap_lines(text, copy_path, script, at, n):
 
 
 def main_step(files, script):
-    """Which exported file is the model: same base name as the script, else the biggest STEP."""
-    steps = [f for f in files if f.lower().endswith((".step", ".stp"))]
+    """Which exported file is the model: a .cad4ai folder first (a STEP export saves one), then a .step; the one with the
+    same base name as the script, else the only one, else the longest name."""
     base = os.path.splitext(os.path.basename(script))[0].lower()
-    for f in steps:
-        if os.path.splitext(f)[0].lower() == base:
-            return f
-    return steps[0] if len(steps) == 1 else (max(steps, key=len) if steps else None)
+    for exts in ((".cad4ai",), (".step", ".stp")):
+        c = [f for f in files if f.lower().endswith(exts)]
+        for f in c:
+            if os.path.splitext(f)[0].lower() == base:
+                return f
+        if c:
+            return c[0] if len(c) == 1 else max(c, key=len)
+    return None
 
 
 if __name__ == "__main__":

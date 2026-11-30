@@ -75,8 +75,14 @@ def save(obj, path):
     folder = folder_of(path)
     if not folder.lower().endswith(EXT):
         raise ValueError(f"a native model is a {EXT} folder (or a .step / .stp target): {path}")
+    out = os.environ.get("CAD4AI_OUT")
+    if out:  # a sandbox / preview run never reaches the real model, whatever wrapped the export first
+        folder = os.path.join(out, os.path.basename(folder))
     stem = os.path.splitext(os.path.basename(folder))[0]
     _write(folder, stem, _leaves(obj, stem))
+    ex = sys.modules.get(__package__ + ".expect")
+    if ex is not None:
+        ex.record_export(folder)
     return folder
 
 
@@ -465,3 +471,114 @@ def from_step(step):
     finally:
         core.unlock(fd, lk)
     return folder
+
+
+# ---------------------------------------------------------------- STEP exports of model scripts save native
+
+_VIEWER = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))  # plugin's viewer/ (or ~/.CAD4Ai/lib)
+_BYPASS = [0]
+_DONE = [False]
+
+
+def _inside(path, root):
+    try:
+        a, b = os.path.normcase(os.path.realpath(path)), os.path.normcase(root)
+        return os.path.commonpath([a, b]) == b
+    except ValueError:
+        return False
+
+
+def redirect_active():
+    """Checked at call time. Off for write_step, with CAD4AI_STEP=1, and when the running __main__ script is one of the
+    plugin's own tools / tests (inside viewer/); a model script (also run by runpy) or python -c: on."""
+    if _BYPASS[0] or os.environ.get("CAD4AI_STEP") == "1":
+        return False
+    f = getattr(sys.modules.get("__main__"), "__file__", None)
+    return not (f and _inside(f, _VIEWER))
+
+
+def _as_obj(obj):
+    import cadquery as cq
+    if isinstance(obj, (cq.Assembly, cq.Workplane, cq.Shape)):
+        return obj
+    return cq.Compound.makeCompound([s for s in obj if isinstance(s, cq.Shape)])
+
+
+def _redirected(path, et):
+    """None: not ours; else the path to save to."""
+    p = str(path)
+    ext = os.path.splitext(p)[1].lower()
+    if ext == EXT:
+        return p
+    if ext in (".step", ".stp") and (et is None or str(et).upper() == "STEP") and redirect_active():
+        return p
+    return None
+
+
+def _say(folder):
+    print(f"[CAD4Ai] saved {os.path.basename(folder)} (native model; STEP via the viewer's Export menu)", flush=True)
+
+
+def install_redirect():
+    """Idempotent: STEP exports (and .cad4ai targets) of CadQuery objects save the native model instead."""
+    if _DONE[0]:
+        return
+    import cadquery as cq
+    from cadquery import exporters as exs
+    _DONE[0] = True
+
+    def fn_wrap(orig):
+        def export(w, fname, exportType=None, *a, **k):
+            t = _redirected(fname, exportType)
+            if t is None:
+                return orig(w, fname, exportType, *a, **k)
+            _say(save(_as_obj(w), t))
+        return export
+
+    def meth_wrap(orig, kind):
+        def g(self, path, *a, **k):
+            et = k.get("exportType", a[0] if a and kind == "assy" else None)
+            t = _redirected(path, et)
+            if t is None:
+                return orig(self, path, *a, **k)
+            _say(save(self, t))
+            return self
+        return g
+
+    def step_wrap(orig):
+        def g(self, fileName, *a, **k):
+            t = _redirected(fileName, "STEP")
+            if t is None:
+                return orig(self, fileName, *a, **k)
+            _say(save(self, t))
+            from OCP.IFSelect import IFSelect_RetDone
+            return IFSelect_RetDone
+        return g
+
+    f = fn_wrap(exs.export)
+    exs.export = f
+    cq.exporters.export = f
+    for mod in (sys.modules.get("cadquery.occ_impl.exporters"),):
+        if mod is not None:
+            mod.export = f
+    for n in ("save", "export"):
+        setattr(cq.Assembly, n, meth_wrap(getattr(cq.Assembly, n), "assy"))
+    if hasattr(cq.Workplane, "export"):
+        cq.Workplane.export = meth_wrap(cq.Workplane.export, "wp")
+    cq.Shape.exportStep = step_wrap(cq.Shape.exportStep)
+
+
+def write_step(obj, out):
+    """A real STEP of a CadQuery object (no native redirect; the sandbox's CAD4AI_OUT rewrite still applies)."""
+    import cadquery as cq
+    if isinstance(obj, str):
+        raise NotImplementedError("write_step of a model folder needs to_assembly (task 4)")
+    _BYPASS[0] += 1
+    try:
+        if isinstance(obj, cq.Assembly):
+            obj.export(out, "STEP")
+        else:
+            cq.exporters.export(_as_obj(obj), out, "STEP")
+    finally:
+        _BYPASS[0] -= 1
+    return out

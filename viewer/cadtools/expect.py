@@ -8,7 +8,7 @@
     expect.no_collisions()                               # whole assembly, fastener overlaps ignored
 
 Rules are only collected while the script runs; when it ends, they are checked on the STEP it exported
-(the last .step written) and a short report is printed:  [expect] 6/7 OK / FAIL deska.holes: ...
+(the last .step written, or the .cad4ai folder a STEP export saves) and a short report is printed:  [expect] 6/7 OK / FAIL deska.holes: ...
 The result is also kept for `cad4ai after`, so the hook shows it next to the diff. Sandbox runs (doctor,
 optimize) skip the checks. A rule never stops the script or the export.
 """
@@ -107,6 +107,11 @@ expect.no_collisions = _no_collisions
 
 
 # ---------------------------------------------------------------- remember what the script exports
+
+def record_export(folder):
+    """A native save (native.save) is the export: the folder is what the rules are checked on."""
+    _EXPORTS.append(os.path.abspath(str(folder)))
+
 
 def _patch():
     try:
@@ -297,9 +302,10 @@ def _report():
     if _DONE[0] or not _RULES or os.environ.get("CAD4AI_OUT"):
         return
     _DONE[0] = True
-    steps = [p for p in _EXPORTS if os.path.isfile(p)]
+    from . import native
+    steps = [p for p in _EXPORTS if os.path.isfile(p) or native.is_native(p)]
     if not steps:
-        print("[expect] no .step exported - rules not checked", file=sys.stderr)
+        print("[expect] no model exported - rules not checked", file=sys.stderr)
         return
     step = steps[-1]
     _CUR[0] = step

@@ -55,6 +55,10 @@ def run(script):
     sys.path.insert(0, folder)
     os.chdir(folder)
     sys.argv = [script]
+    # F1 transition: the viewer server still opens a model.step; drop this line when it reads the native folder
+    # (PLAN.md F1 later tasks), then the runner's scripts save native like every other model script
+    prev_step = os.environ.get("CAD4AI_STEP")
+    os.environ["CAD4AI_STEP"] = "1"
     try:
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             runpy.run_path(script, run_name="__main__")
@@ -72,6 +76,10 @@ def run(script):
                 ex.flush()
         os.chdir(cwd)
         sys.argv = argv
+        if prev_step is None:
+            os.environ.pop("CAD4AI_STEP", None)
+        else:
+            os.environ["CAD4AI_STEP"] = prev_step
         with contextlib.suppress(ValueError):
             sys.path.remove(folder)
         # helper modules next to the script or in its subfolders (lib/) are imported fresh next time, so edits
