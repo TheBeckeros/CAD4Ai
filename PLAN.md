@@ -538,6 +538,16 @@ Plán provedení: `docs/superpowers/plans/2026-11-30-native-format.md` (11 úkol
 ## 11. Deník
 
 - **2026-11-30 (F1 rozpracováno — KDE NAVÁZAT):**
+  - **NAVÁZÁNÍ (sezení ukončeno kvůli limitu):** přečíst ledger `.superpowers/sdd/2026-11-30-native-format/progress.md`
+    (rozhodnutí R1–R12, odložené drobné nálezy pro závěrečnou revizi) a `git log`. Hotovo a zrecenzováno: úkoly
+    1, 2, 3, 4, 10. Úkol 7 (server, Opus) se dělal v hlavní kopii (commit `F1 task 7…`, zpráva `task-7-report.md`,
+    oddíl LEFT TO DO); úkoly 5+6 (nástroje + hook) ve worktree `.claude/worktrees/f1-task56`, větev `f1-task56`
+    (zpráva `task-56-report.md`). **Dál:** (1) dokončit, co zprávy uvádějí v LEFT TO DO; (2) recenze úkolu 7
+    (`review-package` od 467cce5) a úkolů 5+6 (od 74690c4 na větvi `f1-task56`); (3) sloučit `f1-task56` do
+    `experiment/plan-vylepseni` (lokálně, bez push); (4) úkoly 8 (app.js, ověřit v prohlížeči na malém demu),
+    9 (historie, Pack and Go, náhled; odstranit dočasné `CAD4AI_STEP=1` v `runner.py` — R8), 11 (celá sada
+    `viewer/test_*.py`, bez frézky — R11); (5) závěrečná revize celé větve na Opusu. Frézka a `bench.py --cycle`
+    se neměří (rozhodnutí uživatele), zůstávají otevřené.
   - **Rozhodnutí uživatele:** přechod na nativní formát **najednou (varianta A)**, ne postupně; návrh schválen;
     provedení **s agenty na úkoly** (skill `superpowers:subagent-driven-development`: implementér + recenzent na každý
     úkol, na konci revize celé větve na nejsilnějším modelu). R6, R9 a V7 přesunuty do **F1b**.
