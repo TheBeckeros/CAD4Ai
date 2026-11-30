@@ -539,6 +539,7 @@ Plán provedení: `docs/superpowers/plans/2026-11-30-native-format.md` (11 úkol
 
 - **2026-11-30 (F1 rozpracováno — KDE NAVÁZAT):**
   - **PRAVIDLO OD UŽIVATELE (R13): nejdřív rychle postavit PROTOTYP, testy a recenze až potom.** Pořadí: (1) dokončit úkol 7 (`native.pack`, `/api/meshcache`, `/api/stepcolors` pro složku), (2) úkol 8 (`app.js` ukáže nativní model), (3) ručně ověřit na malém demu v prohlížeči, že se model zobrazí, (4) úkol 9 (historie, Pack and Go, náhled; odstranit `CAD4AI_STEP=1` v `runner.py`), (5) až teď testy (`test_pack`, `test_server_native`, celá sada `viewer/test_*.py`), recenze úkolů 5+6 a 7–9 a závěrečná revize na Opusu. Implementéři bez TDD, jen ruční kontrola na malém modelu. Frézku neměřit (R11).
+  - **Poznámka (nápad, mimo F1):** živé stavění modelu — skript by ukládal průběžně po krocích a prohlížeč by se po každém uložení překreslil; nativní formát to zlevňuje (přeuložení přeskočí nezměněné tvary), ale F1 to nedělá.
   - **NAVÁZÁNÍ (sezení ukončeno kvůli limitu):** přečíst ledger `.superpowers/sdd/2026-11-30-native-format/progress.md`
     (rozhodnutí R1–R12, odložené drobné nálezy pro závěrečnou revizi) a `git log`. Hotovo a zrecenzováno: úkoly
     1, 2, 3, 4, 10. **Úkoly 5+6** (nástroje, postranní soubory, hook) hotové a sloučené (9163f3e, testy
