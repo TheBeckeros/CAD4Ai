@@ -24,7 +24,8 @@ redirect   a model script (outside viewer/) that exports STEP saves <name>.cad4a
 sandbox    a sandbox / preview run (CAD4AI_OUT) never writes the real model, in either import order
 fidelity   STEP written from a native save (cad4ai export CLI, export.export) equals the STEP 0.39 wrote directly:
            names, paths, volumes, read_colors, styled-item colour histogram, STEP instancing; Czech names; convert CLI;
-           other formats from a folder. fidelity_router (slow, argument `slow`): frezka.py built both ways
+           other formats from a folder; convert never overwrites without --force. fidelity_router (slow, argument `slow`): frezka.py built both ways
+multiroot  a STEP with two free root assemblies converts and exports with the same names, paths and both roots free
 expect     expect() rules are evaluated on the native folder at exit; result file for the .cad4ai path
 """
 import json
@@ -830,6 +831,52 @@ def test_fidelity(tmp):
         export.export(f, fmt, o)
         assert os.path.getsize(o) > 1000, fmt
     assert _cli("export", ref).returncode != 0              # a STEP is not a folder
+    # convert never destroys an existing target: refused without --force, replaced with it, a plain file is an error
+    keep = native.read_manifest(out)
+    mark = os.path.join(out, "mine.txt")
+    with open(mark, "w") as fh:
+        fh.write("x")
+    r = _cli("convert", asc, "--out", out)
+    assert r.returncode != 0 and "refused" in r.stdout and os.path.isfile(mark) and native.read_manifest(out) == keep,         (r.stdout, r.stderr)
+    r = _cli("convert", asc, "--out", out, "--force")
+    assert r.returncode == 0 and not os.path.exists(mark) and native.read_manifest(out)["name"] == "ascii",         (r.stdout, r.stderr)
+    assert not [x for x in os.listdir(d) if x.endswith((".tmp", ".old"))], os.listdir(d)
+    blocked = os.path.join(d, "datei.cad4ai")
+    with open(blocked, "w") as fh:
+        fh.write("x")
+    r = _cli("convert", asc, "--out", blocked, "--force")
+    assert r.returncode != 0 and open(blocked).read() == "x", (r.stdout, r.stderr)
+
+
+def test_multiroot(tmp):
+    """A STEP with two free root assemblies -> convert -> export: same names and paths, both roots still free."""
+    import cadquery as cq
+    import export
+    from cadquery.occ_impl.assembly import toCAF
+    from cadtools import core, native
+
+    def root(n, x):
+        a, s = cq.Assembly(name=n), cq.Assembly(name=n + "_SUB")
+        s.add(cq.Workplane().box(5, 5, 5), name=n + "_LEAF", color=cq.Color(0.1, 0.2, 0.3), loc=cq.Location((x, 0, 0)))
+        s.add(cq.Workplane().sphere(2), name=n + "_BALL", loc=cq.Location((x, 9, 0)))
+        a.add(s)
+        a.add(cq.Workplane().box(2, 2, 2), name=n + "_TOP", loc=cq.Location((x, 20, 0)))
+        return a
+    ref = os.path.join(tmp, "dva koreny.step")
+    native._write_roots([root("A", 0), root("B", 30)], ref)
+    out = os.path.join(tmp, "dva koreny.cad4ai")
+    assert _cli("convert", ref, "--out", out).returncode == 0
+    m = native.read_manifest(out)
+    assert {i["path"][0] for i in m["instances"]} == {"A", "B"}, [i["path"] for i in m["instances"]]
+    new = os.path.join(tmp, "dva zpet.step")
+    export.export(out, "step", new)
+    A, B = core.load(ref), core.load(new)
+    sig = lambda i: (i.name, "/".join("#" if x.isdigit() else x for x in i.path.split("/")))  # noqa: E731
+    assert [sig(i) for i in A] == [sig(i) for i in B] and len(A) == 6, ([sig(i) for i in A], [sig(i) for i in B])
+    assert {sig(i)[1].split("/")[0] for i in B} == {"A", "B"}
+    _compare_steps(ref, new)
+    one = native.to_assembly(out)                           # the single-assembly form wraps the roots
+    assert {c.name for c in one.children} == {"A", "B"}
 
 
 REL_ROUTER = 1e-9   # measured worst 6.6e-14 (both STEPs come from one writer)
@@ -877,7 +924,7 @@ TESTS = {"roundtrip": test_roundtrip_names, "repeat": test_repeat, "colours": te
          "dedup": test_dedup_and_resave, "race": test_race, "czech": test_czech, "lone": test_lone,
          "from_step": test_from_step, "fp": test_fingerprint_free, "parts_info": test_parts_info,
          "convrace": test_convert_race, "prune": test_prune, "redirect": test_redirect_script,
-         "sandbox": test_sandbox_never_real, "expect": test_expect_native, "fidelity": test_fidelity}
+         "sandbox": test_sandbox_never_real, "expect": test_expect_native, "fidelity": test_fidelity, "multiroot": test_multiroot}
 SLOW = {"fidelity_router": test_fidelity_router}
 
 if __name__ == "__main__":

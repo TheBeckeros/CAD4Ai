@@ -568,8 +568,8 @@ def install_redirect():
     cq.Shape.exportStep = step_wrap(cq.Shape.exportStep)
 
 
-def to_assembly(path):
-    """The model folder as a cq.Assembly that exports the STEP 0.39 wrote: one part object per shape hash reused by all
+def to_roots(path):
+    """The model folder as a list of cq.Assembly (one per free root) that export the STEP 0.39 wrote: one part object per shape hash reused by all
     its instances (shared representations in the STEP), a nested assembly per `path` level with the real names, the
     instance's placement, colour and face colours. Instances are walked in manifest order; a new assembly node starts
     wherever the path leaves and re-enters a name, so the order (and the ~k numbering of repeated names) is kept."""
@@ -603,15 +603,16 @@ def to_assembly(path):
     stem = m.get("name") or os.path.splitext(os.path.basename(folder))[0]
     if not m["instances"]:
         raise ValueError(f"{folder}: no instances")
-    first = (m["instances"][0].get("path") or [stem])[0]
-    root = {"name": first, "kids": []}
-    stack = [root]  # open assembly nodes, root first
+    roots = []  # free roots, each {"name", "kids"}: a STEP with several free shapes has several
+    stack = []  # open assembly nodes of the current root, root first
     for ins in m["instances"]:
-        names = list(ins.get("path") or []) or [first]
-        k = 0
+        names = list(ins.get("path") or []) or [stack[0]["name"] if stack else stem]
+        if not stack or stack[0]["name"] != names[0]:  # another root: its first path element is kept
+            stack = [{"name": names[0], "kids": []}]
+            roots.append(stack[0])
+        k = 1
         while k < len(stack) and k < len(names) and stack[k]["name"] == names[k]:
             k += 1
-        k = max(k, 1)
         del stack[k:]
         for nm in names[k:]:
             node = {"name": nm, "kids": []}
@@ -632,7 +633,50 @@ def to_assembly(path):
             for i, c in fc.items():
                 asm.children[-1].addSubshape(faces[int(i)], color=cq.Color(*c))
         return asm
-    return build(root)
+    out = []
+    for r in roots:
+        parts.clear()  # roots are separate documents in the STEP writer: a shape shared by two of them (one TShape)
+        out.append(build(r))  # is written once and the second root loses its styles, so each root reads its own
+    return out
+
+
+def to_assembly(path):
+    """The model as one cq.Assembly. A model with several free roots (a STEP with several free shapes) gets a top
+    assembly named after the model that holds them; write_step keeps the roots free instead (`to_roots`)."""
+    import cadquery as cq
+    roots = to_roots(path)
+    if len(roots) == 1:
+        return roots[0]
+    top = cq.Assembly(name=read_manifest(path).get("name") or os.path.splitext(os.path.basename(folder_of(path)))[0])
+    for r in roots:
+        top.add(r)
+    return top
+
+
+def _write_roots(roots, out):
+    """One STEP with several free root assemblies: each root through CadQuery's CAF builder into one STEP writer (the
+    settings of Assembly.export, so every root is written as 0.39 wrote a single one)."""
+    from cadquery.occ_impl.assembly import toCAF
+    from OCP.IFSelect import IFSelect_RetDone
+    from OCP.Interface import Interface_Static
+    from OCP.STEPCAFControl import STEPCAFControl_Writer
+    from OCP.STEPControl import STEPControl_StepModelType
+    from OCP.XSControl import XSControl_WorkSession
+    w = STEPCAFControl_Writer(XSControl_WorkSession(), False)
+    w.SetColorMode(True)
+    w.SetLayerMode(True)
+    w.SetNameMode(True)
+    Interface_Static.SetIVal_s("write.surfacecurve.mode", 1)
+    Interface_Static.SetIVal_s("write.precision.mode", 0)
+    Interface_Static.SetIVal_s("write.stepcaf.subshapes.name", 1)
+    Interface_Static.SetCVal_s("xstep.cascade.unit", "MM")
+    Interface_Static.SetCVal_s("write.step.unit", "MM")
+    docs = []  # alive until Write: a freed document's shape addresses are reused and the writer would take a later
+    for r in roots:  # root's shapes for the earlier ones' (the second root vanishes from the file)
+        docs.append(toCAF(r, True)[1])
+        w.Transfer(docs[-1], STEPControl_StepModelType.STEPControl_AsIs)
+    if w.Write(out) != IFSelect_RetDone:
+        raise RuntimeError("STEP writer failed")
 
 
 def write_step(obj, out):
@@ -645,10 +689,13 @@ def write_step(obj, out):
         if one and not one.get("path") and one["m"] == IDENTITY and not one.get("color") and not one.get("face_colors")                 and not m["shapes"][one["shape"]].get("face_colors"):
             obj = cq.Shape.cast(_read_shape(folder_of(obj), one["shape"]))  # a lone shape: a STEP without assembly
         else:
-            obj = to_assembly(obj)
+            obj = to_roots(obj)
+            obj = obj[0] if len(obj) == 1 else obj
     _BYPASS[0] += 1
     try:
-        if isinstance(obj, cq.Assembly):
+        if isinstance(obj, list) and obj and isinstance(obj[0], cq.Assembly):
+            _write_roots(obj, out)
+        elif isinstance(obj, cq.Assembly):
             obj.export(out, "STEP")
         else:
             cq.exporters.export(_as_obj(obj), out, "STEP")

@@ -28,7 +28,7 @@
   cad4ai optimize S.py --vary W=1..6 --minimize mass [--subject "fem.max_disp_mm<0.2"] [--fem "..."]
   cad4ai views    M.step [--highlight A B] [--size 900]   one labelled 2x2 PNG
   cad4ai export   M.cad4ai [--format step|step-merged|glb|stl|..] [--out P]   STEP etc. from a native model folder
-  cad4ai convert  X.step [--out X.cad4ai]   a STEP as a native model folder
+  cad4ai convert  X.step [--out X.cad4ai] [--force]   a STEP as a native model folder
   cad4ai index    [folders..]  /  cad4ai find "text"      search your own CadQuery scripts
 Results are cached (~/.CAD4Ai/cache); a second call on an unchanged file is instant.
 """
@@ -404,12 +404,24 @@ def cmd_convert(a):
     out = os.path.abspath(a.out or native.folder_of(a.step))
     if not out.lower().endswith(native.EXT):
         raise ValueError(f"the target of a conversion is a {native.EXT} folder: {out}")
+    if os.path.exists(out) and not a.force:
+        print(f"refused: {out} exists (--force replaces it)")
+        sys.exit(1)
+    if os.path.exists(out) and not os.path.isdir(out):
+        raise ValueError(f"{out} is a file, not a model folder")
     src = native.from_step(a.step)  # cached: converted once per file version
-    tmp = out + f".{os.getpid()}.tmp"
+    tmp, old = out + f".{os.getpid()}.tmp", out + f".{os.getpid()}.old"
     shutil.copytree(src, tmp)
-    if os.path.isdir(out):
-        shutil.rmtree(out)
-    os.replace(tmp, out)
+    try:
+        if os.path.isdir(out):
+            os.replace(out, old)  # the old folder stays until the new one is in place
+        os.replace(tmp, out)
+    except BaseException:
+        if os.path.isdir(old) and not os.path.isdir(out):
+            os.replace(old, out)
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    shutil.rmtree(old, ignore_errors=True)
     print(f"converted {out}")
 
 
@@ -506,6 +518,7 @@ def main(argv=None):
     s.add_argument("--out")
     s = add("convert", cmd_convert, "step")
     s.add_argument("--out")
+    s.add_argument("--force", action="store_true", help="replace an existing target folder")
     s = add("index", cmd_index)
     s.add_argument("folders", nargs="*")
     s = add("find", cmd_find)
