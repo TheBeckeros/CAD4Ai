@@ -547,8 +547,12 @@ Plán provedení: `docs/superpowers/plans/2026-11-30-native-format.md` (11 úkol
   - **Záznam postupu (ledger):** `.superpowers/sdd/2026-11-30-native-format/progress.md` (lokální, git ho ignoruje přes
     `.git/info/exclude`); tamtéž zadání úkolů `task-N-brief.md` a zprávy `task-N-report.md`. Při navázání: přečíst
     ledger, `git log`, a pokračovat prvním úkolem bez řádku `Task N: complete`.
-  - **Stav:** Úkol 1 (`native.save` / `native.load`, `viewer/cadtools/native.py`, `viewer/test_native.py`) spuštěn
-    u implementéra (Opus), výchozí commit d3a03e3. Úkoly 2–11 čekají.
+  - **Stav (ukončeno uživatelem 2026-11-30):** Úkol 1 (`native.save` / `native.load`) byl u implementéra (Opus)
+    **přerušen před dokončením**: žádný commit, žádná zpráva. Rozdělaná práce je v **`git stash`**
+    („F1 task 1 WIP (interrupted): core.py, native.py, test_native.py“), pracovní kopie je čistá a funkční.
+    **Navázání:** `git stash list` → `git stash pop` (nebo `git stash show -p stash@{0}` na prohlídku), pak pustit
+    implementéra úkolu 1 s pokynem navázat na rozdělané soubory (nebo je zahodit a začít znovu), potom recenzent
+    (rozsah 7351e3e..HEAD bez PLAN.md) a úkoly 2–11. Úkoly 2–11 čekají.
   - **Ověřeno před plánem (pokusy):** `toCAF` (XCAF dokument CadQuery) padá v OCP při čtení jmen → formát se zapisuje
     průchodem stromu `cq.Assembly`; jména dílů vycházejí stejně jako ze STEPu, uzel s vlastním tvarem i potomky dává
     `<jméno>_part`; dnešní čtení STEPu dává podsestavám čísla místo jmen (nativní formát nese skutečná jména).
