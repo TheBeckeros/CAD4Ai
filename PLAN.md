@@ -548,8 +548,19 @@ Plán provedení: `docs/superpowers/plans/2026-11-30-native-format.md` (11 úkol
     `.git/info/exclude`); tamtéž zadání úkolů `task-N-brief.md` a zprávy `task-N-report.md`. Při navázání: přečíst
     ledger, `git log`, a pokračovat prvním úkolem bez řádku `Task N: complete`.
   - **Stav:** navázáno 2026-11-30 (stash vybalen). Hotovo a zrecenzováno: **úkol 1** (dfd0d62, `native.save` /
-    `native.load`), **úkol 2** (2795848, převod STEP → nativní složka v cache, `core.load` čte nativně). Aktuální
-    stav vždy v ledgeru (první úkol bez řádku `Task N: complete`).
+    `native.load`), **úkol 2** (2795848, převod STEP → nativní složka v cache, `core.load` čte nativně), **úkol 3**
+    (5a89d33 + oprava c3163d0: export `.step` ve skriptu s cadtools zapíše `.cad4ai`, sandbox nikdy nesáhne na
+    skutečný model, `expect` bral starý `.step` → opraveno), **úkol 4** (73d85cd + oprava 903ec62: `to_assembly`,
+    `write_step` ze složky, `cad4ai export` / `convert`; `convert` už nesmaže existující model bez `--force`,
+    víc kořenů sestavy drží cesty), **úkol 10** (f361cef, cd5e49d, 74690c4: systémový text, skilly, README,
+    CHANGELOG 0.40.0, hlídání modelů v `register.tsx`, skripty skillů čtou `.cad4ai`). Běží: úkol 7 (server) a
+    úkoly 5+6 (nástroje + hook, ve worktree `f1-task56`). Aktuální stav vždy v ledgeru.
+  - **Zrychlení (rozhodnutí uživatele):** celá sada testů jen jednou na konci (úkol 11); **žádné běhy frézky**
+    (R11) — jen malé modely; měření frézky a `bench.py --cycle` zůstávají otevřené na později. Úkol 10 běžel
+    souběžně ve worktree, úkoly 5+6 sloučeny do jedné dávky a běží souběžně s úkolem 7.
+  - **Věrnost exportu (úkol 4, jediný běh frézky před R11):** STEP z nativní složky vs. STEP cestou 0.39 —
+    největší rozdíl objemu 6,6e-14 (relativně), jména/cesty/barvy shodné; 138 → 134 produktů, protože 4 dvojice
+    shodných dílů motoru se sloučí podle obsahu (R12: přijato, sdílení jen přibude). Export frézky do STEP 8,4 s.
   - **Naměřeno (frézka, 1129 dílů):** nativní uložení 3,7 s poprvé / 1,0 s při přeuložení (STEP export 4,0 s);
     načtení 1,2 s (STEP 7,0 s); první převod STEP 10,2 s (dnes 7,15 s), převedený z cache 1,0 s; jména, vlastníci,
     cesty, materiály i barvy 1091/1091 shodné.
