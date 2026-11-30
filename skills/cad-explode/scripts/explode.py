@@ -1,8 +1,8 @@
 """Disassembly analysis for <model>.explode.json (CAD4Ai exploded view).
 
-  explode.py info <model.step>
+  explode.py info <model.cad4ai | model.step>
       parts (names as the viewer shows them) with bounding boxes, volumes and cylinder axes
-  explode.py plan <model.step> [--out <model>.explode.json] [--base <part>] [--dirs x,y,z;...]
+  explode.py plan <model.cad4ai | model.step> [--out <model>.explode.json] [--base <part>] [--dirs x,y,z;...]
       finds a disassembly sequence: repeatedly removes a part that can slide out without
       hitting the parts still in place, along ±X/±Y/±Z or its own cylinder axes.
       Parts that cannot come out in any direction are reported as LOCKED.
@@ -14,64 +14,22 @@ assembled state (press fit, modelled interference) is subtracted, so it does not
 import argparse
 import json
 import math
+import os
 import sys
 
 sys.dont_write_bytecode = True  # no __pycache__ inside the app folder
+_HERE = os.path.dirname(os.path.abspath(__file__))
+for _p in (os.path.normpath(os.path.join(_HERE, "..", "..", "..", "viewer")), os.path.expanduser("~/.CAD4Ai/lib")):
+    if os.path.isdir(os.path.join(_p, "cadtools")):
+        sys.path.insert(0, _p)
+        break
+from cadtools import core  # noqa: E402  (core.load takes a .cad4ai folder, its manifest.json or a STEP)
 
 
-def load_parts(step):
-    """[(name, cq.Shape)] in the STEP's assembly order, with locations applied (XCAF)."""
+def load_parts(model):
+    """[(name, cq.Shape)] of the model's solids in assembly position (.cad4ai folder or STEP)."""
     import cadquery as cq
-    from OCP.IFSelect import IFSelect_RetDone
-    from OCP.STEPCAFControl import STEPCAFControl_Reader
-    from OCP.TCollection import TCollection_ExtendedString
-    from OCP.TDataStd import TDataStd_Name
-    from OCP.TDF import TDF_LabelSequence
-    from OCP.TDocStd import TDocStd_Document
-    from OCP.TopAbs import TopAbs_SOLID
-    from OCP.TopExp import TopExp_Explorer
-    from OCP.TopLoc import TopLoc_Location
-    from OCP.XCAFDoc import XCAFDoc_DocumentTool
-
-    doc = TDocStd_Document(TCollection_ExtendedString("doc"))
-    rd = STEPCAFControl_Reader()
-    rd.SetNameMode(True)
-    if rd.ReadFile(step) != IFSelect_RetDone or not rd.Transfer(doc):
-        raise RuntimeError("cannot read " + step)
-    st = XCAFDoc_DocumentTool.ShapeTool_s(doc.Main())
-
-    def name_of(label):
-        attr = TDataStd_Name()
-        return attr.Get().ToExtString() if label.FindAttribute(TDataStd_Name.GetID_s(), attr) else ""
-
-    out = []
-
-    def walk(label, loc, inherited):
-        nm = name_of(label) or inherited
-        if st.IsReference_s(label):
-            ref = label.__class__()
-            st.GetReferredShape_s(label, ref)
-            return walk(ref, loc.Multiplied(st.GetLocation_s(label)), nm)
-        if st.IsAssembly_s(label):
-            kids = TDF_LabelSequence()
-            st.GetComponents_s(label, kids)
-            for i in range(1, kids.Length() + 1):
-                walk(kids.Value(i), loc, nm)
-            return
-        shape = st.GetShape_s(label).Moved(loc)
-        ex = TopExp_Explorer(shape, TopAbs_SOLID)
-        solids = []
-        while ex.More():
-            solids.append(cq.Solid(ex.Current()))
-            ex.Next()
-        for k, s in enumerate(solids):
-            out.append((nm if len(solids) == 1 else f"{nm} {k + 1}", s))
-
-    roots = TDF_LabelSequence()
-    st.GetFreeShapes(roots)
-    for i in range(1, roots.Length() + 1):
-        walk(roots.Value(i), TopLoc_Location(), "")
-    return [(n or f"Part {i + 1}", s) for i, (n, s) in enumerate(out)]
+    return [(i.name or f"Part {n + 1}", cq.Shape.cast(i.shape)) for n, i in enumerate(core.load(model))]
 
 
 def cyl_axes(shape):

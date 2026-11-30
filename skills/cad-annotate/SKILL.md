@@ -36,7 +36,7 @@ them). The screenshot says **what** the user means and where it is on the part; 
    ask (step 4) before touching geometry.
 2. **Determine the target exactly:**
    ```
-   python "<this skill's folder>/scripts/locate.py" --step <model>.step --annotation <Annotation data>
+   python "<this skill's folder>/scripts/locate.py" --step <model>.cad4ai --annotation <Annotation data>
    ```
    - For selected features the script finds the matching B-rep face, edge or vertex by
      coordinates and prints `exact`. If it prints "deviation … (did the model change?)",
@@ -79,7 +79,7 @@ one note together with the screenshot (older notes have `kind: batch` and no scr
 A to B") or an `area` (a closed polygon of clicks on the model), with model coordinates, the face
 normal and the part. The annotation data has the same list under `markers` (no strokes or features).
 
-1. For each marker run `locate.py --step <model>.step --points "x,y,z;x,y,z;..."` with that marker's
+1. For each marker run `locate.py --step <model>.cad4ai --points "x,y,z;x,y,z;..."` with that marker's
    points (from the annotation data). A point gives the face / edge / vertex under it, a line its two
    ends, an area the region it encloses.
 2. Handle each marker's note with steps 3 to 6 above, in label order unless they depend on each other.
@@ -93,6 +93,6 @@ and say it. If you do not handle a note (unclear, waiting for an answer), leave 
 
 - No drawing and no selection: the request applies to the whole model.
 - No `Annotation data` (older note): pass the points from the message with `--points "x,y,z;x,y,z;..."`.
-- No STEP: `locate.py` needs a STEP file. Make one with `cad4ai export <model>.cad4ai --out <model>.step` first, or work from the points and
+- No model file: `locate.py` needs the .cad4ai folder (or a STEP). Save the model first, or work from the points and
   the feature description.
 - The viewer can be opened manually with `/CAD4Ai [path.cad4ai]`. The server runs on `<viewer URL>`.

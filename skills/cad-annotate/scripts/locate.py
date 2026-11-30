@@ -1,8 +1,8 @@
 """Determine which B-rep features (faces, edges, vertices) a CAD4Ai note points at.
 
 Usage:
-    python locate.py --step model.step --annotation <path to annotation JSON>
-    python locate.py --step model.step --points "x,y,z;x,y,z;..."
+    python locate.py --step model.cad4ai --annotation <path to annotation JSON>
+    python locate.py --step model.cad4ai --points "x,y,z;x,y,z;..."
 
 The CAD4Ai viewer stores annotation JSON in <project>/.CAD4Ai/inbox/.
 For every selected feature it prints the exact matching B-rep entity. For every
@@ -12,9 +12,17 @@ are near it or inside its loop, and the most likely target.
 import argparse
 import json
 import math
+import os
 import sys
 
 sys.dont_write_bytecode = True  # no __pycache__ inside the app folder
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+for _p in (os.path.normpath(os.path.join(_HERE, "..", "..", "..", "viewer")), os.path.expanduser("~/.CAD4Ai/lib")):
+    if os.path.isdir(os.path.join(_p, "cadtools")):
+        sys.path.insert(0, _p)
+        break
+from cadtools import core  # noqa: E402  (core.load takes a .cad4ai folder, its manifest.json or a STEP)
 
 import cadquery as cq
 
@@ -223,13 +231,12 @@ def match_feature(solids, f):
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--step", required=True)
+    ap.add_argument("--step", required=True, help="a .cad4ai folder (or its manifest.json) or a STEP")
     ap.add_argument("--annotation")
     ap.add_argument("--points")
     a = ap.parse_args()
 
-    shape = cq.importers.importStep(a.step)
-    solids = sorted(shape.solids().vals(), key=lambda s: -s.Volume())
+    solids = sorted((cq.Shape.cast(i.shape) for i in core.load(a.step)), key=lambda s: -s.Volume())
 
     features, markers = [], []
     if a.annotation:

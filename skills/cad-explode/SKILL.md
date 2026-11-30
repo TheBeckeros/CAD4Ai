@@ -19,9 +19,8 @@ take them out as early as the geometry allows and stop explaining the rest in de
 ## 1. Geometry analysis (always run it, do not guess)
 
 ```
-# the scripts read STEP: cad4ai export <model>.cad4ai --out <model>.step
-python "<this skill's folder>/scripts/explode.py" info <model>.step
-python "<this skill's folder>/scripts/explode.py" plan <model>.step [--base <part>] [--dirs "x,y,z;x,y,z"]
+python "<this skill's folder>/scripts/explode.py" info <model>.cad4ai
+python "<this skill's folder>/scripts/explode.py" plan <model>.cad4ai [--base <part>] [--dirs "x,y,z;x,y,z"]
 ```
 `info` lists the parts with the names the viewer uses, bounding boxes and cylinder axes.
 `plan` slides each part along ±X/±Y/±Z and its own cylinder axes, checks collisions with the parts
@@ -35,7 +34,7 @@ demands that each leaves the whole assembly; on a machine with 1000 parts it run
 screw because a beam sits 160 mm above it. Instead write the technician's order by units
 (spindle, chains, motors, slides, the gantry as one piece, ...) into a JSON file and run
 ```
-python "<this skill's folder>/scripts/sequence.py" <model>.step <model>.sequence.json
+python "<this skill's folder>/scripts/sequence.py" <model>.cad4ai <model>.sequence.json
 ```
 Each step: `parts` (regex on part names), `dir` (`auto`, `+Z`, `along:X` for carriages that only slide off a
 rail end, a vector), `unit` (true = together, false = each part alone, or a regex whose group is the unit key),

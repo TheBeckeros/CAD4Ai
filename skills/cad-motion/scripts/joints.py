@@ -1,6 +1,6 @@
 """Helpers for <model>.motion.json.
 
-  joints.py info <model.step>
+  joints.py info <model.cad4ai | model.step>
       solids with bounding boxes and cylinder axes (to find pins, shafts, bores)
   joints.py slider-crank <out.motion.json> --center --axis --pin --wrist --slide --crank P --slider P --rod P
       crank about center/axis, rod from crank pin to wrist pin, slider moves along slide
@@ -16,6 +16,13 @@ import re
 import sys
 
 sys.dont_write_bytecode = True  # no __pycache__ inside the app folder
+import os  # noqa: E402
+_HERE = os.path.dirname(os.path.abspath(__file__))
+for _p in (os.path.normpath(os.path.join(_HERE, "..", "..", "..", "viewer")), os.path.expanduser("~/.CAD4Ai/lib")):
+    if os.path.isdir(os.path.join(_p, "cadtools")):
+        sys.path.insert(0, _p)
+        break
+from cadtools import core  # noqa: E402  (core.load takes a .cad4ai folder, its manifest.json or a STEP)
 
 
 def v(s):
@@ -55,10 +62,9 @@ def parts(s):
 
 def info(step):
     import cadquery as cq
-    src = open(step, encoding="utf-8", errors="ignore").read()
-    names = re.findall(r"PRODUCT\('([^']*)'", src)
-    print("STEP product names (the assembly root is one of them):", ", ".join(dict.fromkeys(names)))
-    for i, s in enumerate(cq.importers.importStep(step).solids().vals()):
+    model = core.load(step)
+    print("part names (as in the model):", ", ".join(dict.fromkeys(i.name for i in model)))
+    for i, s in enumerate(cq.Shape.cast(m.shape) for m in model):
         b = s.BoundingBox()
         print(f"solid #{i}: x {b.xmin:.1f}..{b.xmax:.1f}  y {b.ymin:.1f}..{b.ymax:.1f}  z {b.zmin:.1f}..{b.zmax:.1f}  volume {s.Volume():.0f}")
         seen = set()

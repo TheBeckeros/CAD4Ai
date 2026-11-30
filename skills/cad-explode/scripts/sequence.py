@@ -1,6 +1,6 @@
 """Check a technician's disassembly sequence and write <model>.explode.json (large assemblies).
 
-  sequence.py <model.step> <sequence.json> [--out <model>.explode.json]
+  sequence.py <model.cad4ai | model.step> <sequence.json> [--out <model>.explode.json]
 
 `plan` (explode.py) removes single parts until it is stuck; on a big machine that takes days and is too strict
 (a part must leave the whole assembly). Here the model writes the sequence a technician would follow, by units,
@@ -192,7 +192,7 @@ def main():
     out = {"base": seq.get("base"), "steps": steps, "locked": locked,
            "notes": [f"Checked step by step ({len(steps)} steps, {len(locked)} locked parts)."]
            + ([f"Not in any step: {', '.join(left[:20])}"] if left else [])}
-    dst = a.out or os.path.splitext(a.step)[0] + ".explode.json"
+    dst = a.out or os.path.splitext(a.step.rstrip("/\\"))[0] + ".explode.json"
     json.dump(out, open(dst, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     print(json.dumps({"ok": True, "file": dst, "steps": len(steps), "locked": locked[:30], "report": report[:40],
                       "left": left[:40]}, ensure_ascii=False))

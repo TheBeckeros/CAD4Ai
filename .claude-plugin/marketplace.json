@@ -3,6 +3,6 @@
   "owner": { "name": "TheBeckeros" },
   "metadata": { "description": "Interactive 3D CAD viewer for Claude Code with B-rep selection, measurement, sections, versions and notes that go straight into the chat." },
   "plugins": [
-    { "name": "CAD4Ai", "source": "./", "description": "Interactive 3D viewer for STEP (and STL) models next to the chat.", "category": "design" }
+    { "name": "CAD4Ai", "source": "./", "description": "Interactive 3D viewer for native .cad4ai models (STEP and STL still open and export) next to the chat.", "category": "design" }
   ]
 }

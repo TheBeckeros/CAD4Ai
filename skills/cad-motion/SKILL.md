@@ -23,10 +23,9 @@ wrong; a hand-written file (no `"generated"` key) is never overwritten.
 
 Start with the geometry dump instead of writing your own inspection code:
 ```
-# joints.py reads STEP: cad4ai export <model>.cad4ai --out <model>.step
-python "<this skill's folder>/scripts/joints.py" info <model>.step
+python "<this skill's folder>/scripts/joints.py" info <model>.cad4ai
 ```
-It prints the STEP part names, each solid's bounding box and its cylinder axes (pins, shafts, bores).
+It prints the part names, each solid's bounding box and its cylinder axes (pins, shafts, bores).
 
 If the request came from the viewer button (it has a `Note ID`), mark it done afterwards:
 `curl -s -X POST <viewer URL>api/annotations/status -H "Content-Type: application/json" -d "{\"id\":\"<Note ID>\",\"status\":\"done\"}"`

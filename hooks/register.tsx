@@ -361,7 +361,7 @@ async function newestModel($: any, extra?: string, extraDirs: string[] = []): Pr
   const dirs = [root, ...extraDirs.filter(d => d !== root)]
   try {
     for (const ent of await $.fs.list(root)) {
-      if (ent.kind === 'dir' && !SKIP_DIRS.test(ent.name)) dirs.push(joinPath(root, ent.name))
+      if (ent.kind === 'dir' && !SKIP_DIRS.test(ent.name) && !NATIVE_RE.test(ent.name)) dirs.push(joinPath(root, ent.name))
     }
   } catch {
     return undefined
@@ -369,12 +369,27 @@ async function newestModel($: any, extra?: string, extraDirs: string[] = []): Pr
   let best: Found | undefined
   for (const dir of dirs) {
     const list = await $.fs.list(dir).catch(() => [])
+    // a native model is a .cad4ai folder; its manifest.json is written last (tmp + rename), so its mtime is the
+    // moment the save was committed. A native model wins over an older x.step of the same name.
+    const native = new Set<string>()
+    for (const ent of list) {
+      if (ent.kind !== 'dir' || !NATIVE_RE.test(ent.name)) continue
+      const man = await $.fs.stat(joinPath(joinPath(dir, ent.name), 'manifest.json')).catch(() => undefined)
+      if (!man) continue
+      native.add(ent.name.replace(/\.cad4ai$/i, '').toLowerCase())
+      if (!best || man.mtimeMs > best.mtimeMs) best = { path: joinPath(dir, ent.name), mtimeMs: man.mtimeMs, size: man.size }
+    }
     for (const ent of list) {
       if (ent.kind !== 'file' || !MODEL_RE.test(ent.name)) continue
+      if (native.has(ent.name.replace(/\.[^.]+$/, '').toLowerCase())) continue
       if (!best || ent.mtimeMs > best.mtimeMs) best = { path: joinPath(dir, ent.name), mtimeMs: ent.mtimeMs, size: ent.size }
     }
   }
-  if (extra && MODEL_RE.test(extra)) {
+  const extraDir = extra?.replace(/[\\/]manifest\.json$/i, '')
+  if (extra && extraDir && NATIVE_RE.test(extraDir)) {
+    const st = await $.fs.stat(extra).catch(() => undefined)
+    if (st && (!best || st.mtimeMs >= best.mtimeMs)) best = { path: extraDir, mtimeMs: st.mtimeMs, size: st.size }
+  } else if (extra && MODEL_RE.test(extra)) {
     const st = await $.fs.stat(extra).catch(() => undefined)
     if (st && (!best || st.mtimeMs >= best.mtimeMs)) best = { path: extra, mtimeMs: st.mtimeMs, size: st.size }
   }
@@ -390,6 +405,7 @@ async function newestModel($: any, extra?: string, extraDirs: string[] = []): Pr
 let PORT = 8766
 let VIEWER_URL = `http://127.0.0.1:${PORT}/`
 const MODEL_RE = /\.(step|stp|stl)$/i
+const NATIVE_RE = /\.cad4ai$/i
 let dataDir: string | undefined
 let serverUp = false
 let inboxBusy = false
@@ -806,7 +822,7 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'CAD4Ai',
-      description: 'Opens the 3D viewer for the newest STEP/STL model (or the given path)',
+      description: 'Opens the 3D viewer for the newest model (.cad4ai, STEP or STL) or the given path',
       argumentHint: '[path.cad4ai]',
     })
     try {
@@ -834,9 +850,11 @@ export const register: Register = on => {
     const arg = e.args.trim().replace(/^["']|["']$/g, '')
     let found: Found | undefined
     if (arg) {
-      const st = await $.fs.stat(arg).catch(() => undefined)
-      if (!st) return { text: `File ${arg} does not exist.` }
-      found = { path: arg, mtimeMs: st.mtimeMs, size: st.size }
+      // a .cad4ai folder, or the manifest.json inside it, opens that folder
+      const target = arg.replace(/[\\/]manifest\.json$/i, '').replace(/[\\/]+$/, '')
+      const st = NATIVE_RE.test(target) ? await $.fs.stat(joinPath(target, 'manifest.json')).catch(() => undefined) : await $.fs.stat(arg).catch(() => undefined)
+      if (!st) return { text: `Model ${arg} does not exist.` }
+      found = { path: NATIVE_RE.test(target) ? target : arg, mtimeMs: st.mtimeMs, size: st.size }
     } else {
       found = await newestModel($)
     }
