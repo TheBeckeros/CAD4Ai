@@ -370,24 +370,26 @@ async function newestModel($: any, extra?: string, extraDirs: string[] = []): Pr
   for (const dir of dirs) {
     const list = await $.fs.list(dir).catch(() => [])
     // a native model is a .cad4ai folder; its manifest.json is written last (tmp + rename), so its mtime is the
-    // moment the save was committed. A native model wins over an older x.step of the same name.
-    const native = new Set<string>()
+    // moment the save was committed. A native model wins over an older x.step of the same name (a newer STEP,
+    // e.g. CAD4AI_STEP=1 or one saved over an old folder, is a fresh export and counts).
+    const native = new Map<string, number>()
     for (const ent of list) {
       if (ent.kind !== 'dir' || !NATIVE_RE.test(ent.name)) continue
       const man = await $.fs.stat(joinPath(joinPath(dir, ent.name), 'manifest.json')).catch(() => undefined)
       if (!man) continue
-      native.add(ent.name.replace(/\.cad4ai$/i, '').toLowerCase())
+      native.set(ent.name.replace(/\.cad4ai$/i, '').toLowerCase(), man.mtimeMs)
       if (!best || man.mtimeMs > best.mtimeMs) best = { path: joinPath(dir, ent.name), mtimeMs: man.mtimeMs, size: man.size }
     }
     for (const ent of list) {
       if (ent.kind !== 'file' || !MODEL_RE.test(ent.name)) continue
-      if (native.has(ent.name.replace(/\.[^.]+$/, '').toLowerCase())) continue
+      const nativeAt = native.get(ent.name.replace(/\.[^.]+$/, '').toLowerCase())
+      if (nativeAt !== undefined && ent.mtimeMs <= nativeAt) continue
       if (!best || ent.mtimeMs > best.mtimeMs) best = { path: joinPath(dir, ent.name), mtimeMs: ent.mtimeMs, size: ent.size }
     }
   }
-  const extraDir = extra?.replace(/[\\/]manifest\.json$/i, '')
+  const extraDir = extra?.replace(/[\\/]manifest\.json$/i, '').replace(/[\\/]+$/, '')
   if (extra && extraDir && NATIVE_RE.test(extraDir)) {
-    const st = await $.fs.stat(extra).catch(() => undefined)
+    const st = await $.fs.stat(joinPath(extraDir, 'manifest.json')).catch(() => undefined)
     if (st && (!best || st.mtimeMs >= best.mtimeMs)) best = { path: extraDir, mtimeMs: st.mtimeMs, size: st.size }
   } else if (extra && MODEL_RE.test(extra)) {
     const st = await $.fs.stat(extra).catch(() => undefined)
