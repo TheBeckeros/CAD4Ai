@@ -306,6 +306,31 @@ def part_digest(inst, detail=True):
     return d
 
 
+def shift_digest(p, t):
+    """A part digest with the part moved by t (a pure translation): every coordinate moves, nothing else changes.
+    Coordinates: min, max, com, hole / shaft `at` points, hole `center`, plane `at` and its offset `d` (= n . at)."""
+    if any(abs(abs(c) - round(abs(c))) > 1e-9 for pl in p.get("planes", []) for c in pl["n"]):
+        return None   # an oblique plane: its stored normal is rounded, so its offset d cannot be moved exactly
+    q = dict(p)
+    for k in ("min", "max", "com"):
+        q[k] = core.r([c + x for c, x in zip(p[k], t)])
+    if "holes" in p:
+        q["holes"] = []
+        for h in p["holes"]:
+            h = dict(h)
+            if "at" in h:
+                h["at"] = [core.r([c + x for c, x in zip(a, t)]) for a in h["at"]]
+            if "center" in h:
+                h["center"] = core.r([c + x for c, x in zip(h["center"], t)])
+            q["holes"].append(h)
+    if "shafts" in p:
+        q["shafts"] = [{**s, "at": core.r([c + x for c, x in zip(s["at"], t)])} for s in p["shafts"]]
+    if "planes" in p:
+        q["planes"] = [{**pl, "at": core.r([c + x for c, x in zip(pl["at"], t)]),
+                        "d": round(pl["d"] + sum(n * x for n, x in zip(pl["n"], t)), 4) + 0.0} for pl in p["planes"]]   # `d` has 4 decimals
+    return q
+
+
 def _digest_worker(args):
     step, names, detail = args
     model = core.load(step)
@@ -324,15 +349,32 @@ def _incremental(step, model, detail):
         old = old["parts"] if old.get("v") == core.module_version(__name__) else {}
     except (OSError, ValueError, KeyError):
         old = {}
-    new, parts = {}, []
+    try:
+        with open(pf, encoding="utf-8") as f:
+            rel = json.load(f).get("rel", {})   # digests by shape + orientation + name: a part that only moved
+    except (OSError, ValueError):
+        rel = {}
+    new, parts, moved = {}, [], 0
     for i in model:
-        fp = collide.fingerprint(i) + "|" + i.name + "|" + str(i.info)
-        p = old.get(fp) or part_digest(i, detail)
-        new[fp] = p
+        fp = collide.fingerprint(i)
+        key = fp + "|" + i.name + "|" + str(i.info)
+        p = old.get(key)
+        pose = collide._pose(fp)
+        rk = f"{pose[0]}|{pose[1]}|{i.name}|{i.info}" if pose else None
+        if p is None and rk and rk in rel:   # same shape, same orientation, other place: move the stored result
+            p = shift_digest(rel[rk]["p"], [a - b for a, b in zip(pose[2], rel[rk]["t"])])
+            moved += p is not None
+        if p is None:
+            p = part_digest(i, detail)
+        new[key] = p
+        if rk:
+            rel[rk] = {"t": list(pose[2]), "p": p}
         parts.append(p)
+    if len(rel) > 8 * max(len(model), 100):   # the oldest go
+        rel = dict(list(rel.items())[-8 * max(len(model), 100):])
     os.makedirs(os.path.dirname(pf), exist_ok=True)
     with open(pf, "w", encoding="utf-8") as f:
-        json.dump({"v": core.module_version(__name__), "parts": new}, f, ensure_ascii=False)
+        json.dump({"v": core.module_version(__name__), "parts": new, "rel": rel}, f, ensure_ascii=False)
     return parts
 
 
