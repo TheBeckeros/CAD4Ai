@@ -106,9 +106,10 @@ def _coll_line(c):
 
 def cmd_after(a):
     """Compact report for hooks / after a rebuild."""
-    from cadtools import digest, collide
+    from cadtools import digest, collide, explain
     d = digest.digest(a.step)
     prev = digest.previous(a.step)
+    d["params"] = explain.params_of(a.step)   # kept with the digest: the next check says which parameters changed
     digest.remember(a.step, d)
     L = [f"[CAD4Ai] {os.path.basename(a.step)}: {d['parts_n']} parts, {d['size']} mm, {d['mass_g']} g"]
     diff_lines = digest.diff(prev, d) if prev else []
@@ -134,6 +135,7 @@ def cmd_after(a):
     if d["parts_n"] > 1 and d["parts_n"] <= a.max_parts:
         c = collide.check(a.step, 0.0)
         L.append("  " + _coll_line(c))
+        L += explain.lines(prev, d, a.step, c)
         # expect(...).no_collisions() rules are checked here (parallel, incremental) instead of in the script
         for rule in deferred:
             names = None if rule["names"] == ["*"] else rule["names"]
