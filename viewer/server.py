@@ -23,7 +23,7 @@ API:
                                     all viewer markers as one inbox note (kind batch)
   POST /api/screenshot {image}      saves a PNG screenshot to <data>/shots
   POST /api/data {data}             switches the data folder
-  POST /api/open {path}             shows an existing .stl/.step in the viewer
+  POST /api/open {path}             shows an existing .cad4ai folder (or its manifest.json) / .stl / .step
   GET  /api/variants                design variants <base>@<label>.step next to the model
   POST /api/variants/choose {path}  marks the chosen variant, adds a message for Claude
   GET  /api/export/formats          formats the Export menu offers
@@ -343,7 +343,7 @@ def plugin_action(body, local):
             return {"ok": True, **index.find(str(body.get("q") or ""), 10)}
         if act == "open-model":
             p = os.path.abspath(str(body.get("path") or ""))
-            if not p.lower().endswith(MODEL_EXT) or not os.path.isfile(p):
+            if not is_model(p):
                 return {"ok": False, "error": "not a model file"}
             open_model(p)
             return {"ok": True}
@@ -430,6 +430,24 @@ def stamp():
     return time.strftime("%Y%m%d-%H%M%S") + "-%03d" % (int(time.time() * 1000) % 1000)
 
 
+def is_model(path):
+    """A model the viewer shows: a .stl / .step / .stp file, or a native .cad4ai folder (or its manifest.json)."""
+    from cadtools import native
+    return bool(path) and ((path.lower().endswith(MODEL_EXT) and os.path.isfile(path)) or native.is_native(path))
+
+
+def model_path(path):
+    """The path a model is known by: a native model's folder (no trailing separator, never its manifest)."""
+    from cadtools import native
+    return native.folder_of(path) if native.is_native(path) else path
+
+
+def model_stat(path):
+    """os.stat of the model's version: a native folder's manifest (written last by every save), else the file."""
+    from cadtools import native
+    return os.stat(os.path.join(native.folder_of(path), native.MANIFEST)) if native.is_native(path) else os.stat(path)
+
+
 def sibling_step(stl):
     base = os.path.splitext(stl)[0]
     for ext in (".step", ".stp", ".STEP", ".STP"):
@@ -463,7 +481,7 @@ def find_script(stl):
                 src = f.read()
         except OSError:
             continue
-        if any(s + ".stl" in src or s + ".step" in src or f'"{s}' in src or f"'{s}" in src for s in {stem, base}):
+        if any(s + ".stl" in src or s + ".step" in src or s + ".cad4ai" in src or f'"{s}' in src or f"'{s}" in src for s in {stem, base}):
             found[n] = (p, src)
     if not found:
         return None
@@ -502,7 +520,8 @@ def lenient_json(text, path_keys=("path",)):
 
 
 def open_model(path):
-    st = os.stat(path)
+    path = model_path(path)
+    st = model_stat(path)
     write_json(os.path.join(STATE["data"], "latest.json"),
                {"path": path, "name": os.path.basename(path), "mtimeMs": st.st_mtime * 1000, "size": st.st_size})
 
@@ -525,17 +544,20 @@ def library():
     skip = {"node_modules", "__pycache__", "venv", "graphify-out"}
     models, canvases = {}, []
     for dp, dns, fns in os.walk(root):
-        dns[:] = [d for d in dns if not d.startswith(".") and d not in skip and dp[len(root):].count(os.sep) < 3]
+        # a .cad4ai folder is one model (its shapes/ and mesh/ are not models): listed, never walked into
+        fns = fns + [d for d in dns if d.lower().endswith(".cad4ai") and is_model(os.path.join(dp, d))]
+        dns[:] = [d for d in dns if not d.startswith(".") and d not in skip and dp[len(root):].count(os.sep) < 3
+                  and not d.lower().endswith(".cad4ai")]
         for fn in fns:
             full = os.path.join(dp, fn)
             low = fn.lower()
             try:
-                st = os.stat(full)
+                st = model_stat(full)
             except OSError:
                 continue
             if low.endswith(".platno.json"):
                 canvases.append({"name": fn[:-12], "path": full, "mtime": st.st_mtime})
-            elif low.endswith(MODEL_EXT) and ".ref." not in low:
+            elif low.endswith(MODEL_EXT + (".cad4ai",)) and ".ref." not in low:
                 stem = os.path.splitext(fn)[0]
                 base, _, label = stem.partition("@")
                 m = models.setdefault(os.path.join(dp, base), {"name": base, "path": full, "mtime": st.st_mtime, "size": st.st_size, "variants": []})
@@ -581,14 +603,18 @@ def current():
     """Current model from latest.json, completed with the actual file state."""
     info = read_json(os.path.join(data_dir(), "latest.json"), {})
     path = info.get("path")
-    if not path or not os.path.isfile(path):
+    if not is_model(path):
         return {}
-    st = os.stat(path)
-    out = {"path": path, "name": os.path.basename(path), "mtimeMs": st.st_mtime * 1000, "size": st.st_size}
-    step = sibling_step(path)
+    path = model_path(path)
+    st = model_stat(path)
+    native = path.lower().endswith(".cad4ai")
+    # format: "cad4ai" (native folder: path and step = the folder, times and size = its manifest's), "step" or "stl"
+    out = {"path": path, "name": os.path.basename(path), "mtimeMs": st.st_mtime * 1000, "size": st.st_size,
+           "format": "cad4ai" if native else os.path.splitext(path)[1].lower().lstrip(".").replace("stp", "step")}
+    step = path if native else sibling_step(path)
     if step:
         out["step"] = step
-        out["stepMtimeMs"] = os.path.getmtime(step) * 1000
+        out["stepMtimeMs"] = model_stat(step).st_mtime * 1000
     script = find_script(path)
     if script:
         out["script"] = script
@@ -746,7 +772,7 @@ def snapshot_if_changed(cur):
         is_stl = cur["path"].lower().endswith(".stl")
         if is_stl:  # a STEP-only model is stored once, as model.step
             shutil.copy2(cur["path"], os.path.join(vdir, "model.stl"))
-        if cur.get("step"):
+        if cur.get("step") and os.path.isfile(cur["step"]):  # a native folder: its history is Task 9's
             shutil.copy2(cur["step"], os.path.join(vdir, "model.step"))
         params = []
         if cur.get("script"):
@@ -761,7 +787,7 @@ def snapshot_if_changed(cur):
         write_json(os.path.join(vdir, "meta.json"), {
             "id": vid, "time": time.time(), "label": label or "export",
             "mtimeMs": cur["mtimeMs"], "size": cur["size"], "params": params,
-            "model": cur["path"], "hasStep": bool(cur.get("step")), "hasStl": is_stl, "hasScript": bool(cur.get("script")),
+            "model": cur["path"], "hasStep": bool(cur.get("step") and os.path.isfile(cur["step"])), "hasStl": is_stl, "hasScript": bool(cur.get("script")),
         })
         return vid
 
@@ -779,15 +805,19 @@ def variants_of(path):
         names = []
     for n in names:
         stem, ext = os.path.splitext(n)
-        if ext.lower() not in MODEL_EXT or stem.endswith(".ref") or (stem != base and not stem.startswith(base + "@")):
+        if ext.lower() not in MODEL_EXT + (".cad4ai",) or stem.endswith(".ref") or \
+                (stem != base and not stem.startswith(base + "@")) or not is_model(os.path.join(folder, n)):
             continue
-        prev = found.get(stem)
-        if prev is None or (ext.lower() != ".stl" and prev.lower().endswith(".stl")):  # STEP wins over STL
-            found[stem] = os.path.join(folder, n)
+        prev, p = found.get(stem), os.path.join(folder, n)
+        if prev is None or (ext.lower() != ".stl" and prev.lower().endswith(".stl")):  # STEP / native win over STL
+            found[stem] = p
+        elif ".stl" not in (ext.lower(), os.path.splitext(prev)[1].lower()) and \
+                model_stat(p).st_mtime > model_stat(prev).st_mtime:  # native vs STEP of one stem: the newer one
+            found[stem] = p
     items = []
     for stem, p in sorted(found.items(), key=lambda kv: (kv[0] != base, kv[0].lower())):
         items.append({"path": p, "name": os.path.basename(p), "label": stem.split("@", 1)[1] if "@" in stem else "base",
-                      "mtimeMs": os.path.getmtime(p) * 1000})
+                      "mtimeMs": model_stat(p).st_mtime * 1000})
     choice = read_json(os.path.join(folder, base + ".variants.json"), {})
     return {"base": base, "chosen": choice.get("path"), "items": items if len(items) > 1 else []}
 
@@ -1772,16 +1802,18 @@ class Handler(BaseHTTPRequestHandler):
                 if not path:
                     return self._send(200, {"cancelled": True})
                 path = os.path.abspath(path)
-                if not path.lower().endswith(MODEL_EXT) or not os.path.isfile(path):
-                    return self._send(400, {"error": "not a model file (.step, .stp, .stl)"})
+                if not is_model(path):
+                    return self._send(400, {"error": "not a model (.cad4ai folder or its manifest.json, .step, .stp, .stl)"})
+                path = model_path(path)
                 open_model(path)
                 note_opened(path)
                 return self._send(200, {"ok": True, "path": path})
 
             if url.path == "/api/open":
                 path = os.path.abspath(body.get("path") or (parse_qs(url.query).get("path") or [""])[0])
-                if not path.lower().endswith(MODEL_EXT) or not os.path.isfile(path):
+                if not is_model(path):
                     return self._send(404, {"error": "not a model file"})
+                path = model_path(path)
                 if not STATE["data"]:
                     return self._send(500, {"error": "no data dir"})
                 open_model(path)
@@ -2235,7 +2267,7 @@ def main():
     a = ap.parse_args()
     a.data = safe_data_dir(a.data)
     os.makedirs(a.data, exist_ok=True)
-    if a.open and os.path.isfile(a.open):
+    if a.open and is_model(a.open):
         STATE["data"] = a.data
         open_model(os.path.abspath(a.open))
 

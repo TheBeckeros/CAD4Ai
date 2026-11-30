@@ -56,7 +56,7 @@ def ask_model(start):
     root.withdraw()
     root.attributes("-topmost", True)
     path = filedialog.askopenfilename(parent=root, title="Open a model in CAD4Ai", initialdir=start or None,
-                                      filetypes=[("3D models", "*.step *.stp *.stl"), ("All files", "*.*")])
+                                      filetypes=[("3D models", "manifest.json *.step *.stp *.stl"), ("All files", "*.*")])
     root.destroy()
     return path
 

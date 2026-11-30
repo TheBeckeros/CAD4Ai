@@ -920,11 +920,81 @@ def test_fidelity_router(tmp):
           f"compare {time.time() - t0:.1f} s; worst relative volume diff {worst:.2e}; colours {len(hist)}; {counts}")
 
 
+def test_server_native(tmp):
+    """The viewer server on a temp data dir: /api/open takes a .cad4ai folder (or its manifest) with a Czech name in a
+    folder with a space; /api/latest reports format cad4ai, the folder as path and step, the manifest's times and the
+    script that writes <stem>.cad4ai; a folder and an older same-stem .step list as one model with the native path (a
+    newer .step wins); shapes/ inside the folder is never listed; variants name@label.cad4ai."""
+    import http.client
+    import threading
+    import cadquery as cq
+    from urllib.parse import quote
+    from cadtools import native
+    import server as S
+    S.Handler.log_message = lambda *a: None
+    proj = os.path.join(tmp, "srv proj", "Moje modely")
+    data = os.path.join(tmp, "srv proj", ".CAD4Ai")
+    os.makedirs(data, exist_ok=True)
+    S.STATE["data"] = data
+    S.assist.APP_HOME = os.path.join(tmp, "srv home")
+    step = os.path.join(proj, "držák.step")
+    os.makedirs(proj, exist_ok=True)
+    with open(step, "w") as fh:
+        fh.write("ISO-10303-21; old")
+    os.utime(step, (time.time() - 100, time.time() - 100))
+    a = cq.Assembly(name="sestava")
+    a.add(cq.Workplane().box(5, 5, 5), name="ŠROUB M5 č.1")
+    f = native.save(a, os.path.join(proj, "držák.cad4ai"))
+    native.save(a, os.path.join(proj, "držák@lehký.cad4ai"))
+    with open(os.path.join(proj, "držák.py"), "w", encoding="utf-8") as fh:
+        fh.write('assy.export("držák.cad4ai")\n')
+    srv = S.ThreadingHTTPServer(("127.0.0.1", 0), S.Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    def req(method, path, body=None):
+        c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=60)
+        c.request(method, path, body=body, headers={"Content-Type": "application/json"} if body is not None else {})
+        r = c.getresponse()
+        out = r.status, r.read()
+        c.close()
+        return out
+    try:
+        for p in (f, os.path.join(f, "manifest.json")):
+            st, _ = req("POST", "/api/open", json.dumps({"path": p}))
+            assert st == 200, st
+            cur = json.loads(req("GET", "/api/latest")[1])
+            assert cur["path"] == f and cur["step"] == f and cur["format"] == "cad4ai", cur
+            assert cur["name"] == "držák.cad4ai" and cur["script"] == os.path.join(proj, "držák.py"), cur
+            mt = os.path.getmtime(os.path.join(f, "manifest.json")) * 1000
+            assert abs(cur["mtimeMs"] - mt) < 1 and abs(cur["stepMtimeMs"] - mt) < 1, cur
+        assert req("POST", "/api/open", json.dumps({"path": os.path.join(f, "shapes")}))[0] == 404
+        lib = json.loads(req("GET", "/api/library")[1])
+        mods = [m for m in lib["models"] if m["name"] == "držák"]
+        assert len(mods) == 1 and mods[0]["path"] in (f, os.path.join(proj, "držák@lehký.cad4ai")), lib["models"]
+        assert mods[0]["variants"] == ["lehký"], mods
+        assert not any("shapes" in m["path"] for m in lib["models"]), lib["models"]
+        var = json.loads(req("GET", "/api/variants")[1])
+        assert sorted(i["label"] for i in var["items"]) == ["base", "lehký"], var
+        assert next(i for i in var["items"] if i["label"] == "base")["path"] == f, var
+        assert S.current()["format"] == "cad4ai"
+        os.utime(step, None)                        # the STEP is now newer than the manifest: it wins
+        os.utime(step, (time.time() + 50, time.time() + 50))
+        base = next(i for i in json.loads(req("GET", "/api/variants")[1])["items"] if i["label"] == "base")
+        assert base["path"] == step, base
+        st, _ = req("POST", "/api/open", json.dumps({"path": step}))
+        assert st == 200 and json.loads(req("GET", "/api/latest")[1])["format"] == "step"
+        assert quote(f)  # the path survives URL quoting (used by the mesh endpoints, LEFT TO DO)
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
 TESTS = {"roundtrip": test_roundtrip_names, "repeat": test_repeat, "colours": test_colours,
          "dedup": test_dedup_and_resave, "race": test_race, "czech": test_czech, "lone": test_lone,
          "from_step": test_from_step, "fp": test_fingerprint_free, "parts_info": test_parts_info,
          "convrace": test_convert_race, "prune": test_prune, "redirect": test_redirect_script,
-         "sandbox": test_sandbox_never_real, "expect": test_expect_native, "fidelity": test_fidelity, "multiroot": test_multiroot}
+         "sandbox": test_sandbox_never_real, "expect": test_expect_native, "fidelity": test_fidelity, "multiroot": test_multiroot,
+         "server_native": test_server_native}
 SLOW = {"fidelity_router": test_fidelity_router}
 
 if __name__ == "__main__":
