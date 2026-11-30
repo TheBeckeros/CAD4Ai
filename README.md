@@ -9,7 +9,7 @@ next to the chat, and your notes go straight back to Claude with the exact geome
 [![Version](https://img.shields.io/badge/version-0.40.0-d97757)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-8a63d2)
-![CadQuery](https://img.shields.io/badge/CadQuery-STEP-4c8bf5)
+![CadQuery](https://img.shields.io/badge/CadQuery-.cad4ai-4c8bf5)
 ![Python 3](https://img.shields.io/badge/python-3.10%2B-3776ab)
 
 ![CAD4Ai viewer with the parameters panel](docs/images/viewer.png)
@@ -68,7 +68,7 @@ The browser renders the meshes with three.js and preserves the B-rep face bounda
 - **Analysis overlays**: wall thickness, draft angle and 3D-printing overhang, coloured on the model.
 - **Paint** faces or whole parts. Notes then refer to "the purple face".
 - **Markers** with a description of the feature under each point.
-- **STEP colours** per face, per solid and per instance (read with OCCT XCAF).
+- **Colours** per face, per solid and per instance (stored in the model; a foreign STEP brings its own, read with OCCT XCAF).
 - **Model tabs** at the bottom, like Inventor. Each tab keeps its own camera, and edits go to that model.
 - **Export** to STEP (also with merged cylindrical / planar faces), IGES, BREP, STL, 3MF, OBJ, glTF / GLB,
   AMF and VRML.
@@ -88,7 +88,7 @@ The browser renders the meshes with three.js and preserves the B-rep face bounda
 
 - **Note for Claude** packs what you selected, measured, sectioned, painted and marked into one message.
   It includes a screenshot with numbered labels burnt in, so Claude sees what you see.
-- The **`cad-annotate` skill** maps every note back to the exact feature in the STEP and to the line of the
+- The **`cad-annotate` skill** maps every note back to the exact feature of the model and to the line of the
   script that creates it.
 - **Quick change** (right-click): one face, the parameters that drive it and one sentence.
 - **Show related parameters** (right-click): finds the parameters that drive the clicked part.
@@ -188,7 +188,7 @@ them against a catalogue for production.
 - Python 3.10+
 - [CadQuery](https://cadquery.readthedocs.io/) for parameter rebuilds, exports and the local CAD tools
   (`pip install cadquery`)
-- An internet connection on first start (three.js and occt-import-js load from a CDN; a saved project
+- An internet connection on first start (three.js loads from a CDN; a saved project
   bundles them for offline use)
 
 **Install the plugin from GitHub**
@@ -271,7 +271,7 @@ scripts, and it works on its own as well.
 | `new model.py` | Script skeleton with parameters, assembly, export and `expect()` |
 
 Hooks run the important ones automatically: `doctor` when a script fails, `lint` after a script is written,
-and diff / validity / collisions / `expect()` after every STEP export.
+and diff / validity / collisions / `expect()` after every model export.
 
 ## Where data is stored
 

@@ -28,7 +28,7 @@ jobs:
         shell: bash
         run: |
           node --input-type=module --check < app.js
-          for f in stepworker.js stepparse.js geom.js analysis.js geo.js ink.js canvas.js sketch.js lib.js; do node --check "$f" 2>/dev/null || node --input-type=module --check < "$f"; done
+          for f in geom.js analysis.js geo.js ink.js canvas.js sketch.js lib.js; do node --check "$f" 2>/dev/null || node --input-type=module --check < "$f"; done
           node --test geo.test.js ink.test.js markers.test.mjs
       - name: Server and tools (every viewer/test_*.py)
         working-directory: viewer

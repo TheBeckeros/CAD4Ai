@@ -82,8 +82,7 @@ IDLE_LIMIT = 30 * 60   # no request for this long (no viewer open, no chat promp
 RUNNER_IDLE = 15 * 60  # the warm runner (several hundred MB with CadQuery) stops after this long without a rebuild
 STATIC = {"/": "viewer.html", "/index.html": "viewer.html", "/app.js": "app.js", "/geom.js": "geom.js", "/analysis.js": "analysis.js",
           "/sketch": "sketch.html", "/sketch.js": "sketch.js", "/ink.js": "ink.js",
-          "/canvas": "canvas.html", "/canvas.js": "canvas.js", "/geo.js": "geo.js", "/lib.js": "lib.js",
-          "/stepworker.js": "stepworker.js", "/stepparse.js": "stepparse.js"}
+          "/canvas": "canvas.html", "/canvas.js": "canvas.js", "/geo.js": "geo.js", "/lib.js": "lib.js"}
 MODEL_EXT = (".stl", ".step", ".stp")
 STATE = {"data": None, "last": time.time(), "pending_label": None}
 LOCK = threading.RLock()
@@ -890,54 +889,6 @@ def variants_of(path):
 from cadtools.params import PARAM_NAME, SECTION, RANGE, parse_params, fmt_value, write_params  # noqa: E402,F401
 
 
-COLOR_CACHE = {}
-
-
-MESH_VER = "occt-import-js@0.0.23|bbr0.0015|a0.3|v1"   # reader + settings of stepparse.js: change together
-MESH_MAX = 512 * 1024 * 1024
-MESH_KEEP_MB = 1500
-
-
-def mesh_dir():
-    return os.path.join(assist.APP_HOME, "cache", "mesh")
-
-
-def mesh_key(path):
-    st = os.stat(path)
-    return hashlib.sha1(f"{os.path.normcase(os.path.abspath(path))}|{st.st_mtime_ns}|{st.st_size}|{MESH_VER}".encode()).hexdigest()[:24]
-
-
-def prune_mesh_cache():
-    """Keep the mesh cache under MESH_KEEP_MB, the least recently used files go first."""
-    try:
-        fs = [os.path.join(mesh_dir(), n) for n in os.listdir(mesh_dir()) if n.endswith((".bin", ".tmp"))]
-        fs = sorted(((os.path.getmtime(f), os.path.getsize(f), f) for f in fs), reverse=True)
-    except OSError:
-        return
-    total = 0
-    for t, size, f in fs:
-        total += size
-        if total > MESH_KEEP_MB * 1024 * 1024 or (f.endswith(".tmp") and time.time() - t > 3600):
-            with contextlib.suppress(OSError):
-                os.remove(f)
-
-
-def step_colors(path):
-    """Part colours read with OCCT XCAF (instance and per-solid colours the browser loader misses)."""
-    key = (os.path.abspath(path), os.path.getmtime(path))
-    if key not in COLOR_CACHE and len(COLOR_CACHE) >= 16:
-        COLOR_CACHE.pop(next(iter(COLOR_CACHE)))
-    if key not in COLOR_CACHE:
-        try:
-            r = subprocess.run([sys.executable, "-B", os.path.join(HERE, "stepcolors.py"), path],
-                               capture_output=True, text=True, timeout=300, encoding="utf-8",
-                               creationflags=0x08000000 if os.name == "nt" else 0)
-            COLOR_CACHE[key] = json.loads(r.stdout or "{}")
-        except (subprocess.SubprocessError, ValueError) as e:
-            return {"colors": {}, "error": str(e)}
-    return COLOR_CACHE[key]
-
-
 def native_mesh_pack(path, *, convert=False, shapes_dir=None):
     """Assemble cached local meshes here and leave OCC conversion and tessellation to another process."""
     from cadtools import native
@@ -1725,25 +1676,6 @@ class Handler(BaseHTTPRequestHandler):
         self._send(403, {"error": "token required"})
         return True
 
-    def _mesh_store(self, url):
-        """Store the parts the viewer read from a STEP file, if the file is still the version `key` was made for."""
-        q = parse_qs(url.query)
-        path, key = (q.get("path") or [""])[0], (q.get("key") or [""])[0]
-        n = int(self.headers.get("Content-Length") or 0)
-        if not 4 < n <= MESH_MAX:
-            return self._send(400, {"error": "bad size"})
-        data = self.rfile.read(n)
-        if not path.lower().endswith((".step", ".stp")) or not os.path.isfile(path) or key != mesh_key(path):
-            return self._send(409, {"error": "the file changed"})
-        d = mesh_dir()
-        os.makedirs(d, exist_ok=True)
-        tmp = os.path.join(d, f"{key}.{secrets.token_hex(3)}.tmp")
-        with open(tmp, "wb") as f:
-            f.write(data)
-        os.replace(tmp, os.path.join(d, key + ".bin"))
-        prune_mesh_cache()
-        return self._send(200, {"ok": True})
-
     def do_GET(self):  # noqa: C901
         STATE["last"] = time.time()
         url = urlparse(self.path)
@@ -1754,7 +1686,7 @@ class Handler(BaseHTTPRequestHandler):
             if url.path in STATIC:
                 name = STATIC[url.path]
                 ctype = "text/html; charset=utf-8" if name.endswith(".html") else "text/javascript; charset=utf-8"
-                if STATE.get("vendor_ok") and name in ("viewer.html", "app.js", "stepworker.js"):  # libraries from this PC: works offline
+                if STATE.get("vendor_ok") and name in ("viewer.html", "app.js"):  # libraries from this PC: works offline
                     with open(os.path.join(HERE, name), encoding="utf-8") as f:
                         return self._send(200, f.read().replace(PROJ.CDN, "/vendor/"), ctype)
                 return self._file(os.path.join(HERE, name), ctype)
@@ -1855,23 +1787,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, native_mesh_pack(path), "application/octet-stream")
                 if not path.lower().endswith((".step", ".stp")) or not os.path.isfile(path):
                     return self._send(404, {"error": "not found"})
-                if q.get("native") == ["1"]:
-                    return self._send(200, native_mesh_pack(path, convert=True), "application/octet-stream")
-                key = mesh_key(path)
-                f = os.path.join(mesh_dir(), key + ".bin")
-                if os.path.isfile(f):
-                    with contextlib.suppress(OSError):
-                        os.utime(f)  # recently used: pruned last
-                    return self._file(f)
-                return self._send(404, {"key": key})
-            if url.path == "/api/stepcolors":
-                from cadtools import native
-                path = (q.get("path") or [""])[0]
-                if native.is_native(path):
-                    return self._send(200, native.colors(path))
-                if not path.lower().endswith((".step", ".stp")) or not os.path.isfile(path):
-                    return self._send(404, {"error": "not found"})
-                return self._send(200, step_colors(path))
+                return self._send(200, native_mesh_pack(path, convert=True), "application/octet-stream")  # STEP: once
             if url.path in ("/api/motion", "/api/explode", "/api/parts"):
                 key = url.path.rsplit("/", 1)[1]
                 cur = current()
@@ -1925,6 +1841,14 @@ class Handler(BaseHTTPRequestHandler):
                 p = hist_file(vdir, f"model.{kind}")
                 if not p:
                     return self._send(404, {"error": "not found"})
+                if kind == "step":   # an older STEP version: converted once, sent as a mesh pack like a native one
+                    if not p.lower().endswith((".step", ".stp")):
+                        tmp = os.path.join(tempfile.gettempdir(), f"cad4ai-hist-{vid}.step")
+                        if not os.path.isfile(tmp):
+                            with open(tmp, "wb") as f:
+                                f.write(hist_bytes(p))
+                        p = tmp
+                    return self._send(200, native_mesh_pack(p, convert=True), "application/octet-stream")
                 return self._send(200, hist_bytes(p), "application/octet-stream")
             if url.path == "/api/variants":
                 cur = current()
@@ -1964,8 +1888,6 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if origin and urlparse(origin).netloc != self.headers.get("Host"):
             return self._send(403, {"error": "foreign origin"})
-        if url.path == "/api/meshcache":
-            return self._mesh_store(url)
         try:
             body = self._json_body()
         except Exception as exc:  # noqa: BLE001

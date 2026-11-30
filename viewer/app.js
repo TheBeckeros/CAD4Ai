@@ -19,7 +19,6 @@ import * as ana from './analysis.js';
 
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
 const $ = id => document.getElementById(id);
-const OCCT_CDN = 'https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/';
 // Claude dark palette: warm greys with the clay accent
 const BASE_COLOR = 0xa9a49a;
 const PALETTE = [0xa9a49a, 0x8ea3bd, 0xc79b80, 0x9db79a, 0xb79bb8, 0xc9b47f, 0x8fb5b1, 0xbb9090];
@@ -157,60 +156,12 @@ function partOffset(p) { return model.parts[p]?.group.position ?? new THREE.Vect
 const toWorld = (p, local) => new THREE.Vector3(...local).add(partOffset(p));
 
 // ============================================================ model loading
-let occtPromise = null;
-function occt() {
-  if (!occtPromise) occtPromise = window.occtimportjs({ locateFile: f => OCCT_CDN + f });
-  return occtPromise;
-}
-
-// STEP reading runs in a worker (stepworker.js): a large assembly takes tens of seconds and the page stays usable.
-// If the worker cannot start (old browser, blocked), the page reads it itself as before.
-let stepWorker = null, stepJobs = new Map(), stepSeq = 0;
-function stepInWorker(buf) {
-  if (stepWorker === false) return null;
-  try {
-    if (!stepWorker) {
-      stepWorker = new Worker('/stepworker.js');
-      stepWorker.onmessage = e => { const j = stepJobs.get(e.data.id); stepJobs.delete(e.data.id); if (j) e.data.error ? j.no(new Error(e.data.error)) : j.ok(e.data.parts); };
-      stepWorker.onerror = e => { e.preventDefault?.(); for (const j of stepJobs.values()) j.no(new Error('worker')); stepJobs.clear(); stepWorker?.terminate(); stepWorker = false; };
-    }
-  } catch { stepWorker = false; return null; }
-  const id = ++stepSeq;
-  return new Promise((ok, no) => { stepJobs.set(id, { ok, no }); stepWorker.postMessage({ id, buf }, [buf]); });
-}
-/** STEP bytes -> parts with plain [r, g, b] colours (stepparse.js), in the worker when possible. */
-async function parseStepRaw(arrayBuf) {
-  const copy = arrayBuf.slice(0);   // the worker takes its buffer; the copy is the fallback's
-  const w = stepInWorker(arrayBuf);
-  if (w) {
-    try { return await w; } catch (e) { if (e.message !== 'worker') throw e; }
-  }
-  if (!window.cad4aiParseStep) throw new Error('the viewer server is older than this page: restart it (open /CAD4Ai again in a new chat)');
-  return window.cad4aiParseStep((await occt()).ReadStepFile(new Uint8Array(copy), window.CAD4AI_STEP_PARAMS));
-}
 const toThreeParts = raw => raw.map(p => ({
   ...p, color: p.color ? stepColor(p.color) : null,
   faceRanges: p.faceRanges.map(f => ({ first: f.first, last: f.last, color: f.color ? stepColor(f.color) : null })),
 }));
 
-// Mesh cache on the server (~/.CAD4Ai/cache/mesh): the parts of a STEP file version, read once. Reloading,
-// switching tabs or variants, a new chat or a tablet then skip reading the STEP again. Same parts byte for byte.
-function packMesh(raw) {
-  const head = { v: 1, parts: raw.map(p => ({ name: p.name, path: p.path, color: p.color, fr: p.faceRanges.map(f => [f.first, f.last, f.color]),
-    np: p.positions.length, nn: p.normals ? p.normals.length : -1, ni: p.index.length })) };
-  const hb = new TextEncoder().encode(JSON.stringify(head)), hl = (hb.length + 3) & ~3;
-  let n = 4 + hl;
-  for (const p of raw) n += 4 * (p.positions.length + (p.normals ? p.normals.length : 0) + p.index.length);
-  const out = new ArrayBuffer(n), dv = new DataView(out);
-  dv.setUint32(0, hb.length, true); new Uint8Array(out, 4, hb.length).set(hb);
-  let o = 4 + hl;
-  for (const p of raw) {
-    new Float32Array(out, o, p.positions.length).set(p.positions); o += 4 * p.positions.length;
-    if (p.normals) { new Float32Array(out, o, p.normals.length).set(p.normals); o += 4 * p.normals.length; }
-    new Uint32Array(out, o, p.index.length).set(p.index); o += 4 * p.index.length;
-  }
-  return out;
-}
+// The server sends every model (a native one, or a STEP it converted once) in the v1 mesh pack.
 function unpackMesh(buf) {
   const dv = new DataView(buf), hlen = dv.getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hlen)));
@@ -234,49 +185,8 @@ async function readNativeParts(path, convert = false) {
   return toThreeParts(parts);
 }
 
-async function readStepParts(path) {
-  const q = '?path=' + encodeURIComponent(path);
-  let key = null;
-  try {
-    const r = await fetch('/api/meshcache' + q, { cache: 'no-store' });
-    if (r.ok) return unpackMesh(await r.arrayBuffer());
-    key = (await r.json().catch(() => ({}))).key || null;
-  } catch { /* no cache: read the STEP */ }
-  const raw = await parseStepRaw(await (await fetch('/api/file' + q, { cache: 'no-store' })).arrayBuffer());
-  // stored only if the file is still the version the key was made for (the server checks)
-  if (key) fetch(`/api/meshcache${q}&key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: packMesh(raw) }).catch(() => {});
-  return raw;
-}
-
-async function readStep(path) {
-  const colP = fetch('/api/stepcolors?path=' + encodeURIComponent(path)).then(r => r.ok ? r.json() : {}).catch(() => ({}));
-  const parts = toThreeParts(await readStepParts(path));
-  // occt-import-js names an instance after the shape it uses: 40 placements of one screw shape all get the first one's
-  // name, so motion, parts.json and notes would find the wrong instance. The server's XCAF read gives every solid its
-  // instance name in the same order; only names the reader repeated are replaced (unique names stay as they were).
-  const seen = new Map();
-  for (const p of parts) seen.set(p.name, (seen.get(p.name) || 0) + 1);
-  if ([...seen.values()].some(n => n > 1)) {
-    const names = (await colP).names;
-    if (Array.isArray(names) && names.length === parts.length)
-      parts.forEach((p, i) => { if (seen.get(p.name) > 1 && names[i]) p.name = names[i]; });
-  }
-  // occt-import-js drops colours set on instances or on the solids of a multi-solid part: fill them in from the server's XCAF read
-  if (parts.some(p => !p.color && !p.faceRanges?.some(f => f.color))) {
-    const cols = (await colP).colors || {};
-    for (const p of parts) {
-      const c = cols[p.name] ?? cols[p.path?.[p.path.length - 1]];
-      if (!p.color && c && !p.faceRanges?.some(f => f.color)) p.color = stepColor(c);
-    }
-  }
-  return parts;
-}
-// occt-import-js hands colours over already linear (OCCT converts the STEP sRGB values), which is three's working space
+// pack colours are linear already (native.pack converts the sRGB values), three's working space
 const stepColor = c => new THREE.Color(c[0], c[1], c[2]);
-async function parseStep(arrayBuf) {
-  return toThreeParts(await parseStepRaw(arrayBuf));
-}
-
 async function readStl(path) {
   const geo = new STLLoader().parse(await (await fetch('/api/file?path=' + encodeURIComponent(path), { cache: 'no-store' })).arrayBuffer());
   return [{ name: path.split(/[\\/]/).pop().replace(/\.stl$/i, ''), positions: Float32Array.from(geo.attributes.position.array), normals: null, index: null, faceRanges: null, color: null }];
@@ -366,8 +276,7 @@ async function loadModel(info, keepCamera) {
     exact = true;
   } else try {
     if (info.step && info.stepMtimeMs >= info.mtimeMs - 120000) {
-      try { srcs = await readNativeParts(info.step, true); }
-      catch { srcs = await readStep(info.step); }
+      srcs = await readNativeParts(info.step, true);   // the server converts the STEP once
       source = 'STEP (exact faces and edges)';
       exact = true;
     } else throw new Error('bez STEP');
@@ -1942,7 +1851,7 @@ async function loadGhost(id) {
     if (kind === 'stl') geo = new STLLoader().parse(buf);
     else {
       const soup = [];
-      const parts = kind === 'cad4ai' ? unpackMesh(buf) : await parseStep(buf);
+      const parts = unpackMesh(buf);   // the server sends a STEP version as a mesh pack too
       for (const m of parts) for (const k of m.index) soup.push(m.positions[k * 3], m.positions[k * 3 + 1], m.positions[k * 3 + 2]);
       geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(soup, 3));

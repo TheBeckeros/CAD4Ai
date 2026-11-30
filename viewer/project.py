@@ -32,11 +32,10 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 CDN = "https://cdn.jsdelivr.net/npm/"
 VENDOR = os.path.join(HERE, "vendor")
-VIEWER_FILES = ["viewer.html", "app.js", "geom.js", "analysis.js", "lib.js", "stepworker.js", "stepparse.js", "sketch.html", "sketch.js", "ink.js",
+VIEWER_FILES = ["viewer.html", "app.js", "geom.js", "analysis.js", "lib.js", "sketch.html", "sketch.js", "ink.js",
                 "canvas.html", "canvas.js", "geo.js", "server.py", "canvas.py", "export.py", "runner.py", "project.py",
                 "assist.py", "stepcolors.py", "cad4ai.py", "related.py"]
-ROOTS = ["three@0.160.0/build/three.module.js", "three-mesh-bvh@0.7.6/build/index.module.js",
-         "occt-import-js@0.0.23/dist/occt-import-js.js", "occt-import-js@0.0.23/dist/occt-import-js.wasm"]
+ROOTS = ["three@0.160.0/build/three.module.js", "three-mesh-bvh@0.7.6/build/index.module.js"]
 PORT = 8780
 NOWIN = 0x08000000 if os.name == "nt" else 0
 
@@ -465,7 +464,7 @@ def _pack(root, base, cur, history, notes, state, log, trace, with_step, prepare
     except Exception as e:  # noqa: BLE001
         log.append(f"viewer libraries not downloaded ({e}); the copy loads them from the internet")
     if offline:
-        for n in ("viewer.html", "app.js", "stepworker.js"):
+        for n in ("viewer.html", "app.js"):
             p = os.path.join(vdir, n)
             with open(p, encoding="utf-8") as f:
                 text = f.read()
