@@ -134,7 +134,7 @@ def _leaves(obj, stem):
         if node.obj is not None and node.shapes:
             k = id(node.obj)
             if k not in comps:  # one compound per part object: its copies share the shape (and its hash)
-                c = cq.Compound.makeCompound(node.shapes).wrapped
+                c = core.part_brep(node.obj, node.shapes)[0]
                 comps[k] = (node.obj, c, len(core.solids_of(c)))
             out.append({"name": f"{node.name}_part" if node.children else nm, "shape": comps[k][1],
                         "loc": loc.wrapped, "color": node.color,
@@ -191,9 +191,11 @@ def _put_shape(sdir, shape):
     by every OCC version, and its text does not change when the shape has been meshed (version 3 text does)."""
     from OCP.BRepTools import BRepTools
     from OCP.TopTools import TopTools_FormatVersion
-    buf = io.BytesIO()
-    BRepTools.Write_s(shape, buf, False, False, TopTools_FormatVersion.TopTools_FormatVersion_VERSION_1)
-    data = buf.getvalue()
+    data = next((b for _, c, b in core.PART_BREP.values() if c is shape), None)   # hashed already (apply_colors)
+    if data is None:
+        buf = io.BytesIO()
+        BRepTools.Write_s(shape, buf, False, False, TopTools_FormatVersion.TopTools_FormatVersion_VERSION_1)
+        data = buf.getvalue()
     h = hashlib.sha1(data).hexdigest()[:16]
     p = os.path.join(sdir, h + ".brep")
     if not os.path.isfile(p):

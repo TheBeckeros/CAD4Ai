@@ -458,7 +458,73 @@ def find(model, names):
 
 # ---------------------------------------------------------------- geometry helpers
 
+PART_BREP = {}   # id(part object) -> (object, compound of its shapes, BREP v1 bytes): colours and save hash it once
+
+
+def part_brep(obj, shapes):
+    """(compound, BREP bytes) of a part object's shapes, made once per object for apply_colors and the save."""
+    hit = PART_BREP.get(id(obj))
+    if hit is not None and hit[0] is obj:
+        return hit[1], hit[2]
+    import io
+    import cadquery as cq
+    from OCP.BRepTools import BRepTools
+    from OCP.TopTools import TopTools_FormatVersion
+    comp = cq.Compound.makeCompound(shapes).wrapped
+    buf = io.BytesIO()
+    BRepTools.Write_s(comp, buf, False, False, TopTools_FormatVersion.TopTools_FormatVersion_VERSION_1)
+    PART_BREP[id(obj)] = (obj, comp, buf.getvalue())
+    return comp, PART_BREP[id(obj)][2]
+
+
+_LOCAL = {}   # (TShape hash, kind) -> (TShape handle, value in the TShape's own frame): placed copies share it
+
+
+def _placement(shape):
+    """(rotation rows, translation) of a shape's location, or None when it has none."""
+    loc = shape.Location()
+    if loc.IsIdentity():
+        return None
+    t = loc.Transformation()
+    return [[t.Value(r, c) for c in (1, 2, 3)] for r in (1, 2, 3)], [t.Value(r, 4) for r in (1, 2, 3)]
+
+
+def _local(shape, kind, fn):
+    """fn(shape in its TShape frame), computed once per TShape (a model reuses one solid many times)."""
+    from OCP.TopLoc import TopLoc_Location
+    ts = shape.TShape()
+    k = (hash(ts), kind, int(shape.Orientation()))
+    hit = _LOCAL.get(k)
+    if hit is not None and hit[0] == ts:
+        return hit[1]
+    if len(_LOCAL) > 20000:
+        _LOCAL.clear()
+    v = fn(shape.Located(TopLoc_Location()))
+    _LOCAL[k] = (ts, v)
+    return v
+
+
 def bbox(shape, tight=True):
+    """Axis-aligned box. A placed shape reuses the box of its TShape when the placement only swaps / flips axes
+    (then moving the box is exact); any other rotation is measured."""
+    pl = _placement(shape)
+    if pl is None or all(min(abs(v), abs(abs(v) - 1)) < 1e-9 for row in pl[0] for v in row):
+        b = _local(shape, ("bbox", tight), lambda s: _bbox(s, tight))
+        if b is None or pl is None:
+            return list(b) if b else b
+        R, T = pl
+        lo, hi = b[:3], b[3:]
+        out_lo, out_hi = [], []
+        for r in range(3):
+            a = sum(R[r][c] * (lo[c] if R[r][c] >= 0 else hi[c]) for c in range(3)) + T[r]
+            z = sum(R[r][c] * (hi[c] if R[r][c] >= 0 else lo[c]) for c in range(3)) + T[r]
+            out_lo.append(a)
+            out_hi.append(z)
+        return out_lo + out_hi
+    return _bbox(shape, tight)
+
+
+def _bbox(shape, tight=True):
     from OCP.Bnd import Bnd_Box
     from OCP.BRepBndLib import BRepBndLib
     b = Bnd_Box()
@@ -470,6 +536,16 @@ def bbox(shape, tight=True):
 
 
 def props(shape):
+    """(volume, area, centre of mass): measured once per TShape, the centre moved with the placement."""
+    vol, area, com = _local(shape, "props", _props)
+    pl = _placement(shape)
+    if pl is None:
+        return vol, area, list(com)
+    R, T = pl
+    return vol, area, [sum(R[r][c] * com[c] for c in range(3)) + T[r] for r in range(3)]
+
+
+def _props(shape):
     from OCP.GProp import GProp_GProps
     from OCP.BRepGProp import BRepGProp
     g = GProp_GProps()

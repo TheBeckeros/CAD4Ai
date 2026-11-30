@@ -276,7 +276,7 @@ def apply_colors(assy):
         """look() remembered on disk by the shapes' BREP hash: an unchanged part is not measured again next build."""
         shapes = [s for s in (obj.vals() if isinstance(obj, cq.Workplane) else [obj]) if isinstance(s, cq.Shape)]
         try:
-            key, maps = _color_key(shapes)
+            key, maps = _color_key(obj, shapes)
         except Exception:  # noqa: BLE001 - no cache, just measure
             return look(obj)
         f = os.path.join(_color_dir(), key + ".json")
@@ -343,18 +343,16 @@ def _color_version():
     return _COLOR_VERSION
 
 
-def _color_key(shapes):
-    """(cache key, face maps) of a part's shapes: sha1 of their BREP text (version 1, no triangles)."""
-    from OCP.BRepTools import BRepTools
+def _color_key(obj, shapes):
+    """(cache key, face maps) of a part's shapes: sha1 of their compound's BREP text (the same bytes the save hashes)."""
     from OCP.TopAbs import TopAbs_FACE
     from OCP.TopExp import TopExp
-    from OCP.TopTools import TopTools_FormatVersion, TopTools_IndexedMapOfShape
+    from OCP.TopTools import TopTools_IndexedMapOfShape
+    from .core import part_brep
     h = hashlib.sha1(_color_version().encode())
+    h.update(part_brep(obj, shapes)[1])
     maps = []
     for s in shapes:
-        buf = io.BytesIO()
-        BRepTools.Write_s(s.wrapped, buf, False, False, TopTools_FormatVersion.TopTools_FormatVersion_VERSION_1)
-        h.update(buf.getvalue())
         m = TopTools_IndexedMapOfShape()
         TopExp.MapShapes_s(s.wrapped, TopAbs_FACE, m)
         maps.append(m)
