@@ -34,6 +34,31 @@ def _hook():
     sys.meta_path.insert(0, _Finder())
 
 
+def _follow_source():
+    """The copy in ~/.CAD4Ai/lib refreshes itself from the plugin that wrote it (lib/SOURCE) before any of its modules
+    is imported, so an edit of the plugin reaches model scripts on their next run (no stale copy)."""
+    import os
+    here = os.path.dirname(os.path.abspath(__file__))
+    try:
+        with open(os.path.join(os.path.dirname(here), "SOURCE"), encoding="utf-8") as f:
+            src = f.read().strip()
+    except OSError:
+        return
+    if not src or os.path.normcase(os.path.abspath(src)) == os.path.normcase(here)             or not os.path.isfile(os.path.join(src, "install.py")):
+        return
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("_cad4ai_source_install", os.path.join(src, "install.py"))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        m.sync()
+    except Exception:  # noqa: BLE001 - never break an import of the tools
+        pass
+
+
+_follow_source()
+
+
 if "cadquery" in sys.modules:
     _install()
 elif not any(type(f).__name__ == "_Finder" and getattr(f, "__module__", "") == __name__ for f in sys.meta_path):

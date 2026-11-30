@@ -2528,11 +2528,35 @@ def main():
     except OSError:
         hand_over(a.port, a.data)
         return
-    srv.timeout = 30
+    srv.timeout = 5
+    code0, checked = code_stamp(), time.time()
     while time.time() - STATE["last"] < IDLE_LIMIT:
         srv.handle_request()
         RUNNER.stop_if_idle()
+        if time.time() - checked > 2:
+            checked = time.time()
+            if code_stamp() != code0:   # the plugin was edited or updated: serve the new code, not the old one
+                srv.server_close()
+                RUNNER.stop()
+                flags = 0x00000008 | 0x00000200 | 0x08000000 if os.name == "nt" else 0
+                subprocess.Popen([sys.executable, os.path.abspath(__file__), "--port", str(a.port), "--data", STATE["data"]],
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 creationflags=flags, close_fds=True, start_new_session=(os.name != "nt"))
+                return
     RUNNER.stop()
+
+
+def code_stamp():
+    """Newest mtime of the server's Python code (viewer/*.py, cadtools/**/*.py): a change restarts the server.
+    Static files (app.js, html) are read from disk on every request and need no restart."""
+    newest = 0.0
+    for root, dirs, files in os.walk(HERE):
+        dirs[:] = [d for d in dirs if d == "cadtools" or root != HERE and not d.startswith((".", "__"))]
+        for f in files:
+            if f.endswith(".py") and not f.startswith("test_"):
+                with contextlib.suppress(OSError):
+                    newest = max(newest, os.path.getmtime(os.path.join(root, f)))
+    return newest
 
 
 if __name__ == "__main__":

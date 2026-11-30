@@ -47,6 +47,15 @@ def sync():
                     n += 1
             except OSError:
                 continue
+        src_file = os.path.join(LIB, "SOURCE")   # the copy refreshes itself from here (cadtools/__init__.py)
+        try:
+            with open(src_file, encoding="utf-8") as f:
+                same = f.read().strip() == SRC
+        except OSError:
+            same = False
+        if not same:
+            with open(src_file, "w", encoding="utf-8") as f:
+                f.write(SRC)
         readme = os.path.join(LIB, "README.txt")
         if not os.path.exists(readme):
             with open(readme, "w", encoding="utf-8") as f:
