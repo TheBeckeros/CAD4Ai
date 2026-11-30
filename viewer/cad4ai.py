@@ -92,6 +92,10 @@ def _coll_line(c):
     if c.get("self_overlaps"):
         so = c["self_overlaps"]
         extra.append(f"{len(so)} parts made of overlapping solids ({', '.join(list(so)[:3])})")
+    if c.get("short_engagement_n"):
+        sh = c["short_engagement"]
+        extra.append(f"SHORT SCREWS {c['short_engagement_n']}: engaged less than 1 d (" + ", ".join(
+            f"{x['screw']} {x['engaged_mm']:g}/{x['need_mm']:g} mm in {x['part']}" for x in sh[:4]) + ")")
     tail = (f"; {'; '.join(extra)}" if extra else "")
     if c["collisions"]:
         return (f"COLLISIONS ({len(c['collisions'])}): " + "; ".join(

@@ -325,7 +325,7 @@ def block_set(name, sub, rl, xb, nip_back=False):
                   color="brass", sub=sub, typ="fastener", std="DIN 71412 A M6")
             for f in (IDENT, flip):
                 for sy in (-1, 1):
-                    B.std("ISO 7045 M3x16", (P.BLK_L1 / 2 + 13.5, sy * 15.0, 23.0), (1, 0, 0), base=name + "_M3x16",
+                    B.std("ISO 7045 M3x18", (P.BLK_L1 / 2 + 13.5, sy * 15.0, 23.0), (1, 0, 0), base=name + "_M3x18",
                           sub=sub, frame_loc=bl * f)
 
 

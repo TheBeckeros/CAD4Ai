@@ -85,6 +85,15 @@ def _thread_like(f, name):
     return f["overlap_mm3"] <= 1.15 * ring + 0.05
 
 
+SCREW_STD = re.compile(r"\b(?:ISO|DIN|EN)\s*(?:4762|4017|4014|4018|7380|7379|10642|7045|7046|7049|7050|1207|1580|2009|2010|"
+                       r"14580|14581|14583|7984|7991|965|963|84|912|933|931|6912|938|939|940|835)\b")
+
+
+def _is_screw(inst):
+    """A screw or stud by its standard (parts.json "standard", else its name): what must reach 1 d into a thread."""
+    return inst.type == "fastener" and bool(SCREW_STD.search((inst.info or {}).get("standard", "") or inst.name.replace("_", " ")))
+
+
 _W = {}
 
 
@@ -293,7 +302,24 @@ def check(step, limit=0.5, names=None, parallel=True):
                 touch.append(f"{f['a']} | {f['b']}")
             else:
                 clear.append(f)
+        # a screw must reach at least 1 d into the part it is screwed into: the thread overlap of a screw with a
+        # part that is not itself a fastener (a nut is the screw's own mate) gives the engaged length
+        eng = {}
+        for f in fast:
+            A, B = byname[f["a"]], byname[f["b"]]
+            screw, other = (A, B) if _is_screw(A) else (B, A)
+            if not _is_screw(screw) or other.type == "fastener":   # nuts, nipples, sensors: not a screw into a thread
+                continue
+            t = f.get("thread") or {}
+            if not t.get("size"):
+                continue
+            e = eng.setdefault(screw.name, [0.0, other.name, float(t["size"][1:])])
+            if t["engaged_mm"] > e[0]:
+                e[0], e[1] = t["engaged_mm"], other.name
+        short = sorted(({"screw": n, "part": v[1], "engaged_mm": core.r(v[0], 2), "need_mm": v[2]}
+                        for n, v in eng.items() if v[0] < v[2] - 1e-6), key=lambda x: (x["engaged_mm"], x["screw"]))
         return {"ok": True, "pairs_checked": len(pairs), "pairs_reused": reused, "parts": len(model),
+                "short_engagement_n": len(short), "short_engagement": short[:80],
                 "collisions": coll,
                 "expected_fastener_overlaps": len(fast), "fastener_overlaps": fast[:20],
                 "expected_flexible_contacts": len(flex), "flexible_contacts": flex[:10],
