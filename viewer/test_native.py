@@ -9,6 +9,15 @@ dedup      instances of one shape share one file; a re-save writes and measures 
 czech      diacritics and spaces in part names and folder paths
 lone       a lone Workplane / one-node assembly is named as its STEP; .step targets and manifest paths map to the
            folder; a manifest of another format version is refused
+from_step  core.load(STEP) converts once per file version into the cache and reads it as a native model: names, owners,
+           paths and solids of the pre-F1 STEP read (generic names included), colours, Czech path; a new version
+           replaces the old conversion and measures only new shapes; a partly deleted conversion is made again; STL
+           still refused
+fp         collide.fingerprint is the instance's fp (no measuring): equal for two saves, differs only for a moved part
+parts_info <name>.parts.json next to the folder (folder / manifest / trailing separator); for a converted STEP next to
+           the STEP (and its @variant fallback), never from the cache; file_key of a folder follows its manifest
+convrace   two processes converting one STEP version at once: one converts, the other waits and reads its result
+prune      prune_cache removes an old conversion as a whole folder and keeps a recent one
 """
 import json
 import os
@@ -250,8 +259,257 @@ def test_lone(tmp):
         assert "newer" in str(e), e
 
 
+def _old_read(step):
+    """list[core.Inst] of a STEP exactly as core._load read it before F1 - the reference a conversion must match
+    (every parts / motion / explode file keys on these names)."""
+    from OCP.IFSelect import IFSelect_RetDone
+    from OCP.STEPCAFControl import STEPCAFControl_Reader
+    from OCP.TCollection import TCollection_ExtendedString
+    from OCP.TDataStd import TDataStd_Name
+    from OCP.TDF import TDF_Label, TDF_LabelSequence
+    from OCP.TDocStd import TDocStd_Document
+    from OCP.TopLoc import TopLoc_Location
+    from OCP.XCAFDoc import XCAFDoc_DocumentTool
+    from cadtools import core
+    doc = TDocStd_Document(TCollection_ExtendedString("XmlOcaf"))
+    rd = STEPCAFControl_Reader()
+    rd.SetNameMode(True)
+    assert rd.ReadFile(step) == IFSelect_RetDone and rd.Transfer(doc), step
+    st = XCAFDoc_DocumentTool.ShapeTool_s(doc.Main())
+
+    def name(lab):
+        a = TDataStd_Name()
+        return a.Get().ToExtString() if lab.FindAttribute(TDataStd_Name.GetID_s(), a) else ""
+    out, used = [], {}
+
+    def walk(lab, loc, path):
+        ref = lab
+        if st.IsReference_s(lab):
+            ref = TDF_Label()
+            st.GetReferredShape_s(lab, ref)
+            loc = loc.Multiplied(st.GetLocation_s(lab))
+        nm = name(lab)
+        if not nm or core.GENERIC.match(nm):
+            nm = name(ref)
+        if not nm or core.GENERIC.match(nm):
+            nm = os.path.splitext(os.path.basename(step))[0] if not path else f"part{len(out) + 1}"
+        if st.IsAssembly_s(ref):
+            seq = TDF_LabelSequence()
+            st.GetComponents_s(ref, seq)
+            for i in range(1, seq.Length() + 1):
+                walk(seq.Value(i), loc, path + [nm])
+            return
+        shp = st.GetShape_s(ref)
+        if not loc.IsIdentity():
+            shp = shp.Moved(loc)
+        core.add_leaf(out, used, {}, nm, shp, str(ref.Tag()), "/".join(path))
+    roots = TDF_LabelSequence()
+    st.GetFreeShapes(roots)
+    for i in range(1, roots.Length() + 1):
+        walk(roots.Value(i), TopLoc_Location(), [])
+    return out
+
+
+def _nop(model):
+    return [(i.name, i.owner, i.path) for i in model]
+
+
+def _new_version(p):
+    """Same content, new file version (a script re-exporting an unchanged model)."""
+    st = os.stat(p)
+    t = max(time.time_ns(), st.st_mtime_ns + 1_000_000)
+    os.utime(p, ns=(t, t))
+
+
+def _generic():
+    """Names the STEP read replaces: generic root (-> file stem), generic part / sub-assembly (-> part<N>), a
+    multi-solid leaf under a generic name, the translator's default name."""
+    import cadquery as cq
+    g = cq.Assembly(name="Body")
+    g.add(cq.Workplane().box(4, 4, 4), name="SOLID")
+    sub = cq.Assembly(name="NAUO3", loc=cq.Location((20, 0, 0)))
+    sub.add(cq.Workplane().box(2, 2, 2).add(cq.Workplane().box(2, 2, 2).translate((5, 0, 0)).vals()), name="body")
+    sub.add(cq.Workplane().sphere(2), name="BALL", loc=cq.Location((0, 10, 0)))
+    g.add(sub)
+    g.add(cq.Workplane().box(1, 1, 1), name="Open CASCADE STEP translator 7.8 1", loc=cq.Location((0, -10, 0)))
+    return g
+
+
+def test_from_step(tmp):
+    import cadquery as cq
+    from cadtools import core, native
+    d = os.path.join(tmp, "Moje modely")
+    os.makedirs(d, exist_ok=True)
+    step = _export_step(_demo(), d, "držák")
+    n0 = native.STATS["converted"]
+    N = core.load(step)
+    assert [i.name for i in N] == ["RAIL", "RAIL_M5x16_0", "RAIL_M5x16_1", "RAIL_M5x16_2", "POST", "PAIR#1", "PAIR#2",
+                                   "ARM_part", "TIP"], [i.name for i in N]
+    old = _old_read(step)
+    assert _nop(N) == _nop(old), (_nop(N), _nop(old))
+    _same_solids(old, N)
+    assert native.STATS["converted"] - n0 == 1
+    folder = native.from_step(step)                                          # the cached conversion
+    assert native.STATS["converted"] - n0 == 1
+    cache = os.path.join(core.CACHE, "native")
+    assert native.is_native(folder) and os.path.dirname(os.path.dirname(folder)) == cache, folder
+    assert os.path.basename(folder) == "držák.cad4ai" and native.read_manifest(folder)["name"] == "držák"
+    m = native.read_manifest(folder)
+    assert m["source"] == {"step": os.path.abspath(step)}, m["source"]
+    rail = next(i for i in m["instances"] if i["name"] == "RAIL")            # colours of the STEP (stepcolors logic)
+    assert max(abs(x - y) for x, y in zip(rail["color"], [0.3, 0.3, 0.35])) < 1e-3, rail
+    screw = m["shapes"][next(i for i in m["instances"] if i["name"] == "RAIL_M5x16_0")["shape"]]
+    saved = native.read_manifest(native.save(_demo(), os.path.join(tmp, "dfs.cad4ai")))
+    sscrew = saved["shapes"][next(i for i in saved["instances"] if i["name"] == "RAIL_M5x16_0")["shape"]]
+    assert screw["face_colors"] and sorted(screw["face_colors"]) == sorted(sscrew["face_colors"]), (screw, sscrew)
+    assert next(i for i in m["instances"] if i["name"] == "POST").get("color") is None
+    core._LOADED.clear()                                                     # a fresh process: reads the cache
+    N2 = core.load(step)
+    assert native.STATS["converted"] - n0 == 1 and _nop(N2) == _nop(N)
+    _same_solids(old, N2)                                                    # the stored BREP, not the STEP shapes
+    assert [i.fp for i in N2] == [i.fp for i in N] and all(i.fp for i in N)
+    _new_version(step)                                                       # a new version: converted again,
+    core._LOADED.clear()
+    real_entry, measured = native._shape_entry, []
+    native._shape_entry = lambda *a: measured.append(1) or real_entry(*a)
+    try:
+        N3 = core.load(step)
+    finally:
+        native._shape_entry = real_entry
+    assert not measured, measured                                            # ... measuring only new shapes
+    assert native.STATS["converted"] - n0 == 2 and _nop(N3) == _nop(N)
+    assert [i.fp for i in N3] == [i.fp for i in N]                           # same content -> same fingerprints
+    assert not os.path.exists(folder), "the old version's conversion is replaced"
+    mine = [x for x in os.listdir(cache) if x.startswith(core.model_key(step) + "-") and not x.endswith(".lock")]
+    assert mine == [os.path.basename(os.path.dirname(native.from_step(step)))], mine
+    f3 = native.from_step(step)
+    os.remove(os.path.join(f3, "shapes", m["instances"][0]["shape"] + ".brep"))   # trimmed by hand / half deleted
+    core._LOADED.clear()
+    assert _nop(core.load(step)) == _nop(N) and native.STATS["converted"] - n0 == 3
+    # generic names: the same names from the STEP (pre-F1 reader) and from a native save
+    gstep = _export_step(_generic(), tmp, "gen")
+    G, old = core.load(gstep), _old_read(gstep)
+    assert _nop(G) == _nop(old), (_nop(G), _nop(old))
+    assert [i.name for i in G] == ["part1", "part2#1", "part2#2", "BALL", "part5"], _nop(G)
+    S = native.load(native.save(_generic(), os.path.join(tmp, "gen.cad4ai")))
+    assert [(i.name, i.owner) for i in S] == [(i.name, i.owner) for i in G], (_nop(S), _nop(G))
+    _same_solids(G, S)
+    solo = cq.Assembly(cq.Workplane().sphere(5), name="Body", loc=cq.Location((1, 2, 3)))  # lone generic root part
+    s1 = _export_step(solo, tmp, "sologen")
+    assert _nop(core.load(s1)) == _nop(_old_read(s1))
+    assert [i.name for i in native.load(native.save(solo, os.path.join(tmp, "sologen2.cad4ai")))] == \
+        [i.name for i in core.load(s1)]
+    try:
+        core.load(os.path.join(tmp, "x.stl"))
+        raise AssertionError("loaded an STL")
+    except ValueError as e:
+        assert "STL" in str(e), e
+
+
+def test_fingerprint_free(tmp):
+    import cadquery as cq
+    from cadtools import collide, core, native
+    A = native.load(native.save(_demo(), os.path.join(tmp, "fp1.cad4ai")))
+    B = native.load(native.save(_demo(), os.path.join(tmp, "fp2.cad4ai")))
+    moved = _demo()
+    moved.objects["POST"].loc = cq.Location((70, 0, 0), (0, 0, 1), 30)
+    C = native.load(native.save(moved, os.path.join(tmp, "fp3.cad4ai")))
+    real = core.props, core.bbox
+
+    def no(*a, **k):
+        raise AssertionError("measured a part for its fingerprint")
+    core.props = core.bbox = no
+    try:
+        fa, fb, fc = ([collide.fingerprint(i) for i in M] for M in (A, B, C))
+    finally:
+        core.props, core.bbox = real
+    assert fa == [i.fp for i in A] and len(set(fa)) == len(fa), fa
+    assert fa == fb, [(x, y) for x, y in zip(fa, fb) if x != y]
+    assert [i.name for i, x, y in zip(A, fa, fc) if x != y] == ["POST"], (fa, fc)
+    # a part without a known fingerprint (built in memory) is measured as before
+    i = core.Inst("X", A[0].shape, "k", {}, "")
+    assert i.fp is None and len(collide.fingerprint(i).split("|")) == 11
+
+
+def test_parts_info(tmp):
+    import shutil
+    import cadquery as cq
+    from cadtools import core, native
+    d = os.path.join(tmp, "pi")
+    os.makedirs(d, exist_ok=True)
+    f = native.save(_demo(), os.path.join(d, "demo.cad4ai"))
+    with open(os.path.join(d, "demo.parts.json"), "w", encoding="utf-8") as fh:
+        json.dump({"parts": {"POST": {"material": "S235"}, "RAIL": {"material": "AW-6082"}}}, fh)
+    man = os.path.join(f, "manifest.json")
+    for p in (f, man, f + os.sep):
+        core._LOADED.clear()
+        m = {i.name: i for i in core.load(p)}
+        assert m["POST"].info["material"] == "S235" and m["RAIL"].material == "AW-6082", p
+    k = core.file_key(f)
+    assert k == core.file_key(man) == core.file_key(f + os.sep) and "manifest.json" in k, k
+    moved = _demo()
+    moved.objects["POST"].loc = cq.Location((70, 0, 0))
+    time.sleep(0.02)
+    native.save(moved, f)                                                    # re-saved: a new key, not the memo
+    assert core.file_key(f) != k
+    post = next(i for i in core.load(f) if i.name == "POST")
+    assert abs(core.props(post.shape)[2][0] - 70) < 1e-6
+    # a converted STEP: side files next to the STEP (and the @variant fallback), never next to the cache folder
+    step = _export_step(_demo(), d, "kus")
+    with open(os.path.join(d, "kus.parts.json"), "w", encoding="utf-8") as fh:
+        json.dump({"parts": {"POST": {"material": "S235"}}}, fh)
+    var = os.path.join(d, "kus@lehky.step")
+    shutil.copy(step, var)
+    for p in (step, var):
+        decoy = os.path.splitext(native.from_step(p))[0] + ".parts.json"
+        with open(decoy, "w", encoding="utf-8") as fh:
+            json.dump({"parts": {"POST": {"material": "DECOY"}}}, fh)
+        core._LOADED.clear()
+        assert next(i for i in core.load(p) if i.name == "POST").material == "S235", p
+    assert native.read_manifest(native.from_step(var))["name"] == "kus@lehky"
+
+
+def test_convert_race(tmp):
+    import subprocess
+    from cadtools import native
+    step = _export_step(_demo(), tmp, "crace")
+    code = ("import sys, json, time; sys.path.insert(0, %r); from cadtools import core, native\n"
+            "real = native._step_leaves\n"
+            "native._step_leaves = lambda *a: (time.sleep(3), real(*a))[1]   # a slow conversion\n"
+            "N = core.load(%r)\n"
+            "print(json.dumps([native.STATS['converted'], [i.name for i in N]]))\n" % (HERE, step))
+    ps = [subprocess.Popen([sys.executable, "-B", "-c", code], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+          for _ in range(2)]
+    res = []
+    for p in ps:
+        out, err = p.communicate(timeout=300)
+        assert p.returncode == 0, err.decode(errors="replace")
+        res.append(json.loads(out.decode().strip().splitlines()[-1]))
+    assert sorted(r[0] for r in res) == [0, 1], res                          # one converted, the other waited
+    assert res[0][1] == res[1][1] and len(res[0][1]) == 9, res
+    assert native.is_native(native.from_step(step))
+
+
+def test_prune(tmp):
+    from cadtools import core, native
+    old = native.from_step(_export_step(_demo(), tmp, "stare"))
+    new = native.from_step(_export_step(_demo(), tmp, "nove"))
+    unit = os.path.dirname(old)
+    t = time.time() - 100 * 86400
+    for root, _, fs in os.walk(unit):
+        for x in fs:
+            os.utime(os.path.join(root, x), (t, t))
+    core.prune_cache()
+    assert not os.path.exists(unit), os.listdir(unit)                       # whole folder, no half model left
+    assert native.is_native(new)
+    core.prune_cache(max_mb=0)                                               # over the size limit: all of it goes
+    assert not os.path.exists(os.path.dirname(new))
+
+
 TESTS = {"roundtrip": test_roundtrip_names, "repeat": test_repeat, "colours": test_colours,
-         "dedup": test_dedup_and_resave, "race": test_race, "czech": test_czech, "lone": test_lone}
+         "dedup": test_dedup_and_resave, "race": test_race, "czech": test_czech, "lone": test_lone,
+         "from_step": test_from_step, "fp": test_fingerprint_free, "parts_info": test_parts_info,
+         "convrace": test_convert_race, "prune": test_prune}
 
 if __name__ == "__main__":
     pick = sys.argv[1:] or list(TESTS)

@@ -10,7 +10,8 @@ What is NOT reported as a collision (listed apart, so nothing is hidden):
 - thread engagements by the CAD4Ai convention (screw = nominal diameter, tapped hole / nut = tap drill):
   the overlap is at most the ring between the two diameters over the engaged length. A screw through
   material with no hole, or in a hole smaller than the tap drill, is a real COLLISION.
-Incremental: every part gets a fingerprint (volume, area, bounding box, centre of mass). Pairs whose two
+Incremental: every part gets a fingerprint (shape hash + placement; volume, area, box, centre for a part built
+in memory). Pairs whose two
 fingerprints are unchanged since the previous check of this model reuse the previous result, so after a
 local edit only the pairs of the changed parts are computed.
 """
@@ -100,8 +101,11 @@ _FP = {}
 
 
 def fingerprint(inst):
-    """Volume, area, centre and box of a placed part; computed once per part per process (digest, collide,
-    retain and attach all key their caches on it)."""
+    """Fingerprint of a placed part (digest, collide, retain and attach all key their caches on it): a part read from
+    a model knows it without measuring (shape hash + placement, Inst.fp); otherwise volume, area, centre and box,
+    computed once per part per process."""
+    if getattr(inst, "fp", None):
+        return inst.fp
     hit = _FP.get(id(inst))
     if hit is not None and hit[0] is inst:
         return hit[1]

@@ -1,4 +1,5 @@
-"""Shared core of the CAD4Ai tools: read a STEP into named, placed part instances; cache results on disk.
+"""Shared core of the CAD4Ai tools: read a model (a native <name>.cad4ai folder, or a STEP converted to one) into
+named, placed part instances; cache results on disk.
 
 Every tool works on `Model` = list of `Inst` (unique name, solid placed in the assembly, the shape key
 shared by instances of one part, parts.json info). Results that are expensive to compute are cached by
@@ -58,6 +59,8 @@ def module_version(name, pkg=PKG):
     h.update(src)
     for sub, names in _IMPORTS.findall(src.decode("utf-8", "replace")):
         mods += [sub] if sub else [n.split()[0] for n in names.strip("()").split(",") if n.strip()]
+    if "core" in mods:
+        mods.append("native")  # core.load reads every model through native (STEP conversion, names)
     files = [os.path.join(pkg, name + ".py")]
     for m in sorted(set(mods) - {name}):
         p = os.path.join(pkg, m + ".py")
@@ -144,6 +147,9 @@ def r(v, n=2):
 # ---------------------------------------------------------------- cache
 
 def file_key(path):
+    """Version of a model file; of a native model folder, its manifest's (written last by every save)."""
+    if os.path.isdir(path):
+        path = os.path.join(path, "manifest.json")
     st = os.stat(path)
     return f"{os.path.abspath(path).lower()}|{st.st_mtime_ns}|{st.st_size}"
 
@@ -152,6 +158,36 @@ def cache_path(path, tool, args="", version=None):
     """version: of the code computing the result (default: the whole package, as before)."""
     h = hashlib.sha1(f"{version or TOOLS_VERSION}|{file_key(path)}|{tool}|{args}".encode()).hexdigest()[:20]
     return os.path.join(CACHE, tool, h + ".json")
+
+
+def lock(path, ready, stale=900):
+    """Take the lock file `path` (created exclusively) -> (fd, None). While another process holds it, wait for it
+    and return (None, result) as soon as ready() gives a result (the other process did the work). A lock older than
+    `stale` seconds is a crashed process's and is taken over; after ~15 min of waiting (None, None): go on unlocked."""
+    for _ in range(3600):
+        try:
+            return os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY), None
+        except FileExistsError:
+            try:
+                if time.time() - os.path.getmtime(path) > stale:
+                    os.remove(path)
+                    continue
+            except OSError:
+                continue
+            time.sleep(0.25)
+            res = ready()
+            if res is not None:
+                return None, res
+    return None, None
+
+
+def unlock(fd, path):
+    if fd is not None:
+        os.close(fd)
+        try:
+            os.remove(path)
+        except OSError:
+            pass
 
 
 def cached(path, tool, args, fn, version=None):
@@ -172,23 +208,10 @@ def cached(path, tool, args, fn, version=None):
     if res is not None:
         return res
     os.makedirs(os.path.dirname(cp), exist_ok=True)
-    lock = cp + ".lock"
-    fd = None
-    for _ in range(3600):  # up to ~15 min behind another process doing the same work
-        try:
-            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            break
-        except FileExistsError:
-            try:
-                if time.time() - os.path.getmtime(lock) > 900:  # stale lock of a crashed process
-                    os.remove(lock)
-                    continue
-            except OSError:
-                continue
-            time.sleep(0.25)
-            res = read()
-            if res is not None:
-                return res
+    lk = cp + ".lock"
+    fd, res = lock(lk, read)
+    if res is not None:
+        return res
     try:
         res = read()
         if res is not None:
@@ -203,35 +226,65 @@ def cached(path, tool, args, fn, version=None):
         os.replace(tmp, cp)
         return res
     finally:
-        if fd is not None:
-            os.close(fd)
-            try:
-                os.remove(lock)
-            except OSError:
-                pass
+        unlock(fd, lk)
+
+
+def remove_models(folder):
+    """Delete a folder holding native models: the manifests first (a reader never takes a half model), then the
+    rest. Returns the number of files removed; None when a manifest is in use (Windows) and the folder stays."""
+    import shutil
+    files = [os.path.join(r, f) for r, _, fs in os.walk(folder) for f in fs]
+    try:
+        for p in files:
+            if os.path.basename(p) == "manifest.json":
+                os.remove(p)
+    except OSError:
+        return None
+    shutil.rmtree(folder, ignore_errors=True)
+    return sum(not os.path.exists(p) for p in files)
 
 
 def prune_cache(max_mb=2000, max_days=60):
     """Delete cache files older than max_days, then the oldest until the cache is under max_mb.
-    The search index and standard parts are kept (rebuilt only on request)."""
+    The search index and standard parts are kept (rebuilt only on request). A converted STEP (native/<key>/) is one
+    item, dated by its newest file and removed whole."""
     keep = {"index", "std", "hook"}
-    files = []
+    items = []
     for root, dirs, fs in os.walk(CACHE):
-        rel = os.path.relpath(root, CACHE).split(os.sep)[0]
-        if rel in keep:
+        rel = os.path.relpath(root, CACHE).split(os.sep)
+        if rel[0] in keep:
+            dirs[:] = []
+            continue
+        if rel[0] == "native" and len(rel) == 2:
+            t, size = 0, 0
+            for r2, _, f2 in os.walk(root):
+                for f in f2:
+                    try:
+                        st = os.stat(os.path.join(r2, f))
+                    except OSError:
+                        continue
+                    t, size = max(t, st.st_atime, st.st_mtime), size + st.st_size
+            items.append((t, size, root))
+            dirs[:] = []
             continue
         for f in fs:
             p = os.path.join(root, f)
             try:
                 st = os.stat(p)
-                files.append((st.st_atime if st.st_atime > st.st_mtime else st.st_mtime, st.st_size, p))
+                items.append((st.st_atime if st.st_atime > st.st_mtime else st.st_mtime, st.st_size, p))
             except OSError:
                 pass
     cutoff = time.time() - max_days * 86400
-    total = sum(f[1] for f in files)
+    total = sum(f[1] for f in items)
     removed = 0
-    for t, size, p in sorted(files):
+    for t, size, p in sorted(items):
         if t < cutoff or total > max_mb * 1e6:
+            if os.path.isdir(p):
+                n = remove_models(p)
+                if n is not None:
+                    total -= size
+                    removed += n
+                continue
             try:
                 os.remove(p)
                 total -= size
@@ -253,8 +306,9 @@ def out_dir(path, sub):
     return d
 
 
-# ---------------------------------------------------------------- STEP reading
+# ---------------------------------------------------------------- model reading
 
+# names a STEP gives a part that has none of its own (native.leaf_name replaces them as the STEP read always has)
 GENERIC = __import__("re").compile(r"^(NAUO\d*|Open CASCADE STEP translator.*|SOLID|Body|)$", 2)
 
 
@@ -288,7 +342,12 @@ class Inst:
 
 
 def parts_info(step):
-    base = os.path.splitext(step)[0]
+    """`parts` of <model>.parts.json beside the model file or folder (a manifest path means its folder); a variant
+    <model>@<label> falls back to <model>.parts.json."""
+    p = os.path.normpath(step)
+    if os.path.basename(p).lower() == "manifest.json":
+        p = os.path.dirname(p)
+    base = os.path.splitext(p)[0]
     for cand in (base + ".parts.json", base.split("@", 1)[0] + ".parts.json"):
         try:
             with open(cand, encoding="utf-8") as f:
@@ -341,71 +400,38 @@ def add_leaf(out, used, info, nm, shape, key, path, fp=None):
 _LOADED = {}
 
 
-def load(step):
-    """STEP -> list[Inst] of solid instances in their assembly position (memoised per file version, so
-    several tools in one process read a big STEP once)."""
-    k = file_key(step) if os.path.isfile(step) else step
+def load(path):
+    """Model -> list[Inst] of solid instances in their assembly position (memoised per file version, so
+    several tools in one process read a big model once). A native model folder (or its manifest) is read as it is;
+    a STEP is converted once per file version (native.from_step) and read the same way, with the side files
+    (<name>.parts.json) next to the STEP. STL has no B-rep and is refused."""
+    try:
+        k = file_key(path)
+    except OSError:
+        k = path
     if k in _LOADED:
         return _LOADED[k]
-    res = _load(step)
+    res = _load(path)
     _LOADED.clear()  # keep only the latest model (memory)
     _LOADED[k] = res
     return res
 
 
-def _load(step):
-    from OCP.STEPCAFControl import STEPCAFControl_Reader
-    from OCP.TDocStd import TDocStd_Document
-    from OCP.TCollection import TCollection_ExtendedString
-    from OCP.XCAFDoc import XCAFDoc_DocumentTool
-    from OCP.TDF import TDF_Label, TDF_LabelSequence
-    from OCP.TDataStd import TDataStd_Name
-    from OCP.IFSelect import IFSelect_RetDone
-    from OCP.TopLoc import TopLoc_Location
-
-    if step.lower().endswith(".stl"):
-        raise ValueError("STL has no B-rep; the tools need a STEP")
-    doc = TDocStd_Document(TCollection_ExtendedString("XmlOcaf"))
-    rd = STEPCAFControl_Reader()
-    rd.SetNameMode(True)
-    if rd.ReadFile(step) != IFSelect_RetDone or not rd.Transfer(doc):
-        raise RuntimeError(f"cannot read STEP {step}")
-    st = XCAFDoc_DocumentTool.ShapeTool_s(doc.Main())
-    info = parts_info(step)
-
-    def name(lab):
-        a = TDataStd_Name()
-        return a.Get().ToExtString() if lab.FindAttribute(TDataStd_Name.GetID_s(), a) else ""
-
-    out, used = [], {}
-
-    def walk(lab, loc, path):
-        ref = lab
-        if st.IsReference_s(lab):
-            ref = TDF_Label()
-            st.GetReferredShape_s(lab, ref)
-            loc = loc.Multiplied(st.GetLocation_s(lab))
-        nm = name(lab)
-        if not nm or GENERIC.match(nm):
-            nm = name(ref)
-        if not nm or GENERIC.match(nm):
-            nm = os.path.splitext(os.path.basename(step))[0] if not path else f"part{len(out) + 1}"
-        if st.IsAssembly_s(ref):
-            seq = TDF_LabelSequence()
-            st.GetComponents_s(ref, seq)
-            for i in range(1, seq.Length() + 1):
-                walk(seq.Value(i), loc, path + [nm])
-            return
-        shp = st.GetShape_s(ref)
-        if not loc.IsIdentity():
-            shp = shp.Moved(loc)
-        add_leaf(out, used, info, nm, shp, str(ref.Tag()), "/".join(path))
-
-    roots = TDF_LabelSequence()
-    st.GetFreeShapes(roots)
-    for i in range(1, roots.Length() + 1):
-        walk(roots.Value(i), TopLoc_Location(), [])
-    return out
+def _load(path):
+    from . import native
+    p = os.path.normpath(path).lower()
+    if p.endswith(".stl"):
+        raise ValueError("STL has no B-rep; the tools need a CAD4Ai model or a STEP")
+    if p.endswith(native.EXT) or os.path.basename(p) == native.MANIFEST:
+        return native.load(path)
+    try:
+        return native.load(native.from_step(path), side=path)
+    except FileNotFoundError:
+        if not os.path.isfile(path):
+            raise
+        # the conversion went away while it was read (a newer version of the STEP replaced it, or the cache was
+        # trimmed): convert the STEP as it is now
+        return native.load(native.from_step(path), side=path)
 
 
 def find(model, names):

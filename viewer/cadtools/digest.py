@@ -303,7 +303,7 @@ def _digest_worker(args):
 
 
 def _incremental(step, model, detail):
-    """Per-part digests; a part whose fingerprint (volume, area, centre, box) is unchanged since the
+    """Per-part digests; a part whose fingerprint (shape hash + placement) is unchanged since the
     previous version of this model is copied from there instead of measured again."""
     from . import collide
     pf = os.path.join(core.CACHE, "digest_parts", core.model_key(step.split("@", 1)[0]) + f"_{int(detail)}.json")

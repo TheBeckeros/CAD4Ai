@@ -92,7 +92,7 @@ RULES = [
      "text": "Solids of one STEP part overlapping each other (listed as a modelling note), cables / wires / straps / hoses (expected contacts), thread engagements. Touching faces are listed apart.",
      "where": "cadtools/collide.py"},
     {"group": "Collisions", "title": "Incremental check", "level": "info",
-     "text": "Pairs of unchanged parts reuse the previous result (fingerprint: volume, area, box, centre of mass).",
+     "text": "Pairs of unchanged parts reuse the previous result (fingerprint: shape hash + placement).",
      "where": "cadtools/collide.py"},
     {"group": "Library", "title": "Part placement", "level": "convention",
      "text": "Every library part has its main axis on local +Z; screws: head seat at Z=0, shank to -Z (countersunk: head top at Z=0); other parts: bottom at Z=0. place(code, at, up, anchor, spin).",

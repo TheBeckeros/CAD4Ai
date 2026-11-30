@@ -4,6 +4,9 @@ shape once, at identity placement; h = sha1 of its BREP text). Plain OCC BREP an
 An instance is one leaf of the assembly as its STEP has it (a node's shapes as one compound); `load` expands it into
 named solids exactly as the STEP read does (core.add_leaf). Face colours are keyed by the face's 0-based index in
 TopExp.MapShapes(shape, FACE) order (= TopExp_Explorer order without repeats) of the stored shape.
+
+A STEP is read through the same format: `from_step` converts it once per file version into the cache (the manifest
+`_write` makes for a save, names by `leaf_name` as the STEP read has always given them) and `load` reads that.
 """
 import hashlib
 import io
@@ -18,6 +21,7 @@ from . import core
 EXT = ".cad4ai"
 MANIFEST = "manifest.json"
 IDENTITY = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]]
+STATS = {"converted": 0}  # STEP conversions made by this process
 
 
 def _strip(path):
@@ -76,6 +80,16 @@ def save(obj, path):
     return folder
 
 
+def leaf_name(cands, path, solids_before, stem):
+    """The first candidate name that is not generic (core.GENERIC: empty, NAUO<n>, SOLID, Body, the translator's),
+    else the file stem at the top level and part<N> below it (N = solids before it + 1): the names the STEP read has
+    always given, which every parts / motion / explode file keys on. One rule for a save and a STEP conversion."""
+    for c in cands:
+        if not core.GENERIC.match(c or ""):
+            return c
+    return stem if not path else f"part{solids_before + 1}"
+
+
 def _leaves(obj, stem):
     """The leaves of a model as its STEP export has them: name, shape at identity (a node's shapes as one compound),
     world placement, colour, sub-shape colours [(subshape, colour)], names of the enclosing assemblies."""
@@ -87,22 +101,26 @@ def _leaves(obj, stem):
         return [{"name": stem, "shape": comp, "loc": TopLoc_Location(), "color": None, "subs": [], "path": []}]
     if not isinstance(obj, cq.Assembly):
         raise TypeError(f"cannot save {type(obj).__name__} as a model")
-    out, comps = [], {}
+    out, comps, n = [], {}, [0]
 
     def walk(node, loc, path):
         loc = loc * node.loc
+        if not path and not node.children:
+            path = [stem]  # a lone root part sits in an assembly named after the file, as in its STEP
+        nm = leaf_name((node.name,), path, n[0], stem)
         if node.obj is not None and node.shapes:
             k = id(node.obj)
             if k not in comps:  # one compound per part object: its copies share the shape (and its hash)
-                comps[k] = (node.obj, cq.Compound.makeCompound(node.shapes).wrapped)
-            out.append({"name": f"{node.name}_part" if node.children else node.name, "shape": comps[k][1],
+                c = cq.Compound.makeCompound(node.shapes).wrapped
+                comps[k] = (node.obj, c, len(core.solids_of(c)))
+            out.append({"name": f"{node.name}_part" if node.children else nm, "shape": comps[k][1],
                         "loc": loc.wrapped, "color": node.color,
                         "subs": [(s.wrapped, c) for s, c in node._subshape_colors.items()],
-                        # a node with own shape and children holds it as "<name>_part"; a lone root part sits in an
-                        # assembly named after the file, as in its STEP
-                        "path": path + [node.name] if node.children else (path or [stem])})
+                        # a node with own shape and children holds it as "<name>_part"
+                        "path": path + [nm] if node.children else path})
+            n[0] += comps[k][2]
         for ch in node.children:
-            walk(ch, loc, path + [node.name])
+            walk(ch, loc, path + [nm])
     walk(obj, cq.Location(), [])
     return out
 
@@ -191,11 +209,12 @@ def _source(folder):
     return {"script": rel.replace(os.sep, "/")}
 
 
-def _write(folder, name, leaves):
+def _write(folder, name, leaves, source=None, known=None):
     """New shapes first, then the manifest (atomic: the commit point of the save), then prune unused shapes and
     meshes; a reader of the previous manifest that finds its shape gone reads the new one. A shape the previous
-    manifest already has (same h = same BREP text) keeps its measured properties: a re-save measures only what
-    changed."""
+    manifest (or `known`, {h: entry} measured elsewhere) already has (same h = same BREP text) keeps its measured
+    properties: a re-save measures only what changed. `source`: what the model was made from (default: the running
+    script). Returns {h: shape} of the model."""
     sdir = os.path.join(folder, "shapes")
     os.makedirs(sdir, exist_ok=True)
     try:
@@ -203,7 +222,8 @@ def _write(folder, name, leaves):
         prev = prev.get("shapes", {}) if prev.get("v") == 1 else {}
     except (OSError, ValueError, AttributeError):
         prev = {}
-    shapes, instances, done = {}, [], {}
+    prev = {**(known or {}), **prev}
+    shapes, instances, done, fcs = {}, [], {}, {}
     for lf in leaves:
         shp = lf["shape"]
         if id(shp) not in done:
@@ -215,14 +235,18 @@ def _write(folder, name, leaves):
                 shapes[h] = {k: e[k] for k in PROPS} if ok else _shape_entry(shp, fmap)
             done[id(shp)] = (shp, h, fmap)  # the shape is kept so its id is not reused meanwhile
         _, h, fmap = done[id(shp)]
-        fc = _face_colors(fmap, lf["subs"])
+        k = (id(shp), id(lf["subs"]))  # a STEP part label's instances share one list of coloured sub-shapes
+        if k not in fcs:
+            fcs[k] = _face_colors(fmap, lf["subs"])
+        fc = fcs[k]
         shapes[h].setdefault("face_colors", fc)  # the shape's colours are its first instance's
         ins = {"name": lf["name"], "shape": h, "m": _matrix(lf["loc"]), "color": _rgb(lf["color"]), "path": lf["path"]}
         if fc != shapes[h]["face_colors"]:
             ins["face_colors"] = fc
         instances.append(ins)
     man = {"format": "cad4ai", "v": 1, "name": name, "units": "mm", "saved": time.strftime("%Y-%m-%dT%H:%M:%S"),
-           "plugin": _plugin_version(), "source": _source(folder), "shapes": shapes, "instances": instances}
+           "plugin": _plugin_version(), "source": _source(folder) if source is None else source, "shapes": shapes,
+           "instances": instances}
     tmp = os.path.join(folder, f"{MANIFEST}.{os.getpid()}.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(man, f, ensure_ascii=False, separators=(",", ":"))
@@ -239,9 +263,13 @@ def _write(folder, name, leaves):
                     os.remove(os.path.join(folder, sub, f))
                 except OSError:
                     pass  # open in a reader (Windows): the next save removes it
+    return {h: shp for shp, h, _ in done.values()}
 
 
 # ---------------------------------------------------------------- load
+
+_FRESH = {}  # folder -> {h: shape} of the STEP this process just converted: its load needs no read-back
+
 
 def _read_shape(folder, h):
     from OCP.BRep import BRep_Builder
@@ -259,25 +287,28 @@ def _mkey(m):
     return ",".join(repr(round(x, 6) + 0.0) for row in m for x in row)
 
 
-def load(path):
+def load(path, side=None):
     """Native model -> list[core.Inst]: solids placed in the assembly, named as the STEP read names them, `fp` =
-    shape hash + rounded matrix (no measuring), `info` from <name>.parts.json beside the folder."""
+    shape hash + rounded matrix (no measuring), `info` from <name>.parts.json beside the folder (beside `side`
+    instead: the STEP a cached conversion was made from)."""
     from OCP.gp import gp_Trsf
     from OCP.TopLoc import TopLoc_Location
     folder = folder_of(path)
+    fresh = _FRESH.pop(folder, {})
     for retry in (False, True):
         m = read_manifest(folder)
         if m.get("format") != "cad4ai" or m.get("v") != 1:
             raise ValueError(f"{folder}: not a CAD4Ai model of format v1 (format {m.get('format')!r}, v {m.get('v')!r};"
                              f" a newer v is from a newer CAD4Ai)")
         try:
-            shapes = {h: _read_shape(folder, h) for h in dict.fromkeys(i["shape"] for i in m["instances"])}
+            shapes = {h: fresh[h] if h in fresh else _read_shape(folder, h)
+                      for h in dict.fromkeys(i["shape"] for i in m["instances"])}
             break
         except FileNotFoundError:
             if retry:
                 raise
             # a re-save pruned a shape of the manifest just read; its new manifest is already in place
-    info = core.parts_info(folder)
+    info = core.parts_info(side or folder)
     out, used = [], {}
     for ins in m["instances"]:
         h, mx = ins["shape"], ins["m"]
@@ -288,3 +319,149 @@ def load(path):
             shp = shp.Moved(TopLoc_Location(t))
         core.add_leaf(out, used, info, ins["name"], shp, h, "/".join(ins.get("path") or []), f"{h}|{_mkey(mx)}")
     return out
+
+
+# ---------------------------------------------------------------- STEP conversion
+
+def _step_leaves(step, stem):
+    """The leaves of a STEP read into XCAF, walked as the STEP read (core._load before F1) always walked it: names by
+    `leaf_name` (the label's, else its shape's), enclosing assembly names as the path, placements, shape reuse (one
+    shape per part label). Colours as stepcolors.read_colors gives them: the instance's own, else its shape's, else
+    a coloured solid of a multi-solid part, else the enclosing assembly's; coloured face / solid sub-labels become
+    face colours (a coloured face alone does not colour the part)."""
+    from OCP.IFSelect import IFSelect_RetDone
+    from OCP.Quantity import Quantity_Color, Quantity_TypeOfColor
+    from OCP.STEPCAFControl import STEPCAFControl_Reader
+    from OCP.TCollection import TCollection_ExtendedString
+    from OCP.TDataStd import TDataStd_Name
+    from OCP.TDF import TDF_Label, TDF_LabelSequence
+    from OCP.TDocStd import TDocStd_Document
+    from OCP.TopAbs import TopAbs_FACE
+    from OCP.TopLoc import TopLoc_Location
+    from OCP.XCAFDoc import XCAFDoc_ColorType, XCAFDoc_DocumentTool
+    doc = TDocStd_Document(TCollection_ExtendedString("XmlOcaf"))
+    rd = STEPCAFControl_Reader()
+    rd.SetColorMode(True)
+    rd.SetNameMode(True)
+    if rd.ReadFile(step) != IFSelect_RetDone or not rd.Transfer(doc):
+        raise RuntimeError(f"cannot read STEP {step}")
+    st = XCAFDoc_DocumentTool.ShapeTool_s(doc.Main())
+    ct = XCAFDoc_DocumentTool.ColorTool_s(doc.Main())
+    types = (XCAFDoc_ColorType.XCAFDoc_ColorSurf, XCAFDoc_ColorType.XCAFDoc_ColorGen)
+    srgb = Quantity_TypeOfColor.Quantity_TOC_sRGB  # the manifest keeps colours as cq.Color gives them (sRGB)
+
+    def name(lab):
+        a = TDataStd_Name()
+        return a.Get().ToExtString() if lab.FindAttribute(TDataStd_Name.GetID_s(), a) else ""
+
+    def colour(lab):
+        c = Quantity_Color()
+        for t in types:
+            if ct.GetColor_s(lab, t, c):
+                return c.Values(srgb)
+        return None
+
+    def shape_colour(lab):
+        """Colour bound to the label's located shape (how some readers store instance colours); a search through the
+        document, so only asked when no label has a colour (1 s of the router's 1.3 s walk otherwise)."""
+        c, shp = Quantity_Color(), st.GetShape_s(lab)
+        if not shp.IsNull():
+            for t in types:
+                if ct.GetColor(shp, t, c):
+                    return c.Values(srgb)
+        return None
+
+    protos, out, n = {}, [], [0]
+
+    def proto(ref):
+        """(shape, coloured sub-shapes, colour of a coloured solid, solid count) of a part label, once per label."""
+        k = ref.Tag()
+        if k not in protos:
+            seq = TDF_LabelSequence()
+            st.GetSubShapes_s(ref, seq)
+            subs = []
+            for i in range(1, seq.Length() + 1):
+                c = colour(seq.Value(i))
+                if c:
+                    subs.append((st.GetShape_s(seq.Value(i)), c))
+            shp = st.GetShape_s(ref)
+            # a face colour (thread ring) is not the part's colour: it stays a face colour
+            protos[k] = (shp, subs, next((c for s, c in subs if s.ShapeType() != TopAbs_FACE), None),
+                         len(core.solids_of(shp)))
+        return protos[k]
+
+    def walk(lab, loc, path, inherited):
+        ref = lab
+        if st.IsReference_s(lab):
+            ref = TDF_Label()
+            st.GetReferredShape_s(lab, ref)
+            loc = loc.Multiplied(st.GetLocation_s(lab))
+        nm = leaf_name((name(lab), name(ref)), path, n[0], stem)
+        col = colour(lab) or colour(ref) or shape_colour(lab) or shape_colour(ref)
+        if st.IsAssembly_s(ref):
+            seq = TDF_LabelSequence()
+            st.GetComponents_s(ref, seq)
+            for i in range(1, seq.Length() + 1):
+                walk(seq.Value(i), loc, path + [nm], col or inherited)
+            return
+        shp, subs, solid_col, k = proto(ref)
+        out.append({"name": nm, "shape": shp, "loc": loc, "color": col or solid_col or inherited, "subs": subs,
+                    "path": path})
+        n[0] += k
+
+    roots = TDF_LabelSequence()
+    st.GetFreeShapes(roots)
+    for i in range(1, roots.Length() + 1):
+        walk(roots.Value(i), TopLoc_Location(), [], None)
+    return out
+
+
+def _complete(folder):
+    """A model folder whose manifest and every shape it names are in place."""
+    try:
+        m = read_manifest(folder)
+    except (OSError, ValueError):
+        return False
+    sdir = os.path.join(folder, "shapes")
+    return m.get("v") == 1 and all(os.path.isfile(os.path.join(sdir, h + ".brep")) for h in m.get("shapes") or {})
+
+
+def from_step(step):
+    """The native model of a STEP, converted once per file version (and converter code) into
+    CACHE/native/<model key>-<version key>/<stem>.cad4ai; the conversions of older versions of that STEP are removed.
+    Several processes at once (hook job, viewer, CLI): the first converts under a lock file, the others wait and take
+    its folder (a crashed converter's lock is taken over after 2 min). Correctness does not rest on the lock: the
+    manifest, written last and atomically, makes a folder complete, and shape files are content-addressed, so two
+    writers of one version write the same files. Side files stay next to the STEP (core.load passes it as `side`)."""
+    step = os.path.abspath(step)
+    stem = os.path.splitext(os.path.basename(step))[0]
+    mk = core.model_key(step)
+    unit = mk + "-" + hashlib.sha1(f"{core.file_key(step)}|{core.module_version(__name__)}".encode()).hexdigest()[:16]
+    root = os.path.join(core.CACHE, "native")
+    folder = os.path.join(root, unit, stem + EXT)
+    if _complete(folder):
+        return folder
+    os.makedirs(root, exist_ok=True)
+    lk = os.path.join(root, unit + ".lock")
+    fd, done = core.lock(lk, lambda: folder if _complete(folder) else None, stale=120)
+    if done:
+        return done
+    try:
+        older = [os.path.join(root, d) for d in os.listdir(root)  # conversions of older versions of this STEP
+                 if d.startswith(mk + "-") and d != unit and os.path.isdir(os.path.join(root, d))]
+        if not _complete(folder):
+            known = {}
+            for d in older:  # the shapes they measured: an edit measures only what it changed
+                try:
+                    known.update(read_manifest(os.path.join(d, stem + EXT)).get("shapes") or {})
+                except (OSError, ValueError, AttributeError):
+                    pass
+            shapes = _write(folder, stem, _step_leaves(step, stem), source={"step": step}, known=known)
+            STATS["converted"] += 1
+            _FRESH.clear()
+            _FRESH[folder_of(folder)] = shapes
+        for d in older:
+            core.remove_models(d)
+    finally:
+        core.unlock(fd, lk)
+    return folder
