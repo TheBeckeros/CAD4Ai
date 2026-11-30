@@ -37,13 +37,8 @@ def contacts(step, limit=0.0):
     collide.check(step, limit)
     model = core.load(step)
     fp = {collide.fingerprint(i): i for i in model}
-    try:
-        with open(collide._pairs_file(step), encoding="utf-8") as f:
-            pairs = json.load(f)["pairs"]
-    except (OSError, ValueError, KeyError):
-        pairs = {}
     out = {}
-    for k, r in pairs.items():
+    for k, r in collide.pair_results(step).items():
         if not r or r.get("dist", 1) > max(limit, 0.1):
             continue
         fa, fb = k.split("§")

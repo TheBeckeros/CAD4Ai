@@ -17,7 +17,9 @@ retain(step):
     setscrew - a set screw whose tip touches nothing but the part it is screwed into (the hub turns on the shaft)
 CLI: `cad4ai stack M.step PART`, `cad4ai retain M.step`; `retain` also runs in the hook after every export.
 """
+import json
 import math
+import os
 import re
 
 from . import core
@@ -213,6 +215,96 @@ def _orientation(inst, o, d):
     return 0 if abs(off) < 1e-3 else (1 if off > 0 else -1)
 
 
+def _body(own, sols):
+    """A multi-solid part (bearing rings, balls) as one body."""
+    if len(sols) == 1:
+        return sols[0]
+    import cadquery as cq
+    return type(sols[0])(own, cq.Compound.makeCompound([cq.Shape.cast(s.shape) for s in sols]).wrapped,
+                         sols[0].key, sols[0].info, sols[0].path, own)
+
+
+def _one(model, info, own, k, sols, cand_owners, touch):
+    """Issues of one shaft part, and its (owner, origin, dir, body) when it is an angular contact bearing."""
+    issues = []
+    body = _body(own, sols)
+    ax = _axis(sols[0].shape) if k != "bearing" else _axis(body.shape)
+    if not ax:
+        return issues, None
+    o, d = ax
+    if k == "setscrew":
+        t = touch()
+        if len(t.get(own, set())) < 2:
+            issues.append({"part": own, "kind": "setscrew",
+                           "note": "tip touches nothing but its own hole part: the hub can turn on the shaft "
+                                   f"(touches: {', '.join(sorted(t.get(own, set()))) or 'nothing'})"})
+        return issues, None
+    near = [j for j in _near(model, body) if j.owner != own]
+    plus, minus = _blocked(body, near, d, 1), _blocked(body, near, d, -1)
+    if not plus or not minus:
+        issues.append({"part": own, "kind": "loose",
+                       "note": f"slides {NUDGE} mm {'+' if not plus else '-'}axis without hitting anything "
+                               f"(held only by: {', '.join(sorted(set(plus + minus))) or 'nothing'})"})
+    if k == "circlip":
+        both = set(plus) & set(minus)
+        big = [j for j in near if j.owner in both and _volume(j.shape) > 3 * _volume(body.shape)]
+        if not big:
+            issues.append({"part": own, "kind": "groove",
+                           "note": "not blocked both ways by the shaft / bore it sits on: it rests on a step, "
+                                   "not in a groove (strojtab circlip(): groove_d, groove_w, edge_min beyond it)"})
+        return issues, None
+    brg = (own, o, d, body) if k == "bearing" and ANGULAR.search(_label(sols[0], info)) else None
+    # mount: each larger touching part on its own must leave a way in along the axis
+    r = _radii(body.shape, o, d)
+    if r and k in ("bearing", "onshaft"):
+        vol = _volume(body.shape)
+        t0, t1 = _span(body.shape, o, d)
+        for j in near:
+            if j.owner in cand_owners:
+                continue
+            if _volume(j.shape) < 2 * vol or _DIST.get((own, j.owner), 1.0) > 0.05:
+                continue                                     # hosts: larger parts it really sits in / on
+            if _common(body.shape, j.shape) > 1e-3:     # threaded / pressed onto it: not a slide-in host
+                continue
+            jt0, jt1 = _span(j.shape, o, d)
+            ways = []
+            for a0, a1 in ((t1, max(jt1, t1) + 1.0), (min(jt0, t0) - 1.0, t0)):
+                if a1 - a0 < 1e-3:
+                    ways.append(True)
+                    continue
+                tube = _tube(o, d, r[0] + 0.05, r[1] - 0.05, a0, a1)
+                ways.append(_common(tube, j.shape) < 1e-3)
+            if not any(ways):
+                issues.append({"part": own, "kind": "mount",
+                               "note": f"boxed in both ways by {j.owner}: it cannot be fitted (open one side, "
+                                       "retain it with a snap ring / cover instead)"})
+    return issues, brg
+
+
+def _cand_key(model, info, own, k, sols, cand_owners):
+    """What the result of one shaft part depends on: its kind and label, its solids, and every part within the
+    reach of its checks (bounding box grown by 1.1 mm) with name, role and fingerprint."""
+    import hashlib
+    from . import collide
+    bs = [_box(s) for s in sols]
+    b = [min(x[i] for x in bs) - 1.1 for i in range(3)] + [max(x[i] for x in bs) + 1.1 for i in range(3, 6)]
+    near = []
+    for j in model:
+        if j.owner == own:
+            continue
+        c = _box(j)
+        if b[3] < c[0] or c[3] < b[0] or b[4] < c[1] or c[4] < b[1] or b[5] < c[2] or c[5] < b[2]:
+            continue
+        near.append(f"{j.owner}:{j.owner in cand_owners}:{collide.fingerprint(j)}")
+    s = "\n".join([k, _label(sols[0], info), str(NUDGE)] + sorted(collide.fingerprint(x) for x in sols) +
+                  sorted(near))
+    return hashlib.sha1(s.encode()).hexdigest()
+
+
+def _store_file(step):
+    return os.path.join(core.CACHE, "retain_parts", core.model_key(step.split("@", 1)[0]) + ".json")
+
+
 def retain(step):
     def go():
         _BOX.clear()
@@ -229,70 +321,52 @@ def retain(step):
             k = _kind(sols[0], info)
             if k:
                 cands.append((own, k, sols))
-        issues = []
-        bearings = []
+        cand_owners = {x for x, _, _ in cands}
         from .attach import contacts
-        touch = {}
-        if any(k == "setscrew" for _, k, _ in cands):
-            for a, b, _, _ in contacts(step):
-                touch.setdefault(a, set()).add(b)
-                touch.setdefault(b, set()).add(a)
+        tc = []
+
+        def touch():
+            if not tc:
+                t = {}
+                for a, b, _, _ in contacts(step):
+                    t.setdefault(a, set()).add(b)
+                    t.setdefault(b, set()).add(a)
+                tc.append(t)
+            return tc[0]
+        # results of earlier versions of this model, per part and everything near it (B11): an edit re-checks only
+        # the shaft parts around what moved
+        sf, ver = _store_file(step), core.module_version(__name__)
+        try:
+            with open(sf, encoding="utf-8") as f:
+                prev = json.load(f)
+            prev = prev["parts"] if prev.get("v") == ver else {}
+        except (OSError, ValueError, KeyError):
+            prev = {}
+        store, issues, bearings, reused = {}, [], [], 0
         for own, k, sols in cands:
-            # treat a multi-solid part (bearing rings, balls) as one body
-            import cadquery as cq
-            body = sols[0] if len(sols) == 1 else type(sols[0])(own, cq.Compound.makeCompound(
-                [cq.Shape.cast(s.shape) for s in sols]).wrapped, sols[0].key, sols[0].info, sols[0].path, own)
-            ax = _axis(sols[0].shape) if k != "bearing" else _axis(body.shape)
-            if not ax:
-                continue
-            o, d = ax
-            near = [j for j in _near(model, body) if j.owner != own]
-            if k == "setscrew":
-                if len(touch.get(own, set())) < 2:
-                    issues.append({"part": own, "kind": "setscrew",
-                                   "note": "tip touches nothing but its own hole part: the hub can turn on the shaft "
-                                           f"(touches: {', '.join(sorted(touch.get(own, set()))) or 'nothing'})"})
-                continue
-            plus, minus = _blocked(body, near, d, 1), _blocked(body, near, d, -1)
-            if not plus or not minus:
-                issues.append({"part": own, "kind": "loose",
-                               "note": f"slides {NUDGE} mm {'+' if not plus else '-'}axis without hitting anything "
-                                       f"(held only by: {', '.join(sorted(set(plus + minus))) or 'nothing'})"})
-            if k == "circlip":
-                r = _radii(body.shape, o, d)
-                both = set(plus) & set(minus)
-                big = [j for j in near if j.owner in both and _volume(j.shape) > 3 * _volume(body.shape)]
-                if not big:
-                    issues.append({"part": own, "kind": "groove",
-                                   "note": "not blocked both ways by the shaft / bore it sits on: it rests on a step, "
-                                           "not in a groove (strojtab circlip(): groove_d, groove_w, edge_min beyond it)"})
-                continue
-            if k == "bearing" and ANGULAR.search(_label(sols[0], info)):
-                bearings.append((own, o, d, body))
-            # mount: each larger touching part on its own must leave a way in along the axis
-            r = _radii(body.shape, o, d)
-            if r and k in ("bearing", "onshaft"):
-                vol = _volume(body.shape)
-                t0, t1 = _span(body.shape, o, d)
-                for j in near:
-                    if j.owner in {x for x, _, _ in cands}:
-                        continue
-                    if _volume(j.shape) < 2 * vol or _DIST.get((own, j.owner), 1.0) > 0.05:
-                        continue                                     # hosts: larger parts it really sits in / on
-                    if _common(body.shape, j.shape) > 1e-3:     # threaded / pressed onto it: not a slide-in host
-                        continue
-                    jt0, jt1 = _span(j.shape, o, d)
-                    ways = []
-                    for a0, a1 in ((t1, max(jt1, t1) + 1.0), (min(jt0, t0) - 1.0, t0)):
-                        if a1 - a0 < 1e-3:
-                            ways.append(True)
-                            continue
-                        tube = _tube(o, d, r[0] + 0.05, r[1] - 0.05, a0, a1)
-                        ways.append(_common(tube, j.shape) < 1e-3)
-                    if not any(ways):
-                        issues.append({"part": own, "kind": "mount",
-                                       "note": f"boxed in both ways by {j.owner}: it cannot be fitted (open one side, "
-                                               "retain it with a snap ring / cover instead)"})
+            key = _cand_key(model, info, own, k, sols, cand_owners)
+            hit = prev.get(key)
+            if hit is not None:
+                reused += 1
+                iss = hit["issues"]
+                if hit.get("angular"):
+                    body = _body(own, sols)
+                    ax = _axis(body.shape)
+                    brg = (own, ax[0], ax[1], body) if ax else None
+                else:
+                    brg = None
+            else:
+                iss, brg = _one(model, info, own, k, sols, cand_owners, touch)
+            store[key] = {"issues": iss, "angular": brg is not None}
+            issues += iss
+            if brg:
+                bearings.append(brg)
+        if store.keys() != prev.keys():
+            os.makedirs(os.path.dirname(sf), exist_ok=True)
+            tmp = sf + f".{os.getpid()}.tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump({"v": ver, "parts": store}, f, ensure_ascii=False)
+            os.replace(tmp, sf)
         # tandem: angular contact bearings touching each other with the same orientation
         for x in range(len(bearings)):
             for y in range(x + 1, len(bearings)):
@@ -311,8 +385,8 @@ def retain(step):
                     issues.append({"part": f"{a[0]} + {b[0]}", "kind": "tandem",
                                    "note": "angular contact pair with the same orientation: carries axial load one "
                                            "way only - mount face to face (DF) or back to back (DB)"})
-        return {"ok": True, "checked": len(cands), "issues": issues}
-    return core.cached(step, "retain", "v2", go)
+        return {"ok": True, "checked": len(cands), "reused": reused, "issues": issues}
+    return core.cached(step, "retain", "v3", go)
 
 
 def text(res):

@@ -133,7 +133,7 @@ def cmd_after(a):
             names = None if rule["names"] == ["*"] else rule["names"]
             cc = c if not names else collide.check(a.step, 0.0, names)
             bad = cc["collisions"] + ([] if rule.get("ignore", True) else cc["fastener_overlaps"])
-            tag = ",".join(rule["names"]) + ".no_collisions"
+            tag = (rule.get("label") or ",".join(rule["names"])) + ".no_collisions"
             L.append(f"  [expect] {'OK' if not bad else 'FAIL'} {tag}" +
                      ("" if not bad else ": " + "; ".join(f"{x['a']} x {x['b']} {x['overlap_mm3']} mm3" for x in bad[:6])))
     elif deferred:

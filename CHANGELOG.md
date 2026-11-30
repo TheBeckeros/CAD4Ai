@@ -6,6 +6,42 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+Faster edit cycle of big assemblies (PLAN.md phase F0, benchmark router: 1129 parts).
+
+### Fixed
+- Collision pair cache was thrown away whenever the clearance limit differed (hook 0, CLI 0.5): distances are now
+  stored for every pair whatever the limit and the limit filters on reading; pairs of all limits are kept (B1).
+- `apply_colors` measured every assembly node; a part placed 40 times is now measured once, painted faces are
+  pre-filtered by surface type and edge count before their area (router: 62 s -> ~11 s, same colours in the STEP) (B2).
+- The hook checked STEPs the command did not write (a model rebuilt by the viewer, yesterday's export after `ls`):
+  a PreToolUse record of when the shell command started limits the check to files it wrote (B4).
+- Any change of any `cadtools` file emptied every cache: results are versioned by the tool module and the
+  modules it imports; the collision pair store only by the functions that compute it (B5).
+- `@cached_part` served a stale part after an imported STEP / BREP / DXF or a parameter file changed: the files a
+  part reads are recorded with their hash and checked on every hit (B10).
+- Library candidates counted copies of one model (benchmark output, profiling copy, variant) as different models:
+  a model whose part names overlap a known one by half is that model (B7).
+- `views` wrote every picture to one file name; now one name per model version and request, old ones removed (B9).
+- `/api/open` with a Windows path in single backslashes failed or mangled `\n`/`\t`; such paths are read leniently,
+  `?path=` works too (U4).
+- `retain` repeated every boolean check of every shaft part on each new STEP version (router: 2 of the 2.6 min of an
+  unchanged re-export); results are kept per part and its neighbourhood, an edit re-checks only what moved (B11).
+- Part fingerprints are computed once per process and shared by digest, collide, retain and attach.
+
+### Changed
+- The hook runs `cad4ai after` as a background job and waits up to 25 s (`CAD4AI_HOOK_WAIT`); a longer check
+  goes on and its report comes with a later command, or is marked outdated if the model changed meanwhile (B3).
+- `expect(..., match="prefix"|"exact"|"regex")`; a name ending in `_` is a prefix (`SVORKA_` no longer catches
+  `SROUB_SVORKA_1`), and a non-exact name lists the parts it caught (U3).
+- `motion`: `axis`, `range`, `with`, `on`, `home` written next to `"motion"` instead of inside it are read and
+  reported (U2).
+- `holes` / `summary` planes carry the outward normal `n`, `d` = n·p and the flatness `dev`; flat B-spline faces of
+  foreign STEPs count as planes (U5).
+
+### Added
+- `bench.py --cycle`: the edit cycle of the router benchmark (build phases, `after`, `collide`, tokens of the files
+  Claude reads), one JSON line per run in `benchmark/cycle/cycle_results.jsonl` (R8).
+
 ## [0.39.0] - 2026-11-29
 
 ### Added

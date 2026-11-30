@@ -230,36 +230,53 @@ def apply_colors(assy):
     """Body colour of library parts, painted faces / solids (seals, inserts...) and dark thread rings for every
     part of a cq.Assembly. Call right before assy.export(). Returns the number of coloured sub-shapes."""
     import cadquery as cq
-    from .screws import thread_faces, THREAD_DARK
+    from . import screws
     n = 0
-    for _, node in assy.traverse():
-        if node.obj is None:
-            continue
-        shapes = node.obj.vals() if isinstance(node.obj, cq.Workplane) else [node.obj]
+    memo = {}   # id(node.obj) -> (body colour, [(face, rgb)], has thread rings): a part placed 40 times is measured once
+
+    # painted faces are looked up by area; the area is computed only for faces whose surface type and edge count
+    # match a painted face (most faces of a big assembly match none)
+    face_pre = {(k[1], k[3]) for k in _PAINT if k and k[0] == "F"}
+    solid_paint = any(k and k[0] == "S" for k in _PAINT)
+
+    def look(obj):
+        shapes = obj.vals() if isinstance(obj, cq.Workplane) else [obj]
         shapes = [s for s in shapes if isinstance(s, cq.Shape)]
         solids = [so for s in shapes for so in s.Solids()]
-        if node.color is None:
-            for so in solids:
-                c = _BODY.get(_sig(so))
-                if c:
-                    node.color = cq.Color(*c)
-                    break
+        sigs = [_sig(so) for so in solids] if (_BODY or solid_paint) else [None] * len(solids)
+        body = None
+        for sg in sigs:
+            body = _BODY.get(sg)
+            if body:
+                break
         subs = []
         if _PAINT:
-            for so in solids:
-                c = _PAINT.get(_sig(so))
+            for so, sg in zip(solids, sigs):
+                c = _PAINT.get(sg) if sg else None
                 if c:
                     subs += [(f, c) for f in so.Faces()]
                     continue
                 for f in so.Faces():
+                    if (f.geomType(), len(f.Edges())) not in face_pre:
+                        continue
                     c = _PAINT.get(_sig(f))
                     if c:
                         subs.append((f, c))
         done = {id(f) for f, _ in subs}
-        rings = [f for s in shapes for f in thread_faces(s)]
+        rings = [f for s in shapes for f in screws.thread_faces(s)]
+        subs += [(f, screws.THREAD_DARK) for f in rings if id(f) not in done]
+        return body, subs, bool(rings)
+    for _, node in assy.traverse():
+        if node.obj is None:
+            continue
+        k = id(node.obj)
+        if k not in memo:
+            memo[k] = (node.obj, look(node.obj))   # the object is kept so its id is not reused meanwhile
+        body, subs, rings = memo[k][1]
+        if node.color is None and body:
+            node.color = cq.Color(*body)
         if rings and node.color is None:
             node.color = cq.Color(*STEEL)
-        subs += [(f, THREAD_DARK) for f in rings if id(f) not in done]
         for f, c in subs:
             node.addSubshape(f, color=cq.Color(*c))
         n += len(subs)

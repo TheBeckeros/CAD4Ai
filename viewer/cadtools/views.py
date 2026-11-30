@@ -3,6 +3,7 @@
 Replaces several viewer screenshots: one small PNG with every part's name at its centre, flat shading
 and dimensions of the envelope. Optional: --highlight parts drawn in red, others greyed.
 """
+import hashlib
 import os
 import re
 
@@ -85,7 +86,18 @@ def render(step, size=900, highlight=None, labels=40, out=None):
     sz = hi - lo
     fig.suptitle(f"{os.path.basename(step)}  {sz[0]:.1f} x {sz[1]:.1f} x {sz[2]:.1f} mm, {len(model)} parts", fontsize=8)
     fig.tight_layout(rect=(0, 0, 1, 0.97))
-    p = out or os.path.join(core.out_dir(step, "views"), "views.png")
+    if out:
+        p = out
+    else:   # a new name for every model version and request: an image viewer never shows a stale picture
+        d = core.out_dir(step, "views")
+        tag = hashlib.sha1(f"{core.file_key(step)}|{size}|{sorted(hl or [])}|{labels}".encode()).hexdigest()[:10]
+        p = os.path.join(d, f"views_{tag}.png")
+        for f in os.listdir(d):
+            if f.endswith(".png") and f != os.path.basename(p):
+                try:
+                    os.remove(os.path.join(d, f))
+                except OSError:
+                    pass
     fig.savefig(p, dpi=100)
     plt.close(fig)
     return {"ok": True, "image": p, "px": size, "labels": len(lab)}

@@ -38,7 +38,11 @@ def main():
     ap.add_argument("--levels", default="1,2,3")
     ap.add_argument("--warm", action="store_true", help="keep the @cached_part cache (default: cold build)")
     ap.add_argument("--cli", default=CLI)
+    ap.add_argument("--cycle", action="store_true",
+                    help="edit cycle instead: build, change the clamp, rebuild, hook checks (time per phase, tokens)")
     a = ap.parse_args()
+    if a.cycle:
+        return cycle(a.cli)
     os.makedirs(OUT, exist_ok=True)
     src = open(os.path.join(HERE, "frezka.py"), encoding="utf-8").read()
     rows = []
@@ -85,6 +89,30 @@ def main():
             w.writeheader()
         w.writerows(rows)
     print("->", res)
+
+
+def cycle(cli):
+    """The edit cycle of benchmark/cycle/profile_cycle.py, one JSON line per run in benchmark/cycle/cycle_results.jsonl
+    (plugin version and commit with it), so phases F0..F5 can be compared."""
+    here = os.path.normpath(os.path.join(HERE, "..", "..", "cycle"))
+    sys.path.insert(0, here)
+    import profile_cycle
+    res = profile_cycle.cycle(cli=cli)
+    try:
+        commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
+                                cwd=HERE).stdout.strip()
+    except OSError:
+        commit = ""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.dirname(cli)), ".claude-plugin", "plugin.json"),
+                  encoding="utf-8") as f:
+            version = json.load(f).get("version", "")
+    except (OSError, ValueError):
+        version = ""
+    rec = {"date": datetime.datetime.now().isoformat(timespec="seconds"), "version": version, "commit": commit, **res}
+    with open(os.path.join(here, "cycle_results.jsonl"), "a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    print("->", os.path.join(here, "cycle_results.jsonl"))
 
 
 if __name__ == "__main__":

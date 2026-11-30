@@ -195,23 +195,66 @@ def big_planes(shape, n=4):
     from OCP.GProp import GProp_GProps
     from OCP.BRepGProp import BRepGProp
     from OCP.TopAbs import TopAbs_REVERSED
+    from OCP.GeomAbs import GeomAbs_BSplineSurface, GeomAbs_BezierSurface
     out = []
     for f in core.faces(shape):
         s = BRepAdaptor_Surface(f)
-        if s.GetType() != GeomAbs_Plane:
+        t = s.GetType()
+        if t == GeomAbs_Plane:
+            pl = s.Plane()
+            nrm, loc = pl.Axis().Direction(), pl.Location()
+            nv, dev, kind = [nrm.X(), nrm.Y(), nrm.Z()], 0.0, "plane"
+            d = nv[0] * loc.X() + nv[1] * loc.Y() + nv[2] * loc.Z()
+            if f.Orientation() == TopAbs_REVERSED:
+                nv, d = [-x for x in nv], -d
+        elif t in (GeomAbs_BSplineSurface, GeomAbs_BezierSurface):   # STEP from other CAD: flat B-spline faces
+            fit = _flat_fit(s, f)
+            if fit is None:
+                continue
+            nv, d, dev = fit
+            kind = "bspline"
+        else:
             continue
-        pl = s.Plane()
-        nrm = pl.Axis().Direction()
-        nv = [nrm.X(), nrm.Y(), nrm.Z()]
-        if f.Orientation() == TopAbs_REVERSED:
-            nv = [-x for x in nv]
         g = GProp_GProps()
         BRepGProp.SurfaceProperties_s(f, g)
         c = g.CentreOfMass()
         out.append({"normal": _dir_name(tuple(round(x, 6) + 0.0 for x in nv)),
-                    "area": core.r(g.Mass(), 1), "at": core.r([c.X(), c.Y(), c.Z()])})
+                    "area": core.r(g.Mass(), 1), "at": core.r([c.X(), c.Y(), c.Z()]),
+                    "n": [round(x, 4) + 0.0 for x in nv], "d": round(d, 4) + 0.0, "dev": round(dev, 5) + 0.0,
+                    **({"surface": kind} if kind != "plane" else {})})
     out.sort(key=lambda x: -x["area"])
     return out[:n]
+
+
+def _flat_fit(s, f, grid=7):
+    """Plane through a B-spline face (n outward, d = n.p, max deviation [mm]) if it is flat, else None."""
+    import numpy as np
+    from OCP.BRepTools import BRepTools
+    from OCP.gp import gp_Pnt, gp_Vec
+    from OCP.TopAbs import TopAbs_REVERSED
+    u0, u1, v0, v1 = BRepTools.UVBounds_s(f)
+    P = []
+    for i in range(grid):
+        for j in range(grid):
+            q = s.Value(u0 + (u1 - u0) * i / (grid - 1), v0 + (v1 - v0) * j / (grid - 1))
+            P.append((q.X(), q.Y(), q.Z()))
+    P = np.array(P)
+    c = P.mean(0)
+    _, sv, vt = np.linalg.svd(P - c)
+    n = vt[2]
+    size = float(np.ptp(P, 0).max())
+    dev = float(np.abs((P - c) @ n).max())
+    if size <= 0 or dev > max(0.01, 1e-4 * size):
+        return None
+    p, du, dv = gp_Pnt(), gp_Vec(), gp_Vec()
+    s.D1((u0 + u1) / 2, (v0 + v1) / 2, p, du, dv)
+    w = du.Crossed(dv)
+    out = np.array([w.X(), w.Y(), w.Z()])
+    if f.Orientation() == TopAbs_REVERSED:
+        out = -out
+    if out @ n < 0:
+        n = -n
+    return [float(x) for x in n], float(n @ c), dev
 
 
 def face_types(shape):
@@ -267,7 +310,7 @@ def _incremental(step, model, detail):
     try:
         with open(pf, encoding="utf-8") as f:
             old = json.load(f)
-        old = old["parts"] if old.get("v") == core.TOOLS_VERSION else {}
+        old = old["parts"] if old.get("v") == core.module_version(__name__) else {}
     except (OSError, ValueError, KeyError):
         old = {}
     new, parts = {}, []
@@ -278,7 +321,7 @@ def _incremental(step, model, detail):
         parts.append(p)
     os.makedirs(os.path.dirname(pf), exist_ok=True)
     with open(pf, "w", encoding="utf-8") as f:
-        json.dump({"v": core.TOOLS_VERSION, "parts": new}, f, ensure_ascii=False)
+        json.dump({"v": core.module_version(__name__), "parts": new}, f, ensure_ascii=False)
     return parts
 
 

@@ -60,12 +60,16 @@ before the script. Sections:
   expect("plate").size(100, 60, 5).holes(4, d=5.5, pitch=(80, 40)).mass(max=300)
   expect("shaft", "bearing").clearance(min=0)     # min/max distance, negative = overlap
   expect("bolt").count(4); expect("lid").inside(zmax=120); expect.no_collisions()
+  expect("SVORKA_").count(4)                      # name ending "_" = prefix: not SROUB_SVORKA_1
+  expect(r"^Y_.*BLK", match="regex").count(4)     # match= "prefix" | "exact" | "regex"
   ```
   Write expect() lines for every dimension or relation the user asked for. A FAIL means the model is wrong
   even though the script ran. Size/hole/mass/clearance rules run at the end of the script (only the named
   parts are measured); `no_collisions()` is checked by the hook after the export (all cores, incremental).
+  A name that is not an exact part name reports the parts it caught (`[3 parts: ...]`): check that list.
 - `@cached_part` (from cadtools.cache) on functions that build a finished part: unchanged parts load from
-  disk in milliseconds on the next run (key = source + arguments + every global/parameter they use).
+  disk in milliseconds on the next run (key = source + arguments + every global/parameter they use, and the
+  content of files the part reads: an imported STEP / BREP / DXF or a parameter file opened with open()).
 - Threads (convention, always): screw / stud / external thread = NOMINAL diameter (M4 -> 4.0); tapped hole /
   nut / internal thread = TAP DRILL hole (M4 -> 3.3, `tap_drill("M4")`), always a real drill bit size
   (M3 2.5, M4 3.3, M5 4.2, M6 5.0, M8 6.8, M10 8.5, M12 10.2; fine `tap_drill("M10x1.25")` 8.8), never a
@@ -164,8 +168,12 @@ for the screw heads).
 ## Hooks (automatic, nothing to call)
 - Script run fails -> doctor result arrives with the tool output: failing line, cause, a value that works.
   Apply it instead of guessing.
-- A .step changed -> diff, validity, expect() results, collisions, unexpected changes (parts that changed
-  although the parameters driving them did not). Not counted as collisions (listed apart): solids of one
+- A command wrote a .step -> diff, validity, expect() results, collisions, unexpected changes (parts that changed
+  although the parameters driving them did not). STEPs changed by the viewer or the user between commands are
+  not checked here. A big model whose checks take longer than ~25 s: the hook says they go on in the
+  background and the report comes with a later command (marked "background check of an earlier export";
+  "outdated" if the model changed since). Do not wait for it or rerun the checks by hand.
+  Not counted as collisions (listed apart): solids of one
   part overlapping each other, cables/straps/hoses, a thread engagement (screw at nominal diameter in a
   tap-drill hole or nut). A screw through material with no hole, or in a hole smaller than the tap drill, IS reported. This covers the "always run the collision check" rule: no own check needed.
 - A CadQuery script was written/edited -> lint warnings (duplicate names, fillet without selector,
@@ -182,7 +190,7 @@ Results are cached per file version, so repeating a call is free.
 | What is in the model (parts, sizes, mass, hole patterns with PCD/pitch) | `summary M.step` (`--json`, `--full`) |
 | What my rebuild changed | `diff M.step` (the hook already reports this after a Bash run that exports a STEP) |
 | Collisions / clearances (all pairs, all cores) | `collide M.step --limit 0.5` |
-| Holes, shafts, planes of one part | `holes M.step PART` |
+| Holes, shafts, planes of one part | `holes M.step PART` (planes: outward normal `n`, `d` = n·p, `dev` = flatness; flat B-spline faces of foreign STEPs count, `surface: bspline`) |
 | Distance between parts, section, mass | `dist M.step A B`, `section M.step "Z=20"` (writes SVG), `mass M.step` |
 | CLAUDE.md change mode 2 / 3 | `verify M.step --level 2` / `--level 3 [--fem "part=P fix=xmin load=xmax=0,0,-100"]` |
 | Check a script before running | `lint S.py [--info]` |

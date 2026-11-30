@@ -29,17 +29,17 @@ def _overlap(a, b, m):
                 a[5] + m < b[2] or b[5] + m < a[2])
 
 
-def _pair(a, b, limit):
+def _pair(a, b):
+    """Exact minimum distance of two parts (and the interference of touching ones). The result does not depend
+    on any clearance limit, so the pair cache serves the hook (limit 0) and the CLI (0.5) alike."""
     from OCP.BRepExtrema import BRepExtrema_DistShapeShape
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
     d = BRepExtrema_DistShapeShape(a.shape, b.shape)
     if not d.IsDone():
         return None
     dist = d.Value()
-    if dist > limit:
-        return False  # computed, nothing to report (cached as such)
     p1, p2 = d.PointOnShape1(1), d.PointOnShape2(1)
-    res = {"a": a.name, "b": b.name, "dist": core.r(dist, 3), "at": core.r([(p1.X() + p2.X()) / 2,
+    res = {"a": a.name, "b": b.name, "dist": core.r(dist, 3), "d": dist, "at": core.r([(p1.X() + p2.X()) / 2,
                                                                          (p1.Y() + p2.Y()) / 2,
                                                                          (p1.Z() + p2.Z()) / 2])}
     if dist < 1e-6:
@@ -91,20 +91,45 @@ def _init(step):
     _W["m"] = {i.name: i for i in core.load(step)}
 
 
-def _job(args):
-    pairs, limit = args
+def _job(pairs):
     m = _W["m"]
-    return [(a, b, _pair(m[a], m[b], limit)) for a, b in pairs]
+    return [(a, b, _pair(m[a], m[b])) for a, b in pairs]
+
+
+_FP = {}
 
 
 def fingerprint(inst):
+    """Volume, area, centre and box of a placed part; computed once per part per process (digest, collide,
+    retain and attach all key their caches on it)."""
+    hit = _FP.get(id(inst))
+    if hit is not None and hit[0] is inst:
+        return hit[1]
     vol, area, com = core.props(inst.shape)
     bb = core.bbox(inst.shape, False) or [0] * 6
-    return "|".join(f"{x:.4f}" for x in [vol, area] + list(com) + list(bb))
+    fp = "|".join(f"{x:.4f}" for x in [vol, area] + list(com) + list(bb))
+    if len(_FP) > 20000:
+        _FP.clear()
+    _FP[id(inst)] = (inst, fp)
+    return fp
 
 
 def _pairs_file(step):
     return os.path.join(core.CACHE, "collide_pairs", core.model_key(step.split("@", 1)[0]) + ".json")
+
+
+# the stored pair results are computed by these functions only: a library update keeps them
+PAIRS_VERSION = core.code_version(_pair, fingerprint, core.props, core.bbox, core.r)
+
+
+def pair_results(step):
+    """{fingerprint a § fingerprint b: result} of every pair measured for this model so far (any limit)."""
+    try:
+        with open(_pairs_file(step), encoding="utf-8") as fh:
+            prev = json.load(fh)
+        return prev["pairs"] if prev.get("v") == PAIRS_VERSION else {}
+    except (OSError, ValueError, KeyError):
+        return {}
 
 
 def check(step, limit=0.5, names=None, parallel=True):
@@ -122,29 +147,26 @@ def check(step, limit=0.5, names=None, parallel=True):
                     continue
                 if _overlap(bbs[a.name], bbs[b.name], limit):
                     pairs.append((a.name, b.name))
-        # previous results by fingerprint pair
+        # previous results by fingerprint pair: distances are stored whatever the limit, the limit filters here
         pf = _pairs_file(step)
-        try:
-            with open(pf, encoding="utf-8") as fh:
-                prev = json.load(fh)
-            prev = prev["pairs"] if prev.get("limit") == limit and prev.get("v") == core.TOOLS_VERSION else {}
-        except (OSError, ValueError, KeyError):
-            prev = {}
+        prev = pair_results(step)
         pk = lambda a, b: "§".join(sorted((fps[a], fps[b])))  # noqa: E731
         found, todo, reused = [], [], 0
+
+        def take(a, b, r):
+            if r and r.get("d", r.get("dist", 0.0)) <= limit:   # the exact distance, not the rounded one
+                r = dict(r)
+                # names may differ (renamed / reordered) - map by fingerprint
+                if fps[a] == r.get("fa"):
+                    r["a"], r["b"] = a, b
+                else:
+                    r["a"], r["b"] = b, a
+                found.append(r)
         for a, b in pairs:
             k = pk(a, b)
-            if k in prev:
+            if k in prev and isinstance(prev[k], dict):
                 reused += 1
-                r = prev[k]
-                if r:
-                    r = dict(r)
-                    # names may differ (renamed / reordered) - map by fingerprint
-                    if fps[a] == r.get("fa"):
-                        r["a"], r["b"] = a, b
-                    else:
-                        r["a"], r["b"] = b, a
-                    found.append(r)
+                take(a, b, prev[k])
             else:
                 todo.append((a, b))
         results = []
@@ -153,31 +175,31 @@ def check(step, limit=0.5, names=None, parallel=True):
             chunks = [todo[i::n] for i in range(n)]
             from concurrent.futures import ProcessPoolExecutor
             with ProcessPoolExecutor(max_workers=n, initializer=_init, initargs=(step,)) as ex:
-                for res in ex.map(_job, [(c, limit) for c in chunks]):
+                for res in ex.map(_job, chunks):
                     results += res
         else:
             m = {i.name: i for i in model}
-            results = [(a, b, _pair(m[a], m[b], limit)) for a, b in todo]
-        store = {}
+            results = [(a, b, _pair(m[a], m[b])) for a, b in todo]
+        live = set(fps.values())
+        # every pair measured before whose two parts still exist stays (another limit asks for it next time)
+        store = {k: v for k, v in prev.items() if isinstance(v, dict) and all(f in live for f in k.split("§"))}
         for a, b, r in results:
             if r is None:
-                continue
-            if r:
-                r["fa"] = fps[a]
-                found.append(r)
-            store[pk(a, b)] = r or None
-        for a, b in pairs:  # keep reused entries of this version too
-            k = pk(a, b)
-            if k in prev and k not in store:
-                store[k] = prev[k]
-        if not names:
+                continue  # not computable: tried again next time
+            r["fa"] = fps[a]
+            store[pk(a, b)] = r
+            take(a, b, r)
+        if not names or store.keys() - prev.keys():
             os.makedirs(os.path.dirname(pf), exist_ok=True)
-            with open(pf, "w", encoding="utf-8") as fh:
-                json.dump({"limit": limit, "v": core.TOOLS_VERSION, "pairs": store}, fh)
+            tmp = pf + f".{os.getpid()}.tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump({"v": PAIRS_VERSION, "pairs": store}, fh)
+            os.replace(tmp, pf)
         byname = {i.name: i for i in model}
         coll, fast, flex, selfov, touch, clear = [], [], [], {}, [], []
         for f in sorted(found, key=lambda f: (-f.get("overlap_mm3", 0), f["dist"])):
             f.pop("fa", None)
+            f.pop("d", None)
             A, B = byname[f["a"]], byname[f["b"]]
             if f["kind"] == "COLLISION":
                 if A.owner == B.owner:

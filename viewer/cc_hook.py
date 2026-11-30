@@ -3,12 +3,16 @@
   start  SessionStart: one line telling Claude where the cad4ai tools are.
   pre    PreToolUse(Read): refuse reading .step/.stp/.stl/.iges/.brep as text (huge, useless tokens);
          point to `cad4ai summary` instead.
+         PreToolUse(Bash|PowerShell): note when the command started (only STEPs it writes are checked).
   post   PostToolUse / PostToolUseFailure (Bash|PowerShell):
          - a CadQuery script the command ran ended with a traceback -> `cad4ai doctor` runs at once and
            Claude gets the failing line, the cause and a working value (no trial-and-error rounds);
-         - .step files under the working folder changed -> `cad4ai after` (diff, validity, collisions,
-           expect() results, unrelated changes, parts.json filled in).
+         - .step files the command wrote -> `cad4ai after` (diff, validity, collisions, expect() results,
+           unrelated changes, parts.json filled in). It runs as a background job: the hook waits up to
+           CAD4AI_HOOK_WAIT seconds (25); a slower check (big assembly) goes on and its report comes with
+           a later command, only if the model was not changed meanwhile.
   edit   PostToolUse(Write|Edit): a CadQuery script was written -> `cad4ai lint`; only warnings are reported.
+  job    (internal) the background runner of one `after` check.
 Set CAD4AI_HOOKS=0 to switch them off.
 """
 import hashlib
@@ -119,7 +123,53 @@ def start(ev):
          'sys.path.insert(0, os.path.expanduser("~/.CAD4Ai/lib")) (never the versioned plugin path).'}})
 
 
+CMDS = os.path.join(APP_HOME, "cache", "hook", "cmd")
+JOBS = os.path.join(APP_HOME, "cache", "hook", "jobs")
+NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+
+
+def _cmd_file(tid):
+    return os.path.join(CMDS, hashlib.sha1(str(tid).encode()).hexdigest()[:16] + ".json")
+
+
+def _cmd_started(ev):
+    """PreToolUse of a shell command: remember when it started, so PostToolUse checks only what it wrote."""
+    tid = ev.get("tool_use_id")
+    if not tid:
+        return
+    os.makedirs(CMDS, exist_ok=True)
+    with open(_cmd_file(tid), "w", encoding="utf-8") as f:
+        json.dump({"t": time.time()}, f)
+    old = time.time() - 86400
+    for e in os.scandir(CMDS):  # commands whose PostToolUse never came
+        try:
+            if e.stat().st_mtime < old:
+                os.remove(e.path)
+        except OSError:
+            pass
+
+
+def _cmd_start_time(ev):
+    tid = ev.get("tool_use_id")
+    if not tid:
+        return None
+    p = _cmd_file(tid)
+    try:
+        with open(p, encoding="utf-8") as f:
+            t = json.load(f)["t"]
+    except (OSError, ValueError, KeyError):
+        return None
+    try:
+        os.remove(p)
+    except OSError:
+        pass
+    return t
+
+
 def pre(ev):
+    if ev.get("tool_name") in ("Bash", "PowerShell") or "command" in (ev.get("tool_input") or {}):
+        _cmd_started(ev)
+        return
     p = (ev.get("tool_input") or {}).get("file_path", "")
     if p.lower().endswith(CAD_EXT):
         out({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
@@ -155,10 +205,165 @@ def _recent_steps(cwd, since, limit=4000):
 def _run_cli(args, timeout=150):
     try:
         r = subprocess.run([sys.executable, "-B", CLI] + args, capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=timeout, creationflags=0x08000000 if os.name == "nt" else 0)
+                           errors="replace", timeout=timeout, creationflags=NO_WINDOW)
         return r.stdout.strip() or r.stderr.strip()[-300:]
     except subprocess.TimeoutExpired:
         return None
+
+
+# ---------------------------------------------------------------- background checks (B3)
+
+def _fkey(p):
+    """Version of a file (the same as cadtools.core.file_key)."""
+    try:
+        st = os.stat(p)
+    except OSError:
+        return None
+    return f"{os.path.abspath(p).lower()}|{st.st_mtime_ns}|{st.st_size}"
+
+
+def _job_dir(cwd):
+    return os.path.join(JOBS, hashlib.sha1(os.path.abspath(cwd).lower().encode()).hexdigest()[:16])
+
+
+def _jobs(d):
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return []
+    out = []
+    for n in sorted(names):
+        if n.endswith(".json") and not n.endswith(".out.json"):
+            p = os.path.join(d, n)
+            try:
+                with open(p, encoding="utf-8") as f:
+                    out.append((p, json.load(f)))
+            except (OSError, ValueError):
+                pass
+    return out
+
+
+def _drop(jp, *suffixes):
+    for s in ("",) + suffixes:
+        try:
+            os.remove(jp[:-5] + s if s else jp)
+        except OSError:
+            pass
+
+
+def _cancel(jp):
+    """Stop a running check: the runner sees the flag and ends its `after` process (and its workers)."""
+    try:
+        with open(jp[:-5] + ".cancel", "w") as f:
+            f.write("1")
+    except OSError:
+        pass
+    _drop(jp, ".out.json")
+
+
+def _start_job(cwd, step):
+    d = _job_dir(cwd)
+    os.makedirs(d, exist_ok=True)
+    for jp, j in _jobs(d):   # an older check of the same model would only report an outdated version
+        if os.path.normcase(j.get("step", "")) == os.path.normcase(step):
+            _cancel(jp)
+    jid = f"{int(time.time() * 1000)}_{os.getpid()}_{abs(hash(step)) % 10000}"
+    jp = os.path.join(d, jid + ".json")
+    with open(jp, "w", encoding="utf-8") as f:
+        json.dump({"step": step, "key": _fkey(step), "t": time.time()}, f)
+    args = [sys.executable, "-B", os.path.abspath(__file__), "job", jp]
+    kw = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+    if os.name == "nt":
+        flags = 0x00000008 | NO_WINDOW | 0x00000200   # DETACHED_PROCESS | CREATE_NO_WINDOW | NEW_PROCESS_GROUP
+        try:   # out of Claude Code's job object, so the check survives the hook's exit
+            subprocess.Popen(args, creationflags=flags | 0x01000000, **kw)
+        except OSError:
+            subprocess.Popen(args, creationflags=flags, **kw)
+    else:
+        subprocess.Popen(args, start_new_session=True, **kw)
+    return jp
+
+
+def _kill_tree(p):
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True, timeout=30,
+                           creationflags=NO_WINDOW)
+        else:
+            import signal
+            os.killpg(p.pid, signal.SIGKILL)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        p.kill()
+    except OSError:
+        pass
+
+
+def job(_ev):
+    """Runner of one background check: `cad4ai after STEP`, result to <job>.out.json; ends early on <job>.cancel."""
+    jp = sys.argv[2]
+    try:
+        with open(jp, encoding="utf-8") as f:
+            j = json.load(f)
+    except (OSError, ValueError):
+        return
+    cancel, t0 = jp[:-5] + ".cancel", time.time()
+    kw = {"creationflags": NO_WINDOW | 0x00000200} if os.name == "nt" else {"start_new_session": True}
+    p = subprocess.Popen([sys.executable, "-B", CLI, "after", j["step"]], stdout=subprocess.PIPE,
+                         stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True, encoding="utf-8",
+                         errors="replace", **kw)
+    while True:
+        try:
+            so, se = p.communicate(timeout=1.0)
+            break
+        except subprocess.TimeoutExpired:
+            if os.path.exists(cancel) or time.time() - t0 > 3600:
+                _kill_tree(p)
+                _drop(jp, ".cancel", ".out.json")
+                return
+    if os.path.exists(cancel):
+        _drop(jp, ".cancel", ".out.json")
+        return
+    text = so.strip() or (se or "").strip()[-300:] or f"[CAD4Ai] {os.path.basename(j['step'])}: check ended without output"
+    tmp = jp[:-5] + f".{os.getpid()}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"text": text, "key": j.get("key"), "done": time.time()}, f, ensure_ascii=False)
+    os.replace(tmp, jp[:-5] + ".out.json")
+
+
+def _result(jp):
+    try:
+        with open(jp[:-5] + ".out.json", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def _deliver(cwd, now_checked):
+    """Reports of background checks that finished since the last command; outdated ones are not passed off
+    as the current state of the model."""
+    out = []
+    for jp, j in _jobs(_job_dir(cwd)):
+        step = j.get("step", "")
+        replaced = os.path.normcase(step) in now_checked
+        r = _result(jp)
+        if r is None:
+            if replaced:
+                _cancel(jp)
+            elif time.time() - j.get("t", 0) > 3700:
+                _drop(jp, ".cancel")   # the runner gave up or died
+            continue
+        _drop(jp, ".out.json")
+        if replaced:
+            continue   # this command exported it again: checked anew now
+        if _fkey(step) == r.get("key"):
+            out.append(f"[CAD4Ai] background check of an earlier export of {os.path.basename(step)} finished:\n"
+                       + r["text"])
+        else:
+            out.append(f"[CAD4Ai] {os.path.basename(step)}: the background check result is outdated (the model "
+                       "changed after that export) and was dropped")
+    return out
 
 
 CQ_IMPORT = re.compile(r"^(import\s+cadquery\b|from\s+cadquery\b)", re.M)  # top level: tools import it in functions
@@ -266,12 +471,16 @@ def post(ev):
         if t:
             reports.append(t)
     sf = _state_file(cwd)
-    try:
-        with open(sf, encoding="utf-8") as f:
-            since = json.load(f)["t"]
-    except (OSError, ValueError, KeyError):
-        since = time.time() - 120
     now = time.time()
+    started = _cmd_start_time(ev)
+    if started is not None:
+        since = started - 0.05   # only what this command wrote (B4)
+    else:   # no PreToolUse record (older hook config): since the last hook run here, at most 10 min back
+        try:
+            with open(sf, encoding="utf-8") as f:
+                since = max(json.load(f)["t"], now - 600)
+        except (OSError, ValueError, KeyError):
+            since = now - 120
     steps = _recent_steps(cwd, since)
     # a model script run from elsewhere (python "D:\\work\\panel\\panel.py"): its folder counts too
     below = lambda p, d: os.path.normcase(p).startswith(os.path.normcase(d) + os.sep)  # noqa: E731
@@ -282,9 +491,24 @@ def post(ev):
     os.makedirs(os.path.dirname(sf), exist_ok=True)
     with open(sf, "w", encoding="utf-8") as f:
         json.dump({"t": now}, f)
-    for p in steps[:2]:
-        txt = _run_cli(["after", p])
-        reports.append(txt or f"[CAD4Ai] {os.path.basename(p)}: check took too long; run cad4ai verify manually")
+    reports += _deliver(cwd, {os.path.normcase(p) for p in steps})
+    jobs = [(p, _start_job(cwd, p)) for p in steps[:2]]
+    try:
+        wait = float(os.environ.get("CAD4AI_HOOK_WAIT", "25"))
+    except ValueError:
+        wait = 25.0
+    end = time.time() + wait
+    while time.time() < end and any(_result(jp) is None for _, jp in jobs):
+        time.sleep(0.2)
+    for p, jp in jobs:
+        r = _result(jp)
+        if r is not None:
+            _drop(jp, ".out.json")
+            reports.append(r["text"])
+        else:
+            reports.append(f"[CAD4Ai] {os.path.basename(p)}: the checks of this export take longer than {wait:g} s "
+                           "(big model) and go on in the background; their report comes with a later command. "
+                           "No need to wait or to run them yourself.")
     if len(steps) > 2:
         reports.append(f"[CAD4Ai] +{len(steps) - 2} more changed STEP files not checked")
     if reports:
@@ -310,7 +534,7 @@ def main():
     except ValueError:
         ev = {}
     CTX.update(mode=mode, cwd=ev.get("cwd") or os.getcwd())
-    {"start": start, "pre": pre, "post": post, "edit": edit}.get(mode, lambda e: None)(ev)
+    {"start": start, "pre": pre, "post": post, "edit": edit, "job": job}.get(mode, lambda e: None)(ev)
 
 
 if __name__ == "__main__":

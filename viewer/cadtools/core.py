@@ -19,12 +19,68 @@ FASTENER = __import__("re").compile(
 
 
 def _tools_version():
-    """Cache key part that changes whenever the tools' code changes."""
+    """Newest change of any cadtools file. Kept for old callers; caches use module_version / code_version, so a
+    change of a library family does not throw away the collision pairs of every model."""
     d = os.path.dirname(os.path.abspath(__file__))
     return str(max(os.path.getmtime(os.path.join(d, f)) for f in os.listdir(d) if f.endswith(".py")))
 
 
 TOOLS_VERSION = _tools_version()
+PKG = os.path.dirname(os.path.abspath(__file__))
+_IMPORTS = __import__("re").compile(r"^\s*from \.(\w*) import ([\w, ()]+)", __import__("re").M)
+_MV = {}
+
+
+def module_version(name, pkg=PKG):
+    """Hash of one tool module's source and of the cadtools modules it imports itself (at the top or inside a
+    function), not of everything in the package."""
+    name = name.rsplit(".", 1)[-1]
+
+    def stamp(paths):
+        out = []
+        for p in paths:
+            try:
+                st = os.stat(p)
+                out.append((p, st.st_mtime_ns, st.st_size))
+            except OSError:
+                out.append((p, 0, 0))
+        return out
+    k = (name, pkg)
+    if k in _MV and stamp(p for p, _, _ in _MV[k][1]) == _MV[k][1]:
+        return _MV[k][0]
+    h = hashlib.sha1()
+    mods = [name]
+    try:
+        with open(os.path.join(pkg, name + ".py"), "rb") as f:
+            src = f.read()
+    except OSError:
+        src = b""
+    h.update(src)
+    for sub, names in _IMPORTS.findall(src.decode("utf-8", "replace")):
+        mods += [sub] if sub else [n.split()[0] for n in names.strip("()").split(",") if n.strip()]
+    files = [os.path.join(pkg, name + ".py")]
+    for m in sorted(set(mods) - {name}):
+        p = os.path.join(pkg, m + ".py")
+        try:
+            with open(p, "rb") as f:
+                h.update(m.encode() + b"\0" + f.read())
+            files.append(p)
+        except OSError:
+            pass  # a package or a name, not a module file
+    _MV[k] = (h.hexdigest()[:16], stamp(files))
+    return _MV[k][0]
+
+
+def code_version(*objs):
+    """Hash of the source of exactly these functions / classes: for caches whose values only those compute."""
+    import inspect
+    h = hashlib.sha1()
+    for o in objs:
+        try:
+            h.update(inspect.getsource(o).encode())
+        except (OSError, TypeError):
+            h.update(repr(o).encode())
+    return h.hexdigest()[:16]
 
 # density [g/cm3] by material name (lower-case substring match); default steel
 DENSITY = {
@@ -92,16 +148,19 @@ def file_key(path):
     return f"{os.path.abspath(path).lower()}|{st.st_mtime_ns}|{st.st_size}"
 
 
-def cache_path(path, tool, args=""):
-    h = hashlib.sha1(f"{TOOLS_VERSION}|{file_key(path)}|{tool}|{args}".encode()).hexdigest()[:20]
+def cache_path(path, tool, args="", version=None):
+    """version: of the code computing the result (default: the whole package, as before)."""
+    h = hashlib.sha1(f"{version or TOOLS_VERSION}|{file_key(path)}|{tool}|{args}".encode()).hexdigest()[:20]
     return os.path.join(CACHE, tool, h + ".json")
 
 
-def cached(path, tool, args, fn):
+def cached(path, tool, args, fn, version=None):
     """Result of fn() for this exact file version, computed once. A lock file makes a second process that
     asks for the same thing at the same time (hook, viewer, script) wait for the first and reuse its result
-    instead of computing it twice."""
-    cp = cache_path(path, tool, args)
+    instead of computing it twice. The result is kept until the code of fn's module (or `version`) changes."""
+    if version is None and getattr(fn, "__module__", "").startswith("cadtools."):
+        version = module_version(fn.__module__)
+    cp = cache_path(path, tool, args, version)
 
     def read():
         try:

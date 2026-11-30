@@ -82,14 +82,20 @@ def specs(step):
     """[(solids of one STEP instance, spec dict, parts.json key)] for parts that carry a "motion" key."""
     info = core.parts_info(step)
     groups = {}
+    _LOOSE[step] = {}
     for i in core.load(step):
         m = (i.info or {}).get("motion")
         if not m:
             continue
         if isinstance(m, str):
             m = {"type": m}
-        kind = KINDS.get(str(m.get("type", "")).lower())
         key = _key_for(info, i.owner)
+        # "axis", "range"... written next to "motion" instead of inside it: read them, and say so (U2)
+        loose = {k: v for k, v in (i.info or {}).items() if k in LOOSE_KEYS and k not in m}
+        if loose:
+            m = dict(m, **loose)
+            _LOOSE[step][key] = sorted(loose)
+        kind = KINDS.get(str(m.get("type", "")).lower())
         if kind and i.type == "fastener" and key not in (i.owner, _base(i.owner)):
             continue  # "KNOB" must not spin the KNOB_SCREW_M3 that holds it
         if kind:
@@ -106,6 +112,8 @@ def specs(step):
 
 
 _DROPPED = {}   # step -> moving parts swallowed by another part's "with" (reported by build)
+LOOSE_KEYS = ("axis", "range", "with", "on", "home", "origin", "stroke")
+_LOOSE = {}     # step -> {parts.json key: motion keys found next to "motion" instead of inside it}
 
 
 def needed(step):
@@ -130,7 +138,7 @@ def _key(step):
         k += f":{os.path.getmtime(pj):.0f}"
     except OSError:
         pass
-    return k + ":" + core.TOOLS_VERSION
+    return k + ":" + core.module_version(__name__)
 
 
 # ---------------------------------------------------------------- geometry helpers
@@ -444,6 +452,9 @@ def build(step):
     for o in _DROPPED.get(step, []):
         notes.append(f"WARNING {o}: has its own 'motion' but another part's 'with' carries it, so it gets no joint; "
                      f"chain nested axes with 'on' and keep it out of the carrier's 'with'")
+    for k, keys in _LOOSE.get(step, {}).items():
+        notes.append(f"parts.json {k}: {', '.join(keys)} next to \"motion\" read as part of it; write them inside "
+                     f"\"motion\": {{\"type\": ..., {', '.join(repr(x) for x in keys)}}}")
     for solids, sp, main, carried, why in plan:
         kind = sp["type"]
         home = float(sp.get("home", 0) or 0)

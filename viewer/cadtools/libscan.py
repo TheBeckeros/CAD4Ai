@@ -82,6 +82,34 @@ def _shape_sig(inst):
     return f"{round(vol, 0)}|{round(area, 0)}|{dims}", dims, vol
 
 
+GENERIC_NAME = re.compile(r"^(part|solid|body|shape|nauo)\d*$", re.I)
+
+
+def model_id(reg, step, model):
+    """One id per project, however many copies of its STEP exist: benchmark outputs (frezka_d2), profiling or
+    sandbox copies, variants (@). A model whose part names overlap a known model's names by half or more
+    (of the smaller set) is that model; otherwise it is new, keyed by its path."""
+    names = {re.sub(r"(#\d+)?(~\d+)?$", "", i.name) for i in model}
+    names = {n for n in names if n and not GENERIC_NAME.match(n)}
+    models = reg.setdefault("models", {})
+    best = None
+    for mid, m in models.items():
+        s = set(m.get("names", []))
+        inter = len(s & names)
+        if names and s and inter / min(len(s), len(names)) >= 0.5 and (best is None or inter > best[1]):
+            best = (mid, inter)
+    mid = best[0] if best else os.path.abspath(step).split("@", 1)[0].lower()
+    m = models.setdefault(mid, {"names": [], "paths": []})
+    m["names"] = sorted(set(m["names"]) | names)[:3000]
+    p = os.path.abspath(step).lower()
+    if p not in m["paths"]:
+        m["paths"] = (m["paths"] + [p])[-10:]
+    m["seen"] = time.time()
+    for k in [k for k, v in models.items() if v.get("seen", 0) < time.time() - 365 * 86400]:
+        del models[k]
+    return mid
+
+
 def scan(step, model=None):
     """Update the registry with this model; -> list of newly reportable candidates."""
     model = model or core.load(step)
@@ -89,7 +117,7 @@ def scan(step, model=None):
         return []
     reg = _load()
     cands = reg.setdefault("candidates", {})
-    key_model = os.path.abspath(step).split("@", 1)[0].lower()
+    key_model = model_id(reg, step, model)
     shapes = {}
     for i in model:
         if i.type in ("fastener", "bearing", "seal") or i.flexible or _known(i):

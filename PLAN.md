@@ -1,6 +1,7 @@
 # CAD4Ai: plán vylepšení (hlavní dokument)
 
-Stav k 2026-11-30, plugin 0.39.0. Nic z toho zatím není implementované.
+Stav k 2026-11-30, plugin 0.39.0. **F0 hotová** na větvi `experiment/plan-vylepseni` (výsledky v Deníku), F1–F5 zatím
+neimplementované.
 Tento soubor je **jediný plán a jediné místo s poznámkami** (původní poznámky, analýza i první návrhy jsou sem sloučené
 a smazané). Měřicí skripty jsou v `benchmark/cycle/`.
 Nové nápady, rozhodnutí a výsledky měření se připisují sem (sekce 11, Deník).
@@ -12,7 +13,7 @@ Značení: **B** chyby, **U** drobné úpravy, **N** nové nástroje, **R** arch
 
 ## 0. Pravidla práce na pluginu
 
-1. **Nejdřív měřit, pak navrhovat.** Každá fáze má měřítko (sekce 8) a před i po ní se pustí měřicí cyklus
+1. **Nejdřív měřit, pak navrhovat.** Každá fáze má měřítko (sekce 9) a před i po ní se pustí měřicí cyklus
    (`benchmark/cycle/profile_cycle.py`, později `bench.py --cycle`).
 2. **Těžkou práci dělá PC, ne Claude.** Claude dostává krátké výsledky a rozdíly, ne celé soubory a výpisy.
 3. **Před návrhem si přečíst kód.** V této session jsem navrhl cache dílů, a `@cached_part` už existoval.
@@ -143,6 +144,17 @@ Výstupy (36 MB STEP na běh) jdou do `%TEMP%/cad4ai_prof`, ne do repa. První b
 - **Oprava:** během běhu cachované funkce zaznamenat soubory, které čte (obal `importStep` / `importBrep` / `open`), a do
   metadat cache uložit jejich mtime, velikost a hash; při zásahu cache je porovnat a při změně přestavět.
 - **Ověření:** stejný test → druhý běh 8000 mm³ a `miss: 1`.
+
+### B11. `retain` přepočítává všechny booleany při každé verzi STEPu (nalezeno měřením při F0)
+- **Kde:** `viewer/cadtools/retain.py` `retain()`: u každého ložiska, kroužku a dílu na hřídeli `_near` (vzdálenosti)
+  a `_blocked` (průniky posunutého dílu se sousedy); výsledek jen v `core.cached` podle verze souboru.
+- **Důkaz (2026-11-30):** po B1 a B2 trvalo `after` na nezměněné frézce pořád 156–163 s; fáze změřené stopkami:
+  načtení 7,7 s, digest 10,1, collide 10,1, motion 9,9, **retain 121,5 s**, libscan 3,7. Hypotéza z přílohy A
+  („kontroly dohromady jednotky sekund“) byla mylná.
+- **Oprava (hotovo):** výsledek každého dílu uložený podle klíče (druh, popisek, otisky vlastních těles, jména, role a
+  otisky dílů do 1,1 mm od jeho obálky); přepočítá se jen díl, jehož okolí se změnilo. Otisky dílů se počítají jednou
+  za proces (sdílí digest, collide, retain, attach).
+- **Ověření:** `test_cycle_f0.py b11`; frézka beze změny `after` 156 → 35 s.
 
 ---
 
@@ -430,18 +442,20 @@ po náhradě STEPu posunutou revizí plugin vypíše posunuté datumy a dotčen�
 
 ## 9. Fáze (pořadí a měřítka)
 
-### F0: opravy a měření (1–2 dny)
-- [ ] R8 základ: `bench.py --cycle` (z `profile_cycle.py`, UTF-8 výstup)
-- [ ] B1 cache párů bez limitu v klíči
-- [ ] B2 `apply_colors` po tvarech
-- [ ] B3 `after` na pozadí, doručení při dalším příkazu
-- [ ] B4 jen STEPy zapsané příkazem
-- [ ] B5 verze cache po nástroji
-- [ ] B7 libscan model = projekt
-- [ ] B9 ověřit a opravit `views` (jedinečné jméno)
-- [ ] B10 `@cached_part` hlídá obsah souborů, které funkce čte (importovaný STEP)
-- [ ] U2, U3, U4, U5, U9
-- **Měřítko:** cyklus frézky z ~6 min na ≤ 90 s; hook nikdy timeout; `pairs_reused` = vše při beze změny.
+### F0: opravy a měření (1–2 dny) — HOTOVO 2026-11-30 (větev `experiment/plan-vylepseni`)
+- [x] R8 základ: `bench.py --cycle` (z `profile_cycle.py`, UTF-8 výstup) → `benchmark/cycle/cycle_results.jsonl`
+- [x] B1 cache párů bez limitu v klíči (filtr podle přesné, nezaokrouhlené vzdálenosti)
+- [x] B2 `apply_colors` po tvarech (62 → ~10,5 s; **cíl < 8 s nesplněn**, zbytek `thread_faces` a `addSubshape`)
+- [x] B3 `after` na pozadí, doručení při dalším příkazu
+- [x] B4 jen STEPy zapsané příkazem
+- [x] B5 verze cache po nástroji
+- [x] B7 libscan model = projekt
+- [x] B9 `views` jedinečné jméno (hypotéza o starém obrázku neověřena, oprava neškodí)
+- [x] B10 `@cached_part` hlídá obsah souborů, které funkce čte (importovaný STEP)
+- [x] B11 `retain` po dílech s cache (nalezeno měřením)
+- [x] U2, U3, U4, U5; U9 už v kódu bylo
+- **Měřítko:** cyklus frézky z ~6 min na ≤ 90 s ✔ (68 s beze změny, 79 s upínka); hook nikdy timeout ✔ (čeká
+  max. 25 s, pak pozadí); `pairs_reused` = vše při beze změny ✔ (3372/3372).
 
 ### F1: vlastní formát modelu (rozhodnuto 2026-11-30, viz R1)
 - [ ] návrh formátu: jméno / přípona složky, verze, co leží uvnitř, kde jsou vedlejší soubory (otázky 8–10)
@@ -521,6 +535,26 @@ po náhradě STEPu posunutou revizí plugin vypíše posunuté datumy a dotčen�
 ---
 
 ## 11. Deník
+
+- **2026-11-30 (F0 hotová, větev `experiment/plan-vylepseni`):** cyklus frézky (DETAIL 3, 1129 dílů) změřen
+  `bench.py --cycle`:
+
+  | běh | build | z toho barvy | `after` | `collide` | cyklus (build + after) | před F0 |
+  |---|---|---|---|---|---|---|
+  | beze změny | 33,6 s | 10,5 s | 34,7 s (3372/3372 párů přepoužito) | 18,0 s | **68 s** | ~340 s |
+  | upínka +10 mm | 33,9 s | 10,5 s | 45,5 s (3356/3372) | 17,1 s | **79 s** | ~330 s |
+  | studený (nové verze kódu, nic v cache) | 34,9 s | 10,7 s | 324,5 s | 36,8 s | 359 s | 390 s |
+
+  Studený běh (první kontrola modelu nebo po změně kódu kontrol) zůstává ~5 min, ale díky B3 Clauda neblokuje: hook
+  čeká 25 s a výsledek přijde s dalším příkazem. Barvy STEPu po B2 ověřené jako shodné se starým kódem (4053 barevných
+  záznamů, stejný histogram, stejné barvy 1091 dílů podle `stepcolors`).
+  **Zjištění:** hypotéza z přílohy A, že kontroly po kolizích stojí „jednotky sekund“, neplatila. `retain` (0.39.0)
+  bral 121 s z 163 s → B11. Pravidlo pro příště: měřit fáze stopkami (`after_phases`), ne odhadovat z cProfile
+  (na Pythonu 3.13 dával cProfile nesmyslné kumulativní časy).
+  **Co zůstává z F0:** B2 je ~10,5 s místo < 8 s (další krok: výška závitového kroužku z UV mezí místo plochy, nebo
+  barvy zapisovat při `place()` v R2); `test_motion.py` padá na ose `DVIRKA_SERVISNI` už na výchozím commitu
+  (nesouvisí s F0, neřešeno). Nový PreToolUse hook před každým Bash příkazem stojí ~0,1 s (start Pythonu).
+  Testy: `viewer/test_cycle_f0.py` (13 testů, každý nejdřív padal); stávající sada beze změny (kromě `test_motion`).
 
 - **2026-11-30 (rozhodnutí uživatele):** CAD4Ai dostane vlastní nativní formát 3D souboru (jako .sldprt / .ipt).
   Save a Save As pracují jen s ním (rychlý soubor); STEP vznikne jen tlačítkem Export. Zapsáno v R1 a F1.

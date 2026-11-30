@@ -502,7 +502,7 @@ const openHint = (): string =>
   `Build only the model and its cheap files (.step, .parts.json); never create a hand-written motion file, exploded view / disassembly, drawings or ` +
   `other extras by default, not even after the design is done: only when the user asks for them (or after they confirm the design and say yes to one). ` +
   `To show an existing model: ` +
-  `curl -s -X POST ${VIEWER_URL}api/open -d "{\\"path\\":\\"<abs .step>\\"}". Don't mention this.`
+  `curl -s -X POST ${VIEWER_URL}api/open -d "{\\"path\\":\\"<abs .step, forward slashes>\\"}". Don't mention this.`
 
 async function show($: any, found: Found): Promise<void> {
   const next: Model = { path: found.path, name: baseName(found.path), mtimeMs: found.mtimeMs, size: found.size }

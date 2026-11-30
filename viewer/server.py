@@ -476,6 +476,31 @@ def find_script(stl):
     return found[max(found, key=rank)][0]
 
 
+_LONE_BACKSLASH = re.compile(r'\\\\|\\(?!["/])')
+
+
+def lenient_json(text, path_keys=("path",)):
+    """JSON of a request body. A Windows path sent with single backslashes ({"path":"C:\\Users\\x\\a.step"} typed in
+    a shell) is not valid JSON, or turns \\n, \\t in "D:\\new\\top" into control characters; then the lone
+    backslashes are read as path separators - for the path keys only, other text keeps its line breaks."""
+    if not (text or "").strip():
+        return {}
+    as_path = lambda: json.loads(_LONE_BACKSLASH.sub(  # noqa: E731
+        lambda m: m.group(0) if m.group(0) == "\\\\" else "\\\\", text))
+    try:
+        val = json.loads(text)
+    except ValueError:
+        return as_path()
+    if isinstance(val, dict) and any(isinstance(val.get(k), str) and any(ord(c) < 32 for c in val[k])
+                                     for k in path_keys):
+        try:
+            fixed = as_path()
+            val.update({k: fixed[k] for k in path_keys if k in fixed})
+        except ValueError:
+            pass
+    return val
+
+
 def open_model(path):
     st = os.stat(path)
     write_json(os.path.join(STATE["data"], "latest.json"),
@@ -1477,7 +1502,7 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         if n > 60 * 1024 * 1024:
             raise ValueError("too large")
-        return json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+        return lenient_json(self.rfile.read(n).decode("utf-8"))
 
     def _host_denied(self):
         """DNS rebinding: a foreign site whose name later points at 127.0.0.1 becomes "same origin" and passes the
@@ -1754,7 +1779,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": True, "path": path})
 
             if url.path == "/api/open":
-                path = os.path.abspath(body.get("path") or "")
+                path = os.path.abspath(body.get("path") or (parse_qs(url.query).get("path") or [""])[0])
                 if not path.lower().endswith(MODEL_EXT) or not os.path.isfile(path):
                     return self._send(404, {"error": "not a model file"})
                 if not STATE["data"]:

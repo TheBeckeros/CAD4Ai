@@ -23,8 +23,9 @@ _DONE = [False]
 
 
 class _Rule:
-    def __init__(self, names):
+    def __init__(self, names, match=None):
         self.names = list(names)
+        self.match = match   # "exact" | "prefix" | "regex" | None (prefix for names ending "_", else exact or part)
         self.checks = []
 
     def _add(self, kind, **kw):
@@ -68,10 +69,34 @@ class _Rule:
         return self._add("valid")
 
 
-def expect(*names):
-    r = _Rule(names or ["*"])
+def expect(*names, match=None):
+    """Rules on the parts these names select. match: "prefix" (default for a name ending in "_": "SVORKA_"
+    takes SVORKA_1, not SROUB_SVORKA_1), "exact", "regex"; otherwise the exact name, else names containing it."""
+    r = _Rule(names or ["*"], match)
     _RULES.append(r)
     return r
+
+
+def select(model, names, match=None):
+    """-> (instances, how the names matched); [] when nothing matched."""
+    import re
+    if not names or list(names) == ["*"]:
+        return list(model), "all"
+    res, loose = [], False
+    for n in names:
+        mode = match or ("prefix" if n.endswith("_") else "auto")
+        if mode == "exact":
+            ex = [i for i in model if i.name == n or i.owner == n]
+        elif mode == "prefix":
+            ex = [i for i in model if i.name.startswith(n)]
+        elif mode == "regex":
+            ex = [i for i in model if re.search(n, i.name)]
+        else:
+            ex = [i for i in model if i.name == n or i.owner == n] or \
+                 [i for i in model if n.lower() in i.name.lower()]
+        loose |= any(i.name != n and i.owner != n for i in ex)
+        res += [e for e in ex if e not in res]
+    return res, ("loose" if loose else "exact")
 
 
 def _no_collisions(ignore_fasteners=True):
@@ -140,23 +165,21 @@ def evaluate(step, rules):
             memo[k] = digest.part_digest(inst, detail)
         return memo[k]
     res, deferred = [], []
-
-    def sel(names):
-        try:
-            return core.find(model, names)
-        except SystemExit:
-            return None
-
     for r in rules:
         label = ",".join(r.names)
-        insts = sel(r.names)
+        insts, how = select(model, r.names, getattr(r, "match", None))
+        caught = ""
+        if how == "loose":   # say which parts a pattern caught, so a too wide name shows at once
+            nm = [i.name for i in insts]
+            caught = f" [{len(nm)} parts: {', '.join(nm[:6])}{', ...' if len(nm) > 6 else ''}]"
         for kind, kw in r.checks:
             tag = f"{label}.{kind}"
-            if insts is None:
+            if not insts and kind != "count":
                 res.append((False, tag, f"no part named {label}"))
                 continue
             if kind == "collide":
-                deferred.append({"names": r.names, "ignore": kw.get("ignore", True)})
+                deferred.append({"names": ["*"] if how == "all" else [i.name for i in insts], "label": label,
+                                 "ignore": kw.get("ignore", True)})
                 continue
             need = kind in ("holes", "valid")
             ps = [pd(i, need) for i in insts] if kind not in ("count", "clearance") else []
@@ -164,7 +187,7 @@ def evaluate(step, rules):
                 ok, msg = _check(kind, kw, insts, ps, model, BRepExtrema_DistShapeShape, core)
             except Exception as e:  # noqa: BLE001
                 ok, msg = False, f"check error {type(e).__name__}: {e}"
-            res.append((ok, tag, msg))
+            res.append((ok, tag, msg + caught))
     return res, deferred
 
 
