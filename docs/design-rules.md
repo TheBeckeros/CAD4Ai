@@ -71,7 +71,7 @@ a part with its own joint never sits in another part's `with` (it would lose its
 `cad4ai attach` reports parts that ride on a group they do not move with (`misgroup`) and contacts between
 groups that are no moving interface (`cross`).
 
-Instances: when one shape is placed many times (instances in the STEP), every instance keeps its own name;
+Instances: when one shape is placed many times (instances in the model), every instance keeps its own name;
 the viewer reads instance names from the server (it used to show 40 screws under the first one's name, so
 946 of 1108 parts moved with the wrong unit).
 
@@ -117,8 +117,8 @@ on the left, what on the right, and from which side it went in:
 - **Way in**: a bearing seat is open from one side (bore larger than the bearing up to the seat), retained by a
   snap ring or cover - never a recess between two smaller bores. A nut is fitted from the shaft end: its thread
   must run up to the journal it comes over (a plain diameter in between stops it).
-- `cad4ai retain M.step` checks this: `loose` (slides one way), `groove` (circlip not in a groove), `mount`
-  (boxed in by its housing / shaft). `cad4ai stack M.step PART` lists everything on the axis of PART (position
+- `cad4ai retain M.cad4ai` checks this: `loose` (slides one way), `groove` (circlip not in a groove), `mount`
+  (boxed in by its housing / shaft). `cad4ai stack M.cad4ai PART` lists everything on the axis of PART (position
   along the axis, inner / outer radius): read it like a section drawing before calling a shaft done.
 
 ## 12. Pairs, couplings and lock nuts that work
@@ -150,7 +150,7 @@ bodies, grease nipples. `screws.thread_faces` colours them (it knows metric, fin
 ## 15. Look at it
 
 After the checks, look at close-ups of the critical details (bearing seats, couplings, end stops, threads):
-`cad4ai views M.step --highlight A B`. The circlip fault was obvious in one look and invisible in the numbers.
+`cad4ai views M.cad4ai --highlight A B`. The circlip fault was obvious in one look and invisible in the numbers.
 
 ## 16. Shaft stacks from one place, purchased units from the library
 

@@ -5,7 +5,7 @@ description: Use whenever you work on a CAD model (STEP, CadQuery script) and wo
 
 # cad4ai: local CAD tools (save tokens, spend PC power)
 
-Keep modelling natively: a Python CadQuery script that exports STEP. These tools only check and help.
+Keep modelling natively: a Python CadQuery script that saves the native model `<name>.cad4ai` (a folder; `assy.export("<name>.cad4ai")` with `cadtools` imported; an old `.export("x.step")` in such a script writes `x.cad4ai` too, `CAD4AI_STEP=1` turns that off). STEP only on request: the viewer's Export menu or `cad4ai export M.cad4ai [--format step] [--out P]`; a foreign STEP is still accepted everywhere (`cad4ai convert X.step` makes a native copy). Every `cad4ai` command takes a `.cad4ai` folder or a STEP. Never read files inside a `.cad4ai` folder as text (the hook denies it): use `cad4ai summary`. Design variants: `<name>@<label>.cad4ai` in one folder. These tools only check and help.
 
 ## Detailed design: it must fit, hold, move and come apart (always)
 A detailed model is a product someone builds and services, not a picture. Full rules with reasons:
@@ -31,7 +31,7 @@ A detailed model is a product someone builds and services, not a picture. Full r
    ring -> housing: what holds each link left / right, from which side it goes in. Circlip = groove with
    `edge_min` beyond it (`strojtab.circlip`), fixed / floating bearing on purpose, seats open from one side,
    angular pairs opposed, set screws on a shaft flat, KM + MB with a keyway, nut thread up to the journal.
-   `cad4ai retain` (loose / groove / mount / tandem / setscrew), `cad4ai stack M.step PART` (the axis as a table).
+   `cad4ai retain` (loose / groove / mount / tandem / setscrew), `cad4ai stack M.cad4ai PART` (the axis as a table).
 10. **Threads look like threads**: every threaded zone gets the cosmetic P/2 rings (tapped holes, nuts, ball
    screws + nuts, Tr, shaft threads; `screws._bands`, cut with `clean=False`).
 11. **Measured, then "done"**: never write "OK" without a measurement; verify each fix the way the fault was
@@ -54,7 +54,7 @@ before the script. Sections:
   `import os, sys; sys.path.insert(0, os.path.expanduser("~/.CAD4Ai/lib"))`.
 - Parameters stay plain numbers with a comment (`HOLE = 5.5  # clearance M5 [mm] 3..20`); a computed value
   (`hole("M5")[...]`) is not editable in the viewer - look the number up with `cad4ai std hole M5` instead.
-- At the end of the script state the intent; it is checked on the exported STEP after every run:
+- At the end of the script state the intent; it is checked on the saved model after every run:
   ```python
   from cadtools.expect import expect
   expect("plate").size(100, 60, 5).holes(4, d=5.5, pitch=(80, 40)).mass(max=300)
@@ -108,7 +108,7 @@ before the script. Sections:
   Optional overrides in a dict: `axis` ("X"/"-Z"/[x,y,z]), `origin`, `range` [min,max], `travel`, `max`, `on`
   (carrier part), `drive` {"part", "ratio"}, `group`. The hook prints the derived joints in one line; check it.
   Doors and lids: `"with": ["DOOR_"]` carries the leaf, lock, screws, seal (or give them the door's own
-  `subassembly`); `"home": 80` when the STEP is exported open; `"pin": "HINGE_PIN"` only if the axis comes out
+  `subassembly`); `"home": 80` when the model is saved open; `"pin": "HINGE_PIN"` only if the axis comes out
   wrong (it is found from the knuckle bore on the fixed pin). Buttons: put `press` on the cap, not the switch.
   All solids of one part (`KNOB#1`, `KNOB#2`) move as one joint.
   Stacked axes (portal: gantry X carries carriage Y carries slide Z): every axis its own `slide` key with
@@ -126,7 +126,7 @@ shaft = cut(shaft, "DIN 6885 A 8x7x40", "shaft", at=(0, 0, 20), up=(0, 0, 1))  #
 shaft = cut(shaft, "DIN 471 20", "groove", at=(0, 0, 35))      #  screws clearance|tap|cbore|csk, keys shaft|hub,
 j = bolt_joint("M6", grip=12, at=(-25, 0, 12))         #  circlips groove, seals housing, bearings *_seat
 plate = j.cut(plate, "clearance"); j.add_to(assy, "J1")
-apply_colors(assy); assy.export("m.step")
+apply_colors(assy); assy.export("m.cad4ai")
 ```
 Library (136 families, `cad4ai std find "<Czech or English words>"` gives the code, `std info CODE` the
 dimensions, anchors, tools, source): Šrouby - hex 4017/4014/fine 8765/8676/HV 14399-4/flange 4162, socket
@@ -168,8 +168,8 @@ for the screw heads).
 ## Hooks (automatic, nothing to call)
 - Script run fails -> doctor result arrives with the tool output: failing line, cause, a value that works.
   Apply it instead of guessing.
-- A command wrote a .step -> diff, validity, expect() results, collisions, unexpected changes (parts that changed
-  although the parameters driving them did not). STEPs changed by the viewer or the user between commands are
+- A .cad4ai (or .step) changed -> diff, validity, expect() results, collisions, unexpected changes (parts that changed
+  although the parameters driving them did not). Models changed by the viewer or the user between commands are
   not checked here. A big model whose checks take longer than ~25 s: the hook says they go on in the
   background and the report comes with a later command (marked "background check of an earlier export";
   "outdated" if the model changed since). Do not wait for it or rerun the checks by hand.
@@ -182,30 +182,30 @@ for the screw heads).
 ## Commands
 
 Run `python "<CAD4Ai>/viewer/cad4ai.py" <command> ...` (the SessionStart note gives the exact path).
-Prefer these over writing your own analysis scripts, reading STEP files, or screenshots.
+Prefer these over writing your own analysis scripts, reading model files, or screenshots.
 Results are cached per file version, so repeating a call is free.
 
 | Need | Command |
 |---|---|
-| What is in the model (parts, sizes, mass, hole patterns with PCD/pitch) | `summary M.step` (`--json`, `--full`) |
-| What my rebuild changed | `diff M.step` (the hook already reports this after a Bash run that exports a STEP) |
-| Collisions / clearances (all pairs, all cores) | `collide M.step --limit 0.5` |
-| Holes, shafts, planes of one part | `holes M.step PART` (planes: outward normal `n`, `d` = n·p, `dev` = flatness; flat B-spline faces of foreign STEPs count, `surface: bspline`) |
-| Distance between parts, section, mass | `dist M.step A B`, `section M.step "Z=20"` (writes SVG), `mass M.step` |
-| CLAUDE.md change mode 2 / 3 | `verify M.step --level 2` / `--level 3 [--fem "part=P fix=xmin load=xmax=0,0,-100"]` |
+| What is in the model (parts, sizes, mass, hole patterns with PCD/pitch) | `summary M.cad4ai` (`--json`, `--full`) |
+| What my rebuild changed | `diff M.cad4ai` (the hook already reports this after a Bash run that saves a model) |
+| Collisions / clearances (all pairs, all cores) | `collide M.cad4ai --limit 0.5` |
+| Holes, shafts, planes of one part | `holes M.cad4ai PART` (planes: outward normal `n`, `d` = n·p, `dev` = flatness; flat B-spline faces of foreign STEPs count, `surface: bspline`) |
+| Distance between parts, section, mass | `dist M.cad4ai A B`, `section M.cad4ai "Z=20"` (writes SVG), `mass M.cad4ai` |
+| CLAUDE.md change mode 2 / 3 | `verify M.cad4ai --level 2` / `--level 3 [--fem "part=P fix=xmin load=xmax=0,0,-100"]` |
 | Check a script before running | `lint S.py [--info]` |
-| Fill parts.json | `partsjson M.step` (also automatic) |
+| Fill parts.json | `partsjson M.cad4ai` (also automatic) |
 | Script fails (fillet, chamfer, boolean, shell...) | `doctor S.py`: failing line, category, largest radius that works, whether removing the line helps. **Run it before trying fixes by hand.** |
 | Standard parts | `std "ISO 4762 M5x16"`, `std hole M5`, `std key 30`, `std 6204`, `std NEMA17`, `std list` |
 | Purchased part from a vendor STEP | `vendor V.step`: envelope, mounting faces, hole patterns, shafts |
-| Stress / deflection | `fem M.step PART --fix hole:6.6 --load "zmax=0,0,-200" [--material al]` |
-| Manufacturability | `dfm M.step PART --process print|mill|mould` |
-| What holds every part, does it move with its holder | `attach M.step` (floating / misgroup / cross); after export up to 400 parts |
-| Can every screw / nut come out along its axis | `access M.step` ("design" = never, blocked by what it holds; "order" = another part first) |
-| Is every shaft part held both ways, fittable; pairs opposed; set screws on the shaft | `retain M.step` (loose / groove / mount / tandem / setscrew) |
-| What sits on this shaft / axis, where, which diameters | `stack M.step PART` (the axis as a table: t0..t1, inner / outer radius) |
+| Stress / deflection | `fem M.cad4ai PART --fix hole:6.6 --load "zmax=0,0,-200" [--material al]` |
+| Manufacturability | `dfm M.cad4ai PART --process print|mill|mould` |
+| What holds every part, does it move with its holder | `attach M.cad4ai` (floating / misgroup / cross); after export up to 400 parts |
+| Can every screw / nut come out along its axis | `access M.cad4ai` ("design" = never, blocked by what it holds; "order" = another part first) |
+| Is every shaft part held both ways, fittable; pairs opposed; set screws on the shaft | `retain M.cad4ai` (loose / groove / mount / tandem / setscrew) |
+| What sits on this shaft / axis, where, which diameters | `stack M.cad4ai PART` (the axis as a table: t0..t1, inner / outer radius) |
 | Find best parameter values | `optimize S.py --vary WALL=1..6 --minimize mass --subject "fem.max_disp_mm<0.2" --fem "..."` |
-| A picture is really needed | `views M.step [--highlight A]` then Read the PNG (one image instead of several screenshots) |
+| A picture is really needed | `views M.cad4ai [--highlight A]` then Read the PNG (one image instead of several screenshots) |
 | Built something similar before? | `find "bearing housing 6204"` (`index` rebuilds the index) |
 
 Notes

@@ -6,7 +6,7 @@
 Claude writes parametric CadQuery models; you inspect, measure, cut, tweak and annotate them in a real B-rep viewer
 next to the chat, and your notes go straight back to Claude with the exact geometry attached.
 
-[![Version](https://img.shields.io/badge/version-0.39.0-d97757)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.40.0-d97757)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-8a63d2)
 ![CadQuery](https://img.shields.io/badge/CadQuery-STEP-4c8bf5)
@@ -42,7 +42,7 @@ next to the chat, and your notes go straight back to Claude with the exact geome
 Language models can write good CAD code, but they cannot *see* what they built, and you cannot easily point at
 "this edge here". CAD4Ai closes that loop:
 
-1. **Claude models in plain CadQuery** and exports a STEP file. The viewer reloads by itself.
+1. **Claude models in plain CadQuery** and saves a native `.cad4ai` model (STEP on request). The viewer reloads by itself.
 2. **You work on the real B-rep**: pick exact faces, edges and vertices, measure, section, compare versions,
    move parameter sliders.
 3. **You send a note** ("chamfer this edge 2 mm", "this dimension should be 25"). Claude gets a labelled
@@ -54,7 +54,7 @@ Language models can write good CAD code, but they cannot *see* what they built, 
 
 ### 3D viewer
 
-Opens in a pane next to the chat (`/CAD4Ai`) or standalone in any browser. STEP files are tessellated in the
+Opens in a pane next to the chat (`/CAD4Ai`) or standalone in any browser. Models (`.cad4ai` folders, or a STEP converted once) are tessellated in the
 browser with OpenCascade (occt-import-js) and rendered with three.js, while selection works on the exact
 B-rep topology.
 
@@ -100,10 +100,11 @@ B-rep topology.
   becomes a slider. Groups come from `# --- Name ---` lines, and you can search, pin and reset them.
   A warm CadQuery process rebuilds small models in about 0.2 s. A change is only a preview: the files stay as
   they are until **Save changes** (or **Save**) writes what is on screen, and **Discard** goes back.
-- **Versions**: every rebuild or export is kept (STEP and script) and can be compared in 3D or restored.
-- **Design variants**: export `part@A-light.step`, `part@B-ribbed.step`, … and the viewer shows a switcher.
+- **Pack and Go** (project *Save As*): copies the `.cad4ai` folder, side files, script, local modules, history, notes, viewer state and an offline viewer; optionally also a STEP for other CAD.
+- **Versions**: every rebuild or export is kept (model and script) and can be compared in 3D or restored.
+- **Design variants**: save `part@A-light.cad4ai`, `part@B-ribbed.cad4ai`, … and the viewer shows a switcher.
   You pick one, and Claude continues with it.
-- **Parameter sweeps** save variants from one parameter as `model@NAME=value.step`.
+- **Parameter sweeps** save variants from one parameter as `model@NAME=value.cad4ai`.
 
 <img src="docs/images/variants.png" alt="Design variant switcher" width="100%">
 
@@ -128,7 +129,7 @@ The **Checks** and **Compute** windows (tabs at the top) show what the hooks han
 - **Collisions**: exact all-pairs B-rep check, incremental and multi-core. Thread engagements, cables and
   solids of one part are listed separately, so they are not reported as false alarms.
 - **Design intent**: `expect()` rules written in the script (size, holes, pitch, mass, clearance, count,
-  inside, no collisions) are checked on the exported STEP after every run.
+  inside, no collisions) are checked on the saved model after every run.
 - **Diff, lint and change guard**: what the rebuild changed, script warnings, and parts that changed although
   their parameters did not.
 - **Voxel FEM** with the stress drawn on the model, **DFM** (thin walls, overhangs, draft, radii),
@@ -208,10 +209,10 @@ claude plugin install CAD4Ai@CAD4Ai --scope user
 **Run the viewer without Claude** (Windows):
 
 ```bat
-start-viewer.bat "C:\path\to\model.step"
+start-viewer.bat "C:\path\to\model.cad4ai"
 ```
 
-or anywhere: `python viewer/server.py --port 8766 --data ~/.cad4ai-viewer --open model.step`.
+or anywhere: `python viewer/server.py --port 8766 --data ~/.cad4ai-viewer --open model.cad4ai`.
 
 ## Quick start
 
@@ -232,15 +233,15 @@ BLOCK_T = 24.0  # bearing block thickness along the shaft [mm] 16..40
 
 assy = cq.Assembly(name="shaft_unit")            # unique, stable part names
 assy.add(block(), name="BLOCK_L", color=...)
-apply_colors(assy); assy.export("shaft_unit.step")
+apply_colors(assy); assy.export("shaft_unit.cad4ai")
 
 expect("BASE_PLATE").size(220, 100, 12)          # design intent, checked after every run
 expect.no_collisions()
 ```
 
-- **STEP only** by default. Other formats come from the viewer's Export menu.
+- **Native `.cad4ai` model** (a folder) by default; an old `.export("x.step")` in a model script writes `x.cad4ai` too (`CAD4AI_STEP=1` turns that off). STEP and other formats come from the viewer's Export menu or `cad4ai export M.cad4ai --format step`; a foreign STEP still opens everywhere (`cad4ai convert X.step`).
 - **Parameters** as `UPPER_CASE` lines with a unit and range, grouped with `# --- Group ---`.
-- **Assemblies** with `cq.Assembly`, nested sub-assemblies and `<model>.parts.json` next to the STEP.
+- **Assemblies** with `cq.Assembly`, nested sub-assemblies and `<model>.parts.json` next to the `.cad4ai` folder.
 - **Threads**: external thread at the nominal diameter, tapped holes at a real tap-drill size
   (M6 → 5.0), so the overlap is a known thread engagement, not a collision.
 - **Token economy**: motion files, exploded views and drawings only when you ask for them.
@@ -252,21 +253,21 @@ scripts, and it works on its own as well.
 
 | Command | What it does |
 |---|---|
-| `summary M.step` | Parts, sizes, mass and hole patterns with PCD / pitch |
-| `diff M.step` | What the last rebuild changed |
-| `collide M.step` | Exact collisions and clearances between all part pairs |
+| `summary M.cad4ai` | Parts, sizes, mass and hole patterns with PCD / pitch |
+| `diff M.cad4ai` | What the last rebuild changed |
+| `collide M.cad4ai` | Exact collisions and clearances between all part pairs |
 | `holes`, `dist`, `section`, `mass` | Feature queries, distances, SVG sections, mass properties |
-| `verify M.step --level 2/3` | Validity, collisions, dimensions; level 3 adds walls, mass and FEM |
+| `verify M.cad4ai --level 2/3` | Validity, collisions, dimensions; level 3 adds walls, mass and FEM |
 | `doctor S.py` | Why a script fails, and the largest fillet radius that still works |
 | `lint S.py` | Script warnings (duplicate names, `hole(5)` for M5, missing units…) |
 | `std "ISO 4762 M5x16"`, `std hole M5` | Standard parts, holes and tap drills |
 | `fem`, `dfm`, `optimize` | Voxel FEM, manufacturability, parameter optimisation |
-| `views M.step` | One labelled 4-view image |
+| `views M.cad4ai` | One labelled 4-view image |
 | `find "bearing housing"` | Search your earlier CadQuery scripts |
-| `attach M.step` | What holds every part, and does it move with what holds it |
-| `access M.step` | Can every screw and nut come out along its axis (design fault or assembly order) |
-| `retain M.step` | Is every bearing, circlip, spacer, hub held both ways and fittable; angular pairs opposed; set screws on the shaft |
-| `stack M.step PART` | Every part on the axis of PART: position along it, inner and outer radius |
+| `attach M.cad4ai` | What holds every part, and does it move with what holds it |
+| `access M.cad4ai` | Can every screw and nut come out along its axis (design fault or assembly order) |
+| `retain M.cad4ai` | Is every bearing, circlip, spacer, hub held both ways and fittable; angular pairs opposed; set screws on the shaft |
+| `stack M.cad4ai PART` | Every part on the axis of PART: position along it, inner and outer radius |
 | `new model.py` | Script skeleton with parameters, assembly, export and `expect()` |
 
 Hooks run the important ones automatically: `doctor` when a script fails, `lint` after a script is written,
@@ -280,8 +281,8 @@ session data aimed here is redirected to `~/.CAD4Ai/sessions`, leftovers are mov
 
 | What | Where |
 |---|---|
-| Models, design variants (`name@label.step`), side files (`.parts.json`, `.motion.json`, `.explode.json`, `.context.md`) | next to the model |
-| Versions of every model (STEP + script per rebuild or export; older STEPs gzip-compressed), trimmed to *Settings → Versions kept per model* | `~/.CAD4Ai/history/<model key>/` |
+| Models, design variants (`name@label.cad4ai`), side files (`.parts.json`, `.motion.json`, `.explode.json`, `.context.md`) | next to the model |
+| Versions of every model (model + script per rebuild or export; older versions compressed), trimmed to *Settings → Versions kept per model* | `~/.CAD4Ai/history/<model key>/` |
 | App settings | `~/.CAD4Ai/settings.json` |
 | Results of the local CAD tools (digests, collisions, FEM…), trimmed to 2 GB / 60 days | `~/.CAD4Ai/cache/` |
 | Stable copy of the helpers for model scripts (`sys.path.insert(0, os.path.expanduser("~/.CAD4Ai/lib"))`) | `~/.CAD4Ai/lib/` |

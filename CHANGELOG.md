@@ -4,9 +4,34 @@ All notable changes to CAD4Ai are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/) (0.x: the plugin is still evolving, minor versions may change behaviour).
 
-## [Unreleased]
+## [0.40.0] - 2026-11-30
 
-Faster edit cycle of big assemblies (PLAN.md phase F0, benchmark router: 1129 parts).
+Own model format `<name>.cad4ai/` (PLAN.md phase F1) and a faster edit cycle of big assemblies (phase F0, benchmark router: 1129 parts).
+
+### Changed
+- CAD4Ai now has its own model format: a folder `<name>.cad4ai/` (manifest, exact shapes, meshes). Claude saves
+  models with `assy.export("<name>.cad4ai")`; the viewer opens it without STEP tessellation. Side files
+  (`.parts.json`, `.motion.json`, `.explode.json`, `.context.md`) stay next to the folder; variants are
+  `<name>@<label>.cad4ai`.
+- Old scripts keep working: `assy.export("x.step")`, `cq.exporters.export(..., "x.step")` and `exportStep("x.step")`
+  in a model script write `x.cad4ai` and print a one-line notice. `CAD4AI_STEP=1` turns the redirect off.
+- Every `cad4ai` command and the viewer accept a `.cad4ai` folder; a foreign or old STEP is still accepted and
+  converted once into the cache. `cad4ai convert X.step` makes a native copy.
+- Project *Save As* is now **Pack and Go**: the `.cad4ai` folder, side files, script, local modules, history, notes,
+  viewer state and an offline viewer; optionally also a STEP for other CAD.
+- Instructions to Claude and the skills (cad-tools, cad-motion, cad-explode, cad-annotate) name `.cad4ai`; files
+  inside a `.cad4ai` folder are not read as text (use `cad4ai summary`).
+- The hook runs `cad4ai after` as a background job and waits up to 25 s (`CAD4AI_HOOK_WAIT`); a longer check
+  goes on and its report comes with a later command, or is marked outdated if the model changed meanwhile (B3).
+- `expect(..., match="prefix"|"exact"|"regex")`; a name ending in `_` is a prefix (`SVORKA_` no longer catches
+  `SROUB_SVORKA_1`), and a non-exact name lists the parts it caught (U3).
+- `motion`: `axis`, `range`, `with`, `on`, `home` written next to `"motion"` instead of inside it are read and
+  reported (U2).
+- `holes` / `summary` planes carry the outward normal `n`, `d` = n·p and the flatness `dev`; flat B-spline faces of
+  foreign STEPs count as planes (U5).
+
+### How to get STEP
+- The viewer's Export menu, or `cad4ai export M.cad4ai [--format step|...] [--out P]`.
 
 ### Fixed
 - Collision pair cache was thrown away whenever the clearance limit differed (hook 0, CLI 0.5): distances are now
@@ -27,16 +52,6 @@ Faster edit cycle of big assemblies (PLAN.md phase F0, benchmark router: 1129 pa
 - `retain` repeated every boolean check of every shaft part on each new STEP version (router: 2 of the 2.6 min of an
   unchanged re-export); results are kept per part and its neighbourhood, an edit re-checks only what moved (B11).
 - Part fingerprints are computed once per process and shared by digest, collide, retain and attach.
-
-### Changed
-- The hook runs `cad4ai after` as a background job and waits up to 25 s (`CAD4AI_HOOK_WAIT`); a longer check
-  goes on and its report comes with a later command, or is marked outdated if the model changed meanwhile (B3).
-- `expect(..., match="prefix"|"exact"|"regex")`; a name ending in `_` is a prefix (`SVORKA_` no longer catches
-  `SROUB_SVORKA_1`), and a non-exact name lists the parts it caught (U3).
-- `motion`: `axis`, `range`, `with`, `on`, `home` written next to `"motion"` instead of inside it are read and
-  reported (U2).
-- `holes` / `summary` planes carry the outward normal `n`, `d` = n·p and the flatness `dev`; flat B-spline faces of
-  foreign STEPs count as planes (U5).
 
 ### Added
 - `bench.py --cycle`: the edit cycle of the router benchmark (build phases, `after`, `collide`, tokens of the files
@@ -357,7 +372,8 @@ Faster edit cycle of big assemblies (PLAN.md phase F0, benchmark router: 1129 pa
 - First public version as `cad-preview`: STEP / STL viewer pane for Claude Code with parts panel,
   navigation, measurement and a marketplace manifest.
 
-[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.38.0...HEAD
+[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.40.0...HEAD
+[0.40.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.40.0
 [0.39.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.39.0
 [0.38.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.38.0
 [0.37.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.37.0

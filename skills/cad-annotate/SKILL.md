@@ -12,7 +12,7 @@ Then they write a request. A `Note N:` block is appended to their chat message. 
 | Line | Meaning |
 |---|---|
 | first line | the user's request |
-| `Model:` | the model file the user worked on (normally the .step) |
+| `Model:` | the model file the user worked on (normally the .cad4ai folder) |
 | `Screenshot:` | PNG of what the user saw, with labels burnt in: marker letters (A, B…), orange circles with the numbers of the selected features, blue dimension labels |
 | `Script:` / `Parameters:` | the parametric source of the model and its named parameters: where the change goes |
 | `Annotation data:` | JSON with all the data, input for `locate.py` |
@@ -60,7 +60,7 @@ them). The screenshot says **what** the user means and where it is on the part; 
    is installed). Put new sizes into named parameters in the script header
    (`NAME = value  # description [mm] min..max`, under a `# --- Group ---` line). The viewer then shows them in the Parameters tab and
    the user can tune them. Select edges and vertices by coordinates, not by index.
-6. **Export the STEP (no STL unless the task asks for it) and verify.** Do not write a check script: the
+6. **Save the .cad4ai model (assy.export("<name>.cad4ai"); STEP or STL only if the task asks) and verify.** Do not write a check script: the
    CAD4Ai hook reports validity, the diff to the previous version, collisions and the script's `expect()`
    results right after the export. Add an `expect()` line for the size you just changed (skill cad-tools)
    so the hook confirms it. The viewer reloads by itself after the export and stores a new
@@ -93,6 +93,6 @@ and say it. If you do not handle a note (unclear, waiting for an answer), leave 
 
 - No drawing and no selection: the request applies to the whole model.
 - No `Annotation data` (older note): pass the points from the message with `--points "x,y,z;x,y,z;..."`.
-- No STEP: `locate.py` needs a STEP file. Export the model first, or work from the points and
+- No STEP: `locate.py` needs a STEP file. Make one with `cad4ai export <model>.cad4ai --out <model>.step` first, or work from the points and
   the feature description.
-- The viewer can be opened manually with `/CAD4Ai [path.step]`. The server runs on `<viewer URL>`.
+- The viewer can be opened manually with `/CAD4Ai [path.cad4ai]`. The server runs on `<viewer URL>`.

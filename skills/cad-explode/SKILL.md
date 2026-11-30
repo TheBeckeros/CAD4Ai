@@ -7,7 +7,7 @@ description: Use only when the user asks for an exploded view, disassembly / ass
 
 Only on request: never write an explode file unasked, and never as part of building or changing a model
 (it costs a lot of tokens; at most offer it in one line once the user has confirmed the design). `<model>.explode.json` next to
-`<model>.step` gives the viewer's **Parts → Exploded view → Disassembly** a step list, Play,
+the `<model>.cad4ai` folder gives the viewer's **Parts → Exploded view → Disassembly** a step list, Play,
 a step slider and trail lines. The point is **disassembly**: an order in which real parts can
 actually come out, and a clear verdict on what cannot.
 
@@ -19,6 +19,7 @@ take them out as early as the geometry allows and stop explaining the rest in de
 ## 1. Geometry analysis (always run it, do not guess)
 
 ```
+# the scripts read STEP: cad4ai export <model>.cad4ai --out <model>.step
 python "<this skill's folder>/scripts/explode.py" info <model>.step
 python "<this skill's folder>/scripts/explode.py" plan <model>.step [--base <part>] [--dirs "x,y,z;x,y,z"]
 ```
@@ -43,7 +44,7 @@ cutting into one still in place; screws only have to leave their thread; cables 
 cannot be done stays in the file as `locked` with the part it hits, and counts as done afterwards (so one
 fault does not lock everything behind it). Then review the locked steps as in section 2: a wrong order is
 your mistake (reorder), a part blocked by what it holds is a design fault (report it with the fix).
-`cad4ai access M.step` lists the fasteners that can never come out before you start.
+`cad4ai access M.cad4ai` lists the fasteners that can never come out before you start.
 
 ## 2. Engineering review of the draft
 

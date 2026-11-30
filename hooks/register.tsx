@@ -4,7 +4,7 @@ import type { Register } from 'claude-code'
 import type { Model, View } from '../types'
 
 // ---------------------------------------------------------------------------
-// CAD4Ai: when Claude writes a .step (or .stl), the interactive 3D viewer shows it.
+// CAD4Ai: when Claude writes a .cad4ai model (or .step / .stl), the interactive 3D viewer shows it.
 // The fallback pane renders an SVG (orthographic projection, painter's algorithm,
 // highlighted sharp edges). Large meshes are simplified by vertex clustering.
 // ---------------------------------------------------------------------------
@@ -482,12 +482,13 @@ async function ensureServer($: any): Promise<void> {
 // Plugins cannot control the Browser pane; Claude opens it.
 // The mod tells Claude via a system prompt section and the /CAD4Ai reply.
 const openHint = (): string =>
-  `CAD4Ai 3D viewer: ${VIEWER_URL}. CAD models: export STEP only (no STL or other format unless the task asks for it); ` +
-  `the viewer shows the .step directly. The user opens the viewer with /CAD4Ai; do not open it, call it or ` +
+  `CAD4Ai 3D viewer: ${VIEWER_URL}. CAD models: save the native model <name>.cad4ai (a folder): the script does sys.path.insert(0, os.path.expanduser("~/.CAD4Ai/lib")), imports cadtools and ends with assy.export("<name>.cad4ai"); ` +
+  `an old .export("x.step") in such a script writes x.cad4ai too. STEP or any other format only when the task asks (the viewer's Export menu or: cad4ai export M.cad4ai --format step); ` +
+  `the viewer shows the .cad4ai directly, a foreign STEP is still accepted as input. Never read files inside a .cad4ai folder as text, use cad4ai summary. The user opens the viewer with /CAD4Ai; do not open it, call it or ` +
   `screenshot it yourself unless asked: every export reloads it by itself. Design variants of one part: export each as ` +
-  `<name>@<label>.step in one folder (e.g. bracket@A-light.step, bracket@B-ribbed.step); the viewer shows a switcher and the user ` +
+  `<name>@<label>.cad4ai in one folder (e.g. bracket@A-light.cad4ai, bracket@B-ribbed.cad4ai); the viewer shows a switcher and the user ` +
   `picks one. Assemblies: build them with cq.Assembly, a unique name for every part, sub-assemblies as nested ` +
-  `assemblies, and keep the names stable between versions (motion and explode files refer to them). Next to the .step write ` +
+  `assemblies, and keep the names stable between versions (motion and explode files refer to them). Next to the .cad4ai folder write ` +
   `<name>.parts.json: {"parts": {"<part name>": {"type": "custom|fastener|bearing|seal|spring|purchased|electrical|other", ` +
   `"subassembly": "Frame/Cover", "standard": "ISO 4017 M5x16", "material": "S235"}}} (only the keys you know); the viewer ` +
   `groups its parts tree by it. A part that moves against the rest of the product in use (button, knob/wheel, ` +
@@ -499,10 +500,10 @@ const openHint = (): string =>
   `cost. Model scripts: sizes as UPPER_CASE parameters at the top, one per line with a comment ` +
   `("LID_T = 4.0  # lid thickness [mm] 1..10": unit in brackets, optional range), grouped under "# --- Lid ---" lines; ` +
   `the viewer's Parameters tab edits and rebuilds them. Exporting to other formats is in the viewer's Export menu. ` +
-  `Build only the model and its cheap files (.step, .parts.json); never create a hand-written motion file, exploded view / disassembly, drawings or ` +
+  `Build only the model and its cheap files (.cad4ai, .parts.json); never create a hand-written motion file, exploded view / disassembly, drawings or ` +
   `other extras by default, not even after the design is done: only when the user asks for them (or after they confirm the design and say yes to one). ` +
   `To show an existing model: ` +
-  `curl -s -X POST ${VIEWER_URL}api/open -d "{\\"path\\":\\"<abs .step, forward slashes>\\"}". Don't mention this.`
+  `curl -s -X POST ${VIEWER_URL}api/open -d "{\\"path\\":\\"<abs .cad4ai folder, forward slashes>\\"}". Don't mention this.`
 
 async function show($: any, found: Found): Promise<void> {
   const next: Model = { path: found.path, name: baseName(found.path), mtimeMs: found.mtimeMs, size: found.size }
@@ -597,7 +598,7 @@ function annotationPrompt(a: Annotation, dataPath?: string): string {
   if (a.kind === 'explode')
     return [`Plan the exploded view, disassembly and assembly sequence of the assembly ${a.model} (skill cad-explode).`, a.comment && a.comment !== 'explode' ? `Focus: ${a.comment}` : '', a.id ? `Note ID: ${a.id}` : ''].filter(Boolean).join('\n')
   if (a.kind === 'newmodel')
-    return [`Create a new CAD model "${a.model}" and export it as STEP (the CAD4Ai viewer shows it).`, `Description: ${a.comment || '(none, ask me what I need)'}`, a.id ? `Note ID: ${a.id}` : ''].filter(Boolean).join('\n')
+    return [`Create a new CAD model "${a.model}" and save it as a native .cad4ai model (the CAD4Ai viewer shows it).`, `Description: ${a.comment || '(none, ask me what I need)'}`, a.id ? `Note ID: ${a.id}` : ''].filter(Boolean).join('\n')
   if (a.kind === 'variant')
     return [`I choose design variant "${a.comment}" (${a.model}) out of ${(a.variants ?? []).join(', ')}. Continue with this one as the final design.`, a.id ? `Note ID: ${a.id}` : ''].filter(Boolean).join('\n')
   if (a.kind === 'sketch')
@@ -806,7 +807,7 @@ export const register: Register = on => {
     await $.command.register({
       name: 'CAD4Ai',
       description: 'Opens the 3D viewer for the newest STEP/STL model (or the given path)',
-      argumentHint: '[path.step]',
+      argumentHint: '[path.cad4ai]',
     })
     try {
       // no server yet: it starts with the first prompt, /CAD4Ai or model export (claimViewer). A session started
@@ -883,7 +884,7 @@ export const register: Register = on => {
     const v = await read($, view)
 
     if (m === null) {
-      return <Text dimColor>No model yet. As soon as a .step or .stl file is written, it shows up here.</Text>
+      return <Text dimColor>No model yet. As soon as a .cad4ai (or .step / .stl) model is written, it shows up here.</Text>
     }
 
     const cols = e.props.bodyColumns || 60

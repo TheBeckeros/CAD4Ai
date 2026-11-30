@@ -8,21 +8,22 @@ description: Use only when the user asks for motion, animation, kinematics, rang
 The `"motion"` keys in `<model>.parts.json` (below) are written while modelling, unasked, for every part that
 plainly moves; they cost a few tokens and need no request. Everything else here is only on request: never write a
 motion file by hand unasked, and do not start it while the design is still being worked out. Mention it at most once, in one line, and only after the user has confirmed the
-design; it costs a lot of tokens, so wait for a clear yes. `<model>.motion.json` next to `<model>.step` gives
+design; it costs a lot of tokens, so wait for a clear yes. `<model>.motion.json` next to the `<model>.cad4ai` folder gives
 the viewer's **Motion** tab joint sliders, Play / Pause, scrubbing and the joint axes.
 
 **Cheapest first:** buttons, knobs, wheels, lids/doors and drawers need no motion file. Add
 `"motion": "press" | "rotate" | "hinge" | "slide" | "free"` (free = a loose part held by nothing) to those
 parts in `<model>.parts.json`, never to screws, nuts, rivets, pins or fixed parts; the PC
 generates `<model>.motion.json` (axes, strokes, collision limits, animations) and regenerates it after every
-rebuild (`cad4ai motion M.step` runs it at once). A door that moves with its hinge leaf, lock and screws:
-`{"motion": {"type": "door", "with": ["DOOR_"], "home": 80}}` (`home` = the angle the STEP was exported at;
+rebuild (`cad4ai motion M.cad4ai` runs it at once). A door that moves with its hinge leaf, lock and screws:
+`{"motion": {"type": "door", "with": ["DOOR_"], "home": 80}}` (`home` = the angle the model was saved at;
 the axis comes from the knuckle bore on the fixed pin, `"pin": "<prefix>"` forces it). Press goes on the
 button cap. Write joints by hand below only for linkages, gears, closed loops or where the generated joint is
 wrong; a hand-written file (no `"generated"` key) is never overwritten.
 
 Start with the geometry dump instead of writing your own inspection code:
 ```
+# joints.py reads STEP: cad4ai export <model>.cad4ai --out <model>.step
 python "<this skill's folder>/scripts/joints.py" info <model>.step
 ```
 It prints the STEP part names, each solid's bounding box and its cylinder axes (pins, shafts, bores).
@@ -48,14 +49,14 @@ Read the geometry and the design intent, not just the names:
 
 Take origins, axes and limits from the **same parameters** the CAD script uses
 (`HINGE_R`, `TRAVEL`, …), and write the motion file **from that script** in the same run that
-exports the STEP. Then a change in the Parameters tab keeps the motion in sync.
+saves the .cad4ai model. Then a change in the Parameters tab keeps the motion in sync.
 Compute the limits from geometry (clearance to the base, slot length). If a limit is a guess,
 say so in the joint's `note`.
 
 ## File format
 
 All coordinates are model coordinates in mm, Z up, in the **home pose**: the pose in which the
-STEP is exported. Revolute values are in degrees (right-hand rule about `axis`); prismatic values are in mm along `axis`.
+the model is saved. Revolute values are in degrees (right-hand rule about `axis`); prismatic values are in mm along `axis`.
 
 ```json
 {
@@ -74,7 +75,7 @@ STEP is exported. Revolute values are in degrees (right-hand rule about `axis`);
 }
 ```
 
-- `parts`: solid names exactly as in the STEP assembly (`cq.Assembly().add(..., name=...)`),
+- `parts`: solid names exactly as in the assembly (`cq.Assembly().add(..., name=...)`),
   or 0-based indexes. List a part only in its innermost joint; that joint moves it, together
   with all parent joints.
 - `home` (default 0): the joint value at which the geometry was exported.
