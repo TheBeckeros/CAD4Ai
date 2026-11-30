@@ -63,6 +63,19 @@ def run(cmd, env, cwd, log_name, timeout=3600):
     return elapsed, r.stdout
 
 
+# `cad4ai after` through the warm check process, as the hook runs it (waits for the process on the first call)
+WARM_AFTER = """
+import sys, os, time
+sys.path.insert(0, sys.argv[1])
+import checkd
+r, t = checkd.call(["after", sys.argv[2]]), time.time()
+while r is None and time.time() - t < 120:
+    time.sleep(0.5)
+    r = checkd.call(["after", sys.argv[2]]) if os.path.isfile(checkd.INFO) else None
+print(r[1] if r else "no warm process")
+"""
+
+
 def build_command(cli, script):
     # The model and its helpers prepend the installed library path. Pin this benchmark to the selected CLI.
     bootstrap = ("import runpy, sys; sys.path.insert(0, sys.argv[1]); import cadtools; "
@@ -150,7 +163,10 @@ def cycle(out=OUT, cli=CLI, say=print):
             row.update(shapes=len(shapes), shapes_written=sum(previous_shapes.get(h) != stamp for h, stamp in shapes.items()),
                        shapes_removed=len(previous_shapes.keys() - shapes.keys()))
         previous_shapes = shapes
-        dt, stdout = run([sys.executable, cli, "after", model], env, out, tag + "-after")
+        if os.environ.get("CAD4AI_BENCH_WARM") == "1":   # as the hook runs it: the warm check process (checkd.py)
+            dt, stdout = run([sys.executable, "-B", "-c", WARM_AFTER, os.path.dirname(cli), model], env, out, tag + "-after")
+        else:
+            dt, stdout = run([sys.executable, cli, "after", model], env, out, tag + "-after")
         row["after_s"] = round(dt, 1)
         m = re.search(r"collisions: none \((\d+) pairs, (\d+) reused", stdout)
         if m:

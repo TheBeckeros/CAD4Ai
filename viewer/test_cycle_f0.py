@@ -150,7 +150,7 @@ def test_b2(tmp):
         n = famreg.apply_colors(a)
     finally:
         screws.thread_faces, famreg._sig = real_tf, real_sig
-    assert calls["tf"] == 1, calls                      # one shape, six nodes
+    assert calls["tf"] <= 1, calls                      # one shape, six nodes (0: remembered on disk by its hash)
     per = [len(ch._subshape_colors) for ch in a.children]
     assert per[0] > 0 and len(set(per)) == 1, per        # every copy coloured the same
     assert n == sum(per), (n, per)
@@ -162,7 +162,7 @@ def test_b2(tmp):
         famreg.apply_colors(cq.Assembly(name="one").add(s, name="S"))
     finally:
         famreg._sig = real_sig
-    assert sigs == calls["sig"], (sigs, calls["sig"])    # six copies cost what one costs
+    assert calls["sig"] <= sigs, (sigs, calls["sig"])    # six copies cost no more than one (now from the colour cache)
 
 
 def test_b10(tmp):

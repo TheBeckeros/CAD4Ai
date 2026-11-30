@@ -537,6 +537,7 @@ Plán provedení: `docs/superpowers/plans/2026-11-30-native-format.md` (11 úkol
 
 ## 11. Deník
 
+- **2026-11-30 (sekce 15 provedena):** cyklus beze změny 97,9 → 23,3 s, změna upínky 47,6 → 26,3 s; podrobně 15.5.
 - **2026-11-30 (revize po F1):** profil stavby a kontrol frézky, nálezy a pořadí v sekci 15. Největší ceny: `apply_colors` 25 s ze 46 s stavby, přepočet obálek/objemů/ploch v `after` ~39 s z 95 s, i když je manifest už má.
 
 - **2026-11-30 (jednobarevné šrouby):** závitová oblast šroubů a svorníků je jedna válcová plocha v barvě dílu.
@@ -870,6 +871,27 @@ Měřeno cProfile na `frezka.py` (vše z cache, 17/17 `@cached_part` zásahů) a
 2. P1 + P2 (největší změřená cena, společný princip: **vše počítat jednou na unikátní tvar, klíčem je hash tvaru**).
 3. P4, P5, úklid 15.3.
 4. P3 model service a P6 / V7 (větší přestavba; po P1–P2 znovu změřit, kolik zbývá do 15 s).
+
+### 15.5 Stav po provedení (2026-11-30 večer, `bench.py --cycle --warm`, kontroly přes `checkd`)
+| Běh | Stavba | z toho barvy | Kontroly | Cyklus | Předtím (Codex) |
+|---|---|---|---|---|---|
+| beze změny | 18,4 s | 1,5 s | 4,9 s | **23,3 s** | 97,9 s |
+| změna upínky (1 nový tvar) | 18,0 s | 1,6 s | 8,3 s | **26,3 s** | 47,6 s |
+
+- Hotovo: D1 (kopie knihovny se sama dorovná ze zdroje, +0,12 s na import), D2 (server se restartuje při změně
+  kódu), D3 (PDF v `Documents\CAD4Ai-zdroje`), D4 (testy), P1 (barvy podle hashe tvaru: 21 → 1,5 s),
+  P2 (obálka / objem / plocha jednou na TShape), P3 (`checkd.py`: teplý proces kontrol, tvary podle hashe v paměti;
+  beze změny 0,8 s místo 8 s), P5 (BREP dílu se píše jednou pro barvy i uložení), P6 (balík sítí v2: 80 → 23,5 MB,
+  0,2 s), úklid 15.3 (čtení STEPu v prohlížeči pryč, cizí STEP převádí server).
+- **Nevyplatilo se / odloženo:** P4 (`vtk` a `ezdxf` importuje CadQuery natvrdo, obejít jde jen křehce; řeší to
+  teplé procesy), SSE místo dotazování vieweru (na localhostu bez měřitelného přínosu).
+- **Nález:** tvar pera DIN 6885 dává při každém běhu jiný BREP (jiný hash) → zbytečné přepisy a přepočty
+  (riziko 2). Opravit stavbu pera, nebo hash z kanonických vlastností.
+- **Zbývá do 15 s (změřeno):** stavba 18 s = importy 4 s + skript ~9 s + barvy 1,6 s + uložení 0,4 s.
+  Skript pokaždé znovu staví knihovní díly (`std.part`, ~600 volání: šrouby, matice…), `@cached_part` je nekryje.
+  **Další krok P7:** `std.part` pamatovat na disku podle kódu + parametrů + verze knihovny (jako `@cached_part`),
+  a stavbu spouštět v teplém `runner.py` (importy 4 s pryč). Odhad stavby ~6 s → cyklus ~12–15 s.
+- První kontrola v nové domovské složce trvá ~3 min (studené mezipaměti po změně kódu měřicích funkcí); jednou.
 
 ## 14. Zdroje, které zůstaly mimo tento plán
 
