@@ -400,8 +400,9 @@ def _bs_parse(g, token, kw):
 def _bs_build(d):
     r = d["d"] / 2
     if "fixed" not in d:
-        return F.body_color(F.revolve([(0, 0), (r - 0.5, 0), (r, 0.5), (r, d["L"] - 0.5), (r - 0.5, d["L"]), (0, d["L"])]),
-                            (0.70, 0.69, 0.67))
+        from .screws import mark_thread
+        return F.body_color(mark_thread(F.revolve([(0, 0), (r - 0.5, 0), (r, 0.5), (r, d["L"] - 0.5), (r - 0.5, d["L"]), (0, d["L"])]),
+                                        (r, 0.5, d["L"] - 0.5)), (0.70, 0.69, 0.67))
     from .strojtab import light as st
     L = d["L"]
     a = d["seat_flo"] / 2
@@ -415,7 +416,10 @@ def _bs_build(d):
     # One cylinder for the ball thread and one for the lock-nut thread.
     pts += [(r, zf - 0.5), (r - 0.5, zf), (b, zf), (b, zf + d["seat_fix_L"]), (b, L - d["drive_L"])]
     pts += [(d["drive_d"] / 2, L - d["drive_L"]), (d["drive_d"] / 2, L - 0.5), (d["drive_d"] / 2 - 0.5, L), (0, L)]
-    return F.body_color(F.revolve(pts, clean=False), (0.70, 0.69, 0.67))   # preserve the edge at the lock-nut thread
+    from .screws import mark_thread
+    body = mark_thread(F.revolve(pts, clean=False), (r, d["seat_flo_L"] + 0.5, zf - 0.5),
+                       (b, zf + d["seat_fix_L"], L - d["drive_L"]))
+    return F.body_color(body, (0.70, 0.69, 0.67))   # preserve the edge at the lock-nut thread
 
 
 register(Family("BALLSCREW", "Kuličkový šroub (hřídel) s obrobenými konci", "Pohony/Kuličkové šrouby", words=["BALLSCREW"],
@@ -585,7 +589,8 @@ def _sen_parse(g, token, kw):
 def _sen_build(d):
     import cadquery as cq
     r = d["d"] / 2
-    body = F.revolve([(0, 1.0), (r, 1.0), (r, d["L"]), (0, d["L"])], clean=False)
+    from .screws import mark_thread
+    body = mark_thread(F.revolve([(0, 1.0), (r, 1.0), (r, d["L"]), (0, d["L"])], clean=False), (r, 1.0, d["L"]))
     face = F.ring(d["face_d"] / 2, 0, 1.0, 0.0)          # sensing cap: inside the thread, so the nuts run off the end
     tail = F.ring(d["d"] / 2 * 0.8, 0, 10.0, d["L"])
     F.paint(face, BLUE)

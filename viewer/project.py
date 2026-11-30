@@ -59,8 +59,14 @@ def ask_model(start):
     root.withdraw()
     root.attributes("-topmost", True)
     path = filedialog.askopenfilename(parent=root, title="Open a model in CAD4Ai", initialdir=start or None,
-                                      filetypes=[("3D models", "manifest.json *.step *.stp *.stl"), ("All files", "*.*")])
+                                      filetypes=[("3D models (.cad4ai: open the folder, pick any file)", "*.json *.step *.stp *.stl *.brep *.bin"), ("All files", "*.*")])
     root.destroy()
+    # a native model is a folder, which the file dialog cannot pick: any file chosen inside it opens the model
+    p = os.path.abspath(path) if path else ""
+    while p and os.path.dirname(p) != p:
+        if p.lower().endswith(".cad4ai") and os.path.isdir(p):
+            return p
+        p = os.path.dirname(p)
     return path
 
 

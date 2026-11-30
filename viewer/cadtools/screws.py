@@ -13,6 +13,8 @@ import math
 
 METAL = (0.70, 0.69, 0.67)        # sRGB (as written to STEP): body colour of steel parts
 THREAD_DARK = (0.40, 0.40, 0.41)  # every other thread ring
+THREAD_SHADE = (0.56, 0.555, 0.54)  # smooth external thread zone: a shade darker than METAL
+_THREAD_ZONES = []  # (r, z0, z1) of the thread zones of the profile being built; _revolve paints them
 
 # underhead fillet r min (ISO 4762 / 4017 / 4014) and hex washer face dw min, c max (ISO 4017 / 4014)
 UNDERHEAD_R = {"M2": 0.1, "M2.5": 0.1, "M3": 0.1, "M4": 0.2, "M5": 0.2, "M6": 0.25, "M8": 0.4, "M10": 0.4,
@@ -50,7 +52,42 @@ def _revolve(cq, segs, clean=False):
     wp = cq.Workplane("XZ").moveTo(*segs[0])
     for s in segs[1:]:
         wp = wp.threePointArc(s[1], s[2]) if s[0] == "arc" else wp.lineTo(*s)
-    return wp.close().revolve(360, (0, 0, 0), (0, 1, 0), clean=clean)
+    body = wp.close().revolve(360, (0, 0, 0), (0, 1, 0), clean=clean)
+    if _THREAD_ZONES:
+        _paint_threads(body)
+    return body
+
+
+def _thread_zone(r, z0, z1):
+    """Remember a smooth external thread zone; the next _revolve of the body paints its face THREAD_SHADE."""
+    if abs(z1 - z0) > 1e-6:
+        _THREAD_ZONES.append((r, min(z0, z1), max(z0, z1)))
+
+
+def mark_thread(body, *zones):
+    """Paint the smooth external thread faces of a built body: zones = (r, z0, z1) about the Z axis."""
+    _THREAD_ZONES[:] = [(r, min(a, b), max(a, b)) for r, a, b in zones]
+    _paint_threads(body)
+    _THREAD_ZONES.clear()
+    return body
+
+
+def _paint_threads(body):
+    from .famreg import paint
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_Cylinder
+    hit = set()
+    for f in (body.faces().vals() if hasattr(body, 'faces') and callable(body.faces) and hasattr(body, 'vals') else body.Faces()):
+        ad = BRepAdaptor_Surface(f.wrapped)
+        if ad.GetType() != GeomAbs_Cylinder:
+            continue
+        bb = f.BoundingBox()
+        for i, (r, z0, z1) in enumerate(_THREAD_ZONES):
+            if abs(ad.Cylinder().Radius() - r) < 1e-6 and abs(bb.zmin - z0) < 1e-4 and abs(bb.zmax - z1) < 1e-4:
+                paint(f, THREAD_SHADE)
+                hit.add(i)
+    if hit:
+        _THREAD_ZONES.clear()
 
 
 MAX_RINGS = 300
@@ -95,10 +132,12 @@ def tip_profile(d, P, L, tip="chamfer", dp=None, z_len=None):
 def shank(d, P, L, z_top, thread_top, tip="chamfer", **tipkw):
     """Profile from the tip via the thread end to the top, one segment per cylindrical surface."""
     r = d / 2
+    _THREAD_ZONES.clear()
     segs, z0 = tip_profile(d, P, L, tip, **tipkw)
     top = min(thread_top, z_top)
     if top > z0 + 1e-6:
         segs.append((r, top))
+        _thread_zone(r, z0, top)
     if z_top > max(top, z0) + 1e-6:
         segs.append((r, z_top))
     return segs
@@ -311,13 +350,16 @@ def set_screw(d, P, L, point, drive_kind, **h):
     tip = {"flat": "chamfer", "cup": "chamfer"}.get(point, point)
     segs = shank(d, P, L, -ch, -ch, tip, **{k: h[k] for k in ("dp", "z_len") if k in h})
     segs += [(d / 2 - ch, 0), (0, 0)]
+    zones = list(_THREAD_ZONES)
     body = _revolve(cq, segs)
     if point == "cup":
         rz = 0.25 * d
         body = body.cut(_revolve(cq, [(0, -L - 0.01), (rz, -L - 0.01), (0, -L + rz * 0.8)], clean=True), clean=False)
     if drive_kind == "socket":
-        return body.cut(socket_tool(cq, h["s"], h.get("t", max(0.5 * d, 1.2 * h["s"])), 0), clean=False)
-    return body.cut(slot_tool(cq, h["n"], h["t"], 0, d), clean=False)
+        body = body.cut(socket_tool(cq, h["s"], h.get("t", max(0.5 * d, 1.2 * h["s"])), 0), clean=False)
+    else:
+        body = body.cut(slot_tool(cq, h["n"], h["t"], 0, d), clean=False)   # the slot splits the thread face
+    return mark_thread(body, *zones)
 
 
 def stud(d, P, L, bm, b=None):
@@ -327,9 +369,12 @@ def stud(d, P, L, bm, b=None):
     ch = min(0.7 * P, r * 0.3)
     top = L
     b = b if b is not None else L
+    _THREAD_ZONES.clear()
     segs = [(0, -bm), (r - ch, -bm), (r, -bm + ch)]
     if bm > 0:
         segs += [(r, -0.5 * P), (r, max(top - b, 0))]
+        _thread_zone(r, -bm + ch, -0.5 * P)
+    _thread_zone(r, max(top - b, 0) if bm > 0 else -bm + ch, top - ch)
     segs.append((r, top - ch))
     segs += [(r - ch, top), (0, top)]
     return _revolve(cq, segs)
@@ -425,7 +470,7 @@ def _thread_pitches(r):
 
 
 def thread_faces(shape):
-    """Faces of a shape to colour dark: every other P/2 ring of each thread (found by radius + width)."""
+    """Faces of a shape to shade as thread: the P/2 rings of each ringed thread (found by radius + width)."""
     from OCP.BRepAdaptor import BRepAdaptor_Surface
     from OCP.GeomAbs import GeomAbs_Cylinder
     groups = {}
@@ -459,7 +504,7 @@ def thread_faces(shape):
         rings = sorted([r for r in rings if r[2] == mode], key=lambda x: x[0])
         if len(rings) < 2:
             continue
-        out += [f for i, (_, f, _) in enumerate(rings) if i % 2 == 0]
+        out += [f for _, f, _ in rings]          # the whole thread zone, one shade darker than the part
     return out
 
 

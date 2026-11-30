@@ -3109,7 +3109,7 @@ async function saveProject(saveAs, withStep = false) {
 }
 async function openFile() {
   $('bOpen').disabled = true;
-  toast('Choose a model file (the dialog may open behind this window)…');
+  toast('Choose a model (.cad4ai: open its folder and pick any file in it; the dialog may open behind this window)…');
   try {
     const r = await api('/api/open/dialog', {});
     toast(r.cancelled ? 'Opening was cancelled.' : 'Opening ' + r.path.split(/[\\/]/).pop());

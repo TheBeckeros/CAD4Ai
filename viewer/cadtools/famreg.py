@@ -23,6 +23,7 @@ FAMILIES = {}          # id -> Family
 _ORDER = []            # registration order (tree order)
 _LOADED = False
 STEEL = (0.70, 0.69, 0.67)
+THREAD_FACTOR = 0.78   # thread zones: the part colour times this
 DARK_STEEL = (0.42, 0.43, 0.45)
 STRUCT = (0.52, 0.53, 0.55)
 BRASS = (0.80, 0.65, 0.30)
@@ -277,7 +278,10 @@ def apply_colors(assy):
             node.color = cq.Color(*body)
         if rings and node.color is None:
             node.color = cq.Color(*STEEL)
+        base = node.color.toTuple()[:3] if node.color is not None else STEEL
         for f, c in subs:
+            if tuple(c) in (screws.THREAD_SHADE, screws.THREAD_DARK):     # thread: a shade darker than the part
+                c = tuple(round(v * THREAD_FACTOR, 4) for v in base)
             node.addSubshape(f, color=cq.Color(*c))
         n += len(subs)
     return n
