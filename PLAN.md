@@ -457,7 +457,8 @@ po náhradě STEPu posunutou revizí plugin vypíše posunuté datumy a dotčen�
 - **Měřítko:** cyklus frézky z ~6 min na ≤ 90 s ✔ (68 s beze změny, 79 s upínka); hook nikdy timeout ✔ (čeká
   max. 25 s, pak pozadí); `pairs_reused` = vše při beze změny ✔ (3372/3372).
 
-### F1: vlastní formát modelu (rozhodnuto 2026-11-30, viz R1)
+### F1: vlastní formát modelu (rozhodnuto 2026-11-30, viz R1) — ROZPRACOVÁNO, kde navázat: Deník 2026-11-30 (F1)
+Plán provedení: `docs/superpowers/plans/2026-11-30-native-format.md` (11 úkolů); R6, R9 a V7 přesunuty do F1b.
 - [ ] návrh formátu: jméno / přípona složky, verze, co leží uvnitř, kde jsou vedlejší soubory (otázky 8–10)
 - [ ] Pack and Go: přejmenovat dnešní Save As projektu (`project.py`), obsah z nativní složky, volitelný STEP,
       ověřit knihovní rodiny a CadQuery na čistém PC (test z `test_project_portable.py`)
@@ -535,6 +536,26 @@ po náhradě STEPu posunutou revizí plugin vypíše posunuté datumy a dotčen�
 ---
 
 ## 11. Deník
+
+- **2026-11-30 (F1 rozpracováno — KDE NAVÁZAT):**
+  - **Rozhodnutí uživatele:** přechod na nativní formát **najednou (varianta A)**, ne postupně; návrh schválen;
+    provedení **s agenty na úkoly** (skill `superpowers:subagent-driven-development`: implementér + recenzent na každý
+    úkol, na konci revize celé větve na nejsilnějším modelu). R6, R9 a V7 přesunuty do **F1b**.
+  - **Dokumenty (commitnuté na větvi `experiment/plan-vylepseni`):** návrh
+    `docs/superpowers/specs/2026-11-30-native-format-design.md` (e70e94c), plán 11 úkolů
+    `docs/superpowers/plans/2026-11-30-native-format.md` (d3a03e3).
+  - **Záznam postupu (ledger):** `.superpowers/sdd/2026-11-30-native-format/progress.md` (lokální, git ho ignoruje přes
+    `.git/info/exclude`); tamtéž zadání úkolů `task-N-brief.md` a zprávy `task-N-report.md`. Při navázání: přečíst
+    ledger, `git log`, a pokračovat prvním úkolem bez řádku `Task N: complete`.
+  - **Stav:** Úkol 1 (`native.save` / `native.load`, `viewer/cadtools/native.py`, `viewer/test_native.py`) spuštěn
+    u implementéra (Opus), výchozí commit d3a03e3. Úkoly 2–11 čekají.
+  - **Ověřeno před plánem (pokusy):** `toCAF` (XCAF dokument CadQuery) padá v OCP při čtení jmen → formát se zapisuje
+    průchodem stromu `cq.Assembly`; jména dílů vycházejí stejně jako ze STEPu, uzel s vlastním tvarem i potomky dává
+    `<jméno>_part`; dnešní čtení STEPu dává podsestavám čísla místo jmen (nativní formát nese skutečná jména).
+    Měření nativní složky na frézce: načtení 6,9 → 1,4 s, 36 → 7,6 MB, otisky dílů 9,8 s → zdarma.
+  - **Rozhodnutí při kontrole plánu:** R1 přesměrování exportu STEP → `.cad4ai` platí při volání a jen mimo složku
+    `viewer/` pluginu (testy a nástroje dál píšou skutečný STEP); `CAD4AI_STEP=1` ho vypne. R2 barvy v testech
+    s tolerancí 1e-6. Modely: úkoly 1, 2, 7 Opus, ostatní Sonnet, recenzenti Sonnet, závěrečná revize Opus.
 
 - **2026-11-30 (F0 hotová, větev `experiment/plan-vylepseni`):** cyklus frézky (DETAIL 3, 1129 dílů) změřen
   `bench.py --cycle`:
