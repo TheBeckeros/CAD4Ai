@@ -3,7 +3,25 @@
 import sys
 
 
+def _ordered_selectors():
+    """CadQuery's `or` / `and` / subtract selectors build their result through set(), whose order follows object
+    addresses and changes between runs: a chamfer or fillet of `edges("|X or |Y")` then came out with other surface
+    parameters every run (a new shape hash, so caches and the saved model saw a change that was not there). The
+    same selection, in the order of the input list, makes a build repeatable."""
+    try:
+        import cadquery.selectors as S
+        if getattr(S, "_cad4ai_ordered", False):
+            return
+        S.SumSelector.filterResults = lambda self, a, b: list(dict.fromkeys(a + b))
+        S.SubtractSelector.filterResults = lambda self, a, b: [x for x in dict.fromkeys(a) if x not in set(b)]
+        S.AndSelector.filterResults = lambda self, a, b: [x for x in dict.fromkeys(a) if x in set(b)]
+        S._cad4ai_ordered = True
+    except Exception:  # noqa: BLE001 - never break an import of the tools
+        pass
+
+
 def _install():
+    _ordered_selectors()
     try:
         from . import native
         native.install_redirect()
