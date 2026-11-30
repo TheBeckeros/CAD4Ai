@@ -23,6 +23,10 @@ from fz_chain import ChainPath, link_loc, local_pt  # noqa: E402
 from fz_common import (Builder, IDENT, box, cyl, cut_all, frame, hole_tools, lib, lib_anchor, move, proto, wp, CB, CLR, TAP,
                        tap_depth)  # noqa: E402
 
+# --- Wrench grip ---
+GRIP_L = 80.0  # rubber grip length on the wrench handle [mm] 40..125
+GRIP_T = 2.5  # rubber grip wall [mm] 1..5
+
 # --- Detail ---
 DETAIL = 3  # level of detail: 1 = no fasteners / chains, 2 = + fasteners, plain chain links, 3 = everything [-] 1..3
 
@@ -278,8 +282,18 @@ def er_wrench():
     return head.union(handle)
 
 
-B.add("WRENCH_ER20", proto("wrench", er_wrench), frame((-430, 250, TABLE_TOP), (0.8, 0.6, 0), (0, 0, 1)),
-      color="steel", sub="Workholding", typ="other")
+def er_grip():
+    """Rubber sleeve moulded over the handle end: the handle (18 x 3) runs through it, wall GRIP_T all round."""
+    t = GRIP_T
+    outer = box(150 - GRIP_L, 152, -9 - t, 9 + t, -t, 3 + t).edges("|X").fillet(t + 1.0).edges("|Y or |Z").fillet(1.0)
+    return outer.cut(er_wrench())
+
+
+# the wrench lies on the table on its rubber grip
+WRENCH_AT = frame((-430, 250, TABLE_TOP + GRIP_T), (0.8, 0.6, 0), (0, 0, 1))
+B.add("WRENCH_ER20", proto("wrench", er_wrench), WRENCH_AT, color="steel", sub="Workholding", typ="other")
+B.add("WRENCH_ER20_GRIP", proto("wrench_grip", er_grip), WRENCH_AT, color="rubber", sub="Workholding", typ="other",
+      mat="NBR 70 Shore A")
 
 # =============================================================== X axis: rails, ball screws, supports, motors
 xrail = proto("xrail", P.rail, RAIL_XL)
