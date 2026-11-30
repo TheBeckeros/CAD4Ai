@@ -111,6 +111,7 @@ def _point(fe, t):
 
 def holes_and_shafts(shape, bb):
     feats = _cyl_features(shape)
+    cls = _Inside(shape)   # one solid classifier for all holes of the part (building it is the expensive step)
     holes, shafts, fillets = [], [], 0
     for fe in feats:
         full = fe["ang"] > 1.9 * math.pi
@@ -122,22 +123,32 @@ def holes_and_shafts(shape, bb):
                 "at": core.r(_point(fe, fe["t0"])), "len": core.r(L)}
         if fe["concave"]:
             # through if the hole reaches the bounding box on both sides along its axis
-            item["through"] = _open_end(shape, fe, fe["t0"], -1) and _open_end(shape, fe, fe["t1"], 1)
+            item["through"] = _open_end(cls, fe, fe["t0"], -1) and _open_end(cls, fe, fe["t1"], 1)
             holes.append(item)
         else:
             shafts.append(item)
     return holes, shafts, fillets
 
 
-def _open_end(shape, fe, t, sign):
+class _Inside:
+    """is_out(point): is the point outside the solid? One classifier built once, then only Perform per point."""
+
+    def __init__(self, shape):
+        from OCP.BRepClass3d import BRepClass3d_SolidClassifier
+        self.c = BRepClass3d_SolidClassifier(shape)
+
+    def is_out(self, p):
+        from OCP.gp import gp_Pnt
+        from OCP.TopAbs import TopAbs_OUT
+        self.c.Perform(gp_Pnt(*p), 1e-6)
+        return self.c.State() == TopAbs_OUT
+
+
+def _open_end(cls, fe, t, sign):
     """Is the solid absent just beyond this end of the hole (on its axis)?"""
-    from OCP.BRepClass3d import BRepClass3d_SolidClassifier
-    from OCP.gp import gp_Pnt
-    from OCP.TopAbs import TopAbs_OUT
     # a few steps beyond the end (a chamfer or counterbore there still counts as open)
     for k in (0.05, 0.5 * fe["r"], fe["r"], 2 * fe["r"], 4 * fe["r"]):
-        p = _point(fe, t + sign * k)
-        if BRepClass3d_SolidClassifier(shape, gp_Pnt(*p), 1e-6).State() == TopAbs_OUT:
+        if cls.is_out(_point(fe, t + sign * k)):
             return True
     return False
 

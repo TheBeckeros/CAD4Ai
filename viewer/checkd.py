@@ -80,7 +80,7 @@ class Handler(BaseHTTPRequestHandler):
         t0, c0 = time.time(), time.process_time()
         if os.environ.get("CAD4AI_CHECKD_TRACE"):   # a development aid: every 15 s the stacks of all threads
             import faulthandler
-            faulthandler.dump_traceback_later(15, repeat=True, file=open(os.environ["CAD4AI_CHECKD_TRACE"], "a"))
+            faulthandler.dump_traceback_later(float(os.environ.get("CAD4AI_CHECKD_TRACE_EVERY", "15")), repeat=True, file=open(os.environ["CAD4AI_CHECKD_TRACE"], "a"))
         with LOCK:
             waited = time.time() - t0
             STATE["last"] = time.time()
