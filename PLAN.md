@@ -893,6 +893,26 @@ Měřeno cProfile na `frezka.py` (vše z cache, 17/17 `@cached_part` zásahů) a
   a stavbu spouštět v teplém `runner.py` (importy 4 s pryč). Odhad stavby ~6 s → cyklus ~12–15 s.
 - První kontrola v nové domovské složce trvá ~3 min (studené mezipaměti po změně kódu měřicích funkcí); jednou.
 
+### 15.6 Pokusy se změnami v sestavě (2026-11-30 večer) a R6 provedena
+Série jednotlivých změn frézky (posun portálu X_POS 500 → 650 → 800 → zpět), měřeno čas stavby a kontrol po uložení.
+- **Příčina pomalého posunu osy:** klíč páru kolizí i klíč `retain` obsahoval absolutní polohu → posun portálu o 150 mm
+  přepočítal 2 332 z 3 349 párů a celé `retain` (booleovské operace, přes minutu). Mezipaměť navíc držela jen poslední
+  stav, takže vrácení zpět se počítalo znovu (stejně dlouho).
+- **Oprava (R6):** klíč páru = tvar A, tvar B, natočení obou a posun mezi nimi; uložené body se posunou o změnu polohy.
+  `retain` klíč relativně k dílu a staré výsledky se nemažou. Převzato 3 346 ze 3 349 párů (po posunu) a 3 373 ze 3 373
+  (po návratu).
+- **Výsledek:** kontroly po posunu portálu 122 s → 26 s, po návratu 125 s → 26 s; změna upínky kontroly 8,3 s → 7,2 s;
+  cyklus se změnou upínky 26,3 s → **20,0 s** (stavba 12,8 + kontroly 7,2), beze změny **19,4 s**.
+- **Správnost ověřena** proti studenému výpočtu v prázdné domovské složce: pod stejným klíčem 0 rozdílů z 2 231 párů,
+  `retain` shodný, `collide` shodný.
+- **Nalezená chyba v původním kódu:** „dotýkající se" pár se zařazoval podle přesného `vzdálenost <= 0.0`; dotýkající se
+  díly ale měří 0 nebo šum (4e-31, 1e-15) podle polohy → počet se mezi běhy lišil (1 160 vs 1 173). Nyní tolerance 1e-6 mm.
+- **Zbývá u posunu osy (~26 s kontrol):** výpočet nových ~376 párů přes rozhraní, `digest` a `motion` s absolutní polohou,
+  čtení tvarů; další kandidát stejného typu jako R6 (klíč relativně k dílu).
+- **Poznámka k měření:** `after` v dlouho běžícím procesu ukázal při profilu jen 21 s, i když trval 80+ s; hlavní vlákno
+  bylo celou dobu v booleanech `retain` (OCC počítá na víc jádrech, 190 s CPU). cProfile tohle zkresluje, proto je v
+  `checkd.py` vypis zásobníku `CAD4AI_CHECKD_TRACE`.
+
 ## 14. Zdroje, které zůstaly mimo tento plán
 
 - `frezka-kritika.txt`, `frezka-retro.txt` v kořeni repa: rozbor modelu frézky a retro postupu (P1–P3). Zůstávají,
