@@ -44,7 +44,7 @@ def _read_json(f):
 
 def _parts_json(step):
     base = core.side_base(step)
-    for c in (base + ".parts.json", base.split("@", 1)[0] + ".parts.json"):
+    for c in (base + ".parts.json", core.variant_base(base) + ".parts.json"):
         if os.path.isfile(c):
             return _read_json(c)
     return {}
@@ -196,7 +196,7 @@ def _load_table(step):
     from .function_limits import TABLE
     tab = json.loads(json.dumps(TABLE))
     for f in (os.path.join(os.path.expanduser("~"), ".CAD4Ai", "function_limits.json"),
-              core.side_base(step).split("@", 1)[0] + ".limits.json"):
+              core.variant_base(core.side_base(step)) + ".limits.json"):
         extra = _read_json(f)
         for k, v in (extra.get("machines") or {}).items():
             tab.setdefault("machines", {}).setdefault(k, {"rules": []})

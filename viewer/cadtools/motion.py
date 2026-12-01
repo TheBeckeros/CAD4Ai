@@ -132,7 +132,7 @@ def needed(step):
 
 
 def _key(step):
-    pj = core.side_base(step).split("@", 1)[0] + ".parts.json"
+    pj = core.variant_base(core.side_base(step)) + ".parts.json"
     k = core.file_key(step)
     try:
         k += f":{os.path.getmtime(pj):.0f}"
@@ -688,7 +688,7 @@ def _chains(step, joints):
     [{"name", "drive": joint moving the moving end, "carrier": joint carrying the whole chain or null,
       "O", "U", "W": path frame in the exported pose, "R", "pitch", "n", "u_f", "u_m", "links": [[parts of link 1], ...],
       "cables": [parts]}]. Kept when the drive (and carrier) joint exists; the viewer lays the links out again."""
-    pj = core.side_base(step).split("@", 1)[0] + ".parts.json"
+    pj = core.variant_base(core.side_base(step)) + ".parts.json"
     try:
         with open(pj, encoding="utf-8") as fh:
             chains = json.load(fh).get("chains") or []

@@ -39,11 +39,8 @@ def _path(data):
 
 
 def _write(path, obj):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
-    os.replace(tmp, path)
+    from cadtools import fsutil
+    fsutil.atomic_write(path, json.dumps(obj, ensure_ascii=False, separators=(",", ":")))
 
 
 def load(data):
@@ -207,6 +204,20 @@ def ops(data, put=(), dels=(), layers=(), regions=None, by="", base=None, force=
     if not all(ID_RE.match(i) for i in ids):
         raise ValueError("bad id to delete")
     by = str(by)[:40]
+    # every value is checked and cleaned before anything is changed: a batch that is refused leaves the document as it was
+    lay = []
+    for ly in layers or []:
+        if isinstance(ly, dict):
+            c = {k: ly[k] for k in ("name", "vis", "lock") if k in ly}
+            if "op" in ly:
+                c["op"] = min(1.0, max(0.05, num(ly["op"])))
+            lay.append((ly.get("n"), c))
+    regs = {}
+    if isinstance(regions, dict):
+        for k, v in regions.items():
+            if not ID_RE.match(k):
+                raise ValueError("bad region id")
+            regs[k] = None if v is None else {"id": k, "name": str(v.get("name", ""))[:60], "rect": [num(x) for x in v["rect"]][:4]}
     with COND:
         doc = load(data)
         if base and not force:
@@ -220,20 +231,20 @@ def ops(data, put=(), dels=(), layers=(), regions=None, by="", base=None, force=
                 doc["objs"][i] = {"id": i, "deleted": True, "rev": r, "by": by}
         for it in items:
             doc["objs"][it["id"]] = {**it, "rev": r, "by": by}
-        for ly in layers or []:
+        for n, c in lay:
             for cur in doc["layers"]:
-                if isinstance(ly, dict) and cur["n"] == ly.get("n"):
-                    cur.update({k: ly[k] for k in ("name", "vis", "lock", "op") if k in ly})
-                    cur["op"] = min(1.0, max(0.05, num(cur["op"])))
-        if isinstance(regions, dict):
-            for k, v in regions.items():
-                if not ID_RE.match(k):
-                    raise ValueError("bad region id")
-                if v is None:
-                    doc["regions"].pop(k, None)
-                else:
-                    doc["regions"][k] = {"id": k, "name": str(v.get("name", ""))[:60], "rect": [num(x) for x in v["rect"]][:4], "rev": r}
-        save(data, doc)
+                if cur["n"] == n:
+                    cur.update(c)
+        for k, v in regs.items():
+            if v is None:
+                doc["regions"].pop(k, None)
+            else:
+                doc["regions"][k] = {**v, "rev": r}
+        try:
+            save(data, doc)
+        except OSError:
+            CACHE.pop(data, None)   # the disk still has the previous state: do not keep a half-applied one in memory
+            raise
         return r
 
 

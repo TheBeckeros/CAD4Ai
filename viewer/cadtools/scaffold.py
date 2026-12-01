@@ -83,7 +83,7 @@ def fill_parts_json(step, only_with_script=True):
     model = core.load(step)
     if len(model) < 2:
         return []
-    p = core.side_base(step).split("@", 1)[0] + ".parts.json"
+    p = core.variant_base(core.side_base(step)) + ".parts.json"
     try:
         with open(p, encoding="utf-8") as f:
             data = json.load(f)

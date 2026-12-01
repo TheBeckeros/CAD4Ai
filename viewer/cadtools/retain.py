@@ -318,7 +318,7 @@ def _cand_key(model, info, own, k, sols, cand_owners):
 
 
 def _store_file(step):
-    return os.path.join(core.CACHE, "retain_parts", core.model_key(step.split("@", 1)[0]) + ".json")
+    return os.path.join(core.CACHE, "retain_parts", core.model_key(core.variant_base(step)) + ".json")
 
 
 def retain(step):

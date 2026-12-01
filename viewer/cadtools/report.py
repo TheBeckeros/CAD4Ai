@@ -60,7 +60,7 @@ def build(step):
     if script:
         out["script"] = script
         out["lint"] = [{"line": ln, "level": lv, "msg": m} for ln, lv, m in lint.lint(script)]
-    key = os.path.abspath(step).split("@", 1)[0].lower()
+    key = core.variant_base(os.path.abspath(step)).lower()
     out["candidates"] = [c for c in libscan.listing(("new", "suggested")) if key in c.get("models", [])][:20]
     out["parts_json"] = core.parts_info(step)
     return out
@@ -69,7 +69,7 @@ def build(step):
 def variants(step):
     """All exact design variants of a model, keeping the newest file for each stem."""
     from . import digest, collide, native
-    base = core.side_base(step).split("@", 1)[0]
+    base = core.variant_base(core.side_base(step))
     folder, base_name = os.path.split(base)
     found = {}
     for name in os.listdir(folder or "."):
@@ -110,7 +110,7 @@ def variants(step):
 
 def save_parts_json(step, updates):
     """Merge {part: {key: value}} into <model>.parts.json (empty value removes the key)."""
-    p = core.side_base(step).split("@", 1)[0] + ".parts.json"
+    p = core.variant_base(core.side_base(step)) + ".parts.json"
     try:
         with open(p, encoding="utf-8") as f:
             data = json.load(f)

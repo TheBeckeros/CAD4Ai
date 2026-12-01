@@ -57,6 +57,7 @@ def run(script):
     out, err = io.StringIO(), io.StringIO()
     code, t0 = 0, time.time()
     cwd, argv = os.getcwd(), sys.argv
+    path_before = list(sys.path)   # the whole import path comes back after the run: this process is shared by projects
     sys.path.insert(0, folder)
     os.chdir(folder)
     sys.argv = [script]
@@ -95,14 +96,16 @@ def run(script):
         os.chdir(cwd)
         sys.argv = argv
         native._RUN_REDIRECT = previous_redirect
-        with contextlib.suppress(ValueError):
-            sys.path.remove(folder)
+        # folders the script added to sys.path itself (sys.path.insert(0, "lib")) are its own: gone with the run, like
+        # the modules imported from them, or the next project would import this one's helper of the same name
+        roots = [folder] + [os.path.abspath(p) for p in sys.path if p not in path_before and not _foreign(os.path.abspath(p))]
+        sys.path[:] = path_before
         # helper modules next to the script or in its subfolders (lib/) are imported fresh next time, so edits
         # to them count; their files are the script's own modules (a saved project needs them)
         mods = []
         for name, mod in list(sys.modules.items()):
             f = getattr(mod, "__file__", None)
-            if f and _below(os.path.abspath(f), folder) and not _foreign(os.path.abspath(f)):
+            if f and any(_below(os.path.abspath(f), r) for r in roots) and not _foreign(os.path.abspath(f)):
                 mods.append(os.path.abspath(f))
                 del sys.modules[name]
         LAST_MODULES[:] = mods

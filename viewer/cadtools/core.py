@@ -178,7 +178,7 @@ def side_stamp(path, *suffixes):
     """Version of the side files a model's results can depend on (e.g. ".parts.json", ".motion.json"); a variant
     <model>@<label> also answers to <model>'s file, as parts_info does."""
     base = side_base(path)
-    return ",".join(_stamp(b + sfx) for sfx in suffixes for b in dict.fromkeys((base, base.split("@", 1)[0])))
+    return ",".join(_stamp(b + sfx) for sfx in suffixes for b in dict.fromkeys((base, variant_base(base))))
 
 
 def file_key(path):
@@ -380,6 +380,14 @@ class Inst:
         return (self.info or {}).get("material", "")
 
 
+def variant_base(path):
+    """`path` without the variant label of its file name: m/assy@red.cad4ai -> m/assy. Only the file name is split:
+    an "@" in a parent folder (m@site/assy.cad4ai) is part of the folder, not a variant."""
+    d, b = os.path.split(path)
+    b = b.split("@", 1)[0]
+    return os.path.join(d, b) if d else b
+
+
 def side_base(path):
     """The path of a model without extension, the stem its side files hang on (<stem>.parts.json, .motion.json,
     .explode.json, .context.md). For a native model every spelling gives the same stem next to the folder:
@@ -394,7 +402,7 @@ def parts_info(step):
     """`parts` of <model>.parts.json beside the model file or folder (a manifest path means its folder); a variant
     <model>@<label> falls back to <model>.parts.json."""
     base = side_base(step)
-    for cand in (base + ".parts.json", base.split("@", 1)[0] + ".parts.json"):
+    for cand in (base + ".parts.json", variant_base(base) + ".parts.json"):
         try:
             with open(cand, encoding="utf-8") as f:
                 return (json.load(f) or {}).get("parts", {}) or {}

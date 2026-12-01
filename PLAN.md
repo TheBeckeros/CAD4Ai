@@ -46,8 +46,19 @@ Změřeno: historie na tomto PC 88 MB celkem, sdílený pool tvarů 1–14 MB na
 | V4 | zbytek P2 z auditu: výběr v natočené sestavě, kolize ve vieweru bez úplného vnoření, `homeContacts` přes modely, canvas/sketch revize | otevřené, každý potřebuje vlastní test |
 | U10 | `claude plugin test` není v CI (CI nemá `claude`) | otevřené; lokálně běží |
 
+### Kategorie 4: data, projekty a cache (P2 z auditu; část hotová)
+| ID | Nález | Rozhodnutí |
+|---|---|---|
+| D1 | „@" v nadřazené složce rozbil dědění `.parts.json` variant (dělila se celá cesta, ~17 míst) | hotovo: jedna `core.variant_base` dělí jen název souboru; test |
+| D2 | zamítnutá dávka plátna změnila paměť (smazání objektu proběhlo, neplatná průhlednost vyhodila chybu) | hotovo: vrstvy a oblasti se ověří před změnou, při chybě zápisu se paměť zahodí; `_write` přes `atomic_write`; test |
+| D3 | teplý proces přenesl importy mezi projekty (`sys.path.insert` ve skriptu A viděl B) | hotovo: `sys.path` se po běhu vrací, moduly z přidaných složek se zahodí; test na starém kódu padá |
+| D4 | odebraná definice `motion` zanechá starý vygenerovaný `.motion.json` (`motion.py:120`, `:711`) | otevřené; mazat jen automatický výstup, ručně psané animace zachovat |
+| D5 | rozpočet optimalizace není horní mez (`budget=1`, `workers=2` → 7 přestaveb) | otevřené |
+| D6 | synchronizace kopie `cadtools` nepozná změnu stejné velikosti v téže sekundě ani odstraněný modul; `CAD4AI_HOME` a šablona modelu | otevřené |
+| D7 | starší STEP/STL historie v přenosném projektu může mít jen metadata | otevřené |
+
 ### Další subsystémy (nezačato)
-katalogové knihovny (`lib_*`, `strojtab`), zbytek vieweru (V4).
+katalogové knihovny (`lib_*`, `strojtab`: P2 shoda normy prstence a drážky), zbytek vieweru (V4), D4–D7.
 
 ## Backlog z auditu chyb (pořadí podle návrhu)
 1. `/CAD4Ai`: `context` z `register.tsx:868` jako seznam řetězců (+ test v CI).

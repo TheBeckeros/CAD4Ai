@@ -98,7 +98,7 @@ def model_id(reg, step, model):
         inter = len(s & names)
         if names and s and inter / min(len(s), len(names)) >= 0.5 and (best is None or inter > best[1]):
             best = (mid, inter)
-    mid = best[0] if best else os.path.abspath(step).split("@", 1)[0].lower()
+    mid = best[0] if best else core.variant_base(os.path.abspath(step)).lower()
     m = models.setdefault(mid, {"names": [], "paths": []})
     m["names"] = sorted(set(m["names"]) | names)[:3000]
     p = os.path.abspath(step).lower()

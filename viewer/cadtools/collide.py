@@ -186,7 +186,7 @@ def known_pairs(step, margin=0.1):
 
 
 def _pairs_file(step):
-    return os.path.join(core.CACHE, "collide_pairs", core.model_key(step.split("@", 1)[0]) + ".json")
+    return os.path.join(core.CACHE, "collide_pairs", core.model_key(core.variant_base(step)) + ".json")
 
 
 # the stored pair results are computed by these functions only: a library update keeps them

@@ -342,7 +342,7 @@ def _incremental(step, model, detail):
     """Per-part digests; a part whose fingerprint (shape hash + placement) is unchanged since the
     previous version of this model is copied from there instead of measured again."""
     from . import collide
-    pf = os.path.join(core.CACHE, "digest_parts", core.model_key(step.split("@", 1)[0]) + f"_{int(detail)}.json")
+    pf = os.path.join(core.CACHE, "digest_parts", core.model_key(core.variant_base(step)) + f"_{int(detail)}.json")
     try:
         with open(pf, encoding="utf-8") as f:
             old = json.load(f)
@@ -404,7 +404,7 @@ def digest(step, detail=True, parallel=False):
 # ---------------------------------------------------------------- diff
 
 def _last_file(step):
-    return os.path.join(core.CACHE, "last", core.model_key(step.split("@", 1)[0]) + ".json")
+    return os.path.join(core.CACHE, "last", core.model_key(core.variant_base(step)) + ".json")
 
 
 def remember(step, dg):

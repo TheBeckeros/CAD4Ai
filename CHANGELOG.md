@@ -21,6 +21,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **`/CAD4Ai` works again with Claude Code 2.1.330:** the command answers with a `context` list (a plain string was refused); test added.
 - **Viewer keeps the identity of the model it draws:** a model that fails to load no longer replaces `model.info` (tabs, markers,
   save and versions followed a model that was not on screen); the failed state is retried after 15 s with one toast.
+- **An "@" in a parent folder** (`m@site/assy@red.cad4ai`) is no longer taken for a variant label: `core.variant_base` splits only the
+  file name (a variant lost its `.parts.json` and shared caches).
+- **A refused canvas batch changes nothing:** layers and regions are validated before the document is touched; canvas files are
+  written atomically.
+- **The warm runner no longer leaks imports between projects:** the script's `sys.path` edits and the modules imported from the
+  folders it added are dropped after the run.
 - `core.lock` on Windows: a just-deleted lock file ("access denied") is waited out instead of read as "cannot lock".
 
 ## [1.4.0] - 2026-12-01

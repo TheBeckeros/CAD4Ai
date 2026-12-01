@@ -219,6 +219,59 @@ ts = [threading.Thread(target=restore_like), threading.Thread(target=snap), thre
 assert not any(t.is_alive() for t in ts), "deadlock between the model lock and LOCK"
 assert len(out) == 3 and all(out)
 
+# ---------------------------------------------------------------- an "@" in a parent folder is not a variant label
+site = os.path.join(d, "m@site")
+os.makedirs(os.path.join(site, "assy@red.cad4ai"))
+open(os.path.join(site, "assy@red.cad4ai", "manifest.json"), "w").write("{}")
+open(os.path.join(site, "assy.parts.json"), "w").write('{"parts": {"p": {"material": "steel"}}}')
+vb = os.path.join(site, "assy@red.cad4ai")
+assert core.variant_base(vb) == os.path.join(site, "assy")
+assert core.variant_base(os.path.join(site, "assy.cad4ai")) == os.path.join(site, "assy.cad4ai")
+assert core.parts_info(vb).get("p", {}).get("material") == "steel", "the variant must inherit assy.parts.json"
+assert core.side_stamp(vb, ".parts.json").split(",")[1] != "-", "and its cache stamp must follow that file"
+from cadtools import collide as _c, digest as _dg  # noqa: E402
+
+assert _dg._last_file(vb) and _c._pairs_file(vb)
+
+# ---------------------------------------------------------------- canvas: a refused batch changes nothing
+import canvas as CV  # noqa: E402
+
+cd = tempfile.mkdtemp()
+CV.ops(cd, put=[{"id": "o1", "t": "text", "x": 1, "y": 2, "s": "hi"}])
+rev0 = CV.load(cd)["rev"]
+try:
+    CV.ops(cd, dels=["o1"], layers=[{"n": 1, "op": "not a number"}])
+    raise AssertionError("an invalid opacity must refuse the batch")
+except (ValueError, TypeError):
+    pass
+doc = CV.load(cd)
+assert doc["rev"] == rev0 and not doc["objs"]["o1"].get("deleted"), "the delete must not have been applied"
+try:
+    CV.ops(cd, dels=["o1"], regions={"r1": {"name": "x", "rect": ["bad"]}})
+    raise AssertionError("an invalid region must refuse the batch")
+except (ValueError, TypeError):
+    pass
+assert not CV.load(cd)["objs"]["o1"].get("deleted")
+CV.ops(cd, dels=["o1"], layers=[{"n": 1, "op": 0.5}])
+assert CV.load(cd)["objs"]["o1"].get("deleted") and CV.load(cd)["layers"][0]["op"] == 0.5
+
+# ---------------------------------------------------------------- warm runner: project B does not see project A's helper
+import runner  # noqa: E402
+
+pa, pb = tempfile.mkdtemp(), tempfile.mkdtemp()
+os.makedirs(os.path.join(pa, "extra"))
+open(os.path.join(pa, "extra", "helper_zz.py"), "w").write("VALUE = 1\n")
+open(os.path.join(pa, "a.py"), "w").write(
+    "import os, sys\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'extra'))\nimport helper_zz\n")
+open(os.path.join(pb, "b.py"), "w").write("import helper_zz\n")
+paths0 = list(sys.path)
+ra = runner.run(os.path.join(pa, "a.py"))
+assert ra["ok"], ra
+assert sys.path == paths0, "the script's sys.path edits must not outlive the run"
+assert "helper_zz" not in sys.modules
+rb = runner.run(os.path.join(pb, "b.py"))
+assert not rb["ok"] and "helper_zz" in rb["stderr"], "B must not import A's helper"
+
 # ---------------------------------------------------------------- failed sub-computations make a result incomplete
 from cadtools import joints, retain  # noqa: E402
 

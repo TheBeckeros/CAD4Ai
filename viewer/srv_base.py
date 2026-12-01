@@ -155,6 +155,11 @@ def read_json(path, default):
         return default
 
 
+def core_variant_base(p):
+    from cadtools import core
+    return core.variant_base(p)
+
+
 def write_json(path, obj):
     from cadtools import fsutil
     fsutil.atomic_write(path, json.dumps(obj, ensure_ascii=False, indent=1))   # a tmp name of its own: no clash
@@ -367,7 +372,7 @@ def current():
         out["explode"] = explode
         out["explodeMtimeMs"] = os.path.getmtime(explode) * 1000
     # part attributes (type, group, subassembly…) written by Claude next to the model; variants share the base file
-    for cand in (os.path.splitext(path)[0], os.path.splitext(path)[0].split("@", 1)[0]):
+    for cand in (os.path.splitext(path)[0], core_variant_base(os.path.splitext(path)[0])):
         parts = cand + ".parts.json"
         if os.path.isfile(parts):
             out["parts"] = parts

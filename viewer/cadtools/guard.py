@@ -50,7 +50,7 @@ def _snapshot(script):
 
 
 def _state(step):
-    return os.path.join(core.CACHE, "guard", core.model_key(step.split("@", 1)[0]) + ".json")
+    return os.path.join(core.CACHE, "guard", core.model_key(core.variant_base(step)) + ".json")
 
 
 def check(step, diff_lines, parts_n):
