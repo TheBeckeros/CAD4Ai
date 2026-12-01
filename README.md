@@ -112,7 +112,7 @@ The browser renders the meshes with three.js and preserves the B-rep face bounda
 
 - **Parts tree** grouped by sub-assembly, part type or flat, driven by `<model>.parts.json`
   (type, standard, material, sub-assembly). You can hide, isolate, make transparent and recolour parts.
-- **Automatic motion**: give a moving part one word in `parts.json` (`press`, `rotate`, `hinge`, `slide`).
+- **Automatic motion**: give a moving part one word in `parts.json` (`press`, `rotate`, `hinge`, `slide`, or `free` for a loose part).
   The PC then derives the axis, stroke and collision limits from the geometry and keeps `<model>.motion.json`
   in sync after every rebuild, with no AI step.
 - **Motion tab**: joint sliders, Play / Pause, scrubbing and joint axes. The **`cad-motion` skill** writes
@@ -305,7 +305,8 @@ viewer/           viewer server (server.py), web app (viewer.html, app.js), sket
                   (checks, FEM, library, motion…)
 viewer/tests/     the Python and JavaScript tests (run from CI)
 types/            TypeScript types for the mod
-docs/             design-rules.md (rules for detailed models), images/ (screenshots used in this README),
+docs/             conventions.md (the conventions for model scripts and files, in full), design-rules.md (rules for
+                  detailed models), images/ (screenshots used in this README),
                   specs/ and plans/ (design notes of bigger changes)
 examples/         knihovna (one part of every library family), katalog (library parts and ČSN profiles)
 benchmark/        frezka-project: a 1:1 portal router (~1100 parts) with bench.py for timing the tools,

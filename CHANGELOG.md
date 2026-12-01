@@ -46,6 +46,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **`/sketch-open`** command and a *Skicák* tab in the viewer and the canvas; `/cad-open` and `/canvas-open` fall back to port 8766.
 - Section SVG: part names with `&` or `<` are escaped, any spec is a legal file name; `cad4ai` help lists the real `verify` options;
   README: the real test commands, the benchmarks, the missing `tsconfig` base.
+- **One canonical wording of the conventions:** `docs/conventions.md` (files, variants, assemblies, `parts.json`, motion, parameters, what
+  not to build) with a facts block; `viewer/tests/test_conventions.py` checks that the session hint, the SessionStart hint, the model
+  skeleton, the skills and the README restate the same facts as the code (the README had left out `free`). The texts Claude receives are unchanged.
 - `core.lock` on Windows: a just-deleted lock file ("access denied") is waited out instead of read as "cannot lock".
 
 ## [1.4.0] - 2026-12-01

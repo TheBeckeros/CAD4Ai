@@ -80,8 +80,22 @@ Změřeno: historie na tomto PC 88 MB celkem, sdílený pool tvarů 1–14 MB na
 | P3f | příkazy `/cad-open`, `/canvas-open` zkoušely port 10723 | hotovo: záloha 8766 (výchozí port `start-viewer.bat`), jinak jedna věta, že server startuje s další zprávou; skutečná adresa zůstává z řádku systémového promptu |
 | P3g | Python 3.10 (README) vs CI jen 3.12; `cadquery` a `numpy` bez fixace | zdokumentováno, **nepřidáno do CI**: nemám jak ověřit 3.10 lokálně |
 
+### Kategorie 7: sjednocení pokynů pro Clauda (V3, hotovo bez změny textů, které Claude dostává)
+Zjištění: konvence (export, varianty, `parts.json`, `motion`, parametry, cesta knihovny, co nestavět) opakují `openHint` v `register.tsx`,
+SessionStart hint v `cc_hook.py`, README, skill `cad-tools`, `cad-motion`, kostra v `scaffold.py` a `docs`. Duplicita mezi `openHint` a
+hookem je **záměrná** (hook pracuje i v běžném CLI bez módu panelu), takže ji nemažu. Nebezpečí je rozpor, ne délka: README například
+neuvádělo slovo `free` u automatického pohybu.
+| Krok | Stav |
+|---|---|
+| kanonické místo | `docs/conventions.md` (plné znění + blok faktů v JSONu) |
+| ochrana před rozporem | `viewer/tests/test_conventions.py`: fakta souhlasí s kódem (`motion.KINDS`, typy v okně Checks) a každé místo, které je opakuje (hint, hook, kostra, skill, README), nese stejná slova; test na starém README padá (chybělo `free`) |
+| texty, které Claude dostává | **nezměněny** (měnit je jen s měřením chování; pro to nemáme benchmark chování Clauda) |
+| odkazy | README (tabulka `docs/`) a skill `cad-tools` odkazují na `docs/conventions.md` |
+Otevřené: skutečné **zkrácení** hintů (token cost) by mělo smysl jen s měřením, jak Claude drží pravidla; návrh: benchmark několika zadání
+a počítat dodržení (`.cad4ai` místo STEP, `parts.json` s `motion`, parametry UPPER_CASE).
+
 ### Další kroky (nezačato)
-sjednocení pokynů pro Clauda (V3: jedno kanonické místo pro konvence, změřit na benchmarku), U10 (`claude plugin test` v CI, CI nemá `claude`),
+U10 (`claude plugin test` v CI, CI nemá `claude`),
 D6 část `CAD4AI_HOME` vs šablona, ověření V11 (canvas/sketch) na dvou zařízeních a V5/V10 v prohlížeči.
 
 ## Backlog z auditu chyb (pořadí podle návrhu)

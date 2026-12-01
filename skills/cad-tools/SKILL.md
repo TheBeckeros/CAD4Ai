@@ -108,6 +108,7 @@ before the script. Sections:
 - Library parts preserve standard geometry and thread lengths. Screw threads use a smooth cylinder at the
   nominal diameter. Call `apply_colors(assy)` before export to apply family colours, seals, inserts, balls and
   the cosmetic rings used by other families. Use cosmetic thread geometry for assembly models.
+- Conventions in full (files, variants, assemblies, parts.json, parameters, what not to build): `docs/conventions.md`.
 - parts.json: missing entries are added automatically after each export (type, standard, subassembly);
   write only what cannot be guessed (material, special types).
 - Moving parts: put one word in parts.json while modelling, nothing else:
