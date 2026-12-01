@@ -99,7 +99,7 @@ function resize() {
 new ResizeObserver(resize).observe(view);
 
 // ================================================================= state
-const model = { info: null, parts: [], radius: 10, center: new THREE.Vector3(), bbox: null, source: '', exact: false };
+const model = { info: null, failed: null, parts: [], radius: 10, center: new THREE.Vector3(), bbox: null, source: '', exact: false };
 let tool = 'select';
 let penColor = '#ff3b30';
 const selection = [];       // {type, part, id, local:[x,y,z]}

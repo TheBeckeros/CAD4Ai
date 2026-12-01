@@ -271,6 +271,7 @@ function closeTab(t) {
 }
 addEventListener('beforeunload', rememberTabCamera);
 
+const LOAD_RETRY_MS = 15000;   // a state that failed to load is tried again after this long
 let checking = null;
 /** Look for a new model or changed side files now (also called right after a parameter rebuild). */
 function checkLatest() { return checking ??= checkLatestOnce().finally(() => { checking = null; }); }
@@ -279,16 +280,21 @@ async function checkLatestOnce() {
   try {
     const info = await api('/api/latest');
     const cur = model.info;
-    if (info.path && (!cur || info.path !== cur.path || info.mtimeMs !== cur.mtimeMs || info.stepMtimeMs !== cur.stepMtimeMs)) {
+    const stamp = info.path + '|' + info.mtimeMs + '|' + info.stepMtimeMs, failed = model.failed;
+    const waiting = !!failed && failed.stamp === stamp && Date.now() - failed.at < LOAD_RETRY_MS;   // this state failed a moment ago
+    if (info.path && (!cur || info.path !== cur.path || info.mtimeMs !== cur.mtimeMs || info.stepMtimeMs !== cur.stepMtimeMs) && !waiting) {
       const same = !!cur && (info.path === cur.path || variantBase(info.path) === variantBase(cur.path));  // variants keep the camera
       try {
         await loadModel(info, same);
+        model.failed = null;
         if (same && info.path === cur.path) toast('Model updated');
       } catch (err) {
+        // model.info stays what is drawn: the scene still shows the previous model, so its identity (tabs, markers,
+        // save, version history) must not jump to the one that failed. The failed state is tried again later.
         console.error(err);
         $('loading').classList.remove('on');
-        model.info = info;
-        toast('Could not load the model: ' + err.message, true);
+        model.failed = { stamp, at: Date.now() };
+        if (!failed || failed.stamp !== stamp) toast('Could not load the model: ' + err.message, true);
       }
     } else if (cur && info.path === cur.path && (info.motionMtimeMs !== cur.motionMtimeMs || info.explodeMtimeMs !== cur.explodeMtimeMs || info.partsMtimeMs !== cur.partsMtimeMs)) {
       const m = info.motionMtimeMs !== cur.motionMtimeMs, x = info.explodeMtimeMs !== cur.explodeMtimeMs, pm = info.partsMtimeMs !== cur.partsMtimeMs;

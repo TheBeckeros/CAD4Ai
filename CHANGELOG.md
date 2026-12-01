@@ -18,6 +18,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **History snapshots** copy a changed model under its write lock (they could silently skip a version when a save pruned the shapes
   meanwhile); lock order model lock then `LOCK` everywhere. `write_json` no longer shares one fixed `.tmp` name between threads.
   `fsutil.atomic_copy` replaces two hand-written staged copies.
+- **`/CAD4Ai` works again with Claude Code 2.1.330:** the command answers with a `context` list (a plain string was refused); test added.
+- **Viewer keeps the identity of the model it draws:** a model that fails to load no longer replaces `model.info` (tabs, markers,
+  save and versions followed a model that was not on screen); the failed state is retried after 15 s with one toast.
 - `core.lock` on Windows: a just-deleted lock file ("access denied") is waited out instead of read as "cannot lock".
 
 ## [1.4.0] - 2026-12-01

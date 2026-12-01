@@ -865,7 +865,8 @@ export const register: Register = on => {
     else await claimViewer($).catch(err => note($, 'server', err))
     return {
       text: found ? `3D viewer for ${baseName(found.path)} is ready at ${VIEWER_URL}.` : `3D viewer is ready at ${VIEWER_URL}; models appear as they are exported.`,
-      context: `The user ran /CAD4Ai: open the viewer in the browser pane now with mcp__Claude_Browser__preview_start, url "${VIEWER_URL}". Say nothing else about it.`,
+      // the host's context is a list of strings (a plain string is refused by Claude Code 2.1.330 and /CAD4Ai fails)
+      context: [`The user ran /CAD4Ai: open the viewer in the browser pane now with mcp__Claude_Browser__preview_start, url "${VIEWER_URL}". Say nothing else about it.`],
     }
   })
 

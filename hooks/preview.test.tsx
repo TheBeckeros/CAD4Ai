@@ -253,3 +253,21 @@ test('a model the user opened goes with the next message, once', async ($, on) =
   expect(seen[2]!.join()).toContain('bought.orig.step')
   expect(seen[2]!.join()).toContain('bought.py')
 })
+
+test('/CAD4Ai answers with a context list (the host refuses a plain string)', async ($, on) => {
+  mock.clock(on)
+  on('command.register', () => ({ value: { command: 'CAD4Ai' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.cwd', () => ({ value: '/w' }))
+  on('process.run', () => ({ value: { exitCode: 0, stdout: 'started', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  on('store.get', () => ({ value: undefined }))
+  on('store.set', () => ({ value: undefined }))
+  on('http.fetch', () => ({ value: { status: 200, ok: true, headers: {}, text: '{"ok": true}' } }))
+  on('fs.read', () => ({ value: '{}' }))
+  on('fs.stat', () => ({ value: undefined }))
+
+  await $.session.start({ cwd: '/w', surface: 'desktop', isInteractive: true })
+  const res = await $.command.run({ command: 'CAD4Ai', args: '' })
+  expect(Array.isArray(res.context)).toBe(true)
+  expect(res.context!.join()).toContain('preview_start')
+})

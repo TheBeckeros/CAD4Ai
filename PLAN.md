@@ -37,9 +37,17 @@ Změřeno: historie na tomto PC 88 MB celkem, sdílený pool tvarů 1–14 MB na
 | H4 | ruční kopie souboru s dočasným souborem v `project.copy_native_version` a `srv_runner.copy_preview_file` | hotovo: `fsutil.atomic_copy`, ~35 řádků pryč |
 | H5 | sdílený pool tvarů historie se po mazání verzí neuvolňuje (P3 z auditu) | **neděláme**: při 88 MB celkem a limitu 30 verzí je přínos malý a úklid sdíleného poolu je riziko (souběh s rozpracovaným snapshotem). Vrátit se, až historie přeroste ~1 GB |
 
+### Subsystém 3: viewer a hooky (dvě P1 hotové, zbytek zmapovaný)
+| ID | Nález | Rozhodnutí |
+|---|---|---|
+| V1 | `/CAD4Ai` vracel `context` jako řetězec, Claude Code 2.1.330 ho odmítl | hotovo: seznam řetězců + test, který na starém kódu padá (`claude plugin test`, 7 testů) |
+| V2 | po chybě načtení viewer přepsal `model.info` na model, který se nevykreslil (záložky, značky, uložení pracovaly s jiným modelem) | hotovo: identita zůstává u vykresleného modelu, neúspěšný stav se zkusí znovu za 15 s (jeden toast); `tests/modelswap.test.mjs` na starém kódu padá, je v CI |
+| V3 | konvence exportu, `parts.json`, knihovny a `sys.path` se opakují v `register.tsx`, README, skillu `cad-tools`, `scaffold.py` a `docs` | **nechat na samostatný krok**: sjednocení promptu mění chování Clauda, nejdřív vybrat jedno kanonické místo (navrhuji `docs/conventions.md` + krátké odkazy) a změřit na benchmarku |
+| V4 | zbytek P2 z auditu: výběr v natočené sestavě, kolize ve vieweru bez úplného vnoření, `homeContacts` přes modely, canvas/sketch revize | otevřené, každý potřebuje vlastní test |
+| U10 | `claude plugin test` není v CI (CI nemá `claude`) | otevřené; lokálně běží |
+
 ### Další subsystémy (nezačato)
-viewer (`appjs/*`, `canvas`, `sketch`), hooky a pokyny (`register.tsx`, `cc_hook.py`, README, skill), katalogové knihovny
-(`lib_*`, `strojtab`).
+katalogové knihovny (`lib_*`, `strojtab`), zbytek vieweru (V4).
 
 ## Backlog z auditu chyb (pořadí podle návrhu)
 1. `/CAD4Ai`: `context` z `register.tsx:868` jako seznam řetězců (+ test v CI).
