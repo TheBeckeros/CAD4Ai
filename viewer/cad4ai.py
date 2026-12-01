@@ -465,9 +465,12 @@ def cmd_selflog(a):
         if not a.what or a.cat not in selflog.CATS:
             core.emit({"ok": False, "error": "selflog add needs --cat " + "|".join(selflog.CATS) + " and --what"})
             sys.exit(1)
-        core.emit(selflog.add(a.cat, a.what, a.cause, a.fix, a.proposal, a.target, a.cost, a.project or None))
+        core.emit(selflog.add(a.cat, a.what, a.cause, a.fix, a.proposal, a.target, a.cost, a.project or None, a.sev,
+                               a.theme))
     elif a.action == "list":
         core.emit(selflog.listing(a.open, a.last))
+    elif a.action == "set":
+        core.emit(selflog.set_fields(int(a.id), a.sev, a.theme))
     elif a.action == "done":
         core.emit(selflog.done(int(a.id), a.note, a.rejected))
     else:
@@ -574,6 +577,8 @@ def main(argv=None):
     s.add_argument("--target", default="other")
     s.add_argument("--cost", type=int, default=1)
     s.add_argument("--project", default="")
+    s.add_argument("--sev", default="")
+    s.add_argument("--theme", default="")
     s.add_argument("--open", action="store_true")
     s.add_argument("--last", type=int, default=15)
     s.add_argument("--days", type=int, default=90)

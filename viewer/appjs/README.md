@@ -23,5 +23,6 @@ Order matters only for top-level statements; functions are called later from eve
 | 12-analysis | analysis, start |
 | 13-settings | app settings, token savers |
 | 14-windows | Checks, Compute, System windows |
+| 15-selflog | Self-log window (Claude's debugging log, colour by severity and recurrence) |
 
 A new part: add the file here (name `NN-name.js`; the server and the project copy pick it up, keep each file under ~60 kB).

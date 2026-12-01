@@ -18,8 +18,12 @@ Do not try to foresee every flaw. Watch your own work and fix the system when th
 python "<plugin>/viewer/cad4ai.py" selflog add --cat method|code|check|tool|knowledge|workflow \
    --what "symptom" --cause "root cause" --fix "what I did now" \
    --proposal "systemic change so it cannot recur" --target design-rules|lint|check|cadtools|skill|hook|viewer \
-   --cost <extra rounds>
+   --cost <extra rounds> --sev critical|high|medium|low --theme <short-slug>
 ```
+Severity (`--sev`): critical = unsafe or wrong product, high = a rule or check was blind and the user found it or it cost 3+
+rounds, medium = cost 2 rounds, low = small. Theme (`--theme`): a short slug for the KIND of problem, reuse an existing one from
+`selflog list` (e.g. missed-check, sheet-as-boxes): the recurrence warning and the viewer's colours follow the theme.
+The viewer shows everything in the Self-log window (red/orange/yellow/grey bar = severity, x2 / x3 chips = recurrence).
 Categories: method = how the design was approached; code = bug in cadtools/viewer; check = a missing or noisy check;
 tool = missing CLI/library function; knowledge = wrong fact or standard; workflow = order of steps, tokens, time.
 Always give a `--cause` (a symptom alone teaches nothing) and a `--proposal` when one is visible.

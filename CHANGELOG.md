@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-01
+
+### Added
+- Viewer window **Self-log** (tab next to Checks / Compute / System, `viewer/appjs/15-selflog.js`, `GET/POST /api/selflog`):
+  Claude's own debugging log grouped by theme and ranked by score (cost x severity, doubled when recurring). Colour by
+  severity (critical / high / medium / low: bar and chip) and by recurrence of the theme (x1 grey, x2 yellow, x3+ red);
+  Done / Reject / Reopen per entry; counts of open critical / high and recurring themes; script failures per folder.
+- `cad4ai selflog add --sev critical|high|medium|low --theme <slug>` and `selflog set ID`; severity defaults from the cost,
+  recurrence is detected by theme (any category / target), `review` ranks by theme. `viewer/tests/test_selflog.py`.
+
+### Changed
+- Skill `cad-selflog` explains severity and theme.
+
 ## [1.2.1] - 2026-12-01
 
 ### Changed
@@ -437,7 +450,8 @@ Own model format `<name>.cad4ai/` (PLAN.md phase F1) and a faster edit cycle of 
 - First public version as `cad-preview`: STEP / STL viewer pane for Claude Code with parts panel,
   navigation, measurement and a marketplace manifest.
 
-[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.40.0...v1.1.0

@@ -357,6 +357,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, system_info())
             if url.path == "/api/retro":
                 return self._send(200, retro_rows())
+            if url.path == "/api/selflog":   # Claude's own debugging log (cad4ai selflog), for the Self-log window
+                from cadtools import selflog
+                return self._send(200, selflog.ui_data())
             if url.path == "/api/claudemd":
                 if self.client_address[0] not in ("127.0.0.1", "::1"):
                     return self._send(403, {"error": "only on this computer"})
@@ -807,6 +810,16 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(404, {"error": "no STEP model"})
                 from cadtools import report
                 return self._send(200, report.save_parts_json(step, body.get("parts") or {}))
+            if url.path == "/api/selflog":   # {id, status: done|rejected|open, note?} from the Self-log window
+                if self.client_address[0] not in ("127.0.0.1", "::1"):
+                    return self._send(403, {"error": "only on this computer"})
+                from cadtools import selflog
+                st = body.get("status")
+                if st == "open":
+                    return self._send(200, selflog.reopen(int(body["id"])))
+                if st not in ("done", "rejected"):
+                    return self._send(400, {"error": "status is done, rejected or open"})
+                return self._send(200, selflog.done(int(body["id"]), str(body.get("note") or ""), st == "rejected"))
             if url.path == "/api/claudemd":
                 if self.client_address[0] not in ("127.0.0.1", "::1"):
                     return self._send(403, {"error": "only on this computer"})

@@ -24,7 +24,7 @@ function showWin(name) {
   document.querySelectorAll('.pages [data-win]').forEach(a => a.classList.toggle('on', a.dataset.win === name));
   document.querySelector('.pages a[href="/"]').classList.toggle('on', !name);
   $('win').style.display = name ? '' : 'none';
-  if (name) ({ checks: renderChecksWin, compute: renderComputeWin, system: renderSystemWin })[name]();
+  if (name) ({ checks: renderChecksWin, compute: renderComputeWin, system: renderSystemWin, selflog: renderSelflogWin })[name]();
 }
 document.querySelectorAll('.pages [data-win]').forEach(a => a.onclick = e => { e.preventDefault(); showWin(a.dataset.win); });
 document.querySelector('.pages a[href="/"]').addEventListener('click', e => { if ($('win').style.display !== 'none') { e.preventDefault(); showWin(null); } });
