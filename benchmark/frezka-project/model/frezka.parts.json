@@ -3844,20 +3844,20 @@
    "subassembly": "Chains/X",
    "material": "S235"
   },
-  "CHX_TB_M6x12_01": {
+  "CHX_TB_M6x10_01": {
    "type": "fastener",
    "subassembly": "Chains/X",
-   "standard": "ISO 7380 M6x12"
+   "standard": "ISO 7380 M6x10"
   },
   "CHX_TB_SN_M6_01": {
    "type": "fastener",
    "subassembly": "Chains/X",
    "standard": "slot nut 8 M6"
   },
-  "CHX_TB_M5x12_01": {
+  "CHX_TB_M5x10_01": {
    "type": "fastener",
    "subassembly": "Chains/X",
-   "standard": "ISO 7380 M5x12"
+   "standard": "ISO 7380 M5x10"
   },
   "CHX_TB_NUT_M5_01": {
    "type": "fastener",
@@ -3869,20 +3869,20 @@
    "subassembly": "Chains/X",
    "material": "S235"
   },
-  "CHX_TB_M6x12_02": {
+  "CHX_TB_M6x10_02": {
    "type": "fastener",
    "subassembly": "Chains/X",
-   "standard": "ISO 7380 M6x12"
+   "standard": "ISO 7380 M6x10"
   },
   "CHX_TB_SN_M6_02": {
    "type": "fastener",
    "subassembly": "Chains/X",
    "standard": "slot nut 8 M6"
   },
-  "CHX_TB_M5x12_02": {
+  "CHX_TB_M5x10_02": {
    "type": "fastener",
    "subassembly": "Chains/X",
-   "standard": "ISO 7380 M5x12"
+   "standard": "ISO 7380 M5x10"
   },
   "CHX_TB_NUT_M5_02": {
    "type": "fastener",
@@ -3894,20 +3894,20 @@
    "subassembly": "Chains/X",
    "material": "S235"
   },
-  "CHX_TB_M6x12_03": {
+  "CHX_TB_M6x10_03": {
    "type": "fastener",
    "subassembly": "Chains/X",
-   "standard": "ISO 7380 M6x12"
+   "standard": "ISO 7380 M6x10"
   },
   "CHX_TB_SN_M6_03": {
    "type": "fastener",
    "subassembly": "Chains/X",
    "standard": "slot nut 8 M6"
   },
-  "CHX_TB_M5x12_03": {
+  "CHX_TB_M5x10_03": {
    "type": "fastener",
    "subassembly": "Chains/X",
-   "standard": "ISO 7380 M5x12"
+   "standard": "ISO 7380 M5x10"
   },
   "CHX_TB_NUT_M5_03": {
    "type": "fastener",
@@ -4525,7 +4525,7 @@
   "G_CHY_TRAY": {
    "type": "custom",
    "subassembly": "Chains/Y",
-   "material": "EN AW-5083"
+   "material": "EN AW-6060 T66 (extruded U 56.6x25x3/2)"
   },
   "G_CHY_M5x12_01": {
    "type": "fastener",

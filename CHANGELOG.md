@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-01
+
+### Changed
+- Mill benchmark: every bent part is built with `cadtools.sheet` (real radii, rules checked): X chain trough (DC01 2 mm,
+  r 3), X trough brackets (S235 6 -> 4 mm, r 5: 6 mm needs r 8, which does not fit the trough corner; screws M6x10 /
+  M5x10), X sensor brackets and X flag (S235 3 mm; flag holes moved to Z 262, they were 4.75 mm from the bend).
+  The Y chain tray is declared an extruded U profile (its countersunk screws sit where a bent tray has its radius);
+  the Y chain bracket (T shape, holes in the bend zone) and the cast table angles stay as they are.
+
 ## [1.2.0] - 2026-12-01
 
 Bent sheet metal as the press brake makes it.
@@ -428,7 +437,8 @@ Own model format `<name>.cad4ai/` (PLAN.md phase F1) and a faster edit cycle of 
 - First public version as `cad-preview`: STEP / STL viewer pane for Claude Code with parts panel,
   navigation, measurement and a marketplace manifest.
 
-[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.40.0...v1.1.0
 [0.40.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.40.0

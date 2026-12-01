@@ -454,6 +454,9 @@ XBLK = (-50.0, 50.0)                # X carriages along X
 YS_X, YS_Z = -34.0, 530.0           # Y ball screw axis in the gantry frame
 
 
+FLAG_HOLE_Z = 262.0   # X flag screw height [mm] 258..265 (260 put the holes 4.75 mm from the bend; 6.4 needed)
+
+
 @cached_part
 def gantry_foot(side):
     y0, y1 = (390.0, 565.0) if side > 0 else (-630.0, -390.0)
@@ -467,7 +470,7 @@ def gantry_foot(side):
     if side < 0:   # X chain moving end: countersunk screws from inside the bracket
         t += hole_tools([(15, -600 + dy, G_FOOT_Z[0]) for dy in (-10, 10)], TAP["M5"], tap_depth("M5"), (0, 0, 1))
     else:
-        t += hole_tools([(dx, 565, 260) for dx in (-8, 8)], TAP["M4"], tap_depth("M4"), (0, -1, 0))
+        t += hole_tools([(dx, 565, FLAG_HOLE_Z) for dx in (-8, 8)], TAP["M4"], tap_depth("M4"), (0, -1, 0))
     return cut_all(b, t)
 
 
@@ -788,22 +791,32 @@ CX_MOV_HOLES = [(15.0, dy, "csk") for dy in (-10, 10)]       # into tapped holes
 CX_FIX_X = 215.0 + 15.0                                       # where the fixed flange screws are (world X)
 
 
+TROUGH_R = 3.0  # X chain trough inner bend radius [mm] 2.5..5 (outer r + t = the brackets' inner radius)
+TB_T = 4.0  # X trough bracket sheet thickness [mm] 3..6 (6 mm needs r 8: it would not fit the trough corner)
+
+
 @cached_part
 def x_trough():
-    bot = box(-400, 260, CX_Y - 34, CX_Y + 34, 64.0, 66.0)
-    w1 = box(-400, 260, CX_Y - 34, CX_Y - 32, 64.0, 110.0)
-    w2 = box(-400, 260, CX_Y + 32, CX_Y + 34, 64.0, 110.0)
-    t = hole_tools([(x, CX_Y - 34, 90.0) for x in (-350, -100, 150)], CLR["M5"], 2, (0, 1, 0))
-    t += hole_tools([(CX_FIX_X, CX_Y + dy, 66.0) for dy in (-10, 10)], CLR["M5"], 2, (0, 0, -1))
-    return cut_all(bot.union(w1).union(w2), t)
+    """Bent DC01 2 mm U: outer faces drawn (wall outside, bottom underside, wall outside), along X -400..260."""
+    from cadtools import sheet
+    p = sheet.Sheet([(CX_Y - 34, 110.0), (CX_Y - 34, 64.0), (CX_Y + 34, 64.0), (CX_Y + 34, 110.0)], t=2, width=660,
+                    material="DC01", side=+1, r=TROUGH_R, name="CHX_TROUGH")
+    for x in (-350, -100, 150):                 # local z = world X, centred at X -70
+        p.hole(0, u=110.0 - 90.0, d=CLR["M5"], v=x + 70)
+    for dy in (-10, 10):
+        p.hole(1, u=34 + dy, d=CLR["M5"], v=CX_FIX_X + 70)
+    return cq.Workplane("XY").add(p.shape(frame=((-70, 0, 0), (0, 1, 0), (0, 0, 1))))
 
 
 def trough_bracket():
-    v_leg = box(-15, 15, -491, -485, 58.0, 135.0)
-    arm = box(-15, 15, -640, -485, 58.0, 64.0)
-    tab = box(-15, 15, -640, -634, 58.0, 100.0)
-    t = hole_tools([(0, -491, 115.0)], CLR["M6"], 6, (0, 1, 0)) + hole_tools([(0, -640, 90.0)], CLR["M5"], 6, (0, 1, 0))
-    return cut_all(v_leg.union(arm).union(tab), t)
+    """Bent S235 J: inner faces drawn (leg face to the trough, arm top under the trough, tab face on the trough
+    wall); the leg's outer face stays on the beam (Y -485)."""
+    from cadtools import sheet
+    yi = -485.0 - TB_T
+    p = sheet.Sheet([(yi, 135.0), (yi, 64.0), (-634.0, 64.0), (-634.0, 100.0)], t=TB_T, width=30, material="S235",
+                    side=+1, r=TROUGH_R + 2, name="CHX_TROUGH_BRACKET")
+    p.hole(0, u=135.0 - 115.0, d=CLR["M6"]).hole(2, u=90.0 - 64.0, d=CLR["M5"]).corners(3, end=0).corners(3, end=-1)
+    return cq.Workplane("XY").add(p.shape(frame=((0, 0, 0), (0, 1, 0), (0, 0, 1))))
 
 
 if D_FAST:
@@ -811,9 +824,9 @@ if D_FAST:
     tb = proto("tbr", trough_bracket)
     for x in (-350, -100, 150):
         B.add(B.uname("CHX_TROUGH_BRACKET"), tb, move((x, 0, 0)), color="steel_dark", sub=S_CX, typ="custom", mat=STEEL)
-        B.std("ISO 7380 M6x12", (x, -491, 115.0), (0, -1, 0), base="CHX_TB_M6x12", sub=S_CX)
+        B.std("ISO 7380 M6x10", (x, -485 - TB_T, 115.0), (0, -1, 0), base="CHX_TB_M6x10", sub=S_CX)
         slot_nut_at(snut6, (x, -485, 115.0), (0, 1, 0), (0, 0, 1), "CHX_TB_SN_M6", S_CX)
-        B.std("ISO 7380 M5x12", (x, -640, 90.0), (0, -1, 0), base="CHX_TB_M5x12", sub=S_CX)
+        B.std("ISO 7380 M5x10", (x, -634 - TB_T, 90.0), (0, -1, 0), base="CHX_TB_M5x10", sub=S_CX)
         B.std("ISO 4032 M5", (x, -632, 90.0), (0, 1, 0), base="CHX_TB_NUT_M5", sub=S_CX)
 ef = chain("CHX_", S_CX, IDENT, cx, LINK, LINK_XY, [(4.0, y) for y in (-14, -4, 6)] + [(4.5, 15.0)],
            (("CHX_END_FIXED", CX_FIX_HOLES, S_CX), ("G_CHX_END_MOVING", CX_MOV_HOLES, S_G)), "G_SIDE_L", None, (0, 0, 0))
@@ -850,7 +863,9 @@ if D_FAST:
     for y in TRAY_SCREWS_Y:
         for x in (-20.0, 22.0):
             tray = std_cut(tray, "ISO 10642 M5x12", "csk", at=(x, y, GB_Z0 + 203), up=(0, 0, 1))
-    B.add("G_CHY_TRAY", tray, GL, color="alu", sub=S_CY, typ="custom", mat=AL5083)
+    # extruded U profile (bottom 3 for the countersunk heads, walls 2): not bent sheet, the csk screws on the beam
+    # slots sit 0.9 mm from the wall, where a bent tray has its bend radius
+    B.add("G_CHY_TRAY", tray, GL, color="alu", sub=S_CY, typ="custom", mat="EN AW-6060 T66 (extruded U 56.6x25x3/2)")
     for y in TRAY_SCREWS_Y:
         for x in (-20.0, 22.0):
             B.std("ISO 10642 M5x12", (x, y, GB_Z0 + 203), (0, 0, 1), base="G_CHY_M5x12", sub=S_CY, frame_loc=GL)
@@ -942,10 +957,12 @@ def sensor_set(name, sub, fl, face_o, axis, nuts_at):
 
 
 def x_sensor_bracket():
-    v_leg = box(-15, 15, 485, 488, 95.0, 173.0)
-    h_leg = box(-15, 15, 485, 610, 170.0, 173.0)
-    t = hole_tools([(0, 488, 115.0)], CLR["M6"], 3, (0, -1, 0)) + hole_tools([(0, 590, 173.0)], 12.5, 3, (0, 0, -1))
-    return cut_all(v_leg.union(h_leg), t)
+    """Bent S235 3 mm L: outer faces drawn (leg on the beam at Y 485, top of the sensor arm at Z 173)."""
+    from cadtools import sheet
+    p = sheet.Sheet([(485.0, 95.0), (485.0, 173.0), (610.0, 173.0)], t=3, width=30, material="S235", side=-1,
+                    name="SENS_X_BRACKET")
+    p.hole(0, u=115.0 - 95.0, d=CLR["M6"]).hole(1, u=590.0 - 485.0, d=12.5).corners(4, end=0).corners(4, end=-1)
+    return cq.Workplane("XY").add(p.shape(frame=((0, 0, 0), (0, 1, 0), (0, 0, 1))))
 
 
 xsb = proto("xsb", x_sensor_bracket)
@@ -957,14 +974,22 @@ for i, sx in enumerate((-300.0, 730.0)):
     slot_nut_at(snut6, (sx, 485.0, 115.0), (0, -1, 0), (0, 0, 1), nm + "_SN_M6", S_XR)
 
 
+
+
 def x_flag():
-    return box(-15, 15, 565, 568, 247.0, 270.0).union(box(-15, 15, 565, 610, 247.0, 250.0))
+    """Bent S235 3 mm L: outer faces drawn (leg on the gantry foot at Y 565, underside of the flag at Z 247)."""
+    from cadtools import sheet
+    p = sheet.Sheet([(565.0, 270.0), (565.0, 247.0), (610.0, 247.0)], t=3, width=30, material="S235", side=+1,
+                    name="G_SENS_X_FLAG")
+    for dx in (-8, 8):
+        p.hole(0, u=270.0 - FLAG_HOLE_Z, d=CLR["M4"], v=dx)
+    p.corners(3, end=0).corners(3, end=-1)
+    return cq.Workplane("XY").add(p.shape(frame=((0, 0, 0), (0, 1, 0), (0, 0, 1))))
 
 
-B.add("G_SENS_X_FLAG", cut_all(proto("xflag", x_flag), hole_tools([(dx, 568, 260) for dx in (-8, 8)], CLR["M4"], 3, (0, -1, 0))),
-      GL, color="steel", sub=S_G, typ="custom", mat=STEEL)
+B.add("G_SENS_X_FLAG", proto("xflag", x_flag), GL, color="steel", sub=S_G, typ="custom", mat=STEEL)
 for dx in (-8, 8):
-    fast("ISO 7380 M4x12", (dx, 568.0, 260.0), (0, 1, 0), "G_FLAG_M4x12", S_G, fl=GL)
+    fast("ISO 7380 M4x12", (dx, 568.0, FLAG_HOLE_Z), (0, 1, 0), "G_FLAG_M4x12", S_G, fl=GL)
 for side in (-1, 1):
     nm = f"G_SENS_Y_{'L' if side < 0 else 'R'}"
     sensor_set(nm, S_G, GL, (-90.0, side * 414.0, 400.0), (0, side, 0), (435 - 414 - NUT12_M, 455 - 414))
