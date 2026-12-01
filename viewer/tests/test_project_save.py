@@ -1,4 +1,4 @@
-"""python viewer/test_project_save.py : Save updates what is open and never asks for a folder, Save As makes a new project."""
+"""python viewer/tests/test_project_save.py : Save updates what is open and never asks for a folder, Save As makes a new project."""
 import http.client
 import json
 import os
@@ -6,7 +6,7 @@ import sys
 import tempfile
 import threading
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # viewer/ (the tests live in viewer/tests/)
 sys.path.insert(0, HERE)
 import server as S  # noqa: E402
 

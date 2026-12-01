@@ -1,4 +1,4 @@
-"""python viewer/test_project_portable.py : a packed project opens the same on another PC.
+"""python viewer/tests/test_project_portable.py : a packed project opens the same on another PC.
 
 Pack and Go must carry what the script needs to rebuild (modules in a lib/ folder it puts on sys.path, a STEP part it
 imports), and the notes and versions of the model must show up when the project is opened with fresh app data.
@@ -14,7 +14,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # viewer/ (the tests live in viewer/tests/)
 sys.path.insert(0, HERE)
 import server as S  # noqa: E402
 

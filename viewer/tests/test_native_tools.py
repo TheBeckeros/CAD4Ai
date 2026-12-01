@@ -1,4 +1,4 @@
-"""python viewer/test_native_tools.py [name ...] : CLI tools, side files and the Claude Code hook on native models (F1 tasks 5, 6).
+"""python viewer/tests/test_native_tools.py [name ...] : CLI tools, side files and the Claude Code hook on native models (F1 tasks 5, 6).
 
 cli_after        `cad4ai after demo.cad4ai` (folder, trailing separator, manifest) reports `[CAD4Ai] demo.cad4ai:` and collisions
 summary_motion   summary works; parts.json "motion": "rotate" on KNOB -> demo.motion.json next to the folder, also via
@@ -19,7 +19,7 @@ import tempfile
 import time
 
 sys.dont_write_bytecode = True
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # viewer/ (the tests live in viewer/tests/)
 sys.path.insert(0, HERE)
 CLI = os.path.join(HERE, "cad4ai.py")
 

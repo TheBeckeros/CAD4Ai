@@ -1,6 +1,6 @@
-// node viewer/geo.test.js : self-check of the canvas geometry (recognition, intersections, trim, split, extend, snap, dims).
+// node viewer/tests/geo.test.js : self-check of the canvas geometry (recognition, intersections, trim, split, extend, snap, dims).
 const assert = require('assert');
-const G = require('./geo.js');
+const G = require('../geo.js');
 const near = (a, b, e = 1e-6) => assert(Math.abs(a - b) < e, `${a} !~ ${b}`);
 const line = (id, a, b) => ({ id, t: 'line', a, b, w: 1 });
 

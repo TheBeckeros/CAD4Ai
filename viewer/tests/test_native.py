@@ -1,4 +1,4 @@
-"""python viewer/test_native.py [name ...] : native model format <name>.cad4ai/ (PLAN.md phase F1).
+"""python viewer/tests/test_native.py [name ...] : native model format <name>.cad4ai/ (PLAN.md phase F1).
 
 roundtrip  save -> load gives the names, owners, volumes, centres and parts.json info of today's STEP read; real
            sub-assembly paths
@@ -37,7 +37,7 @@ import tempfile
 import time
 
 sys.dont_write_bytecode = True
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # viewer/ (the tests live in viewer/tests/)
 sys.path.insert(0, HERE)
 
 
@@ -228,8 +228,8 @@ def test_race(tmp):
     from cadtools import core, native
     f = native.save(_demo(), os.path.join(tmp, "race.cad4ai"))
     names = [i.name for i in native.load(f)]
-    code = ("import sys, time; sys.path.insert(0, %r); import test_native as t; from cadtools import native\n"
-            "for k in range(10):\n    native.save(t._demo(post_h=40 - 10 * (k %% 2)), %r); time.sleep(0.2)\n" % (HERE, f))
+    code = ("import sys, time; sys.path[:0] = [%r, %r]; import test_native as t; from cadtools import native\n"
+            "for k in range(10):\n    native.save(t._demo(post_h=40 - 10 * (k %% 2)), %r); time.sleep(0.2)\n" % (os.path.join(HERE, "tests"), HERE, f))
     p = subprocess.Popen([sys.executable, "-B", "-c", code], stderr=subprocess.PIPE)
     vols = [10 * 10 * h + 3.141592653589793 * 16 * 8 for h in (30, 40)]
     seen, loads = set(), 0

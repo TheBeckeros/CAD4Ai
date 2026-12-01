@@ -1,9 +1,9 @@
-"""python viewer/test_plugin_update.py : self-check of the Settings "update plugin" action."""
+"""python viewer/tests/test_plugin_update.py : self-check of the Settings "update plugin" action."""
 import os
 import sys
 from types import SimpleNamespace
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # viewer/
 import server as S  # noqa: E402
 
 calls = []

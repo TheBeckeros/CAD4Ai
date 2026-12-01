@@ -578,7 +578,7 @@ Plán provedení: `docs/plans/2026-11-30-native-format.md` (11 úkolů); R6, R9 
   Podle R11 zůstává otevřené měření frézky a finální porovnání věrnosti na velkých sestavách.
 
 - **2026-11-30 (F1 rozpracováno — KDE NAVÁZAT):**
-  - **PRAVIDLO OD UŽIVATELE (R13): nejdřív rychle postavit PROTOTYP, testy a recenze až potom.** Pořadí: (1) dokončit úkol 7 (`native.pack`, `/api/meshcache`, `/api/stepcolors` pro složku), (2) úkol 8 (`app.js` ukáže nativní model), (3) ručně ověřit na malém demu v prohlížeči, že se model zobrazí, (4) úkol 9 (historie, Pack and Go, náhled; odstranit `CAD4AI_STEP=1` v `runner.py`), (5) až teď testy (`test_pack`, `test_server_native`, celá sada `viewer/test_*.py`), recenze úkolů 5+6 a 7–9 a závěrečná revize na Opusu. Implementéři bez TDD, jen ruční kontrola na malém modelu. Frézku neměřit (R11).
+  - **PRAVIDLO OD UŽIVATELE (R13): nejdřív rychle postavit PROTOTYP, testy a recenze až potom.** Pořadí: (1) dokončit úkol 7 (`native.pack`, `/api/meshcache`, `/api/stepcolors` pro složku), (2) úkol 8 (`app.js` ukáže nativní model), (3) ručně ověřit na malém demu v prohlížeči, že se model zobrazí, (4) úkol 9 (historie, Pack and Go, náhled; odstranit `CAD4AI_STEP=1` v `runner.py`), (5) až teď testy (`test_pack`, `test_server_native`, celá sada `viewer/tests/test_*.py`), recenze úkolů 5+6 a 7–9 a závěrečná revize na Opusu. Implementéři bez TDD, jen ruční kontrola na malém modelu. Frézku neměřit (R11).
   - **Poznámka (nápad, mimo F1):** živé stavění modelu — skript by ukládal průběžně po krocích a prohlížeč by se po každém uložení překreslil; nativní formát to zlevňuje (přeuložení přeskočí nezměněné tvary), ale F1 to nedělá.
   - **NAVÁZÁNÍ (sezení ukončeno kvůli limitu):** přečíst ledger `.superpowers/sdd/2026-11-30-native-format/progress.md`
     (rozhodnutí R1–R12, odložené drobné nálezy pro závěrečnou revizi) a `git log`. Hotovo a zrecenzováno: úkoly
@@ -589,7 +589,7 @@ Plán provedení: `docs/plans/2026-11-30-native-format.md` (11 úkolů); R6, R9 
     cache `mesh/<h>-q<k>.bin`), `/api/meshcache` a `/api/stepcolors` pro složku, test `pack` — **bez toho prohlížeč
     nativní model nezobrazí**. **Dál:** (1) dokončit úkol 7; (2) recenze úkolů 5+6 a 7; (3) úkoly 8 (app.js, ověřit v prohlížeči na malém demu),
     9 (historie, Pack and Go, náhled; odstranit dočasné `CAD4AI_STEP=1` v `runner.py` — R8), 11 (celá sada
-    `viewer/test_*.py`, bez frézky — R11); (5) závěrečná revize celé větve na Opusu. Frézka a `bench.py --cycle`
+    `viewer/tests/test_*.py`, bez frézky — R11); (5) závěrečná revize celé větve na Opusu. Frézka a `bench.py --cycle`
     se neměří (rozhodnutí uživatele), zůstávají otevřené.
   - **Rozhodnutí uživatele:** přechod na nativní formát **najednou (varianta A)**, ne postupně; návrh schválen;
     provedení **s agenty na úkoly** (skill `superpowers:subagent-driven-development`: implementér + recenzent na každý
@@ -648,7 +648,7 @@ Plán provedení: `docs/plans/2026-11-30-native-format.md` (11 úkolů); R6, R9 
   **Co zůstává z F0:** B2 je ~10,5 s místo < 8 s (další krok: výška závitového kroužku z UV mezí místo plochy, nebo
   barvy zapisovat při `place()` v R2); `test_motion.py` padá na ose `DVIRKA_SERVISNI` už na výchozím commitu
   (nesouvisí s F0, neřešeno). Nový PreToolUse hook před každým Bash příkazem stojí ~0,1 s (start Pythonu).
-  Testy: `viewer/test_cycle_f0.py` (13 testů, každý nejdřív padal); stávající sada beze změny (kromě `test_motion`).
+  Testy: `viewer/tests/test_cycle_f0.py` (13 testů, každý nejdřív padal); stávající sada beze změny (kromě `test_motion`).
 
 - **2026-11-30 (rozhodnutí uživatele):** CAD4Ai dostane vlastní nativní formát 3D souboru (jako .sldprt / .ipt).
   Save a Save As pracují jen s ním (rychlý soubor); STEP vznikne jen tlačítkem Export. Zapsáno v R1 a F1.

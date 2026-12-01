@@ -1,4 +1,4 @@
-"""python viewer/test_sketch_server.py : self-check of the sketch store (ops, revs, merge, long-poll) and the snap / proposal flow."""
+"""python viewer/tests/test_sketch_server.py : self-check of the sketch store (ops, revs, merge, long-poll) and the snap / proposal flow."""
 import base64
 import json
 import os
@@ -7,7 +7,7 @@ import tempfile
 import threading
 import time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # viewer/ (the tests live in viewer/tests/)
 sys.path.insert(0, HERE)
 import server as S  # noqa: E402
 

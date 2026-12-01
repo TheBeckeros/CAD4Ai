@@ -1,8 +1,8 @@
-"""python viewer/test_explain.py : the cause lines of the after report (cadtools/explain.py)."""
+"""python viewer/tests/test_explain.py : the cause lines of the after report (cadtools/explain.py)."""
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # viewer/
 from cadtools import explain  # noqa: E402
 
 

@@ -1,6 +1,6 @@
 // node viewer/ink.test.js : self-check of ink smoothing, outlines, hit tests, region clipping and proposal accept
 const assert = require('assert');
-const I = require('./ink.js');
+const I = require('../ink.js');
 const near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol;
 
 // smoothing: a jittery straight line comes out calmer, start kept

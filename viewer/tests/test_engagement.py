@@ -1,10 +1,10 @@
-"""python viewer/test_engagement.py : a screw must reach 1 d into the part it is screwed into (collide short_engagement)."""
+"""python viewer/tests/test_engagement.py : a screw must reach 1 d into the part it is screwed into (collide short_engagement)."""
 import json
 import os
 import sys
 import tempfile
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # viewer/ (the tests live in viewer/tests/)
 sys.path.insert(0, HERE)
 os.environ.setdefault("CAD4AI_HOME", tempfile.mkdtemp(prefix="cad4ai_eng_"))
 import cadquery as cq  # noqa: E402

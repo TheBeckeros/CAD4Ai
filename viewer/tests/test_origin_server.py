@@ -1,4 +1,4 @@
-"""python viewer/test_origin_server.py : self-check that a foreign web page cannot POST to the viewer."""
+"""python viewer/tests/test_origin_server.py : self-check that a foreign web page cannot POST to the viewer."""
 import http.client
 import json
 import os
@@ -6,7 +6,7 @@ import sys
 import tempfile
 import threading
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # viewer/ (the tests live in viewer/tests/)
 sys.path.insert(0, HERE)
 import server as S  # noqa: E402
 

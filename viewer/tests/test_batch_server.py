@@ -1,10 +1,10 @@
-"""python viewer/test_batch_server.py : self-check of POST /api/annotate-batch (all viewer markers as one inbox note)."""
+"""python viewer/tests/test_batch_server.py : self-check of POST /api/annotate-batch (all viewer markers as one inbox note)."""
 import json
 import os
 import sys
 import tempfile
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # viewer/ (the tests live in viewer/tests/)
 sys.path.insert(0, HERE)
 import server as S  # noqa: E402
 

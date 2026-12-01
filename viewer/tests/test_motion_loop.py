@@ -1,10 +1,10 @@
-"""python viewer/test_motion_loop.py : a server whose tools changed on disk must not regenerate motion forever."""
+"""python viewer/tests/test_motion_loop.py : a server whose tools changed on disk must not regenerate motion forever."""
 import os
 import sys
 import tempfile
 import types
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # viewer/ (the tests live in viewer/tests/)
 sys.path.insert(0, HERE)
 import server as S  # noqa: E402
 from cadtools import motion as mo  # noqa: E402

@@ -1,9 +1,9 @@
-"""python viewer/test_params.py : parameter groups and ranges from the script, and the warm runner."""
+"""python viewer/tests/test_params.py : parameter groups and ranges from the script, and the warm runner."""
 import os
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # viewer/
 import server as S  # noqa: E402
 
 SRC = '''import sys

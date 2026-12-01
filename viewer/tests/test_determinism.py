@@ -1,11 +1,11 @@
-"""python viewer/test_determinism.py : the same part built in two processes has the same shape hash.
+"""python viewer/tests/test_determinism.py : the same part built in two processes has the same shape hash.
 CadQuery's `or` / `and` / subtract selectors worked through set(), so `edges("|X or |Y").chamfer()` came out with other
 surface parameters in every process (cadtools/__init__.py _ordered_selectors keeps the order of the input list)."""
 import os
 import subprocess
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # viewer/ (the tests live in viewer/tests/)
 CODE = """
 import hashlib, io, sys
 sys.path.insert(0, sys.argv[1])

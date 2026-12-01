@@ -1,4 +1,4 @@
-"""python viewer/test_canvas_server.py : self-check of the canvas store (ops, revs, conflicts, snapshots) and the AI flow
+"""python viewer/tests/test_canvas_server.py : self-check of the canvas store (ops, revs, conflicts, snapshots) and the AI flow
 (request -> briefing -> answers -> preview -> accept / reject, direct edit limited to the region)."""
 import base64
 import json
@@ -6,7 +6,7 @@ import os
 import sys
 import tempfile
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # viewer/ (the tests live in viewer/tests/)
 sys.path.insert(0, HERE)
 import canvas as C  # noqa: E402
 

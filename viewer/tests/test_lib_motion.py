@@ -1,11 +1,11 @@
-"""python viewer/test_lib_motion.py : motion component families (lib_motion), cadtools.echain, attach / access."""
+"""python viewer/tests/test_lib_motion.py : motion component families (lib_motion), cadtools.echain, attach / access."""
 import json
 import os
 import sys
 import tempfile
 
 sys.dont_write_bytecode = True
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # viewer/ (the tests live in viewer/tests/)
 sys.path.insert(0, HERE)
 
 CODES = ["HGR20x400", "HGR25Tx300", "HGH20CA", "HGH35HA", "HGL25CA", "HGW25CC", "HGW30HB", "SFU1605", "SFU3210",

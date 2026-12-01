@@ -301,13 +301,20 @@ hooks/            Claude Code hooks and the viewer pane mod (register.tsx)
 skills/           cad-annotate, cad-tools, cad-motion, cad-explode, cad-sketch, cad-canvas
 commands/         /cad-open and /canvas-open: open the viewer or canvas in the browser pane, with the tablet address
 viewer/           viewer server (server.py), web app (viewer.html, app.js), sketch pad and canvas,
-                  cad4ai.py CLI and the cadtools package (checks, FEM, library, motion…)
+                  cad4ai.py CLI, the warm check process (checkd.py) and the cadtools package
+                  (checks, FEM, library, motion…)
+viewer/tests/     the Python and JavaScript tests (run from CI)
 types/            TypeScript types for the mod
-docs/             design-rules.md (rules for detailed models), images/ (screenshots used in this README)
-benchmark/        frezka-project: a 1:1 portal router (~1100 parts) with bench.py for timing the tools
+docs/             design-rules.md (rules for detailed models), images/ (screenshots used in this README),
+                  specs/ and plans/ (design notes of bigger changes)
+examples/         knihovna (one part of every library family), katalog (library parts and ČSN profiles)
+benchmark/        frezka-project: a 1:1 portal router (~1100 parts) with bench.py for timing the tools,
+                  cycle/ (the edit-cycle measurement), notes/ (review and lessons of the router)
+PLAN.md           the one plan: findings, architecture, phases and the diary
+start-viewer.bat  starts the viewer without Claude
 ```
 
-Tests: `python -m pytest viewer` and `node --test viewer/*.test.js`.
+Tests: `python -m pytest viewer/tests` and `node --test viewer/tests/*.test.js`.
 
 ## Changelog
 

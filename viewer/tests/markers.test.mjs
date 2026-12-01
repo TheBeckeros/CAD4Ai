@@ -1,6 +1,6 @@
 // node viewer/markers.test.mjs : self-check of the marker letters and the batch payload rows (geom.js).
 import assert from 'assert';
-import { markerLabel, markerRows } from './geom.js';
+import { markerLabel, markerRows } from '../geom.js';
 
 assert.deepStrictEqual([0, 1, 25, 26, 27, 51, 52, 701, 702].map(markerLabel), ['A', 'B', 'Z', 'AA', 'AB', 'AZ', 'BA', 'ZZ', 'AAA']);
 

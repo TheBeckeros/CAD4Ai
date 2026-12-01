@@ -1,4 +1,4 @@
-"""python viewer/test_meshcache_server.py : native mesh packs; a STEP is converted by the server."""
+"""python viewer/tests/test_meshcache_server.py : native mesh packs; a STEP is converted by the server."""
 import http.client
 import json
 import os
@@ -9,7 +9,7 @@ import time
 from unittest.mock import patch
 from urllib.parse import quote
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # viewer/ (the tests live in viewer/tests/)
 sys.path.insert(0, HERE)
 import server as S  # noqa: E402
 

@@ -1,4 +1,4 @@
-"""python viewer/test_cycle_f0.py [name ...] : faster edit cycle (PLAN.md phase F0).
+"""python viewer/tests/test_cycle_f0.py [name ...] : faster edit cycle (PLAN.md phase F0).
 
 b1  collision pair cache is reused across clearance limits
 b5  cache versions follow the tool's own code, not every file of cadtools
@@ -14,7 +14,7 @@ import tempfile
 import time
 
 sys.dont_write_bytecode = True
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # viewer/ (the tests live in viewer/tests/)
 sys.path.insert(0, HERE)
 
 

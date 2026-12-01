@@ -1,4 +1,4 @@
-"""python viewer/test_motion.py : automatic motion from parts.json "motion" keys (cadtools/motion.py).
+"""python viewer/tests/test_motion.py : automatic motion from parts.json "motion" keys (cadtools/motion.py).
 
 Synthetic assembly (CadQuery): a door whose own largest cylinder is a lock hole, hung on a fixed pin through a
 carried hinge leaf; the same door exported 60 deg open with "home"; a knob made of two solids; a button cap on
@@ -15,7 +15,7 @@ import time
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # viewer/
 import cadquery as cq  # noqa: E402
 from cadtools import core, motion as M  # noqa: E402
 
