@@ -11,6 +11,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - CI: `test_cycle_f0.test_hook` was flaky on fast runners (the poll command started within the hook's 50 ms
   mtime slack after a new model version and was taken for an export); the test waits like its first half does.
 
+### Removed
+- Design notes of features that shipped in 0.37-0.38 (`docs/specs/` parameters preview, plugin update button, open
+  announce): the behaviour is in this changelog; the file history keeps the text.
+- `examples/katalog/katalog.parts.json` is no longer tracked (the example script writes it, like `knihovna`).
+
 ### Added
 - `docs/design-rules.md` section 17: rules from the leg press benchmark (one-hand adjustments, self-engaging
   safety, double-shear hinges, planar mitred frames, roller carriages, sleeves in tubes, finished pads).
