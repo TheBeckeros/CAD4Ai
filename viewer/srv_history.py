@@ -223,6 +223,9 @@ def _snapshot_locked(cur):
                     and (not is_native or last.get("hasNative"))):
                 return entries[-1]
         vid = stamp()
+        while os.path.exists(os.path.join(hdir, vid)):   # the id is a millisecond clock: two snapshots in one tick must not share it
+            time.sleep(0.002)
+            vid = stamp()
         vdir = os.path.join(hdir, vid)
         os.makedirs(vdir)
         is_stl = cur["path"].lower().endswith(".stl")

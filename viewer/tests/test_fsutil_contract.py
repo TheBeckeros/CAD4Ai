@@ -218,6 +218,15 @@ ts = [threading.Thread(target=restore_like), threading.Thread(target=snap), thre
 [t.join(timeout=60) for t in ts]
 assert not any(t.is_alive() for t in ts), "deadlock between the model lock and LOCK"
 assert len(out) == 3 and all(out)
+# two snapshots within one clock tick (the id is a millisecond timestamp) get different ids
+ticks = iter(["29990101-000000-001", "29990101-000000-001", "29990101-000000-001", "29990101-000000-002"])
+real_stamp = H.stamp
+H.stamp = lambda: next(ticks)
+try:
+    s1, s2 = H.snapshot_if_changed(cur_of(300)), H.snapshot_if_changed(cur_of(400))
+finally:
+    H.stamp = real_stamp
+assert s1 == "29990101-000000-001" and s2 == "29990101-000000-002", (s1, s2)
 
 # ---------------------------------------------------------------- an "@" in a parent folder is not a variant label
 site = os.path.join(d, "m@site")

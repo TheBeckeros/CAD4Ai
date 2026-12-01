@@ -13,6 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   modification time, so a same-size edit of a tool module went unseen and its cache version stayed the same. A stamp now counts only for
   files that were already 2 s old when the hash was made.
 
+- **History snapshots in one clock tick:** the version id is a millisecond timestamp; two snapshots of one model within the same
+  millisecond used to collide (`FileExistsError`), the second now waits for the next tick (found by the Ubuntu runner).
+
 ### Changed
 - `claude plugin test` is a blocking CI step (7 tests pass on Ubuntu and Windows).
 
