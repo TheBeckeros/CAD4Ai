@@ -1,0 +1,2563 @@
+{
+ "parts": {
+  "FR_FOOT_L1_M12x70_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "DIN 976 M12x70"
+  },
+  "FR_FOOT_L1_NUT_M12_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4032 M12"
+  },
+  "FR_FOOT_L2_M12x70_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "DIN 976 M12x70"
+  },
+  "FR_FOOT_L2_NUT_M12_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4032 M12"
+  },
+  "FR_FOOT_L3_M12x70_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "DIN 976 M12x70"
+  },
+  "FR_FOOT_L3_NUT_M12_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4032 M12"
+  },
+  "FR_FOOT_R1_M12x70_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "DIN 976 M12x70"
+  },
+  "FR_FOOT_R1_NUT_M12_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4032 M12"
+  },
+  "FR_FOOT_R2_M12x70_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "DIN 976 M12x70"
+  },
+  "FR_FOOT_R2_NUT_M12_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4032 M12"
+  },
+  "FR_FOOT_R3_M12x70_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "DIN 976 M12x70"
+  },
+  "FR_FOOT_R3_NUT_M12_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4032 M12"
+  },
+  "FR_JOINT_W_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_M10x90_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_JOINT_NW_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_NUT_M10_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_JOINT_W_02": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_M10x90_02": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_JOINT_NW_02": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_NUT_M10_02": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_JOINT_W_03": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_M10x90_03": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_JOINT_NW_03": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_NUT_M10_03": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_JOINT_W_04": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_M10x90_04": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_JOINT_NW_04": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_NUT_M10_04": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_JOINT_W_05": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_M10x90_05": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_JOINT_NW_05": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_NUT_M10_05": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_JOINT_W_06": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_M10x90_06": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_JOINT_NW_06": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_NUT_M10_06": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_JOINT_W_07": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_M10x90_07": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_JOINT_NW_07": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_NUT_M10_07": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_JOINT_W_08": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_M10x90_08": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_JOINT_NW_08": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_NUT_M10_08": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_JOINT_W_09": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_M10x90_09": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_JOINT_NW_09": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_NUT_M10_09": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_JOINT_W_10": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_M10x90_10": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_JOINT_NW_10": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_NUT_M10_10": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_JOINT_W_11": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_M10x90_11": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_JOINT_NW_11": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_NUT_M10_11": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_JOINT_W_12": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_M10x90_12": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_JOINT_NW_12": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_NUT_M10_12": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_JOINT_W_13": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_M10x90_13": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_JOINT_NW_13": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_NUT_M10_13": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_JOINT_W_14": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_M10x90_14": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_JOINT_NW_14": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_NUT_M10_14": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_JOINT_W_15": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_M10x90_15": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_JOINT_NW_15": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_NUT_M10_15": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_JOINT_W_16": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_M10x90_16": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_JOINT_NW_16": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_NUT_M10_16": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_JOINT_W_17": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_M10x90_17": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_JOINT_NW_17": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_NUT_M10_17": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_JOINT_W_18": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_M10x90_18": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_JOINT_NW_18": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_NUT_M10_18": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_JOINT_W_19": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_M10x90_19": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_JOINT_NW_19": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_NUT_M10_19": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_JOINT_W_20": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_M10x90_20": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_JOINT_NW_20": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_JOINT_NUT_M10_20": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_RAILJ_W_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_M10x90_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_RAILJ_NW_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_NUT_M10_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_RAILJ_W_02": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_M10x90_02": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_RAILJ_NW_02": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_NUT_M10_02": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_RAILJ_W_03": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_M10x90_03": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_RAILJ_NW_03": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_NUT_M10_03": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_RAILJ_W_04": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_M10x90_04": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_RAILJ_NW_04": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_NUT_M10_04": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_RAILJ_W_05": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_M10x90_05": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_RAILJ_NW_05": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_NUT_M10_05": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_RAILJ_W_06": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_M10x90_06": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_RAILJ_NW_06": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_NUT_M10_06": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_RAILJ_W_07": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_M10x90_07": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_RAILJ_NW_07": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_NUT_M10_07": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_RAILJ_W_08": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_M10x90_08": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_RAILJ_NW_08": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_NUT_M10_08": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_RAILJ_W_09": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_M10x90_09": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_RAILJ_NW_09": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_NUT_M10_09": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_RAILJ_W_10": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_M10x90_10": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_RAILJ_NW_10": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_NUT_M10_10": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_RAILJ_W_11": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_M10x90_11": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_RAILJ_NW_11": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_NUT_M10_11": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_RAILJ_W_12": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_M10x90_12": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_RAILJ_NW_12": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_NUT_M10_12": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_RAILJ_W_13": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_M10x90_13": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_RAILJ_NW_13": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_NUT_M10_13": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_RAILJ_W_14": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_M10x90_14": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_RAILJ_NW_14": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_NUT_M10_14": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_RAILJ_W_15": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_M10x90_15": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_RAILJ_NW_15": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_NUT_M10_15": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_RAILJ_W_16": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_M10x90_16": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M10x90"
+  },
+  "FR_RAILJ_NW_16": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RAILJ_NUT_M10_16": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7040 M10"
+  },
+  "FR_STOPSCR_W_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M8"
+  },
+  "FR_STOPSCR_M8x50_01": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x50"
+  },
+  "FR_STOPSCR_W_02": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M8"
+  },
+  "FR_STOPSCR_M8x50_02": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x50"
+  },
+  "FR_STOPSCR_W_03": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M8"
+  },
+  "FR_STOPSCR_M8x50_03": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x50"
+  },
+  "FR_STOPSCR_W_04": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M8"
+  },
+  "FR_STOPSCR_M8x50_04": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x50"
+  },
+  "FR_STOPSCR_W_05": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M8"
+  },
+  "FR_STOPSCR_M8x50_05": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x50"
+  },
+  "FR_STOPSCR_W_06": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M8"
+  },
+  "FR_STOPSCR_M8x50_06": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x50"
+  },
+  "FR_STOPSCR_W_07": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M8"
+  },
+  "FR_STOPSCR_M8x50_07": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x50"
+  },
+  "FR_STOPSCR_W_08": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 7089 M8"
+  },
+  "FR_STOPSCR_M8x50_08": {
+   "type": "fastener",
+   "subassembly": "Frame",
+   "standard": "ISO 4762 M8x50"
+  },
+  "FR_RACKSCR_W_01": {
+   "type": "fastener",
+   "subassembly": "Frame/Safety rack",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RACKSCR_M10x80_01": {
+   "type": "fastener",
+   "subassembly": "Frame/Safety rack",
+   "standard": "ISO 4762 M10x80"
+  },
+  "FR_RACKSCR_W_02": {
+   "type": "fastener",
+   "subassembly": "Frame/Safety rack",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RACKSCR_M10x80_02": {
+   "type": "fastener",
+   "subassembly": "Frame/Safety rack",
+   "standard": "ISO 4762 M10x80"
+  },
+  "FR_RACKSCR_W_03": {
+   "type": "fastener",
+   "subassembly": "Frame/Safety rack",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RACKSCR_M10x80_03": {
+   "type": "fastener",
+   "subassembly": "Frame/Safety rack",
+   "standard": "ISO 4762 M10x80"
+  },
+  "FR_RACKSCR_W_04": {
+   "type": "fastener",
+   "subassembly": "Frame/Safety rack",
+   "standard": "ISO 7089 M10"
+  },
+  "FR_RACKSCR_M10x80_04": {
+   "type": "fastener",
+   "subassembly": "Frame/Safety rack",
+   "standard": "ISO 4762 M10x80"
+  },
+  "SL_WHEEL_L1_BRG_01": {
+   "type": "bearing",
+   "subassembly": "Sled",
+   "standard": "6203-2RS"
+  },
+  "SL_WHEEL_L1_CLIP_01": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "DIN 472 40"
+  },
+  "SL_WHEEL_L1_BRG_02": {
+   "type": "bearing",
+   "subassembly": "Sled",
+   "standard": "6203-2RS"
+  },
+  "SL_WHEEL_L1_CLIP_02": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "DIN 472 40"
+  },
+  "SL_AXLE_W_01": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "ISO 7089 M16"
+  },
+  "SL_AXLE_M16x150_01": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "ISO 4017 M16x150"
+  },
+  "SL_AXLE_NW_01": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "ISO 7089 M16"
+  },
+  "SL_AXLE_NUT_M16_01": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "ISO 7040 M16"
+  },
+  "SL_WHEEL_L2_BRG_01": {
+   "type": "bearing",
+   "subassembly": "Sled",
+   "standard": "6203-2RS"
+  },
+  "SL_WHEEL_L2_CLIP_01": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "DIN 472 40"
+  },
+  "SL_WHEEL_L2_BRG_02": {
+   "type": "bearing",
+   "subassembly": "Sled",
+   "standard": "6203-2RS"
+  },
+  "SL_WHEEL_L2_CLIP_02": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "DIN 472 40"
+  },
+  "SL_AXLE_W_02": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "ISO 7089 M16"
+  },
+  "SL_AXLE_M16x150_02": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "ISO 4017 M16x150"
+  },
+  "SL_AXLE_NW_02": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "ISO 7089 M16"
+  },
+  "SL_AXLE_NUT_M16_02": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "ISO 7040 M16"
+  },
+  "SL_WHEEL_R1_BRG_01": {
+   "type": "bearing",
+   "subassembly": "Sled",
+   "standard": "6203-2RS"
+  },
+  "SL_WHEEL_R1_CLIP_01": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "DIN 472 40"
+  },
+  "SL_WHEEL_R1_BRG_02": {
+   "type": "bearing",
+   "subassembly": "Sled",
+   "standard": "6203-2RS"
+  },
+  "SL_WHEEL_R1_CLIP_02": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "DIN 472 40"
+  },
+  "SL_AXLE_W_03": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "ISO 7089 M16"
+  },
+  "SL_AXLE_M16x150_03": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "ISO 4017 M16x150"
+  },
+  "SL_AXLE_NW_03": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "ISO 7089 M16"
+  },
+  "SL_AXLE_NUT_M16_03": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "ISO 7040 M16"
+  },
+  "SL_WHEEL_R2_BRG_01": {
+   "type": "bearing",
+   "subassembly": "Sled",
+   "standard": "6203-2RS"
+  },
+  "SL_WHEEL_R2_CLIP_01": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "DIN 472 40"
+  },
+  "SL_WHEEL_R2_BRG_02": {
+   "type": "bearing",
+   "subassembly": "Sled",
+   "standard": "6203-2RS"
+  },
+  "SL_WHEEL_R2_CLIP_02": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "DIN 472 40"
+  },
+  "SL_AXLE_W_04": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "ISO 7089 M16"
+  },
+  "SL_AXLE_M16x150_04": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "ISO 4017 M16x150"
+  },
+  "SL_AXLE_NW_04": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "ISO 7089 M16"
+  },
+  "SL_AXLE_NUT_M16_04": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "ISO 7040 M16"
+  },
+  "SL_HORN_W_01": {
+   "type": "fastener",
+   "subassembly": "Sled/Weights",
+   "standard": "DIN 127 M12"
+  },
+  "SL_HORN_M12x30_01": {
+   "type": "fastener",
+   "subassembly": "Sled/Weights",
+   "standard": "ISO 4762 M12x30"
+  },
+  "SL_HORN_W_02": {
+   "type": "fastener",
+   "subassembly": "Sled/Weights",
+   "standard": "DIN 127 M12"
+  },
+  "SL_HORN_M12x30_02": {
+   "type": "fastener",
+   "subassembly": "Sled/Weights",
+   "standard": "ISO 4762 M12x30"
+  },
+  "SL_HORN_W_03": {
+   "type": "fastener",
+   "subassembly": "Sled/Weights",
+   "standard": "DIN 127 M12"
+  },
+  "SL_HORN_M12x30_03": {
+   "type": "fastener",
+   "subassembly": "Sled/Weights",
+   "standard": "ISO 4762 M12x30"
+  },
+  "SL_HORN_W_04": {
+   "type": "fastener",
+   "subassembly": "Sled/Weights",
+   "standard": "DIN 127 M12"
+  },
+  "SL_HORN_M12x30_04": {
+   "type": "fastener",
+   "subassembly": "Sled/Weights",
+   "standard": "ISO 4762 M12x30"
+  },
+  "SL_HORNCAP_L": {
+   "type": "other",
+   "subassembly": "Sled/Weights"
+  },
+  "SL_PLATE_L1": {
+   "type": "custom",
+   "subassembly": "Sled/Weights",
+   "material": "EN-GJL-250"
+  },
+  "SL_PLATE_L2": {
+   "type": "custom",
+   "subassembly": "Sled/Weights",
+   "material": "EN-GJL-250"
+  },
+  "SL_PLATE_L3": {
+   "type": "custom",
+   "subassembly": "Sled/Weights",
+   "material": "EN-GJL-250"
+  },
+  "SL_PLATE_L4": {
+   "type": "custom",
+   "subassembly": "Sled/Weights",
+   "material": "EN-GJL-250"
+  },
+  "SL_COLLAR_L": {
+   "type": "purchased",
+   "subassembly": "Sled/Weights",
+   "material": "spring steel, PVC dipped grips"
+  },
+  "SL_HORN_W_05": {
+   "type": "fastener",
+   "subassembly": "Sled/Weights",
+   "standard": "DIN 127 M12"
+  },
+  "SL_HORN_M12x30_05": {
+   "type": "fastener",
+   "subassembly": "Sled/Weights",
+   "standard": "ISO 4762 M12x30"
+  },
+  "SL_HORN_W_06": {
+   "type": "fastener",
+   "subassembly": "Sled/Weights",
+   "standard": "DIN 127 M12"
+  },
+  "SL_HORN_M12x30_06": {
+   "type": "fastener",
+   "subassembly": "Sled/Weights",
+   "standard": "ISO 4762 M12x30"
+  },
+  "SL_HORN_W_07": {
+   "type": "fastener",
+   "subassembly": "Sled/Weights",
+   "standard": "DIN 127 M12"
+  },
+  "SL_HORN_M12x30_07": {
+   "type": "fastener",
+   "subassembly": "Sled/Weights",
+   "standard": "ISO 4762 M12x30"
+  },
+  "SL_HORN_W_08": {
+   "type": "fastener",
+   "subassembly": "Sled/Weights",
+   "standard": "DIN 127 M12"
+  },
+  "SL_HORN_M12x30_08": {
+   "type": "fastener",
+   "subassembly": "Sled/Weights",
+   "standard": "ISO 4762 M12x30"
+  },
+  "SL_HORNCAP_R": {
+   "type": "other",
+   "subassembly": "Sled/Weights"
+  },
+  "SL_PLATE_R1": {
+   "type": "custom",
+   "subassembly": "Sled/Weights",
+   "material": "EN-GJL-250"
+  },
+  "SL_PLATE_R2": {
+   "type": "custom",
+   "subassembly": "Sled/Weights",
+   "material": "EN-GJL-250"
+  },
+  "SL_PLATE_R3": {
+   "type": "custom",
+   "subassembly": "Sled/Weights",
+   "material": "EN-GJL-250"
+  },
+  "SL_PLATE_R4": {
+   "type": "custom",
+   "subassembly": "Sled/Weights",
+   "material": "EN-GJL-250"
+  },
+  "SL_COLLAR_R": {
+   "type": "purchased",
+   "subassembly": "Sled/Weights",
+   "material": "spring steel, PVC dipped grips"
+  },
+  "FP_PADSCR_M6x10_01": {
+   "type": "fastener",
+   "subassembly": "Sled/Foot plate",
+   "standard": "ISO 7380 M6x10"
+  },
+  "FP_PADSCR_M6x10_02": {
+   "type": "fastener",
+   "subassembly": "Sled/Foot plate",
+   "standard": "ISO 7380 M6x10"
+  },
+  "FP_PADSCR_M6x10_03": {
+   "type": "fastener",
+   "subassembly": "Sled/Foot plate",
+   "standard": "ISO 7380 M6x10"
+  },
+  "FP_PADSCR_M6x10_04": {
+   "type": "fastener",
+   "subassembly": "Sled/Foot plate",
+   "standard": "ISO 7380 M6x10"
+  },
+  "FP_PADSCR_M6x10_05": {
+   "type": "fastener",
+   "subassembly": "Sled/Foot plate",
+   "standard": "ISO 7380 M6x10"
+  },
+  "FP_PADSCR_M6x10_06": {
+   "type": "fastener",
+   "subassembly": "Sled/Foot plate",
+   "standard": "ISO 7380 M6x10"
+  },
+  "SL_FPPIN_W_01": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "ISO 7089 M24"
+  },
+  "SL_FPPIN_CLIP_01": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "DIN 471 25"
+  },
+  "SL_FPPIN_W_02": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "ISO 7089 M24"
+  },
+  "SL_FPPIN_CLIP_02": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "standard": "DIN 471 25"
+  },
+  "SR_SHAFT_CLIP_01": {
+   "type": "fastener",
+   "subassembly": "Sled/Safety release",
+   "standard": "DIN 471 25"
+  },
+  "SR_SHAFT_CLIP_02": {
+   "type": "fastener",
+   "subassembly": "Sled/Safety release",
+   "standard": "DIN 471 25"
+  },
+  "SR_PAWL_SPIN_01": {
+   "type": "fastener",
+   "subassembly": "Sled/Safety release",
+   "standard": "ISO 8752 6x45"
+  },
+  "SR_HANDLE_L_SPIN_01": {
+   "type": "fastener",
+   "subassembly": "Sled/Safety release",
+   "standard": "ISO 8752 6x45"
+  },
+  "SR_HANDLE_R_SPIN_01": {
+   "type": "fastener",
+   "subassembly": "Sled/Safety release",
+   "standard": "ISO 8752 6x45"
+  },
+  "SE_BASE_W_01": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M12"
+  },
+  "SE_BASE_M12x100_01": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 4762 M12x100"
+  },
+  "SE_BASE_NW_01": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M12"
+  },
+  "SE_BASE_NUT_M12_01": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7040 M12"
+  },
+  "SE_BASE_W_02": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M12"
+  },
+  "SE_BASE_M12x100_02": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 4762 M12x100"
+  },
+  "SE_BASE_NW_02": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M12"
+  },
+  "SE_BASE_NUT_M12_02": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7040 M12"
+  },
+  "SE_BASE_W_03": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M12"
+  },
+  "SE_BASE_M12x100_03": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 4762 M12x100"
+  },
+  "SE_BASE_NW_03": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M12"
+  },
+  "SE_BASE_NUT_M12_03": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7040 M12"
+  },
+  "SE_BASE_W_04": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M12"
+  },
+  "SE_BASE_M12x100_04": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 4762 M12x100"
+  },
+  "SE_BASE_NW_04": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M12"
+  },
+  "SE_BASE_NUT_M12_04": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7040 M12"
+  },
+  "SE_BASE_W_05": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M12"
+  },
+  "SE_BASE_M12x100_05": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 4762 M12x100"
+  },
+  "SE_BASE_NW_05": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M12"
+  },
+  "SE_BASE_NUT_M12_05": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7040 M12"
+  },
+  "SE_BASE_W_06": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M12"
+  },
+  "SE_BASE_M12x100_06": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 4762 M12x100"
+  },
+  "SE_BASE_NW_06": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M12"
+  },
+  "SE_BASE_NUT_M12_06": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7040 M12"
+  },
+  "SE_BASE_W_07": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M12"
+  },
+  "SE_BASE_M12x100_07": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 4762 M12x100"
+  },
+  "SE_BASE_NW_07": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M12"
+  },
+  "SE_BASE_NUT_M12_07": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7040 M12"
+  },
+  "SE_BASE_W_08": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M12"
+  },
+  "SE_BASE_M12x100_08": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 4762 M12x100"
+  },
+  "SE_BASE_NW_08": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M12"
+  },
+  "SE_BASE_NUT_M12_08": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7040 M12"
+  },
+  "SE_BOARDSCR_W_01": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M8"
+  },
+  "SE_BOARDSCR_M8x70_01": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7380 M8x70"
+  },
+  "SE_BOARDSCR_W_02": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M8"
+  },
+  "SE_BOARDSCR_M8x70_02": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7380 M8x70"
+  },
+  "SE_BOARDSCR_W_03": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M8"
+  },
+  "SE_BOARDSCR_M8x70_03": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7380 M8x70"
+  },
+  "SE_BOARDSCR_W_04": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M8"
+  },
+  "SE_BOARDSCR_M8x70_04": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7380 M8x70"
+  },
+  "SE_PADSCR_W_01": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M6"
+  },
+  "SE_PADSCR_M6x30_01": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7380 M6x30"
+  },
+  "SE_PADSCR_W_02": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M6"
+  },
+  "SE_PADSCR_M6x30_02": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7380 M6x30"
+  },
+  "SE_PADSCR_W_03": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M6"
+  },
+  "SE_PADSCR_M6x30_03": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7380 M6x30"
+  },
+  "SE_PADSCR_W_04": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7089 M6"
+  },
+  "SE_PADSCR_M6x30_04": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "standard": "ISO 7380 M6x30"
+  },
+  "BK_ENDSCR_W_01": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "DIN 127 M10"
+  },
+  "BK_ENDSCR_M10x30_01": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 4017 M10x30"
+  },
+  "BK_SHAFT_CLIP_01": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "DIN 471 40"
+  },
+  "BK_BOARDSCR_W_01": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7089 M8"
+  },
+  "BK_BOARDSCR_M8x60_01": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7380 M8x60"
+  },
+  "BK_BOARDSCR_W_02": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7089 M8"
+  },
+  "BK_BOARDSCR_M8x60_02": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7380 M8x60"
+  },
+  "BK_BOARDSCR_W_03": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7089 M8"
+  },
+  "BK_BOARDSCR_M8x60_03": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7380 M8x60"
+  },
+  "BK_BOARDSCR_W_04": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7089 M8"
+  },
+  "BK_BOARDSCR_M8x60_04": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7380 M8x60"
+  },
+  "BK_BOARDSCR_W_05": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7089 M8"
+  },
+  "BK_BOARDSCR_M8x60_05": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7380 M8x60"
+  },
+  "BK_BOARDSCR_W_06": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7089 M8"
+  },
+  "BK_BOARDSCR_M8x60_06": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7380 M8x60"
+  },
+  "BK_BOARDSCR_W_07": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7089 M8"
+  },
+  "BK_BOARDSCR_M8x60_07": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7380 M8x60"
+  },
+  "BK_BOARDSCR_W_08": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7089 M8"
+  },
+  "BK_BOARDSCR_M8x60_08": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7380 M8x60"
+  },
+  "BK_PADSCR_W_01": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7089 M6"
+  },
+  "BK_PADSCR_M6x25_01": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7380 M6x25"
+  },
+  "BK_PADSCR_W_02": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7089 M6"
+  },
+  "BK_PADSCR_M6x25_02": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7380 M6x25"
+  },
+  "BK_PADSCR_W_03": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7089 M6"
+  },
+  "BK_PADSCR_M6x25_03": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7380 M6x25"
+  },
+  "BK_PADSCR_W_04": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7089 M6"
+  },
+  "BK_PADSCR_M6x25_04": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7380 M6x25"
+  },
+  "BK_PADSCR_W_05": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7089 M6"
+  },
+  "BK_PADSCR_M6x25_05": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7380 M6x25"
+  },
+  "BK_PADSCR_W_06": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7089 M6"
+  },
+  "BK_PADSCR_M6x25_06": {
+   "type": "fastener",
+   "subassembly": "Backrest",
+   "standard": "ISO 7380 M6x25"
+  },
+  "FR_WHEELAX_W_01": {
+   "type": "fastener",
+   "subassembly": "Transport wheels",
+   "standard": "ISO 7089 M12"
+  },
+  "FR_WHEELAX_M12x65_01": {
+   "type": "fastener",
+   "subassembly": "Transport wheels",
+   "standard": "ISO 4017 M12x65"
+  },
+  "FR_WHEELAX_NW_01": {
+   "type": "fastener",
+   "subassembly": "Transport wheels",
+   "standard": "ISO 7089 M12"
+  },
+  "FR_WHEELAX_NUT_M12_01": {
+   "type": "fastener",
+   "subassembly": "Transport wheels",
+   "standard": "ISO 7040 M12"
+  },
+  "FR_WHEELAX_W_02": {
+   "type": "fastener",
+   "subassembly": "Transport wheels",
+   "standard": "ISO 7089 M12"
+  },
+  "FR_WHEELAX_M12x65_02": {
+   "type": "fastener",
+   "subassembly": "Transport wheels",
+   "standard": "ISO 4017 M12x65"
+  },
+  "FR_WHEELAX_NW_02": {
+   "type": "fastener",
+   "subassembly": "Transport wheels",
+   "standard": "ISO 7089 M12"
+  },
+  "FR_WHEELAX_NUT_M12_02": {
+   "type": "fastener",
+   "subassembly": "Transport wheels",
+   "standard": "ISO 7040 M12"
+  },
+  "FR_CAP_L1": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "PE"
+  },
+  "FR_CAP_L2": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "PE"
+  },
+  "FR_CAP_L3": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "PE"
+  },
+  "FR_CAP_L4": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "PE"
+  },
+  "FR_CAP_L5": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "PE"
+  },
+  "SE_CAP_L": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "PE"
+  },
+  "BK_CAP_L": {
+   "type": "custom",
+   "subassembly": "Backrest",
+   "material": "PE"
+  },
+  "SL_CAPB_L": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "PE"
+  },
+  "FP_CAP_L": {
+   "type": "custom",
+   "subassembly": "Sled/Foot plate",
+   "material": "PE"
+  },
+  "FR_CAP_R1": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "PE"
+  },
+  "FR_CAP_R2": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "PE"
+  },
+  "FR_CAP_R3": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "PE"
+  },
+  "FR_CAP_R4": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "PE"
+  },
+  "FR_CAP_R5": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "PE"
+  },
+  "SE_CAP_R": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "PE"
+  },
+  "BK_CAP_R": {
+   "type": "custom",
+   "subassembly": "Backrest",
+   "material": "PE"
+  },
+  "SL_CAPB_R": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "PE"
+  },
+  "FP_CAP_R": {
+   "type": "custom",
+   "subassembly": "Sled/Foot plate",
+   "material": "PE"
+  },
+  "FR_SIDE_L": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S355"
+  },
+  "FR_SIDE_R": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S355"
+  },
+  "FR_FOOT_L1_PAD": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "NBR"
+  },
+  "FR_FOOT_L2_PAD": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "NBR"
+  },
+  "FR_FOOT_L3_PAD": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "NBR"
+  },
+  "FR_FOOT_R1_PAD": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "NBR"
+  },
+  "FR_FOOT_R2_PAD": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "NBR"
+  },
+  "FR_FOOT_R3_PAD": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "NBR"
+  },
+  "FR_CROSS_1": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S355"
+  },
+  "FR_JOINT_SLV_01": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_JOINT_SLV_02": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_JOINT_SLV_03": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_JOINT_SLV_04": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_CROSS_2": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S355"
+  },
+  "FR_JOINT_SLV_05": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_JOINT_SLV_06": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_JOINT_SLV_07": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_JOINT_SLV_08": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_CROSS_3": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S355"
+  },
+  "FR_JOINT_SLV_09": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_JOINT_SLV_10": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_JOINT_SLV_11": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_JOINT_SLV_12": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_CROSS_4": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S355"
+  },
+  "FR_JOINT_SLV_13": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_JOINT_SLV_14": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_JOINT_SLV_15": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_JOINT_SLV_16": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_CROSS_5": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S355"
+  },
+  "FR_JOINT_SLV_17": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_JOINT_SLV_18": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_JOINT_SLV_19": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_JOINT_SLV_20": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_RAILX_1": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S355"
+  },
+  "FR_RAILJ_SLV_01": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_RAILJ_SLV_02": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_RAILJ_SLV_03": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_RAILJ_SLV_04": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_RAILX_2": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S355"
+  },
+  "FR_RAILJ_SLV_05": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_RAILJ_SLV_06": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_RAILJ_SLV_07": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_RAILJ_SLV_08": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_RAILX_3": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S355"
+  },
+  "FR_RAILJ_SLV_09": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_RAILJ_SLV_10": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_RAILJ_SLV_11": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_RAILJ_SLV_12": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_RAILX_4": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S355"
+  },
+  "FR_RAILJ_SLV_13": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_RAILJ_SLV_14": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_RAILJ_SLV_15": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_RAILJ_SLV_16": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "S235"
+  },
+  "FR_ENDSTOP_1L": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "PU 85 Shore"
+  },
+  "FR_ENDSTOP_1R": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "PU 85 Shore"
+  },
+  "FR_ENDSTOP_2L": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "PU 85 Shore"
+  },
+  "FR_ENDSTOP_2R": {
+   "type": "custom",
+   "subassembly": "Frame",
+   "material": "PU 85 Shore"
+  },
+  "FR_RACK": {
+   "type": "custom",
+   "subassembly": "Frame/Safety rack",
+   "material": "C45 induction hardened"
+  },
+  "FR_RACKSCR_SLV_01": {
+   "type": "custom",
+   "subassembly": "Frame/Safety rack",
+   "material": "S235"
+  },
+  "FR_RACKSCR_SLV_02": {
+   "type": "custom",
+   "subassembly": "Frame/Safety rack",
+   "material": "S235"
+  },
+  "FR_RACKSCR_SLV_03": {
+   "type": "custom",
+   "subassembly": "Frame/Safety rack",
+   "material": "S235"
+  },
+  "FR_RACKSCR_SLV_04": {
+   "type": "custom",
+   "subassembly": "Frame/Safety rack",
+   "material": "S235"
+  },
+  "SL_FRAME": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "S355",
+   "motion": {
+    "type": "slide",
+    "axis": [
+     0.707107,
+     0.0,
+     0.707107
+    ],
+    "range": [
+     -158.0,
+     305.0
+    ],
+    "with": [
+     "SL_"
+    ],
+    "group": "Sled"
+   }
+  },
+  "SL_WHEEL_L1": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "PU 92 Shore on steel hub"
+  },
+  "SL_AXLE_SLV_01": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "S235"
+  },
+  "SL_AXLE_SLV_02": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "S235"
+  },
+  "SL_AXLE_SLV_03": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "S235"
+  },
+  "SL_WHEEL_L2": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "PU 92 Shore on steel hub"
+  },
+  "SL_AXLE_SLV_04": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "S235"
+  },
+  "SL_AXLE_SLV_05": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "S235"
+  },
+  "SL_AXLE_SLV_06": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "S235"
+  },
+  "SL_WHEEL_R1": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "PU 92 Shore on steel hub"
+  },
+  "SL_AXLE_SLV_07": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "S235"
+  },
+  "SL_AXLE_SLV_08": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "S235"
+  },
+  "SL_AXLE_SLV_09": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "S235"
+  },
+  "SL_WHEEL_R2": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "PU 92 Shore on steel hub"
+  },
+  "SL_AXLE_SLV_10": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "S235"
+  },
+  "SL_AXLE_SLV_11": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "S235"
+  },
+  "SL_AXLE_SLV_12": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "S235"
+  },
+  "SL_HORN_L": {
+   "type": "custom",
+   "subassembly": "Sled/Weights",
+   "material": "S355 hard chrome"
+  },
+  "SL_HORN_R": {
+   "type": "custom",
+   "subassembly": "Sled/Weights",
+   "material": "S355 hard chrome"
+  },
+  "FP_FRAME": {
+   "type": "custom",
+   "subassembly": "Sled/Foot plate",
+   "material": "S355",
+   "motion": {
+    "type": "hinge",
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "origin": [
+     189.39339828220176,
+     0.0,
+     531.525432638166
+    ],
+    "on": "SL_FRAME",
+    "range": [
+     -10.0,
+     20.0
+    ],
+    "with": [
+     "FP_"
+    ],
+    "group": "Foot plate tilt"
+   }
+  },
+  "FP_PAD": {
+   "type": "custom",
+   "subassembly": "Sled/Foot plate",
+   "material": "NBR diamond tread on steel"
+  },
+  "SL_FPPIN": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "C45"
+  },
+  "SL_FPLOCK_BODY_M20x12": {
+   "type": "fastener",
+   "subassembly": "Sled",
+   "material": "11SMnPb30"
+  },
+  "SL_FPLOCK_PIN": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "hardened steel"
+  },
+  "SL_FPLOCK_KNOB": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "PA6"
+  },
+  "SR_PAWL": {
+   "type": "custom",
+   "subassembly": "Sled/Safety release",
+   "material": "42CrMo4 hardened"
+  },
+  "SR_SHAFT": {
+   "type": "custom",
+   "subassembly": "Sled/Safety release",
+   "material": "C45",
+   "motion": {
+    "type": "rotate",
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "origin": [
+     327.27922061357856,
+     0.0,
+     542.1320343559643
+    ],
+    "on": "SL_FRAME",
+    "range": [
+     -25.0,
+     0.0
+    ],
+    "with": [
+     "SR_"
+    ],
+    "group": "Safety release"
+   }
+  },
+  "SR_HANDLE_L": {
+   "type": "custom",
+   "subassembly": "Sled/Safety release",
+   "material": "S355"
+  },
+  "SR_GRIP_L": {
+   "type": "custom",
+   "subassembly": "Sled/Safety release",
+   "material": "NBR foam"
+  },
+  "SR_GRIPCAP_L": {
+   "type": "custom",
+   "subassembly": "Sled/Safety release",
+   "material": "PE"
+  },
+  "SR_HANDLE_R": {
+   "type": "custom",
+   "subassembly": "Sled/Safety release",
+   "material": "S355"
+  },
+  "SR_GRIP_R": {
+   "type": "custom",
+   "subassembly": "Sled/Safety release",
+   "material": "NBR foam"
+  },
+  "SR_GRIPCAP_R": {
+   "type": "custom",
+   "subassembly": "Sled/Safety release",
+   "material": "PE"
+  },
+  "SL_PAWLSPRING": {
+   "type": "custom",
+   "subassembly": "Sled",
+   "material": "EN 10270-1 SH"
+  },
+  "SE_FRAME": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "S355"
+  },
+  "SE_GRIP_L": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "NBR foam"
+  },
+  "SE_GRIP_R": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "NBR foam"
+  },
+  "SE_BOARD": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "birch plywood"
+  },
+  "SE_PAD": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "PU foam, vinyl cover"
+  },
+  "SE_BASE_SLV_01": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "S235"
+  },
+  "SE_BASE_SLV_02": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "S235"
+  },
+  "SE_BASE_SLV_03": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "S235"
+  },
+  "SE_BASE_SLV_04": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "S235"
+  },
+  "SE_BASE_SLV_05": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "S235"
+  },
+  "SE_BASE_SLV_06": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "S235"
+  },
+  "SE_BASE_SLV_07": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "S235"
+  },
+  "SE_BASE_SLV_08": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "S235"
+  },
+  "SE_BOARDSCR_SLV_01": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "S235"
+  },
+  "SE_BOARDSCR_SLV_02": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "S235"
+  },
+  "SE_BOARDSCR_SLV_03": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "S235"
+  },
+  "SE_BOARDSCR_SLV_04": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "S235"
+  },
+  "BK_FRAME": {
+   "type": "custom",
+   "subassembly": "Backrest",
+   "material": "S355",
+   "motion": {
+    "type": "hinge",
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "origin": [
+     -700.0,
+     0.0,
+     245.0
+    ],
+    "range": [
+     -10.0,
+     15.0
+    ],
+    "with": [
+     "BK_"
+    ],
+    "group": "Backrest angle"
+   }
+  },
+  "BK_DISC": {
+   "type": "custom",
+   "subassembly": "Backrest",
+   "material": "S355"
+  },
+  "BK_KEY_12x8x20": {
+   "type": "custom",
+   "subassembly": "Backrest",
+   "material": "C45K"
+  },
+  "BK_ENDWASHER": {
+   "type": "custom",
+   "subassembly": "Backrest",
+   "material": "S355"
+  },
+  "SE_BUSH_L": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "CuSn8"
+  },
+  "SE_BUSH_R": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "CuSn8"
+  },
+  "SE_BKLOCK_BODY_M20x12": {
+   "type": "fastener",
+   "subassembly": "Seat",
+   "material": "11SMnPb30"
+  },
+  "SE_BKLOCK_PIN": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "hardened steel"
+  },
+  "SE_BKLOCK_KNOB": {
+   "type": "custom",
+   "subassembly": "Seat",
+   "material": "PA6"
+  },
+  "BK_BOARD": {
+   "type": "custom",
+   "subassembly": "Backrest",
+   "material": "birch plywood"
+  },
+  "BK_PAD": {
+   "type": "custom",
+   "subassembly": "Backrest",
+   "material": "PU foam, vinyl cover"
+  },
+  "BK_BOARDSCR_SLV_01": {
+   "type": "custom",
+   "subassembly": "Backrest",
+   "material": "S235"
+  },
+  "BK_BOARDSCR_SLV_02": {
+   "type": "custom",
+   "subassembly": "Backrest",
+   "material": "S235"
+  },
+  "BK_BOARDSCR_SLV_03": {
+   "type": "custom",
+   "subassembly": "Backrest",
+   "material": "S235"
+  },
+  "BK_BOARDSCR_SLV_04": {
+   "type": "custom",
+   "subassembly": "Backrest",
+   "material": "S235"
+  },
+  "BK_BOARDSCR_SLV_05": {
+   "type": "custom",
+   "subassembly": "Backrest",
+   "material": "S235"
+  },
+  "BK_BOARDSCR_SLV_06": {
+   "type": "custom",
+   "subassembly": "Backrest",
+   "material": "S235"
+  },
+  "BK_BOARDSCR_SLV_07": {
+   "type": "custom",
+   "subassembly": "Backrest",
+   "material": "S235"
+  },
+  "BK_BOARDSCR_SLV_08": {
+   "type": "custom",
+   "subassembly": "Backrest",
+   "material": "S235"
+  },
+  "FR_WHEEL_L": {
+   "type": "custom",
+   "subassembly": "Transport wheels",
+   "material": "PU"
+  },
+  "FR_WHEELAX_SLV_01": {
+   "type": "custom",
+   "subassembly": "Transport wheels",
+   "material": "S235"
+  },
+  "FR_WHEEL_R": {
+   "type": "custom",
+   "subassembly": "Transport wheels",
+   "material": "PU"
+  },
+  "FR_WHEELAX_SLV_02": {
+   "type": "custom",
+   "subassembly": "Transport wheels",
+   "material": "S235"
+  }
+ }
+}
