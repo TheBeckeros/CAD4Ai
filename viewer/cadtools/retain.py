@@ -96,13 +96,15 @@ def _fastbox(sh):
     from OCP.BRepBndLib import BRepBndLib
     b = Bnd_Box()
     BRepBndLib.Add_s(sh.wrapped, b, False)      # loose box from the shape's own bounds: fast, a little generous
-    return b.Get()
+    return None if b.IsVoid() else b.Get()
 
 
 def _common(a, b):
     """Overlap volume; a loose bounding-box test first (most pairs do not overlap at all)."""
     a, b = _sh(a), _sh(b)
     ba, bb = _fastbox(a), _fastbox(b)
+    if ba is None or bb is None:                 # an empty probe (e.g. a zero-width test tube): nothing in common
+        return 0.0
     if (ba[3] < bb[0] or bb[3] < ba[0] or ba[4] < bb[1] or bb[4] < ba[1] or ba[5] < bb[2] or bb[5] < ba[2]):
         return 0.0
     try:
