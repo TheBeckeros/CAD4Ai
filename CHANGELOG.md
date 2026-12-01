@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-01
+
+Bent sheet metal as the press brake makes it.
+
+### Added
+- `cadtools.sheet`: bent parts 1:1 from one face drawn as a polyline through the virtual sharps (thickness, width,
+  material, side): real inner / outer radii, holes, slots, rectangular cut-outs, rounded free-end corners, relief cuts
+  on the bend line (0.8 t); flat pattern by DIN 6935 (K = (0.65 + 0.5 lg(r/t)) / 2) as a solid and as a DXF with bend
+  lines (UP / DOWN, angle, R); `info()` for parts.json (blank size, bends, mass).
+- `cadtools/sheet_rules.py`: DIN 6935 table 1 minimum radii (S235 / S275 / S355, transverse / parallel, > 120 deg),
+  shop air-bend radii and minimum flange lengths with die widths (steel, aluminium, stainless, high strength), hole
+  rules near bends. Every broken rule prints `[sheet] ...` when the part is built.
+- `docs/design-rules.md` section 19 (bent sheet metal), cad-tools skill entry, strojtab README pointer.
+- `examples/plech`: hanger, U channel and Z bracket with their flat patterns and DXFs; `viewer/tests/test_sheet.py`.
+
+### Changed
+- Mill benchmark: the Z chain hanger is a bent 4 mm sheet (`HANG_T`) instead of two boxes; at 6 mm its chain holes
+  sat 11.8 mm from the bend (they would go oval) and a relief cut would have taken the whole bend.
+
 ## [1.1.0] - 2026-12-01
 
 Self-improvement and structure: the plugin watches its own work, measures how reliable its checks are, and the two biggest files are split into modules.
@@ -409,7 +428,8 @@ Own model format `<name>.cad4ai/` (PLAN.md phase F1) and a faster edit cycle of 
 - First public version as `cad-preview`: STEP / STL viewer pane for Claude Code with parts panel,
   navigation, measurement and a marketplace manifest.
 
-[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.40.0...v1.1.0
 [0.40.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.40.0
 [0.39.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.39.0

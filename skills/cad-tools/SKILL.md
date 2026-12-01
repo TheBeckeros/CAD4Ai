@@ -82,6 +82,12 @@ before the script. Sections:
   thread engagement, not a collision. Clearance holes: `cad4ai std hole M4` (4.5). Name screws with their size
   (`SROUB_M4x12`, `ISO 4762 M4x12`) so the check knows the thread.
 - `part("ISO 4762 M5x16")`, `tap_drill`, `nominal` from cadtools.std instead of typed numbers.
+- Bent sheet metal (brackets, angles, channels, Z, covers bent from a strip): `from cadtools import sheet`;
+  `p = sheet.Sheet([(x, y), ...], t=3, width=30, material="S235", side=+1)` (one face through the virtual sharps),
+  `p.hole(seg, u, d, v)`, `.slot`, `.rect`, `.corners(R)`, `.relief(bend, v0, v1)`; `p.shape(frame=(o, x, y))` = the
+  part 1:1 with real radii, `p.flat_shape()` / `p.dxf(path)` = blank by DIN 6935, `p.info()` into parts.json. Never
+  two boxes with a sharp corner. Rules and reasons: design-rules section 19; `[sheet]` lines in the output are rule
+  violations to fix (min radius, min flange, hole next to a bend).
 - Engineering-table features (strojtab, Czech engineering tables / ČSN, ISO): never type a groove, seat or
   clearance from memory. `from cadtools.strojtab import light as st`, then one call per feature:
   `st.circlip(d)` (groove Ø/width, edge distance), `st.key(d, length)` (keyseat t / hub t1), `st.undercut(d)`,

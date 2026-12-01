@@ -1834,25 +1834,25 @@
    "subassembly": "Gantry",
    "standard": "DIN 71412 A M6"
   },
-  "G_XBLK_LF_M3x16_01": {
+  "G_XBLK_LF_M3x18_01": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "G_XBLK_LF_M3x16_02": {
+  "G_XBLK_LF_M3x18_02": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "G_XBLK_LF_M3x16_03": {
+  "G_XBLK_LF_M3x18_03": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "G_XBLK_LF_M3x16_04": {
+  "G_XBLK_LF_M3x18_04": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
   "G_XBLK_M5x25_01": {
    "type": "fastener",
@@ -1901,25 +1901,25 @@
    "subassembly": "Gantry",
    "standard": "DIN 71412 A M6"
   },
-  "G_XBLK_LB_M3x16_01": {
+  "G_XBLK_LB_M3x18_01": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "G_XBLK_LB_M3x16_02": {
+  "G_XBLK_LB_M3x18_02": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "G_XBLK_LB_M3x16_03": {
+  "G_XBLK_LB_M3x18_03": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "G_XBLK_LB_M3x16_04": {
+  "G_XBLK_LB_M3x18_04": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
   "G_XBLK_M5x25_05": {
    "type": "fastener",
@@ -2091,25 +2091,25 @@
    "subassembly": "Gantry",
    "standard": "DIN 71412 A M6"
   },
-  "G_XBLK_RF_M3x16_01": {
+  "G_XBLK_RF_M3x18_01": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "G_XBLK_RF_M3x16_02": {
+  "G_XBLK_RF_M3x18_02": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "G_XBLK_RF_M3x16_03": {
+  "G_XBLK_RF_M3x18_03": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "G_XBLK_RF_M3x16_04": {
+  "G_XBLK_RF_M3x18_04": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
   "G_XBLK_M5x25_09": {
    "type": "fastener",
@@ -2158,25 +2158,25 @@
    "subassembly": "Gantry",
    "standard": "DIN 71412 A M6"
   },
-  "G_XBLK_RB_M3x16_01": {
+  "G_XBLK_RB_M3x18_01": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "G_XBLK_RB_M3x16_02": {
+  "G_XBLK_RB_M3x18_02": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "G_XBLK_RB_M3x16_03": {
+  "G_XBLK_RB_M3x18_03": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "G_XBLK_RB_M3x16_04": {
+  "G_XBLK_RB_M3x18_04": {
    "type": "fastener",
    "subassembly": "Gantry",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
   "G_XBLK_M5x25_13": {
    "type": "fastener",
@@ -2720,25 +2720,25 @@
    "subassembly": "Gantry/Y carriage",
    "standard": "DIN 71412 A M6"
   },
-  "Y_BLK_LLO_M3x16_01": {
+  "Y_BLK_LLO_M3x18_01": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Y_BLK_LLO_M3x16_02": {
+  "Y_BLK_LLO_M3x18_02": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Y_BLK_LLO_M3x16_03": {
+  "Y_BLK_LLO_M3x18_03": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Y_BLK_LLO_M3x16_04": {
+  "Y_BLK_LLO_M3x18_04": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
   "Y_BLK_LUP": {
    "type": "purchased",
@@ -2767,25 +2767,25 @@
    "subassembly": "Gantry/Y carriage",
    "standard": "DIN 71412 A M6"
   },
-  "Y_BLK_LUP_M3x16_01": {
+  "Y_BLK_LUP_M3x18_01": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Y_BLK_LUP_M3x16_02": {
+  "Y_BLK_LUP_M3x18_02": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Y_BLK_LUP_M3x16_03": {
+  "Y_BLK_LUP_M3x18_03": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Y_BLK_LUP_M3x16_04": {
+  "Y_BLK_LUP_M3x18_04": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
   "Y_BLK_RLO": {
    "type": "purchased",
@@ -2814,25 +2814,25 @@
    "subassembly": "Gantry/Y carriage",
    "standard": "DIN 71412 A M6"
   },
-  "Y_BLK_RLO_M3x16_01": {
+  "Y_BLK_RLO_M3x18_01": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Y_BLK_RLO_M3x16_02": {
+  "Y_BLK_RLO_M3x18_02": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Y_BLK_RLO_M3x16_03": {
+  "Y_BLK_RLO_M3x18_03": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Y_BLK_RLO_M3x16_04": {
+  "Y_BLK_RLO_M3x18_04": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
   "Y_BLK_RUP": {
    "type": "purchased",
@@ -2861,25 +2861,25 @@
    "subassembly": "Gantry/Y carriage",
    "standard": "DIN 71412 A M6"
   },
-  "Y_BLK_RUP_M3x16_01": {
+  "Y_BLK_RUP_M3x18_01": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Y_BLK_RUP_M3x16_02": {
+  "Y_BLK_RUP_M3x18_02": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Y_BLK_RUP_M3x16_03": {
+  "Y_BLK_RUP_M3x18_03": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Y_BLK_RUP_M3x16_04": {
+  "Y_BLK_RUP_M3x18_04": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
   "Y_BLK_M5x35_01": {
    "type": "fastener",
@@ -3438,25 +3438,25 @@
    "subassembly": "Gantry/Y carriage/Z slide",
    "standard": "DIN 71412 A M6"
   },
-  "Z_BLK_LLO_M3x16_01": {
+  "Z_BLK_LLO_M3x18_01": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Z_BLK_LLO_M3x16_02": {
+  "Z_BLK_LLO_M3x18_02": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Z_BLK_LLO_M3x16_03": {
+  "Z_BLK_LLO_M3x18_03": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Z_BLK_LLO_M3x16_04": {
+  "Z_BLK_LLO_M3x18_04": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
   "Z_BLK_LUP": {
    "type": "purchased",
@@ -3485,25 +3485,25 @@
    "subassembly": "Gantry/Y carriage/Z slide",
    "standard": "DIN 71412 A M6"
   },
-  "Z_BLK_LUP_M3x16_01": {
+  "Z_BLK_LUP_M3x18_01": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Z_BLK_LUP_M3x16_02": {
+  "Z_BLK_LUP_M3x18_02": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Z_BLK_LUP_M3x16_03": {
+  "Z_BLK_LUP_M3x18_03": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Z_BLK_LUP_M3x16_04": {
+  "Z_BLK_LUP_M3x18_04": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
   "Z_BLK_RLO": {
    "type": "purchased",
@@ -3532,25 +3532,25 @@
    "subassembly": "Gantry/Y carriage/Z slide",
    "standard": "DIN 71412 A M6"
   },
-  "Z_BLK_RLO_M3x16_01": {
+  "Z_BLK_RLO_M3x18_01": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Z_BLK_RLO_M3x16_02": {
+  "Z_BLK_RLO_M3x18_02": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Z_BLK_RLO_M3x16_03": {
+  "Z_BLK_RLO_M3x18_03": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Z_BLK_RLO_M3x16_04": {
+  "Z_BLK_RLO_M3x18_04": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
   "Z_BLK_RUP": {
    "type": "purchased",
@@ -3579,25 +3579,25 @@
    "subassembly": "Gantry/Y carriage/Z slide",
    "standard": "DIN 71412 A M6"
   },
-  "Z_BLK_RUP_M3x16_01": {
+  "Z_BLK_RUP_M3x18_01": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Z_BLK_RUP_M3x16_02": {
+  "Z_BLK_RUP_M3x18_02": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Z_BLK_RUP_M3x16_03": {
+  "Z_BLK_RUP_M3x18_03": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
-  "Z_BLK_RUP_M3x16_04": {
+  "Z_BLK_RUP_M3x18_04": {
    "type": "fastener",
    "subassembly": "Gantry/Y carriage/Z slide",
-   "standard": "ISO 7045 M3x16"
+   "standard": "ISO 7045 M3x18"
   },
   "Z_BLK_M5x25_01": {
    "type": "fastener",

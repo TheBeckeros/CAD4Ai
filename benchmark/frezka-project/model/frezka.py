@@ -894,15 +894,23 @@ CZ_MOV_Z = 330.0                                        # moving pivot above the
 cz = ChainPath(CZ_TOP, ZP + CZ_MOV_Z, CZ_N, LINK_Z["pitch"], CZ_R, (CZ_A, CZ_Y, 0), (0, 0, 1), (1, 0, 0))
 CZ_HOLES = [(12.5, dy, "csk") for dy in (-8, 8)]   # countersunk from inside the brackets
 HANG_X = CZ_A - LINK_Z["outer_h"] / 2 - 3.0              # hanger inner face (on the bracket flange)
+HANG_T = 4.0  # Z chain hanger sheet thickness [mm] 3..6 (6 mm: chain holes too close to the bend)
 
 
 def z_hanger():
-    """Hanger: horizontal leg on the motor bracket top, vertical leg down to the fixed chain bracket."""
-    h = box(HANG_X - 6, -130, CZ_Y - 17, CZ_Y + 17, BR_Z[1], BR_Z[1] + 6)
-    vleg = box(HANG_X - 6, HANG_X, CZ_Y - 17, CZ_Y + 17, CZ_TOP - 6, BR_Z[1] + 6)
-    t = hole_tools([(-140, CZ_Y + dy, BR_Z[1] + 6) for dy in (-10, 10)], CLR["M5"], 6, (0, 0, -1))
-    t += hole_tools([(HANG_X - 6, CZ_Y + dy, CZ_TOP + 12.5) for dy in (-8, 8)], CLR["M5"], 6, (1, 0, 0))
-    return cut_all(h.union(vleg), t)
+    """Hanger: bent 6 mm sheet (laser + press brake): horizontal leg on the motor bracket top, 90 deg bend, vertical
+    leg down to the fixed chain bracket. Drawn on the outer face (top, then the outside of the vertical leg)."""
+    from cadtools import sheet
+    top = BR_Z[1] + HANG_T
+    p = sheet.Sheet([(-130, top), (HANG_X - HANG_T, top), (HANG_X - HANG_T, CZ_TOP - 6)], t=HANG_T, width=34,
+                    material="AL5083",
+                    side=+1, name="Y_CHZ_HANGER")
+    for dy in (-10, 10):                       # local z of the polyline plane = -Y
+        p.hole(0, u=10, d=CLR["M5"], v=-dy)
+    for dy in (-8, 8):
+        p.hole(1, u=top - (CZ_TOP + 12.5), d=CLR["M5"], v=-dy)
+    p.corners(3, end=0).corners(3, end=-1)
+    return cq.Workplane("XY").add(p.shape(frame=((0, CZ_Y, 0), (1, 0, 0), (0, 0, 1))))
 
 
 ef = chain("CHZ_", S_CZ, YL, cz, LINKZ, LINK_Z, [(3.0, y) for y in (-6, 6)],
@@ -911,11 +919,11 @@ ef = chain("CHZ_", S_CZ, YL, cz, LINKZ, LINK_Z, [(3.0, y) for y in (-6, 6)],
 if ef:
     B.add("Y_CHZ_HANGER", proto("zhanger", z_hanger), YL, color="alu", sub=S_Y, typ="custom", mat=AL5083)
     for dy in (-10, 10):
-        B.std("ISO 4762 M5x16", (-140, CZ_Y + dy, BR_Z[1] + 6), (0, 0, 1), base="Y_CHZ_M5x16", sub=S_Y, frame_loc=YL)
+        B.std("ISO 4762 M5x16", (-140, CZ_Y + dy, BR_Z[1] + HANG_T), (0, 0, 1), base="Y_CHZ_M5x16", sub=S_Y, frame_loc=YL)
     r = LINK_Z["outer_h"] / 2
     for x, y, _ in CZ_HOLES:
         B.std("ISO 10642 M5x16", end_pt(ef[0], (x, y, -r)), ef[0][2], base="Y_CHZ_END_M5x16", sub=S_Y, frame_loc=YL)
-        B.std("ISO 4032 M5", end_pt(ef[0], (x, y, -r - 3.0 - 6.0)), tuple(-c for c in ef[0][2]), base="Y_CHZ_END_NUT_M5",
+        B.std("ISO 4032 M5", end_pt(ef[0], (x, y, -r - 3.0 - HANG_T)), tuple(-c for c in ef[0][2]), base="Y_CHZ_END_NUT_M5",
               sub=S_Y, frame_loc=YL)
         B.std("ISO 10642 M5x16", end_pt(ef[1], (x, y, -r)), ef[1][2], base="Z_CHZ_END_M5x16", sub=S_Z, frame_loc=YL)
 

@@ -53,6 +53,7 @@ from cadtools.strojtab import light as st
 | pružina talířová / šroubovitá | `st.disc_spring(40, 20.4, 2)`, `st.helical_spring(d, D_out, n, L0)` | `full.springs` | 605-620 |
 | profil L / I / IPE / U / UE / T, jekl, trubka, DN, tyč | `st.profile("IPE 200")`, `st.profile_bar("JEKL 40x20x2", 1000)`, `st.profile_section(...)` | `full.profiles` | 280-315 |
 | plech (normalizovaná tloušťka) | `st.sheet(7.3)` → 8 | `full.profiles` | 276-288 |
+| ohýbaný plech: poloměry, rozvin, díry u ohybu | `from cadtools import sheet` (mimo knihu: DIN 6935, dílna SZ) | `cadtools/sheet_rules.py` | — |
 | vůle tam, kde tabulka mlčí | `st.gap(kind, process)` | `full.defaults` (**NÁVRH, neschváleno**) | — |
 
 Pravidla používání:

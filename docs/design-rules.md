@@ -218,3 +218,33 @@ geometry; these four prove the function. They run after every export (condensed)
   nothing (no holder, no seat) is reported. A model where most parts touch nothing is a part layout (catalogue), not
   an assembly, and is not judged. *Why:* "no collisions" is also true of a pile of boxes.
 
+
+## 19. Bent sheet metal as the press brake makes it (`cadtools.sheet`)
+
+A bracket bent from a strip is not two boxes glued at a sharp corner: the inside has the punch radius r, the outside
+r + t, holes next to the bend go oval, and the flat blank is shorter than the outer dimensions. Model bent parts with
+`cadtools.sheet` (one face drawn as an open polyline through the virtual sharps, thickness, width, material); it builds
+the part 1:1, the flat pattern (`flat_shape()`, `dxf()` with bend lines UP / DOWN, angle, R) and checks the rules below
+when the solid is built (`[sheet] ...` lines in the script output). Data and sources: `cadtools/sheet_rules.py`.
+
+- **Inner radius from the rules, never 0.** Steel: at least the DIN 6935 table 1 minimum for the thickness class
+  (S235 transverse: t 1 -> r 1, 1.5 -> 1.6, 2.5 -> 2.5, 3 -> 3, 4 -> 5, 5 -> 6, 6 -> 8, 8 -> 12, 10 -> 16;
+  S355 and bends > 120 deg need more; parallel to the rolling direction more again). Aluminium and stainless: the
+  shop's air-bend radius (~1 t; 6082-T6 / 6061-T6 crack: >= 2.5 t). *Why:* below the minimum the outer fibre cracks;
+  the shop's die gives about 0.15 x die width anyway, so a sharp inner corner in the model is a lie about the part.
+- **Developed length by DIN 6935, not by the outer sizes.** Neutral fibre at K t with K = (0.65 + 0.5 lg(r/t)) / 2
+  (0.325 at r = t, 0.5 from r/t > 5); bend allowance = angle x (r + K t). *Why:* outer sizes added up make the
+  blank several mm too long per bend (L 60/40, t 3: 94.2 mm, not 100).
+- **Every flange at least the die's minimum** (b ~ 0.72 x die width; die 6 t up to 2.5 mm, 8 t up to 8 mm):
+  steel t 1 -> 5.9, 2 -> 9.1, 3 -> 12.4, 4 -> 17.7, 5 -> 22.6, 6 -> 29.6 mm, measured to the outer sharp. *Why:* a
+  shorter flange falls into the V die and cannot be bent.
+- **Holes stay out of the bend.** Hole edge >= 2 t from the bend tangent line (slots 2.5 t); holes over 5 mm also out of
+  the minimum flange b; holes within b together <= 10 % of the bend length. If a hole must sit closer: a cut on the
+  bend line, width 0.8 t, as long as the hole plus t each side (`p.relief(bend, v0, v1)`). If that cut would take more
+  than half of the bend, the fix is a thinner sheet, a moved hole or a longer flange, not a relief.
+  *Why:* the material near the bend stretches, the hole goes oval and its position shifts; found on the mill's Z chain
+  hanger (6 mm: chain bracket holes 11.8 mm from the bend, the relief would have cut the bend away; 4 mm: OK).
+- **Hole edge at least t from a free end; 0.5 mm between a bend and a part of the sheet that stays flat** (relief
+  where a bend ends inside the blank: width >= t, depth r + t + 0.5).
+- **Model the sheet in the parts.json** with `p.info()` (process, material, t, flat size, bends, mass of the blank),
+  so the BOM shows a laser + press brake part with its blank, not a machined block.

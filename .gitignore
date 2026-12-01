@@ -17,3 +17,5 @@ examples/knihovna/knihovna.parts.json
 examples/katalog/katalog.parts.json
 *.prof
 *.out
+examples/plech/plech.parts.json
+examples/plech/*.dxf
