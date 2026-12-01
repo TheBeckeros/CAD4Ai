@@ -90,19 +90,24 @@ async function flush() {
   while (outbox.length) {
     try { await call('/api/canvas/ops', { ...outbox[0], by: me }); outbox.shift(); setSync(true); }
     catch (e) {
-      if (e.status === 400) { outbox.shift(); toast(`Neuloženo: ${e.message}`, true); continue; }
+      if (e.status === 400) { outbox.shift(); toast(`Neuloženo: ${e.message}`, true); rev = 0; continue; }   // rev 0: the next poll loads the server's state again
       setSync(false); await sleep(2000);
     }
   }
   flushing = false;
 }
+// ids that this device changed and has not had confirmed yet: its local state wins over what other devices send meanwhile
+const pendingIds = () => new Set(outbox.flatMap(op => [...(op.put || []).map(o => o.id), ...(op.del || [])]));
 async function poll() {
   for (;;) {
     try {
       const since = rev, r = await call(`/api/canvas?since=${since}&wait=${since ? 25 : 0}`);
       if (r.rev < since) { for (const k in objs) delete objs[k]; rev = 0; continue; } // server was reset
+      const pending = pendingIds();
       for (const o of r.objs) {
-        if (since && o.by === me) continue; // our own change coming back
+        // an object still in the outbox keeps its local state (another device's edit must not overwrite it, and our own
+        // revision arriving later is then applied like any other: the server's state is what is shown)
+        if (pending.has(o.id)) continue;
         if (o.deleted) { delete objs[o.id]; sel.delete(o.id); } else objs[o.id] = o;
       }
       layers = r.layers; applyVis(); regions = r.regions; snaps = r.snaps;
@@ -114,6 +119,7 @@ async function poll() {
     } catch { setSync(false); await sleep(3000); }
   }
 }
+addEventListener('beforeunload', e => { if (outbox.length) { e.preventDefault(); e.returnValue = ''; } });   // unsent changes: the browser asks before the page closes
 function setSync(ok) { const el = $('sync'); el.textContent = ok ? (outbox.length ? 'ukládám…' : 'synchronizováno') : 'offline, zkouším znovu…'; el.className = ok ? '' : 'off'; }
 // Visibility is a per-device view setting (kept here, not on the server), so hiding a layer on the tablet does not hide it on the PC
 // and a slow sync cannot flip it back.

@@ -63,3 +63,9 @@ console.log('OK');
 const load = src.indexOf('anaState.thick.clear()');
 assert(load > 0 && src.slice(load, load + 120).includes('anaState.homeContacts = null'), 'loadModel must reset homeContacts');
 console.log('OK (homeContacts)');
+
+// the cached Checks report belongs to the revision of the model, and a version comparison does not follow a tab switch
+const win = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'appjs', '14-windows.js'), 'utf8').replace(/\r\n/g, '\n');
+assert(win.includes('const modelRev = () =>') && win.includes('lastReport.key !== modelRev()') && win.includes('lastReport.key === key'), 'report cache must be keyed by revision');
+assert(/if \(ghost\.id && model\.info && tabKey\(model\.info\.path\) !== tabKey\(info\.path\)\) clearGhost\(\)/.test(src), 'loadModel must drop the ghost of another model');
+console.log('OK (report key, ghost)');

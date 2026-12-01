@@ -7,7 +7,8 @@
 const anaState = { kind: '', values: new Map(), thick: new Map(), colliding: null, homeContacts: null, liveT: 0, poseRaf: 0 };
 const parseDir = s => new THREE.Vector3(...s.split(',').map(Number));
 /** A world direction expressed in the part's own frame (the motion pose may rotate parts). */
-function dirInPart(p, d) { return d.clone().applyMatrix3(new THREE.Matrix3().setFromMatrix4(p.pose.matrix).invert()).normalize(); }
+function dirInPart(p, d) { return d.clone().transformDirection(partWorldMatrix(p.index).clone().invert()); }   // a world direction in the part's own frame
+const heightOfPart = (p, up) => toWorld(p.index, [0, 0, 0]).dot(up);   // the part's placement along a world direction
 function anaParams() { return { minWall: Math.max(0.001, +$('anaMinWall').value || 1), minDraft: Math.max(0, +$('anaMinDraft').value || 0), crit: Math.min(89, Math.max(0, +$('anaCrit').value || 45)) }; }
 
 function runAnalysis() {
@@ -24,6 +25,12 @@ function runAnalysis() {
     }, 30);
   }
   let worst = null, bad = 0;
+  // one build plate for the whole assembly: a part that floats above the others is not resting on the bed
+  let floorW = null;
+  if (kind === 'overhang') {
+    const upW = parseDir($('anaBuild').value).normalize();
+    for (const p of model.parts) if (p.visible) floorW = Math.min(floorW ?? Infinity, ana.lowest(p.geo, dirInPart(p, upW), heightOfPart(p, upW)));
+  }
   for (const p of model.parts) {
     let vals, color;
     if (kind === 'thick') {
@@ -37,7 +44,8 @@ function runAnalysis() {
       for (const f of p.an.faces) if (f.type === 'plane' && f.normal && Math.abs(Math.asin(Math.max(-1, Math.min(1, pull.dot(new THREE.Vector3(...f.normal))))) * 180 / Math.PI) < P.minDraft) bad++;
     } else {
       const up = dirInPart(p, parseDir($('anaBuild').value));
-      const ang = ana.normalAngles(p.geo, up), hgt = ana.heights(p.geo, up), bed = model.radius * 1e-3;
+      const upW = parseDir($('anaBuild').value).normalize();
+      const ang = ana.normalAngles(p.geo, up), hgt = ana.heights(p.geo, up, heightOfPart(p, upW), floorW), bed = model.radius * 1e-3;
       vals = ang.map(a => -a);   // degrees the surface faces downwards: 90 = flat ceiling
       color = i => hgt[i] < bed && vals[i] > 89 ? ana.NEUTRAL : ana.scales.overhang(vals[i], P.crit);
     }

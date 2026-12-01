@@ -67,19 +67,22 @@ async function flush() {
   while (outbox.length) {
     try { await call('/api/sketch/ops', { ...outbox[0], by: me }); outbox.shift(); setSync(true); }
     catch (e) {
-      if (e.status === 400) { outbox.shift(); toast(`Not saved: ${e.message}`, true); continue; }
+      if (e.status === 400) { outbox.shift(); toast(`Not saved: ${e.message}`, true); rev = 0; continue; }   // rev 0: the next poll loads the server's state again
       setSync(false); await sleep(2000);
     }
   }
   flushing = false;
 }
+// ids that this device changed and has not had confirmed yet: its local state wins over what other devices send meanwhile
+const pendingIds = () => new Set(outbox.flatMap(op => [...(op.put || []).map(o => o.id), ...(op.del || [])]));
 async function poll() {
   for (;;) {
     try {
       const since = rev, r = await call(`/api/sketch?since=${since}&wait=${since ? 25 : 0}`);
       if (r.rev < since) { for (const k in items) delete items[k]; for (const k in snaps) delete snaps[k]; rev = 0; continue; } // server was reset
+      const pending = pendingIds();
       for (const it of r.items) {
-        if (since && it.by === me) continue; // our own change coming back; local state is newer or equal
+        if (pending.has(it.id)) continue;   // still in the outbox: the local state wins until the server has it
         if (it.deleted) { delete items[it.id]; sel.delete(it.id); } else items[it.id] = it;
       }
       for (const s of r.snaps) snaps[s.id] = s;
@@ -89,6 +92,7 @@ async function poll() {
     } catch { setSync(false); await sleep(3000); }
   }
 }
+addEventListener('beforeunload', e => { if (outbox.length) { e.preventDefault(); e.returnValue = ''; } });   // unsent changes: the browser asks before the page closes
 function setSync(ok) { const el = $('sync'); el.textContent = ok ? (outbox.length ? 'saving…' : 'synced') : 'offline, retrying…'; el.className = ok ? '' : 'off'; }
 
 // ---------------------------------------------------------------- view + theme

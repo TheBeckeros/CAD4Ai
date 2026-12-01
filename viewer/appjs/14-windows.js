@@ -49,6 +49,8 @@ const tokens = chars => Math.round(chars / 3.6);
 
 // ---- Checks
 let lastReport = null;
+/** What a cached report belongs to: the path AND the revision of the model and its side files (a re-export of the same path is another model). */
+const modelRev = () => [model.info.step || model.info.path, model.info.mtimeMs, model.info.stepMtimeMs, model.info.partsMtimeMs].join('|');
 async function renderChecksWin(force) {
   const w = $('winBody');
   if (!model.info) { w.innerHTML = '<div class="muted">No model open.</div>'; return; }
@@ -57,7 +59,7 @@ async function renderChecksWin(force) {
   $('wcRefresh').onclick = () => { lastReport = null; renderChecksWin(true); };
   renderHookLog();
   try {
-    if (!lastReport || lastReport.model !== (model.info.step || model.info.path) || force) lastReport = await runJob({ tool: 'report' }, $('wcOut'), 'Reading the checks');
+    if (!lastReport || lastReport.key !== modelRev() || force) { const key = modelRev(); lastReport = { ...(await runJob({ tool: 'report' }, $('wcOut'), 'Reading the checks')), key }; }
   } catch (e) { if ($('wcOut')) $('wcOut').innerHTML = `<div class="muted">${esc(e.message)}</div>`; return; }
   if (!$('wcOut')) return; // the window was switched meanwhile
   const r = lastReport, c = r.collisions || {};
@@ -112,8 +114,8 @@ async function renderHookLog() {
 // ---- Compute
 let lastParts = null;
 async function partNames() {
-  const key = model.info.step || model.info.path;
-  if (lastReport?.parts && lastReport.model === key) return lastReport.parts.map(p => p.name);
+  const key = modelRev();
+  if (lastReport?.parts && lastReport.key === key) return lastReport.parts.map(p => p.name);
   if (!lastParts || lastParts.key !== key) {
     let names;
     try { names = (await runJob({ tool: 'report' }, $('cmpParts'), 'Reading the parts')).parts.map(p => p.name); } catch { names = model.parts.map(p => p.name); }

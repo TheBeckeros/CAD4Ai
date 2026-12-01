@@ -64,11 +64,13 @@ Změřeno: historie na tomto PC 88 MB celkem, sdílený pool tvarů 1–14 MB na
 | V5 | výběr, značky, poznámky, řez a měření v natočené sestavě používaly jen posun skupiny | hotovo: `toWorld/toLocal/dirToWorld` s plnou maticí dílu; `tests/partmatrix.test.mjs` s vendorovaným three.js |
 | V6 | rychlá kontrola kolizí přehlédla díl zcela uvnitř jiného | hotovo: jeden vrchol rozhodne, když se povrchy nekříží; `tests/collide.test.mjs` |
 | V7 | `homeContacts` přežil přepnutí modelu | hotovo: reset v `loadModel` |
-| V8 | **ověřit v prohlížeči:** v node testu `bvhcast` předal 0 protínajících se dvojic trojúhelníků pro dvě krychle překrývající se z poloviny, ač hrubá síla našla 12 (mohlo jít o rozdíl prostředí) | otevřené; bez ověření nerozhodnout |
-| V9 | zbytek P2: potvrzování revizí canvas/sketch (`canvas.js:105`, `sketch.js:82`), panely Checks/Compute drží identitu cesty (`14-windows.js:58`), náhled převisů a společná podložka (`12-analysis.js:40`) | otevřené |
+| V8 | `bvhcast` z three-mesh-bvh 0.7.6 navštíví jen část dvojic listů: dvě krychle překrývající se z poloviny daly 0 protínajících se dvojic (hrubá síla 12) | hotovo, **skutečná chyba v knihovně**: `collide` hledá dvojice vlastním průchodem (`shapecast` stromu B, dotaz do stromu A); `tests/collide.test.mjs` (na `bvhcast` padal). `closestPointToGeometry` a `intersectsGeometry` ověřeny na známých vzdálenostech, jsou v pořádku |
+| V9 | Checks/Compute drželi report podle cesty (po novém exportu stejné cesty zastaralý); porovnávací „duch" přežil přepnutí modelu | hotovo: klíč = cesta + revize modelu, STEP a `parts.json`; duch se zahodí při přepnutí záložky |
+| V10 | náhled převisů: každý díl měl vlastní podložku (plovoucí díl vypadal, že leží na stole) | hotovo: společná podložka pro viditelné díly (`ana.lowest`, `heights(…, floor)`); `dirInPart` používá plnou matici dílu |
+| V11 | canvas/sketch: změna cizího zařízení přepsala rozpracovanou lokální změnu a vlastní revize se pak zahazovala | hotovo: objekt ve frontě odeslání drží lokální stav, potvrzená revize se zobrazí; po zamítnutí (400) se stav načte znovu; `beforeunload` varuje před zavřením s neodeslanou frontou; `tests/sync.test.mjs`. **Neověřeno na dvou zařízeních** |
 
 ### Další subsystémy (nezačato)
-V8–V9, sjednocení pokynů pro Clauda (V3), U10 (`claude plugin test` v CI), zbytek P3 z auditu (README, tsconfig, benchmark s návratovým kódem).
+sjednocení pokynů pro Clauda (V3), U10 (`claude plugin test` v CI), zbytek P3 z auditu (README, tsconfig, benchmark s návratovým kódem).
 
 ## Backlog z auditu chyb (pořadí podle návrhu)
 1. `/CAD4Ai`: `context` z `register.tsx:868` jako seznam řetězců (+ test v CI).

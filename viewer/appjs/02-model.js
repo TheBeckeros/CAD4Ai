@@ -146,6 +146,7 @@ function disposeModel() {
 
 async function loadModel(info, keepCamera) {
   if (model.info && tabKey(model.info.path) !== tabKey(info.path)) rememberTabCamera();
+  if (ghost.id && model.info && tabKey(model.info.path) !== tabKey(info.path)) clearGhost();   // the comparison belongs to the model it was made for
   $('loading').classList.add('on');
   await seedProjectState(info);
   let srcs, source, exact = false;

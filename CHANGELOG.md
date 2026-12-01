@@ -35,6 +35,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   DIN 471 / 472 part would have (`din_differs`; shaft 65 / 70 differ).
 - **Viewer in a moved or turned assembly:** picks, markers, notes, sections and measurements use the part's whole placement.
   The browser collision check finds a part wholly inside another; "touching at home" exceptions reset with the model.
+- **Browser collision check no longer misses crossing surfaces:** three-mesh-bvh 0.7.6's `bvhcast` visits only some leaf pairs (two
+  cubes overlapping by half gave no intersecting triangle pair); the pairs are now found with `shapecast`.
+- **Viewer panels and previews:** the cached Checks report follows the revision of the model (and its STEP and `parts.json`), a
+  version comparison is dropped when another model is opened, the overhang preview uses one build plate for the whole assembly.
+- **Canvas and sketch pad sync:** an object still waiting in the outbox is not overwritten by another device's edit, a refused
+  batch reloads the server state, closing the page with unsent changes asks first.
 - `core.lock` on Windows: a just-deleted lock file ("access denied") is waited out instead of read as "cannot lock".
 
 ## [1.4.0] - 2026-12-01

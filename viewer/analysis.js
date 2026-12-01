@@ -1,6 +1,7 @@
 // CAD4Ai: model checks that run only in the browser (wall thickness, draft, overhang,
 // collisions, mass properties). Nothing here is sent to Claude.
 import * as THREE from 'three';
+import { ExtendedTriangle } from 'three-mesh-bvh';
 import { eigenSym3 } from './geom.js';
 
 const _ray = new THREE.Ray(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _n = new THREE.Vector3();
@@ -37,13 +38,22 @@ export function normalAngles(geo, dirLocal) {
   return out;
 }
 
-/** Height of every vertex along a local direction, relative to the lowest one (for the print bed). */
-export function heights(geo, dirLocal) {
+/** Height of every vertex along a local direction (for the print bed): `offset` is the part's own height along that direction
+ * in the world (its placement), `floor` the height of the bed. Without a floor the part's own lowest vertex is the bed. */
+export function heights(geo, dirLocal, offset = 0, floor = null) {
   const P = geo.attributes.position, out = new Float32Array(P.count);
   let lo = Infinity;
-  for (let i = 0; i < P.count; i++) { out[i] = P.getX(i) * dirLocal.x + P.getY(i) * dirLocal.y + P.getZ(i) * dirLocal.z; lo = Math.min(lo, out[i]); }
-  for (let i = 0; i < P.count; i++) out[i] -= lo;
+  for (let i = 0; i < P.count; i++) { out[i] = P.getX(i) * dirLocal.x + P.getY(i) * dirLocal.y + P.getZ(i) * dirLocal.z + offset; lo = Math.min(lo, out[i]); }
+  const base = floor === null ? lo : floor;
+  for (let i = 0; i < P.count; i++) out[i] -= base;
   return out;
+}
+/** Lowest height of a part along a local direction, as `heights` measures it (the part's own bed). */
+export function lowest(geo, dirLocal, offset = 0) {
+  const P = geo.attributes.position;
+  let lo = Infinity;
+  for (let i = 0; i < P.count; i++) lo = Math.min(lo, P.getX(i) * dirLocal.x + P.getY(i) * dirLocal.y + P.getZ(i) * dirLocal.z + offset);
+  return lo;
 }
 
 // colour helpers: 0..1 RGB, NEUTRAL is the untouched surface while a check is shown
@@ -69,9 +79,24 @@ export function collide(a, b, tol) {
   const toA = new THREE.Matrix4().copy(a.mw).invert().multiply(b.mw);
   const IA = a.geo.index.array, IB = b.geo.index.array;
   const touchA = new Set(), touchB = new Set();
-  a.geo.boundsTree.bvhcast(b.geo.boundsTree, toA, {
-    intersectsTriangles(t1, t2, i1, i2) {
-      if (t1.intersectsTriangle(t2)) for (let k = 0; k < 3; k++) { touchA.add(IA[i1 * 3 + k]); touchB.add(IB[i2 * 3 + k]); }
+  // Not bvhcast: in three-mesh-bvh 0.7.6 its traversal visits only some leaf pairs (two cubes crossing each other gave
+  // no intersecting pair although 12 of 144 triangle pairs cross). B's tree is walked with the boxes that reach A's
+  // bounds, and each such triangle is looked up in A's tree.
+  const bvhA = a.geo.boundsTree, boxA = a.geo.boundingBox, tb = new THREE.Box3(), tbox = new THREE.Box3();
+  const tri = new ExtendedTriangle();
+  b.geo.boundsTree.shapecast({
+    intersectsBounds: box => tb.copy(box).applyMatrix4(toA).intersectsBox(boxA),
+    intersectsTriangle: (t, i2) => {
+      tri.a.copy(t.a).applyMatrix4(toA); tri.b.copy(t.b).applyMatrix4(toA); tri.c.copy(t.c).applyMatrix4(toA);
+      tri.needsUpdate = true;
+      tbox.setFromPoints([tri.a, tri.b, tri.c]);
+      bvhA.shapecast({
+        intersectsBounds: box => box.intersectsBox(tbox),
+        intersectsTriangle: (t1, i1) => {
+          if (t1.intersectsTriangle(tri)) for (let k = 0; k < 3; k++) { touchA.add(IA[i1 * 3 + k]); touchB.add(IB[i2 * 3 + k]); }
+          return false;
+        },
+      });
       return false;
     },
   });
