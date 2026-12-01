@@ -48,7 +48,11 @@ def module_version(name, pkg=PKG):
         return out
     k = (name, pkg)
     if k in _MV and stamp(p for p, _, _ in _MV[k][1]) == _MV[k][1]:
-        return _MV[k][0]
+        # a stamp is trusted only for files that were already a while old when the hash was made: two writes within the
+        # clock tick of the file system (about 16 ms on Windows) share one mtime, and a same-size edit would go unseen
+        built = _MV[k][2]
+        if all(m < built - 2_000_000_000 for _, m, _ in _MV[k][1]):
+            return _MV[k][0]
     h = hashlib.sha1()
     mods = [name]
     try:
@@ -70,7 +74,7 @@ def module_version(name, pkg=PKG):
             files.append(p)
         except OSError:
             pass  # a package or a name, not a module file
-    _MV[k] = (h.hexdigest()[:16], stamp(files))
+    _MV[k] = (h.hexdigest()[:16], stamp(files), time.time_ns())
     return _MV[k][0]
 
 

@@ -37,7 +37,6 @@ jobs:
           for f in geom.js analysis.js geo.js ink.js canvas.js sketch.js lib.js; do node --check "$f" 2>/dev/null || node --input-type=module --check < "$f"; done
           node --test tests/geo.test.js tests/ink.test.js tests/markers.test.mjs tests/modelswap.test.mjs tests/partmatrix.test.mjs tests/collide.test.mjs tests/sync.test.mjs
       - name: Plugin hook tests (claude plugin test)
-        continue-on-error: true   # unverified in CI (needs the claude CLI from npm): reports only; make it blocking once it has run green
         shell: bash
         run: |
           npm install -g @anthropic-ai/claude-code
