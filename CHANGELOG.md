@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-01
+
+Self-enhance: the self-debugging log is renamed and every open proposal of its first day is built.
+
+### Changed
+- **Renamed `selflog` to `self-enhance`:** CLI `cad4ai self-enhance` (add / set / list / review / done), skill `cad-self-enhance`,
+  module `cadtools/selfenhance.py`, viewer window **Self-enhance** (`#selfenhance`), `GET/POST /api/self-enhance`, data in
+  `~/.CAD4Ai/self-enhance/` (the old `selflog/` folder is moved there on first use).
+- Importing `cadtools` makes stdout / stderr tolerant of characters the console cannot encode (`?` instead of a crash).
+
+### Added
+- `cad4ai joints` (also inside `function`, `verify` and the export hook; `cadtools/joints.py`): screw reach (tip engages no
+  thread or nut; a tip in a clearance hole is a fail), single shear on a hinge pin, bolts crushing a hollow section. The fault
+  benchmark now catches 17 of 17.
+- Lint: warns on bracket / hanger / angle functions built from boxes joined at sharp corners (probably bent sheet metal).
+- `sheet.nest_check`: a bent part lying in the bend of another must fit its radius.
+- Tests: `test_viewer_smoke.py` (headless Chrome / Edge: viewer, Self-enhance and System windows load a model without an
+  uncaught error), `test_guards.py` (pack list covers every viewer file, library output is ASCII, lint rule), `test_joints.py`.
+- Viewer deep links `#checks`, `#compute`, `#system`, `#selfenhance` open that window on load.
+
+### Fixed
+- `test_motion.py` compares the panel's hinge and knob origins with a regression baseline of the 28.11 model (ANGLE 130), not only the axes.
+  It also follows the panel model (`ANGLE`, `DOOR_OPEN` read from `panel.py`): the red baseline was a stale reference, not a
+  bug of the motion detection.
+- Mill: M5 screws and nuts of the X trough brackets and flag, hanger screw length follow the sheet thicknesses.
+
 ## [1.3.0] - 2026-12-01
 
 ### Added
@@ -450,7 +476,8 @@ Own model format `<name>.cad4ai/` (PLAN.md phase F1) and a faster edit cycle of 
 - First public version as `cad-preview`: STEP / STL viewer pane for Claude Code with parts panel,
   navigation, measurement and a marketplace manifest.
 
-[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.1.0...v1.2.0

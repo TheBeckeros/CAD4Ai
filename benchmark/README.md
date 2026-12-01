@@ -13,7 +13,7 @@ design rule names), plus the same model corrected as a control.
 
     python benchmark/faults/run_faults.py                 # table, "CAUGHT X of N", misses; appends a line to results.jsonl
     python benchmark/faults/run_faults.py --only screw_too_short --no-log
-    python benchmark/faults/run_faults.py --selflog       # also writes every miss to the selflog as a check proposal
+    python benchmark/faults/run_faults.py --self-enhance       # also writes every miss to the self-enhance as a check proposal
 
 A case is **caught** when its detector reports the fault on the faulty model and stays silent on the control
 (**noisy** = control flagged too, **missed** = nothing reported, **error** = a tool crashed). ~45 s, own scratch cache.
@@ -26,7 +26,7 @@ short), screw through a plate without hole / with a too small hole, screw head u
 group, bearing free one side, KM nut without tab washer, pawl overlapping the rack, wrong hole count (`expect`), thin
 printed wall (`dfm`), and from the leg press (rule 17) single shear lever, bolt across a tube without sleeve.
 
-First result (0.40.0, 6c6f820): **14 of 17**. Not caught (= proposals for new checks, in the selflog):
+First result (0.40.0, 6c6f820): **14 of 17**. Not caught (= proposals for new checks, in the self-enhance):
 `screw_too_short` (screw tip engages no thread: `short_engagement` only sees overlaps that exist),
 `single_shear_lever`, `bolt_across_tube_no_sleeve` (no check counts shear planes or sleeves).
 

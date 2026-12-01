@@ -3,6 +3,20 @@
 import sys
 
 
+def _safe_streams():
+    """A model script prints through the console's code page (cp1250 on a Czech Windows): one character it cannot encode
+    (a diameter sign in a check message) used to end the whole script with UnicodeEncodeError. Unencodable characters
+    become '?' instead."""
+    for st in (sys.stdout, sys.stderr):
+        try:
+            st.reconfigure(errors="replace")
+        except Exception:  # noqa: BLE001 - not a text stream (a test capture, a pipe object): leave it
+            pass
+
+
+_safe_streams()
+
+
 def _ordered_selectors():
     """CadQuery's `or` / `and` / subtract selectors build their result through set(), whose order follows object
     addresses and changes between runs: a chamfer or fillet of `edges("|X or |Y")` then came out with other surface

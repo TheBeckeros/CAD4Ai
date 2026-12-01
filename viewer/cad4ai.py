@@ -364,6 +364,13 @@ def cmd_access(a):
     core.emit(attach.access(a.step))
 
 
+def cmd_joints(a):
+    from cadtools import joints
+    r = joints.check(a.step)
+    r["text"] = joints.text(r)
+    core.emit(r)
+
+
 def cmd_function(a):
     from cadtools import function
     core.emit(function.check(a.step, 10 ** 6))
@@ -459,22 +466,22 @@ def cmd_find(a):
     core.emit(index.find(" ".join(a.query), a.k))
 
 
-def cmd_selflog(a):
-    from cadtools import selflog
+def cmd_self_enhance(a):
+    from cadtools import selfenhance
     if a.action == "add":
-        if not a.what or a.cat not in selflog.CATS:
-            core.emit({"ok": False, "error": "selflog add needs --cat " + "|".join(selflog.CATS) + " and --what"})
+        if not a.what or a.cat not in selfenhance.CATS:
+            core.emit({"ok": False, "error": "self-enhance add needs --cat " + "|".join(selfenhance.CATS) + " and --what"})
             sys.exit(1)
-        core.emit(selflog.add(a.cat, a.what, a.cause, a.fix, a.proposal, a.target, a.cost, a.project or None, a.sev,
+        core.emit(selfenhance.add(a.cat, a.what, a.cause, a.fix, a.proposal, a.target, a.cost, a.project or None, a.sev,
                                a.theme))
     elif a.action == "list":
-        core.emit(selflog.listing(a.open, a.last))
+        core.emit(selfenhance.listing(a.open, a.last))
     elif a.action == "set":
-        core.emit(selflog.set_fields(int(a.id), a.sev, a.theme))
+        core.emit(selfenhance.set_fields(int(a.id), a.sev, a.theme))
     elif a.action == "done":
-        core.emit(selflog.done(int(a.id), a.note, a.rejected))
+        core.emit(selfenhance.done(int(a.id), a.note, a.rejected))
     else:
-        core.emit(selflog.review(a.days))
+        core.emit(selfenhance.review(a.days))
 
 
 def main(argv=None):
@@ -529,6 +536,7 @@ def main(argv=None):
     add("attach", cmd_attach, "step")
     add("access", cmd_access, "step")
     add("retain", cmd_retain, "step")
+    add("joints", cmd_joints, "step")
     add("function", cmd_function, "step")
     add("stack", cmd_stack, "step", "part")
     s = add("fem", cmd_fem, "step", "part")
@@ -567,7 +575,7 @@ def main(argv=None):
     s = add("find", cmd_find)
     s.add_argument("query", nargs="+")
     s.add_argument("-k", type=int, default=6)
-    s = add("selflog", cmd_selflog, "action")
+    s = add("self-enhance", cmd_self_enhance, "action")
     s.add_argument("id", nargs="?")
     s.add_argument("--cat", default="")
     s.add_argument("--what", default="")

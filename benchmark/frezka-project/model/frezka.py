@@ -852,6 +852,7 @@ TRAY_SCREWS_Y = (-330.0, -130.0)
 
 @cached_part
 def y_tray():
+    """Extruded U profile (not bent): bottom 3 mm for the countersunk heads, walls 2 mm."""
     bot = box(-28.3, 28.3, -420, CY_FIX - 2, GB_Z0 + 200, GB_Z0 + 203)
     w = box(-28.3, -26.3, -420, CY_FIX - 2, GB_Z0 + 200, GB_Z0 + 225).union(box(26.3, 28.3, -420, CY_FIX - 2, GB_Z0 + 200, GB_Z0 + 225))
     return bot.union(w)
@@ -874,6 +875,7 @@ YCH_ARM_Z = (CY_Z0 + 2 * CHAIN_R + LINK_XY["outer_h"] / 2 + 3.0, CY_Z0 + 2 * CHA
 
 
 def y_chain_bracket():
+    """Machined T bracket (not bent: its holes sit in the bend zone of a sheet of this thickness)."""
     leg = box(-75, -75 + YCH_LEG_T, -50, 50, 800, 840)
     arm = box(-75, 26, -30, 30, *YCH_ARM_Z)
     t = hole_tools([(-69, dy, 825) for dy in (-40, 40)], CLR["M5"], 6, (-1, 0, 0))

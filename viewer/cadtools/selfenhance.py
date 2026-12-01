@@ -1,14 +1,14 @@
-"""Self-debugging log: what went wrong or cost extra rounds while working, and what to change so it never
-happens again. Lives in ~/.CAD4Ai/selflog/log.jsonl (user level, shared by all projects).
+"""Self-enhance log: what went wrong or cost extra rounds while working, and what to change so it never
+happens again. Lives in ~/.CAD4Ai/self-enhance/log.jsonl (user level, shared by all projects).
 
-    cad4ai selflog add --cat method|code|check|tool|knowledge|workflow --what "symptom" [--cause ..] [--fix ..]
+    cad4ai self-enhance add --cat method|code|check|tool|knowledge|workflow --what "symptom" [--cause ..] [--fix ..]
                        [--proposal "systemic change"] [--target design-rules|lint|check|cadtools|skill|hook|viewer|other]
                        [--cost N]     # extra rounds / attempts it cost
                        [--sev critical|high|medium|low] [--theme short-slug]   # theme: same kind of problem
-    cad4ai selflog set ID [--sev ..] [--theme ..]
-    cad4ai selflog list [--open] [--last N]
-    cad4ai selflog review [--days 90]  # recurrences + open proposals, ranked; hook-log doctor failures included
-    cad4ai selflog done ID [--note ..] # proposal implemented (or --rejected)
+    cad4ai self-enhance set ID [--sev ..] [--theme ..]
+    cad4ai self-enhance list [--open] [--last N]
+    cad4ai self-enhance review [--days 90]  # recurrences + open proposals, ranked; hook-log doctor failures included
+    cad4ai self-enhance done ID [--note ..] # proposal implemented (or --rejected)
 """
 import json
 import os
@@ -17,7 +17,8 @@ from collections import defaultdict
 
 from . import core
 
-DIR = os.path.join(core.APP_HOME, "selflog")
+DIR = os.path.join(core.APP_HOME, "self-enhance")
+OLD_DIR = os.path.join(core.APP_HOME, "selflog")   # before the rename (1.4)
 LOG = os.path.join(DIR, "log.jsonl")
 HOOKLOG = os.path.join(core.APP_HOME, "cache", "hook", "log.jsonl")
 CATS = ("method", "code", "check", "tool", "knowledge", "workflow")
@@ -38,7 +39,23 @@ def theme_of(r):
     return r.get("theme") or f"{r.get('cat')}/{r.get('target')}"
 
 
+def _migrate():
+    """The log lived in ~/.CAD4Ai/selflog before the rename: move it once."""
+    try:
+        if os.path.isfile(os.path.join(OLD_DIR, "log.jsonl")) and not os.path.isfile(LOG):
+            os.makedirs(DIR, exist_ok=True)
+            os.replace(os.path.join(OLD_DIR, "log.jsonl"), LOG)
+            try:
+                os.rmdir(OLD_DIR)
+            except OSError:
+                pass
+    except OSError:
+        pass
+
+
 def _read(path):
+    if path == LOG:
+        _migrate()
     out = []
     try:
         with open(path, encoding="utf-8") as f:
@@ -153,7 +170,7 @@ def review(days=90):
 
 
 def ui_data(days=365):
-    """Everything the viewer's Self-log window shows: entries newest first with severity, theme and how often the
+    """Everything the viewer's Self-enhance window shows: entries newest first with severity, theme and how often the
     theme occurred, groups ranked by score, and the doctor failures the hooks counted."""
     since = time.time() - days * 86400
     rows = [r for r in _read(LOG) if r.get("t", 0) >= since]

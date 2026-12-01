@@ -24,11 +24,13 @@ function showWin(name) {
   document.querySelectorAll('.pages [data-win]').forEach(a => a.classList.toggle('on', a.dataset.win === name));
   document.querySelector('.pages a[href="/"]').classList.toggle('on', !name);
   $('win').style.display = name ? '' : 'none';
-  if (name) ({ checks: renderChecksWin, compute: renderComputeWin, system: renderSystemWin, selflog: renderSelflogWin })[name]();
+  if (name) ({ checks: renderChecksWin, compute: renderComputeWin, system: renderSystemWin, selfenhance: renderSelfEnhanceWin })[name]();
 }
 document.querySelectorAll('.pages [data-win]').forEach(a => a.onclick = e => { e.preventDefault(); showWin(a.dataset.win); });
 document.querySelector('.pages a[href="/"]').addEventListener('click', e => { if ($('win').style.display !== 'none') { e.preventDefault(); showWin(null); } });
 $('ovClear').onclick = ovClear;
+// deep link: viewer.html#selfenhance (or #checks, #compute, #system) opens that window on load
+{ const w0 = location.hash.slice(1); if (['checks', 'compute', 'system', 'selfenhance'].includes(w0)) setTimeout(() => showWin(w0), 600); }
 const back3d = () => showWin(null);
 async function runJob(body, el, label) {
   el.innerHTML = `<div class="muted">${esc(label || 'Computing')} on this computer… <span class="spin"></span></div>`;

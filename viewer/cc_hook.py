@@ -109,17 +109,17 @@ def _daily():
         pass
 
 
-def _selflog_hint():
-    """Self-debugging log (skill cad-selflog): one line, only when proposals wait."""
+def _self_enhance_hint():
+    """Self-enhance log (skill cad-self-enhance): one line, only when proposals wait."""
     try:
         sys.path.insert(0, HERE)
-        from cadtools import selflog
-        n = sum(1 for r in selflog._read(selflog.LOG) if r.get("status") == "open")
+        from cadtools import selfenhance
+        n = sum(1 for r in selfenhance._read(selfenhance.LOG) if r.get("status") == "open")
     except Exception:  # noqa: BLE001
         return ""
-    return (f' Self-debugging log (skill cad-selflog): log every friction with `cad4ai selflog add`; {n} open proposal(s), '
-            'run `cad4ai selflog review` and propose fixes to the user.' if n else
-            ' Self-debugging log (skill cad-selflog): log every friction with `cad4ai selflog add` (cause + proposal).')
+    return (f' Self-enhance log (skill cad-self-enhance): log every friction with `cad4ai self-enhance add`; {n} open proposal(s), '
+            'run `cad4ai self-enhance review` and propose fixes to the user.' if n else
+            ' Self-enhance log (skill cad-self-enhance): log every friction with `cad4ai self-enhance add` (cause + proposal).')
 
 
 def start(ev):
@@ -141,7 +141,7 @@ def start(ev):
          '(the Export menu of the viewer or: cad4ai export M.cad4ai --format step). Never read files inside a .cad4ai '
          'folder as text, use cad4ai summary. Model scripts import helpers via '
          'sys.path.insert(0, os.path.expanduser("~/.CAD4Ai/lib")) (never the versioned plugin path).'
-         + _selflog_hint()
+         + _self_enhance_hint()
 }})
 
 

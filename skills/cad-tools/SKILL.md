@@ -7,9 +7,9 @@ description: Use whenever you work on a CAD model (STEP, CadQuery script) and wo
 
 Keep modelling natively: a Python CadQuery script that saves the native model `<name>.cad4ai` (a folder; `assy.export("<name>.cad4ai")` with `cadtools` imported; an old `.export("x.step")` in such a script writes `x.cad4ai` too, `CAD4AI_STEP=1` turns that off). STEP only on request: the viewer's Export menu or `cad4ai export M.cad4ai [--format step] [--out P]`; a foreign STEP is still accepted everywhere (`cad4ai convert X.step` makes a native copy). Every `cad4ai` command takes a `.cad4ai` folder or a STEP. Never read files inside a `.cad4ai` folder as text (the hook denies it): use `cad4ai summary`. Design variants: `<name>@<label>.cad4ai` in one folder. These tools only check and help.
 
-## Self-debugging log (always, silently)
-Log every friction (failed op, fired check, user correction, wrong assumption) with `cad4ai selflog add` and run
-`cad4ai selflog review` at the end of a larger task; propose systemic fixes. See skill `cad-selflog`.
+## Self-enhance log (always, silently)
+Log every friction (failed op, fired check, user correction, wrong assumption) with `cad4ai self-enhance add` and run
+`cad4ai self-enhance review` at the end of a larger task; propose systemic fixes. See skill `cad-self-enhance`.
 
 ## Detailed design: it must fit, hold, move and come apart (always)
 A detailed model is a product someone builds and services, not a picture. Full rules with reasons:
@@ -87,7 +87,10 @@ before the script. Sections:
   `p.hole(seg, u, d, v)`, `.slot`, `.rect`, `.corners(R)`, `.relief(bend, v0, v1)`; `p.shape(frame=(o, x, y))` = the
   part 1:1 with real radii, `p.flat_shape()` / `p.dxf(path)` = blank by DIN 6935, `p.info()` into parts.json. Never
   two boxes with a sharp corner. Rules and reasons: design-rules section 19; `[sheet]` lines in the output are rule
-  violations to fix (min radius, min flange, hole next to a bend).
+  violations to fix (min radius, min flange, hole next to a bend). `sheet.nest_check(inner, k, outer, k)` for a bent
+  part lying in the bend of another. The lint warns on bracket / hanger functions built from boxes joined at corners.
+- `cad4ai joints M` (also inside `function` and the export hook): screw reach (tip engages nothing), single shear on a
+  hinge pin, bolts crushing hollow sections - design-rules 18.
 - Engineering-table features (strojtab, Czech engineering tables / ČSN, ISO): never type a groove, seat or
   clearance from memory. `from cadtools.strojtab import light as st`, then one call per feature:
   `st.circlip(d)` (groove Ø/width, edge distance), `st.key(d, length)` (keyseat t / hub t1), `st.undercut(d)`,

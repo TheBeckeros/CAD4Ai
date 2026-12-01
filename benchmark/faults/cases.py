@@ -109,9 +109,13 @@ def _short_detect(R, good):
     return "; ".join(out)
 
 
-add("screw_too_short", "design-rules 3: M5x8 screw ends in a 12 mm plate, never reaches the tapped block", "attach",
-    lambda good: _block_plate(screw="ISO 4762 M5x20" if good else "ISO 4762 M5x8", plate_t=12), _short_detect,
-    tools=("attach", "collide"))
+def _reach_detect(R, good):
+    return "; ".join(f"{i['check']} {i['part']}: {i['why']}" for i in R["joints"]["issues"] if i["check"] == "reach")
+
+
+add("screw_too_short", "design-rules 3: M5x8 screw ends in a 12 mm plate, never reaches the tapped block", "joints",
+    lambda good: _block_plate(screw="ISO 4762 M5x20" if good else "ISO 4762 M5x8", plate_t=12), _reach_detect,
+    tools=("joints", "collide"))
 
 add("screw_hole_too_small", "legpress: M8 screw through a 5.5 mm clearance hole (looks like a thread engagement)",
     "collide",
@@ -175,16 +179,18 @@ add("locknut_no_tab_washer", "rule 12: KM lock nut without its tab washer and sh
 
 # ---- machine rules (legpress, rule 17) --------------------------------------------------------------------------
 def _lever_build(good):
-    # pin along X through lugs at x=0 and x=30; the lever hangs on it. bad: lever 10 wide on one lug (single shear)
+    # pin along X through lugs at x=0 and x=30; the lever hangs on it. good: lever between the lugs (double shear);
+    # bad: lever 10 wide outside the first lug (one shear plane)
     lug_a, lug_b = box(10, 30, 40, (0, 0, 20)), box(10, 30, 40, (30, 0, 20))
-    lever = box(14, 20, 100, (15, 0, 60)) if good else box(10, 20, 100, (0, 0, 60))
-    pin = along_x(rev([(0, 0), (6, 0), (6, 50), (0, 50)]), (-10, 0, 40))
-    return [("LUG_A", lug_a), ("LUG_B", lug_b), ("LEVER", lever), ("PIN_M12x50", pin)], \
-        {"PIN_M12x50": {"type": "fastener"}, "LEVER": {"type": "custom", "motion": "hinge"}}
+    lever = box(14, 20, 100, (15, 0, 60)) if good else box(10, 20, 100, (-10, 0, 60))
+    pin = along_x(rev([(0, 0), (6, 0), (6, 55), (0, 55)]), (-20, 0, 30))   # x -20..35, through the lugs at z 30
+    return [("LUG_A", lug_a), ("LUG_B", lug_b), ("LEVER", lever), ("PIN_M12x55", pin)], \
+        {"PIN_M12x55": {"type": "fastener"}, "LEVER": {"type": "custom", "motion": {"type": "hinge", "axis": [1, 0, 0], "origin": [0, 0, 30], "range": [0, 40]}}}
 
 
-add("single_shear_lever", "rule 17 / legpress v1-v2: lever carried by a bolt in single shear", "(none yet)", _lever_build,
-    lambda R, good: "")   # no tool counts shear planes or checks a lever's pivot yet
+add("single_shear_lever", "rule 17 / legpress v1-v2: lever carried by a bolt in single shear", "joints", _lever_build,
+    lambda R, good: "; ".join(f"{i['check']} {i['part']}" for i in R["joints"]["issues"] if i["check"] == "shear"),
+    tools=("joints",))
 
 
 def _tube_build(good):
@@ -197,8 +203,9 @@ def _tube_build(good):
     return items, {"BOLT_M12x60": {"type": "fastener"}}
 
 
-add("bolt_across_tube_no_sleeve", "rule 17: through-bolt across a hollow tube with no sleeve (walls crush)", "(none yet)",
-    _tube_build, lambda R, good: "")
+add("bolt_across_tube_no_sleeve", "rule 17: through-bolt across a hollow tube with no sleeve (walls crush)", "joints",
+    _tube_build, lambda R, good: "; ".join(f"{i['check']} {i['part']}" for i in R["joints"]["issues"] if i["check"] == "crush"),
+    tools=("joints",))
 
 
 def _pawl_build(good):

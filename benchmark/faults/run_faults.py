@@ -1,9 +1,9 @@
-"""Fault-catch benchmark (R8): python benchmark/faults/run_faults.py [--only ID ..] [--no-log] [--selflog]
+"""Fault-catch benchmark (R8): python benchmark/faults/run_faults.py [--only ID ..] [--no-log] [--self-enhance]
 
 Builds every seeded fault (cases.py) and its correct control, runs the cad4ai checks, prints a table and
 "caught X of N", lists the misses (= proposals for new checks) and appends one line to results.jsonl
 (trend over time). Caught = the faulty model is flagged AND the control stays clean (otherwise "noisy").
---selflog writes every miss to the selflog as a check proposal (once per case id).
+--self-enhance writes every miss to the self-enhance as a check proposal (once per case id).
 """
 import argparse
 import datetime
@@ -49,7 +49,10 @@ def run_tools(case, model, expects):
     R = {}
     for t in case["tools"]:
         try:
-            if t == "collide":
+            if t == "joints":
+                from cadtools import joints
+                R[t] = joints.check(model)
+            elif t == "collide":
                 R[t] = collide.check(model, 0.5)
             elif t == "attach":
                 R[t] = attach.attach(model)
@@ -124,7 +127,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--no-log", action="store_true")
-    ap.add_argument("--selflog", action="store_true")
+    ap.add_argument("--self-enhance", action="store_true")
     a = ap.parse_args()
     sel = [c for c in C.CASES if not a.only or c["id"] in a.only]
     t0 = time.time()
@@ -135,7 +138,7 @@ def main():
         for c in sel:
             res.append(judge(c, tmp, cache))
     if home0 is None:
-        os.environ.pop("CAD4AI_HOME", None)   # the selflog below belongs in the real home, not the run's scratch one
+        os.environ.pop("CAD4AI_HOME", None)   # the self-enhance below belongs in the real home, not the run's scratch one
     else:
         os.environ["CAD4AI_HOME"] = home0
     n = len(res)
@@ -155,10 +158,10 @@ def main():
             f.write(json.dumps({"date": datetime.datetime.now().isoformat(timespec="seconds"), "plugin": v, "commit": h,
                                 "caught": len(caught), "total": n, "missed": [r["id"] for r in missed],
                                 "status": {r["id"]: r["status"] for r in res}}) + "\n")
-    if a.selflog:
+    if a.self_enhance:
         cli = os.path.join(REPO, "viewer", "cad4ai.py")
         for r in missed:
-            subprocess.run([sys.executable, cli, "selflog", "add", "--cat", "check", "--target", "check",
+            subprocess.run([sys.executable, cli, "self-enhance", "add", "--cat", "check", "--target", "check",
                             "--what", f"benchmark/faults: fault '{r['id']}' not caught ({r['status']}): {r['source']}",
                             "--proposal", f"new check or rule so that '{r['id']}' is reported ({r['source']})"],
                            capture_output=True, text=True)

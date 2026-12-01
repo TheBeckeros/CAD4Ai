@@ -379,6 +379,20 @@ def _frame_loc(frame):
     return cq.Location(cq.Plane(origin=o, xDir=x, normal=z))
 
 
+def nest_check(inner, bend_i, outer, bend_o):
+    """One bent part lies in the bend of another (a trough in a bracket, a lid in a tray): the wrapped part's OUTER radius
+    (r + t of its bend) must not be bigger than the wrapper's INNER radius, or the corners collide. Returns a dict
+    {"level", "rule", "msg"} when it does not fit, else None (self-enhance log 10: found by hand on the mill's trough
+    brackets, a 6 mm bracket needs r 8 and the 2 mm trough corner is 5)."""
+    ri = inner.bends[bend_i]["r"] + inner.t
+    ro = outer.bends[bend_o]["r"]
+    if ri > ro + 1e-9:
+        return {"level": "error", "rule": "nest_radius",
+                "msg": f"{inner.name} bend {bend_i} has outer radius {ri:g} (r {inner.bends[bend_i]['r']:g} + t {inner.t:g}) but it lies in "
+                       f"{outer.name} bend {bend_o} with inner radius {ro:g}: the corners collide. Raise the wrapper's r to >= {ri:g}"}
+    return None
+
+
 def from_lengths(lengths, angles, **kw):
     """Polyline from flange lengths (drawn face, virtual sharps) and signed bend angles in degrees (+ = left turn)."""
     pts, h = [(0.0, 0.0)], 0.0

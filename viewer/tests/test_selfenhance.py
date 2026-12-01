@@ -1,4 +1,4 @@
-"""cadtools.selflog: severity, theme recurrence, UI data, done / reopen; server routes. Run: python tests/test_selflog.py"""
+"""cadtools.selfenhance: severity, theme recurrence, UI data, done / reopen; server routes. Run: python tests/test_selfenhance.py"""
 import json
 import os
 import sys
@@ -9,7 +9,7 @@ import urllib.request
 HOME = tempfile.mkdtemp()
 os.environ["CAD4AI_HOME"] = HOME
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from cadtools import selflog as L  # noqa: E402
+from cadtools import selfenhance as L  # noqa: E402
 
 assert L.LOG.startswith(HOME)
 a = L.add("check", "missed fault A", cause="c", proposal="p", target="check", cost=1, sev="high", theme="missed-check")
@@ -34,13 +34,13 @@ S.STATE["data"] = tempfile.mkdtemp()
 srv = S.ThreadingHTTPServer(("127.0.0.1", 0), S.Handler)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 base = f"http://127.0.0.1:{srv.server_address[1]}"
-got = json.loads(urllib.request.urlopen(base + "/api/selflog").read())
+got = json.loads(urllib.request.urlopen(base + "/api/self-enhance").read())
 assert len(got["entries"]) == 3
-req = urllib.request.Request(base + "/api/selflog", data=json.dumps({"id": b["id"], "status": "rejected"}).encode(),
+req = urllib.request.Request(base + "/api/self-enhance", data=json.dumps({"id": b["id"], "status": "rejected"}).encode(),
                              headers={"Content-Type": "application/json"})
 assert json.loads(urllib.request.urlopen(req).read())["status"] == "rejected"
 js = urllib.request.urlopen(base + "/appjs.js").read().decode("utf-8")
-assert "function renderSelflogWin" in js and "selflog: renderSelflogWin" in js
-assert 'data-win="selflog"' in urllib.request.urlopen(base + "/").read().decode("utf-8")
+assert "function renderSelfEnhanceWin" in js and "selfenhance: renderSelfEnhanceWin" in js
+assert 'data-win="selfenhance"' in urllib.request.urlopen(base + "/").read().decode("utf-8")
 srv.shutdown()
 print("OK")

@@ -3,7 +3,7 @@ geometry check and were still unreal; docs/design-rules.md section 18).
 
     cad4ai function M.cad4ai      -> {"ok", "issues": [{"check", "part", "why", "level"}], "checked": {...}}
 
-Four checks, each returns issues with a short reason ("fail" = the machine cannot work, "warn" = look at it):
+Five checks (the fifth, joints, is cadtools/joints.py: screw reach, single shear, crushed hollow sections), each returns issues with a short reason ("fail" = the machine cannot work, "warn" = look at it):
   path    every joint of <model>.motion.json: sweep the moving group from home to both ends of its range, it must not
           pass through another part; both ends must have a stop (a part that blocks one more step beyond the end).
           Ends that need none: the rest end of a press, a rotate without a range, "free" parts.
@@ -392,6 +392,13 @@ def check(step, max_parts=400, budget=None):
         res["issues"] += r["issues"]
         res["checked"]["adjust"] = f"{r['adjustments']} adjustments"
         if d["parts_n"] <= max_parts:
+            try:
+                from . import joints
+                r = joints.check(step, budget)
+                res["issues"] += r["issues"]
+                res["checked"]["joints"] = ", ".join(f"{k} {v}" for k, v in r["checked"].items())
+            except Exception as e:  # noqa: BLE001
+                res["checked"]["joints"] = f"skipped: {type(e).__name__}: {e}"
             r = bricks(step, d, None, pj)
             res["issues"] += r["issues"]
             res["checked"]["bricks"] = (f"{r['boxes']} boxes of {r['custom']} custom parts" +

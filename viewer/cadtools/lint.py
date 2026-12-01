@@ -180,6 +180,27 @@ def lint(script):
                 add(ln, "warn", f"part \"{nm}\" looks like a standard part built by hand - take it from the library "
                     f"(part / place / bolt_joint from cadtools.parts; cad4ai std find \"{nm}\")")
                 break
+    # a bracket / hanger / angle drawn as boxes joined at sharp corners is probably bent sheet metal (self-enhance log 9, 10)
+    BENT = re.compile(r"bracket|hanger|angle|trough|tray|flag|clip|holder|cover|lever|konzol|drzak|držák|uhelnik|plech|sheet|bend|"
+                      r"úhelnik", re.I)
+    NOT_BENT = re.compile(r"machined|milled|cast|extrud|forged|printed|not bent|obráb|odlit|vyfuk", re.I)
+    if True:
+        for fn in ast.walk(tree):
+            if not isinstance(fn, ast.FunctionDef) or not BENT.search(fn.name):
+                continue
+            doc = ast.get_docstring(fn) or ""
+            if NOT_BENT.search(doc) or NOT_BENT.search(fn.name):
+                continue
+            if any(isinstance(c, ast.Name) and c.id == "sheet" for c in ast.walk(fn)):
+                continue                    # the function already builds it with cadtools.sheet
+            calls = [c for c in ast.walk(fn) if isinstance(c, ast.Call)]
+            boxes = [c for c in calls if (isinstance(c.func, ast.Name) and c.func.id == "box")
+                     or (isinstance(c.func, ast.Attribute) and c.func.attr == "box")]
+            unions = [c for c in calls if isinstance(c.func, ast.Attribute) and c.func.attr == "union"]
+            if len(boxes) >= 2 and unions:
+                add(fn.lineno, "warn", f"{fn.name}(): boxes joined at sharp corners - if this is bent sheet metal use "
+                    f"cadtools.sheet (real radii, flat pattern, hole and flange rules, design-rules 19); if it is machined / "
+                    f"cast / extruded say so in the docstring")
     seen, out = set(), []
     for it in sorted(issues, key=lambda x: (x[0], x[1])):
         if it not in seen:

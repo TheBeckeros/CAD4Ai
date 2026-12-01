@@ -248,3 +248,15 @@ when the solid is built (`[sheet] ...` lines in the script output). Data and sou
   where a bend ends inside the blank: width >= t, depth r + t + 0.5).
 - **Model the sheet in the parts.json** with `p.info()` (process, material, t, flat size, bends, mass of the blank),
   so the BOM shows a laser + press brake part with its blank, not a machined block.
+
+- **Joints: reach, shear, crush (`cad4ai joints`, part of `function`).** *Screw reach:* a headed screw whose tip engages no
+  thread and no nut within its last 1.2 d is reported; a tip that ends inside a plate's clearance hole is a fail (too
+  short, rule 3). *Single shear:* a pin or bolt on the axis of a hinge (`<model>.motion.json`, revolute) that carries the
+  moving part through ONE shear plane (fixed parts on one side only) is a fail: use a clevis, a fixed part on both sides
+  or a fork around a lug (rule 17). *Crush:* a bolt across a hollow section (tube, box) with air between the walls and no
+  sleeve ring, nut or insert there is a fail: tightening crushes the walls. The hinge axis must be right (auto-detected
+  from the pin, or given in parts.json `motion: {"type": "hinge", "axis": [...], "origin": [...]}`), or the shear check
+  has nothing to judge. *Why:* the benchmark `benchmark/faults` showed all three passing every geometry check.
+- **A bent part lies in the bend of another** (trough in a bracket, lid in a tray): the wrapped part's outer radius
+  (r + t) must be <= the wrapper's inner radius, else the corners collide (`sheet.nest_check`). *Why:* a 6 mm bracket
+  (DIN r 8) around a 2 mm trough corner (outer r 5) did not fit; found by hand on the mill.

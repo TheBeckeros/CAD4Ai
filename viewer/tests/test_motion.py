@@ -144,6 +144,13 @@ with tempfile.TemporaryDirectory() as d:
 
 print("synthetic: ok")
 
+# Hinge / knob origins of the panel model of 28.11 (panel.py ANGLE 130, DOOR_OPEN 0.1), as the detector found them on
+# 2026-12-01: a REGRESSION baseline (a change of the detector that moves them must be looked at), not an independent
+# measurement; the 27.11 model (ANGLE 120) keeps the hand-written panel_motion.py numbers above.
+ORIGINS_130 = {"ZADNI_DVERE": (304.0, -223.462, -351.0), "DVIRKA_SERVISNI": (273.5, -686.221, -75.706),
+               "ZAS_vicko": (312.5, -215.0, -175.0), "KOLECKO_knoflik_2": (-204.5, -682.528, 288.91),
+               "KOLECKO_knoflik_3": (204.5, -682.528, 288.91)}
+
 if os.path.isfile(PANEL):
     t0 = time.time()
     with tempfile.TemporaryDirectory() as d:
@@ -151,7 +158,14 @@ if os.path.isfile(PANEL):
         shutil.copy(PANEL, step)
         acc = ["DVIRKA_VYZTUHA", "TESNENI_DVIREK", "DORAZ_STLACENI", "ZAMEK_CTVRTOTACKOVY_", "PANT_LIST_DVIRKA",
                "SROUB_ISO7380_M4x10_DVIRKA", "MATICE_SLEPA_ZAVRTNA_M4", "PE_SVORNIK_KRYT", "OKO_LANKA_KRYT"]
-        parts = {"ZADNI_DVERE": {"motion": {"type": "door", "home": 80, "with": ["ZD_"]}},
+        door_home = 80.0   # the 27.11 export had the rear door open 80 deg; panel.py's DOOR_OPEN says what it is now
+        try:
+            import re as _re
+            door_home = float(_re.search(r"^DOOR_OPEN\s*=\s*([\d.]+)", open(os.path.join(os.path.dirname(PANEL), "panel.py"),
+                                                                              encoding="utf-8").read(), _re.M).group(1))
+        except (OSError, AttributeError):
+            pass
+        parts = {"ZADNI_DVERE": {"motion": {"type": "door", "home": door_home, "with": ["ZD_"]}},
                  "DVIRKA_SERVISNI": {"motion": "door", "subassembly": "Servisni dvirka"},
                  "ZAS_vicko": {"motion": "lid"},
                  "KOLECKO_knoflik_": {"motion": "knob"},
@@ -162,22 +176,34 @@ if os.path.isfile(PANEL):
         core._LOADED.clear()
         joints, notes = M.build(step)
         js = {j["name"]: j for j in joints}
-        # reference: panel_motion.py (axes from ZP_PANT_CEP / PANT_CEP / ZAS_pant_vicka, knob axis, home 80)
-        ref = {"ZADNI_DVERE": ((304.0, 0.0, -351.0), (0, -1, 0), 80),
-               "DVIRKA_SERVISNI": ((273.5, -538.347, -310.815), (0, -0.5, 0.866025), 0),
+        # reference: panel_motion.py (axes from ZP_PANT_CEP / PANT_CEP / ZAS_pant_vicka, knob axis, home 80) for the model
+        # of 27.11 (ANGLE 120). The axes of the sloped parts follow the model's ANGLE (read from panel.py next to the
+        # STEP: 130 since 28.11); the origins are fixed numbers of the 27.11 model and are compared only for ANGLE 120.
+        ang = 120.0
+        try:
+            import re as _re
+            ang = float(_re.search(r"^ANGLE\s*=\s*([\d.]+)", open(os.path.join(os.path.dirname(PANEL), "panel.py"),
+                                                                    encoding="utf-8").read(), _re.M).group(1))
+        except (OSError, AttributeError):
+            pass
+        sa, ca = math.sin(math.radians(ang - 90.0)), math.cos(math.radians(ang - 90.0))
+        ref = {"ZADNI_DVERE": ((304.0, 0.0, -351.0), (0, -1, 0), door_home),
+               "DVIRKA_SERVISNI": ((273.5, -538.347, -310.815), (0, -sa, ca), 0),
                "ZAS_vicko": ((312.5, -215.0, 0.0), (0, 0, 1), 0),
-               "KOLECKO_knoflik_2": ((-204.5, -296.25, 513.12), (0, 0.866025, 0.5), 0),
-               "KOLECKO_knoflik_3": ((204.5, -296.25, 513.12), (0, 0.866025, 0.5), 0)}
+               "KOLECKO_knoflik_2": ((-204.5, -296.25, 513.12), (0, ca, sa), 0),
+               "KOLECKO_knoflik_3": ((204.5, -296.25, 513.12), (0, ca, sa), 0)}
         for n, (o, ax, home) in ref.items():
             j = js[n]
-            assert parallel(j["axis"], ax, sign=None if n.startswith("KOLECKO") else 1), (n, j["axis"])
-            assert on_line(j["origin"], np.array(o), ax, 0.1), (n, j["origin"])
+            assert parallel(j["axis"], ax, sign=None if n.startswith("KOLECKO") else 1), (n, j["axis"], ang)
+            o_ref = o if abs(ang - 120.0) < 1e-6 else ORIGINS_130.get(n) if abs(ang - 130.0) < 1e-6 else None
+            if o_ref is not None:
+                assert on_line(j["origin"], np.array(o_ref), ax, 0.1), (n, j["origin"])
             assert j["home"] == home and j["max"] - j["min"] >= 90, (n, j["min"], j["max"])
         assert len(js["KOLECKO_knoflik_2"]["parts"]) == 2
         assert len(js["ZADNI_DVERE"]["parts"]) > 15 and len(js["DVIRKA_SERVISNI"]["parts"]) > 20
-        assert js["ZADNI_DVERE"]["min"] == 0 and js["ZADNI_DVERE"]["max"] >= 110
+        assert js["ZADNI_DVERE"]["min"] <= door_home and js["ZADNI_DVERE"]["max"] >= 110, js["ZADNI_DVERE"]
         btn = [j for n, j in js.items() if n.startswith("TL_hmatnik_")]
-        assert len(btn) == 10 and all(b["max"] > 1 and parallel(b["axis"], (0, -0.866025, -0.5), 1) for b in btn)
+        assert len(btn) == 10 and all(b["max"] > 1 and parallel(b["axis"], (0, -ca, -sa), 1) for b in btn)
     print(f"panel: ok ({time.time() - t0:.0f} s)")
 else:
     print("panel: skipped (no LADA PANEL/panel.step on this PC)")

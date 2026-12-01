@@ -96,9 +96,20 @@ def z_bend_and_rules():
     print("z_bend_and_rules ok")
 
 
+def nesting():
+    trough = sheet.Sheet([(0, 20), (0, 0), (60, 0), (60, 20)], t=2, width=50, material="DC01", side=+1, r=3)       # outer r 5
+    wrap_ok = sheet.Sheet([(0, 0), (40, 0), (40, 20)], t=4, width=30, material="S235", side=+1, r=5)
+    wrap_bad = sheet.Sheet([(0, 0), (40, 0), (40, 20)], t=4, width=30, material="S235", side=+1, r=4)
+    assert sheet.nest_check(trough, 0, wrap_ok, 0) is None
+    bad = sheet.nest_check(trough, 0, wrap_bad, 0)
+    assert bad and bad["rule"] == "nest_radius" and "outer radius 5" in bad["msg"], bad
+    print("nesting ok")
+
+
 if __name__ == "__main__":
     rules()
     l_bracket()
     other_side_and_frame()
     z_bend_and_rules()
+    nesting()
     print("OK")
