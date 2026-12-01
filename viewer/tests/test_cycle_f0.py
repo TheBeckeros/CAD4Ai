@@ -253,6 +253,7 @@ def test_hook(tmp):
     assert "background" in out, out
     time.sleep(1.1)
     _new_version(p)
+    time.sleep(0.3)  # same 50 ms mtime slack as above: a fast CI spawned the poll command within it and it was taken for an export
     got = ""
     for k in range(120):
         got = _cmd(home, proj, f"t7_{k}", "ls", env=slow)

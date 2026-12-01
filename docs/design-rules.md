@@ -163,3 +163,31 @@ After the checks, look at close-ups of the critical details (bearing seats, coup
   copies; a fault fixed in the library is fixed everywhere.
 - (Plugin) A family with a counterpart is tested together with it (screw + circlip + support, nut + tab washer,
   hub + set screw): `test_lib_motion.test_retain`.
+
+## 17. Machines for people: adjustments, safety and frames (leg press, 2026-12)
+
+Lessons from the leg press benchmark (`benchmark/legpress-project`), where the first two versions were "correct" and
+still wrong as a product. Check these before calling a machine finished.
+
+- **One hand, no tools.** Every adjustment a user makes sitting in the machine (angle, tilt, release) is one spring
+  index plunger or one handle, within reach from the seat. A grub screw, a cross pin or two linked struts that must be
+  moved together is a design fault, not a detail. Plate collars are spring clips, not a ring with a set screw.
+- **A safety must engage by itself.** A catch that the user has to remember to set is not a safety: use a pawl that
+  rides a ratchet / rack and is lifted to release (leg press sled, lifts, ladders). Solve the pawl angle against the
+  rack profile at every position of the carriage, not once.
+- **No single bolt in single shear carries a lever.** A hinged part with a load lever (backrest, foot plate, flap) turns
+  on a welded shaft or tube in bushings / lugs (double shear) and is held at its angle by one hardened pin in a
+  sector, with the torque going through the shaft; support from behind or below, not by the pivot alone.
+- **Frame like a machine, not like a pile of boxes.** Each side is one planar welded frame of rounded, mitred RHS
+  (`rtube` + `trim` in the benchmark helpers); cross members are separate bolted parts with end plates only where
+  the machine must be transported. Hardware plates are no wider than the profile they sit on.
+- **Roller carriages.** A sled that rolls on wheels needs flanged wheels (lateral guidance), two bearings per wheel with
+  circlips, and a rubber end stop that the wheel meets; slide-on assembly from one rail end. Posts under the rail forbid
+  hooks under it (lift-off protection needs the posts moved) - decide that before drawing the posts.
+- **Through-bolts across a hollow tube** always have a sleeve between the walls whose outer diameter fits the tube
+  interior (widen the tube, not the sleeve) and the nut on the far side.
+- **Pads are products too:** board + radiused foam + a sewn seam groove, screwed from below / behind; a plain box
+  reads as unfinished in the viewer.
+- Name screws and nuts with the size (`..._M12x70`, `..._NUT_M12`), otherwise `collide` reports the overlap with a
+  tapped hole as a collision instead of a thread engagement.
+- Build a variant at every extreme of every adjustment (sled ends, tilt ends, backrest ends) and collide each one.

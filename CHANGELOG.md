@@ -4,6 +4,19 @@ All notable changes to CAD4Ai are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/) (0.x: the plugin is still evolving, minor versions may change behaviour).
 
+## [Unreleased]
+
+### Fixed
+- `cad4ai retain` no longer crashes with `Bnd_Box is void` on an empty probe shape.
+- CI: `test_cycle_f0.test_hook` was flaky on fast runners (the poll command started within the hook's 50 ms
+  mtime slack after a new model version and was taken for an export); the test waits like its first half does.
+
+### Added
+- `docs/design-rules.md` section 17: rules from the leg press benchmark (one-hand adjustments, self-engaging
+  safety, double-shear hinges, planar mitred frames, roller carriages, sleeves in tubes, finished pads).
+- `benchmark/legpress-project`: a 575-solid leg press built with the new helpers (`lp_geo`: rounded RHS with mitre
+  trims, bent tubes, coils, spring collar, sawtooth rack, pads; `lp_hw`: joint / hole registry).
+
 ## [0.40.0] - 2026-11-30
 
 Own model format `<name>.cad4ai/` (PLAN.md phase F1) and a faster edit cycle of big assemblies (phase F0, benchmark router: 1129 parts).
