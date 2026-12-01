@@ -6,7 +6,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const THREE = await import(pathToFileURL(join(here, '..', 'vendor', 'three@0.160.0', 'build', 'three.module.js')).href);
+import { threeFile, skipUnlessThree } from './three_path.mjs';
+skipUnlessThree('partmatrix.test.mjs');
+const THREE = await import(pathToFileURL(threeFile).href);
 const src = readFileSync(join(here, '..', 'appjs', '01-core.js'), 'utf8').replace(/\r\n/g, '\n');
 const a = src.indexOf('function partWorldMatrix(p)');
 const b = src.indexOf('const dirToWorld', a);

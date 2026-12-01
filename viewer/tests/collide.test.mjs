@@ -9,14 +9,16 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '..');
 const url = p => pathToFileURL(p).href;
 const tmp = mkdtempSync(join(tmpdir(), 'cad4ai-collide-'));
-const threeUrl = url(join(root, 'vendor', 'three@0.160.0', 'build', 'three.module.js'));
+import { threeFile, bvhFile, skipUnlessThree } from './three_path.mjs';
+skipUnlessThree('collide.test.mjs');
+const threeUrl = url(threeFile);
 const rewrite = (file, out) => {
   const text = readFileSync(file, 'utf8').replace(/from 'three'/g, `from '${threeUrl}'`).replace(/from 'three-mesh-bvh'/g, `from '${url(join(tmp, 'bvh.mjs'))}'`).replace(/from '\.\/geom\.js'/g, `from '${url(join(tmp, 'geom.mjs'))}'`);
   writeFileSync(join(tmp, out), text);
 };
 rewrite(join(root, 'geom.js'), 'geom.mjs');
 rewrite(join(root, 'analysis.js'), 'analysis.mjs');
-writeFileSync(join(tmp, 'bvh.mjs'), readFileSync(join(root, 'vendor', 'three-mesh-bvh@0.7.6', 'build', 'index.module.js'), 'utf8')
+writeFileSync(join(tmp, 'bvh.mjs'), readFileSync(bvhFile, 'utf8')
   .replace(/from 'three'/g, `from '${threeUrl}'`));
 const THREE = await import(threeUrl);
 const { MeshBVH } = await import(url(join(tmp, 'bvh.mjs')));
