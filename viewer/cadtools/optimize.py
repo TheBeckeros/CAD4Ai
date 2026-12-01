@@ -76,6 +76,7 @@ def _penalty(m, conds):
 def optimise(script, vary, objective, sense=1, subject=(), fem_spec=None, budget=30, workers=None, apply=False,
              step_hint=None):
     workers = workers or max(2, min(8, (os.cpu_count() or 4) // 2))
+    budget = max(1, int(budget))   # an upper bound on the rebuilds, not a hint
     names = list(vary)
     lo = np.array([vary[n][0] for n in names], float)
     hi = np.array([vary[n][1] for n in names], float)
@@ -111,9 +112,9 @@ def optimise(script, vary, objective, sense=1, subject=(), fem_spec=None, budget
     rng = np.random.default_rng(1)
     if len(names) == 1:
         # parallel grid then golden refine
-        X = [lo + (hi - lo) * t for t in np.linspace(0, 1, max(workers, 5))]
+        X = [lo + (hi - lo) * t for t in np.linspace(0, 1, min(max(workers, 5), budget))]
         batch([x for x in X])
-        for _ in range(max(1, (budget - len(hist)) // workers)):
+        while len(hist) < budget:
             ok = [h for h in hist if h["ok"]]
             if not ok:
                 break
@@ -121,9 +122,9 @@ def optimise(script, vary, objective, sense=1, subject=(), fem_spec=None, budget
             xb = best["x"][names[0]]
             span = (hi[0] - lo[0]) / (len(hist) / workers + 1) ** 1.5
             a, b = max(lo[0], xb - span), min(hi[0], xb + span)
-            batch([np.array([v]) for v in np.linspace(a, b, workers)])
+            batch([np.array([v]) for v in np.linspace(a, b, min(workers, budget - len(hist)))])
     else:
-        n0 = max(workers, min(budget // 2, 4 * len(names) + 4))
+        n0 = min(budget, max(workers, min(budget // 2, 4 * len(names) + 4)))
         # Latin hypercube
         cut = (np.argsort(rng.random((len(names), n0)), axis=1).T + rng.random((n0, len(names)))) / n0
         batch([lo + (hi - lo) * c for c in cut])

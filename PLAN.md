@@ -52,13 +52,23 @@ Změřeno: historie na tomto PC 88 MB celkem, sdílený pool tvarů 1–14 MB na
 | D1 | „@" v nadřazené složce rozbil dědění `.parts.json` variant (dělila se celá cesta, ~17 míst) | hotovo: jedna `core.variant_base` dělí jen název souboru; test |
 | D2 | zamítnutá dávka plátna změnila paměť (smazání objektu proběhlo, neplatná průhlednost vyhodila chybu) | hotovo: vrstvy a oblasti se ověří před změnou, při chybě zápisu se paměť zahodí; `_write` přes `atomic_write`; test |
 | D3 | teplý proces přenesl importy mezi projekty (`sys.path.insert` ve skriptu A viděl B) | hotovo: `sys.path` se po běhu vrací, moduly z přidaných složek se zahodí; test na starém kódu padá |
-| D4 | odebraná definice `motion` zanechá starý vygenerovaný `.motion.json` (`motion.py:120`, `:711`) | otevřené; mazat jen automatický výstup, ručně psané animace zachovat |
-| D5 | rozpočet optimalizace není horní mez (`budget=1`, `workers=2` → 7 přestaveb) | otevřené |
-| D6 | synchronizace kopie `cadtools` nepozná změnu stejné velikosti v téže sekundě ani odstraněný modul; `CAD4AI_HOME` a šablona modelu | otevřené |
-| D7 | starší STEP/STL historie v přenosném projektu může mít jen metadata | otevřené |
+| D4 | odebraná definice `motion` zanechá starý vygenerovaný `.motion.json` | hotovo: generovaný soubor se po odebrání definic smaže, ručně psaný zůstává; test |
+| D5 | rozpočet optimalizace není horní mez (`budget=1`, `workers=2` → 7 přestaveb) | hotovo: tvrdý strop, test (na starém kódu padá: 7 > 1) |
+| D6 | synchronizace kopie `cadtools` nepoznala změnu stejné velikosti v téže sekundě ani odstraněný modul | hotovo: porovnání na nanosekundy, odstraněné moduly se z kopie mažou (jen `.py`/`.md` v `lib/cadtools`); test. `CAD4AI_HOME` vs šablona (`~/.CAD4Ai/lib`) **ponecháno**: `CAD4AI_HOME` je vývojářský override, konvence cesty ve skriptech zůstává |
+| D7 | historie STEP/STL v přenosném projektu měla jen metadata, když model nebyl nativní | hotovo: geometrie verzí jde do projektu vždy (log to říká); test |
+| C1 | `light.circlip(65)` (ČSN, s 2,0 / m 2,15) vs díl `DIN 471 65` (s 2,5 / m 2,65) | hotovo: parametr `std="CSN"|"DIN"` v `circlip`, `circlip_groove_cutter`, `cut_circlip_groove`; výchozí ČSN vrací `din_differs` (co by měl DIN díl); test |
+
+### Kategorie 5: viewer P2 (část hotová)
+| ID | Nález | Rozhodnutí |
+|---|---|---|
+| V5 | výběr, značky, poznámky, řez a měření v natočené sestavě používaly jen posun skupiny | hotovo: `toWorld/toLocal/dirToWorld` s plnou maticí dílu; `tests/partmatrix.test.mjs` s vendorovaným three.js |
+| V6 | rychlá kontrola kolizí přehlédla díl zcela uvnitř jiného | hotovo: jeden vrchol rozhodne, když se povrchy nekříží; `tests/collide.test.mjs` |
+| V7 | `homeContacts` přežil přepnutí modelu | hotovo: reset v `loadModel` |
+| V8 | **ověřit v prohlížeči:** v node testu `bvhcast` předal 0 protínajících se dvojic trojúhelníků pro dvě krychle překrývající se z poloviny, ač hrubá síla našla 12 (mohlo jít o rozdíl prostředí) | otevřené; bez ověření nerozhodnout |
+| V9 | zbytek P2: potvrzování revizí canvas/sketch (`canvas.js:105`, `sketch.js:82`), panely Checks/Compute drží identitu cesty (`14-windows.js:58`), náhled převisů a společná podložka (`12-analysis.js:40`) | otevřené |
 
 ### Další subsystémy (nezačato)
-katalogové knihovny (`lib_*`, `strojtab`: P2 shoda normy prstence a drážky), zbytek vieweru (V4), D4–D7.
+V8–V9, sjednocení pokynů pro Clauda (V3), U10 (`claude plugin test` v CI), zbytek P3 z auditu (README, tsconfig, benchmark s návratovým kódem).
 
 ## Backlog z auditu chyb (pořadí podle návrhu)
 1. `/CAD4Ai`: `context` z `register.tsx:868` jako seznam řetězců (+ test v CI).

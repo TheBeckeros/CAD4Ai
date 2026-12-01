@@ -39,7 +39,7 @@ def sync():
             try:
                 a = os.stat(src)
                 b = os.stat(dst) if os.path.exists(dst) else None
-                if b is None or a.st_size != b.st_size or int(a.st_mtime) != int(b.st_mtime):
+                if b is None or a.st_size != b.st_size or a.st_mtime_ns != b.st_mtime_ns:   # copy2 keeps the exact mtime
                     os.makedirs(os.path.dirname(dst), exist_ok=True)
                     tmp = dst + ".tmp"
                     shutil.copy2(src, tmp)
@@ -47,6 +47,7 @@ def sync():
                     n += 1
             except OSError:
                 continue
+        n += _prune(LIB, {os.path.normcase(os.path.abspath(dst)) for _, dst in _files()})
         src_file = os.path.join(LIB, "SOURCE")   # the copy refreshes itself from here (cadtools/__init__.py)
         try:
             with open(src_file, encoding="utf-8") as f:
@@ -63,6 +64,23 @@ def sync():
                         "Do not edit here - changes are overwritten.\n")
     except OSError:
         pass
+    return n
+
+
+def _prune(lib, managed):
+    """Delete .py / .md files of the copy that the plugin no longer has (a removed module must not stay importable)."""
+    n = 0
+    root = os.path.join(lib, "cadtools")
+    for d, dirs, files in os.walk(root):
+        dirs[:] = [x for x in dirs if not x.startswith((".", "__"))]
+        for f in files:
+            p = os.path.join(d, f)
+            if f.endswith((".py", ".md")) and os.path.normcase(os.path.abspath(p)) not in managed:
+                try:
+                    os.remove(p)
+                    n += 1
+                except OSError:
+                    pass
     return n
 
 

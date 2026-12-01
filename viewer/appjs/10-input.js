@@ -604,8 +604,8 @@ $('selSection').onclick = () => {
   const s = selection.find(x => x.type === 'face' && model.parts[x.part].an.faces[x.id].type === 'plane');
   if (!s) return;
   const f = model.parts[s.part].an.faces[s.id];
-  section.mode = 'face'; section.n.set(...f.normal);
-  section.d = section.n.dot(new THREE.Vector3(...f.centroid).add(partOffset(s.part)));
+  section.mode = 'face'; section.n.copy(dirToWorld(s.part, f.normal));
+  section.d = section.n.dot(toWorld(s.part, f.centroid));
   syncSecMode();
   setSectionOn(true); openTab('sect');
 };
@@ -635,7 +635,7 @@ document.querySelectorAll('#secAxis button').forEach(b => b.onclick = () => {
     const s = selection.find(x => x.type === 'face' && model.parts[x.part].an.faces[x.id].type === 'plane');
     if (!s) { toast('Select a planar face first (Select tool).', true); return; }
     const f = model.parts[s.part].an.faces[s.id];
-    section.n.set(...f.normal); section.d = section.n.dot(new THREE.Vector3(...f.centroid).add(partOffset(s.part)));
+    section.n.copy(dirToWorld(s.part, f.normal)); section.d = section.n.dot(toWorld(s.part, f.centroid));
   }
   section.mode = b.dataset.a;
   syncSecMode();

@@ -302,10 +302,11 @@ def write_data(root, cur, model_rel, history, notes, state, log):
             log.append(f"exports: STL skipped ({e})")
 
     if history and os.path.isdir(history):
-        native_history = step and os.path.isdir(step)
-        # Native projects also carry the geometry needed to restore old STEP or STL versions.
-        copy_history(history, os.path.join(root, "history"), include_legacy_geometry=native_history)
-        log.append(f"history: {sum(os.path.isfile(os.path.join(history, n, 'meta.json')) for n in os.listdir(history))} versions")
+        # The versions carry their geometry (model.step / model.stl, native B-reps): a version that arrives with
+        # metadata only cannot be restored on the next PC, so the geometry always goes with the history.
+        copy_history(history, os.path.join(root, "history"), include_legacy_geometry=True)
+        log.append(f"history: {sum(os.path.isfile(os.path.join(history, n, 'meta.json')) for n in os.listdir(history))} versions"
+                   " (with their geometry)")
 
     if notes:
         ndir = os.path.join(root, "notes")

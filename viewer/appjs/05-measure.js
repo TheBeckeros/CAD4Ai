@@ -264,8 +264,8 @@ function drawMeasurement(m) {
   let labelPos, anchor = null, dragDir = camRight.clone().add(camUp).normalize();
   if (m.kind === 'dia' && m.round) {
     // circle around the axis at the clicked point, diameter with arrows, label on a leader outside the circle
-    const R = m.round, ax = new THREE.Vector3(...R.axis).normalize(), o = partOffset(m.a.part);
-    const c = new THREE.Vector3(...R.center); const pp = new THREE.Vector3(...R.point);
+    const R = m.round, ax = dirToWorld(m.a.part, R.axis);   // everything in world coordinates: the part may be moved and turned
+    const c = toWorld(m.a.part, R.center), pp = toWorld(m.a.part, R.point);
     c.addScaledVector(ax, pp.clone().sub(c).dot(ax));
     // the diameter is drawn square to the view, so it reads at any angle
     let u = new THREE.Vector3().crossVectors(ax, camera.getWorldDirection(new THREE.Vector3()));
@@ -273,8 +273,8 @@ function drawMeasurement(m) {
     u.normalize();
     const w = new THREE.Vector3().crossVectors(ax, u);
     const pts = [];
-    for (let i = 0; i <= 64; i++) { const t = i / 64 * Math.PI * 2; pts.push(c.clone().addScaledVector(u, Math.cos(t) * R.r).addScaledVector(w, Math.sin(t) * R.r).add(o)); }
-    const d1 = c.clone().addScaledVector(u, R.r).add(o), d2 = c.clone().addScaledVector(u, -R.r).add(o), kc = pxWorld(d1);
+    for (let i = 0; i <= 64; i++) { const t = i / 64 * Math.PI * 2; pts.push(c.clone().addScaledVector(u, Math.cos(t) * R.r).addScaledVector(w, Math.sin(t) * R.r)); }
+    const d1 = c.clone().addScaledVector(u, R.r), d2 = c.clone().addScaledVector(u, -R.r), kc = pxWorld(d1);
     m.objs.push(measLine(pts, { linewidth: 2.2 }), measLine([d1, d2], { linewidth: 1.4 }),
       measArrow(d1, u.clone(), MEAS_PX.arrow * kc), measArrow(d2, u.clone().negate(), MEAS_PX.arrow * kc));
     anchor = d1; labelPos = d1.clone().addScaledVector(u, off * kc); dragDir = u;
@@ -321,7 +321,7 @@ function drawMeasurement(m) {
     }
     // centre lines of the measured axes (dash-dot style of a drawing)
     for (const x of m.axes || []) {
-      const o = partOffset(x.part), c = new THREE.Vector3(...x.c).add(o), d = new THREE.Vector3(...x.d);
+      const c = toWorld(x.part, x.c), d = dirToWorld(x.part, x.d);
       m.objs.push(measLine([c.clone().addScaledVector(d, -x.half), c.clone().addScaledVector(d, x.half)], { linewidth: 1, ...measDash(c) }));
     }
   } else if (m.kind === 'info') {
@@ -409,14 +409,13 @@ function infoMeasure(pick) {
 /** Shortest distance between two parts (their meshes in the current placement). */
 function minDistance(ia, ib) {
   const A = model.parts[ia], B = model.parts[ib];
-  const oa = partOffset(ia), ob = partOffset(ib);
-  const M = new THREE.Matrix4().makeTranslation(ob.x - oa.x, ob.y - oa.y, ob.z - oa.z);   // B local -> A local
+  const M = partWorldMatrix(ia).clone().invert().multiply(partWorldMatrix(ib));   // B local -> A local
   const t1 = {}, t2 = {};
   A.geo.boundsTree.closestPointToGeometry(B.geo, M, t1, t2);
   // three-mesh-bvh gives target1 in A's frame and target2 already back in B's own frame
   const p1 = t1.point.clone(), p2 = t2.point.clone();
   const d = t1.distance;
-  return { kind: 'dist', value: d, text: d < 1e-4 ? 'touching / overlapping (0 mm)' : `min ${fmtn(d)} mm`, comp: v3.sub(p2.clone().add(ob).toArray(), p1.clone().add(oa).toArray()),
+  return { kind: 'dist', value: d, text: d < 1e-4 ? 'touching / overlapping (0 mm)' : `min ${fmtn(d)} mm`, comp: v3.sub(toWorld(ib, p2.toArray()).toArray(), toWorld(ia, p1.toArray()).toArray()),
     a: { part: ia, p: p1.toArray() }, b: { part: ib, p: p2.toArray() }, refs: [`Part ${A.name}`, `Part ${B.name}`] };
 }
 function measureClick(pick, shift, ev) {

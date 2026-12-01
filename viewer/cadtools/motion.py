@@ -117,17 +117,20 @@ _LOOSE = {}     # step -> {parts.json key: motion keys found next to "motion" in
 
 
 def needed(step):
-    """True when the motion file is missing or stale for this STEP and the parts ask for motion."""
-    if not core.parts_info(step) or not any("motion" in (v or {}) for v in core.parts_info(step).values()):
-        return False
+    """True when the motion file is missing or stale for this STEP and the parts ask for motion, or when a generated
+    file is left over after the last "motion" key was taken out of parts.json (it is then removed)."""
+    pi = core.parts_info(step)
+    asks = bool(pi) and any("motion" in (v or {}) for v in pi.values())
     f = motion_file(step)
     try:
         with open(f, encoding="utf-8") as fh:
             cur = json.load(fh)
     except (OSError, ValueError):
-        return True
+        return asks
     if not cur.get("generated"):
         return False  # hand-written: leave alone
+    if not asks:
+        return True   # generated from definitions that no longer exist
     return cur.get("source_key") != _key(step)
 
 
@@ -709,6 +712,14 @@ def generate(step, force=False):
             pass
     joints, notes = build(step)
     if not joints:
+        try:
+            with open(f, encoding="utf-8") as fh:
+                generated = bool(json.load(fh).get("generated"))
+        except (OSError, ValueError):
+            generated = False
+        if generated:   # our own output of definitions that are gone: do not leave an animation of parts that no longer move
+            os.remove(f)
+            return {"ok": True, "removed": f}
         return {"ok": False, "skipped": "no part has a 'motion' key in parts.json"}
     anims = _animations(joints)
     for j in joints:
@@ -718,10 +729,8 @@ def generate(step, force=False):
     chains = _chains(step, joints)
     if chains:
         data["chains"] = chains
-    tmp = f + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, indent=1)
-    os.replace(tmp, f)
+    from . import fsutil
+    fsutil.atomic_write(f, json.dumps(data, indent=1))
     return {"ok": True, "file": f, "joints": len(joints), "notes": notes}
 
 

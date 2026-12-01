@@ -191,7 +191,7 @@ async function loadModel(info, keepCamera) {
   grid.scale.setScalar(g); grid.position.set(0, 0, box.min.z);
   axes.scale.setScalar(model.radius * 0.5);
   placeSun();
-  anaState.thick.clear(); anaState.colliding = null;
+  anaState.thick.clear(); anaState.colliding = null; anaState.homeContacts = null;   // results of the previous model do not carry over
   applyExplode(); applyDisplay();
   if (!tabLoaded(info, keepCamera) && !keepCamera) setView('iso', false);
   if (pendingScene) { const s = pendingScene; pendingScene = null; applySceneState(keepCamera ? { scene: s.scene } : s); }

@@ -27,6 +27,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   written atomically.
 - **The warm runner no longer leaks imports between projects:** the script's `sys.path` edits and the modules imported from the
   folders it added are dropped after the run.
+- **Generated `.motion.json` is removed** when the last `motion` key leaves `parts.json` (hand-written ones stay).
+- **`optimize --budget` is an upper bound** on the rebuilds (`budget=1` used to build 7 times).
+- **Stable `cadtools` copy** detects same-size changes in the same second (exact mtime) and deletes modules the plugin no longer has.
+- **Portable projects always carry the geometry of their history versions** (STEP-only models arrived with metadata only).
+- **Circlip ring and groove from one standard:** `cadtools.strojtab.light.circlip(d, bore, std="CSN"|"DIN")`; the default says what the
+  DIN 471 / 472 part would have (`din_differs`; shaft 65 / 70 differ).
+- **Viewer in a moved or turned assembly:** picks, markers, notes, sections and measurements use the part's whole placement.
+  The browser collision check finds a part wholly inside another; "touching at home" exceptions reset with the model.
 - `core.lock` on Windows: a just-deleted lock file ("access denied") is waited out instead of read as "cannot lock".
 
 ## [1.4.0] - 2026-12-01

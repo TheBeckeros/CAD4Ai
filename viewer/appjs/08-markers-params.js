@@ -18,7 +18,7 @@ function loadMarkers() {
 }
 function markWorld(pt) {
   const i = model.parts.findIndex(p => p.name === pt.part);
-  return new THREE.Vector3(...pt.local).add(i >= 0 ? partOffset(i) : new THREE.Vector3());
+  return i >= 0 ? toWorld(i, pt.local) : new THREE.Vector3(...pt.local);
 }
 function markPick(ev) {
   const pk = pickAt(ev, 'auto');

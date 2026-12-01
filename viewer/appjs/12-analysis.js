@@ -130,7 +130,7 @@ function runCollisions() {
   }).join('') : `No collisions between the ${nVis} visible parts.`;
   $('colList').querySelectorAll('button[data-i]').forEach(btn => btn.onclick = () => {
     const x = res[+btn.dataset.i], P = x.a.geo.attributes.position, pts = [];
-    for (const v of [...x.r.touchA].slice(0, 2000)) pts.push(new THREE.Vector3().fromBufferAttribute(P, v).applyMatrix4(x.ma));
+    for (const v of [...(x.r.touchA.size ? x.r.touchA : x.r.insideA)].slice(0, 2000)) pts.push(new THREE.Vector3().fromBufferAttribute(P, v).applyMatrix4(x.ma));
     if (pts.length) fitTo(new THREE.Sphere().setFromPoints(pts));
   });
 }

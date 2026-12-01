@@ -19,7 +19,7 @@ function faceHit(ev) {
     const part = h.object.userData.part;
     const p = model.parts[part];
     const fid = p.geo.attributes.faceId.getX(h.face.a);
-    const local = h.point.clone().sub(p.group.position);
+    const local = toLocal(part, h.point);
     const n = h.face.normal.clone().transformDirection(h.object.matrixWorld);
     return { part, faceId: fid, local: [local.x, local.y, local.z], world: h.point.clone(), distance: h.distance, normal: [n.x, n.y, n.z], vertex: h.face.a };
   }
@@ -71,7 +71,7 @@ function pickAt(ev, filter) {
           const d = Math.hypot(sa.x + t * dx - px.x, sa.y + t * dy - px.y);
           if (d < tolE && (!best || d < best.d)) {
             const w = a.clone().lerp(b, t);
-            if (visibleAt(w, hit)) { const l = w.clone().sub(partOffset(p.index)); best = { d, type: 'edge', part: p.index, id: e.id, local: [l.x, l.y, l.z] }; }
+            if (visibleAt(w, hit)) { const l = toLocal(p.index, w); best = { d, type: 'edge', part: p.index, id: e.id, local: [l.x, l.y, l.z] }; }
           }
         }
       }

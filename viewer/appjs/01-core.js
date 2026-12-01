@@ -137,4 +137,14 @@ async function api(path, body) {
   return data;
 }
 function partOffset(p) { return model.parts[p]?.group.position ?? new THREE.Vector3(); }
-const toWorld = (p, local) => new THREE.Vector3(...local).add(partOffset(p));
+/** The part's whole placement in the world: the explode offset and every transform of the groups it hangs in (an animation
+ * turns and moves parents too, not only the part), not just its translation. */
+function partWorldMatrix(p) {
+  const m = model.parts[p]?.mesh;
+  if (!m) return new THREE.Matrix4();
+  m.updateWorldMatrix(true, false);
+  return m.matrixWorld;
+}
+const toWorld = (p, local) => new THREE.Vector3(...local).applyMatrix4(partWorldMatrix(p));
+const toLocal = (p, world) => world.clone().applyMatrix4(partWorldMatrix(p).clone().invert());
+const dirToWorld = (p, dir) => new THREE.Vector3(...dir).transformDirection(partWorldMatrix(p));

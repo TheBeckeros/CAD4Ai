@@ -58,3 +58,8 @@ w2.latest = { path: 'B.cad4ai', mtimeMs: 3, stepMtimeMs: 0 };
 await w2.run();
 assert.equal(w2.loads.length, 2);
 console.log('OK');
+
+// loading a model drops the "touching at home" exceptions of the previous one (they are keyed by part names only)
+const load = src.indexOf('anaState.thick.clear()');
+assert(load > 0 && src.slice(load, load + 120).includes('anaState.homeContacts = null'), 'loadModel must reset homeContacts');
+console.log('OK (homeContacts)');

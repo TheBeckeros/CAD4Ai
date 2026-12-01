@@ -215,7 +215,7 @@ function renderPins() {
     div.addEventListener('pointerdown', e => { e.stopPropagation(); showPinPop(n, div); });
     const o = new CSS2DObject(div);
     const partIdx = model.parts.findIndex(p => p.name === n.anchorPart);
-    o.position.copy(new THREE.Vector3(...noteAnchor(n)).add(partIdx >= 0 ? partOffset(partIdx) : new THREE.Vector3()));
+    o.position.copy(partIdx >= 0 ? toWorld(partIdx, noteAnchor(n)) : new THREE.Vector3(...noteAnchor(n)));
     o.center.set(0, 1);
     pinGroup.add(o);
   }

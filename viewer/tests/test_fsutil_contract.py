@@ -272,6 +272,111 @@ assert "helper_zz" not in sys.modules
 rb = runner.run(os.path.join(pb, "b.py"))
 assert not rb["ok"] and "helper_zz" in rb["stderr"], "B must not import A's helper"
 
+# ---------------------------------------------------------------- motion: a generated file does not outlive its definitions
+from cadtools import motion as MO  # noqa: E402
+
+md = os.path.join(d, "mot")
+os.makedirs(md)
+mm = os.path.join(md, "box.cad4ai")
+ass = cq.Assembly(name="box")
+ass.add(cq.Workplane().box(40, 40, 10), name="BASE")
+ass.add(cq.Workplane().box(10, 10, 10).translate((0, 0, 12)), name="BTN_A", color=cq.Color(1, 0, 0))
+native.save(ass, mm)
+pjson = os.path.join(md, "box.parts.json")
+json.dump({"parts": {"BASE": {"type": "custom"}, "BTN_": {"type": "custom", "motion": "press"}}}, open(pjson, "w"))
+g = MO.generate(mm)
+assert g.get("ok"), g
+mf = MO.motion_file(mm)
+assert os.path.isfile(mf) and json.load(open(mf)).get("generated")
+assert MO.needed(mm) is False
+json.dump({"parts": {"BASE": {"type": "custom"}}}, open(pjson, "w"))          # the last "motion" key is gone
+assert MO.needed(mm) is True, "a generated file without definitions is stale"
+r = MO.ensure(mm)
+assert r and r.get("removed") and not os.path.exists(mf)
+assert MO.needed(mm) is False and MO.ensure(mm) is None
+json.dump({"hand": "written"}, open(mf, "w"))                                  # a hand-written one stays
+assert MO.needed(mm) is False and MO.ensure(mm) is None and os.path.isfile(mf)
+
+# ---------------------------------------------------------------- optimizer: budget is an upper bound on rebuilds
+from cadtools import optimize as OP  # noqa: E402
+
+calls = []
+
+
+def fake_run(script, values=None, keep=True, timeout=0):
+    calls.append(dict(values))
+    od = tempfile.mkdtemp()
+    json.dump(values, open(os.path.join(od, "v.json"), "w"))
+    return {"ok": True, "files": ["x.step"], "out_dir": od, "stderr": ""}
+
+
+OP.sandbox.run = fake_run
+OP.sandbox.main_step = lambda files, script: "x.step"
+def fake_metrics(step, need_coll, fem_spec):
+    v = json.load(open(os.path.join(os.path.dirname(step), "v.json")))
+    return {"mass": 10 + 0.1 * (v["W"] - 20) ** 2 + v.get("H", 0)}
+
+
+OP._metrics = fake_metrics
+for budget, vary in ((1, {"W": (0, 40)}), (3, {"W": (0, 40)}), (7, {"W": (0, 40)}), (12, {"W": (0, 40)}),
+                     (5, {"W": (0, 40), "H": (0, 5)}), (9, {"W": (0, 40), "H": (0, 5)})):
+    calls.clear()
+    r = OP.optimise("s.py", vary, "mass", budget=budget, workers=2)
+    assert len(calls) <= budget, (budget, vary, len(calls))
+    assert r["runs"] == len(calls) and r["ok"]
+r = OP.optimise("s.py", {"W": (0, 40)}, "mass", budget=30, workers=2)
+assert abs(r["best"]["params"]["W"] - 20) < 5
+
+# ---------------------------------------------------------------- stable copy of cadtools: exact change detection, removed modules go
+from cadtools import install as INS  # noqa: E402
+
+assert INS.LIB.startswith(HOME)
+assert INS.sync() > 0 and INS.sync() == 0
+stale = os.path.join(INS.LIB, "cadtools", "gone_module.py")
+open(stale, "w").write("X = 1\n")
+INS.sync()
+assert not os.path.exists(stale), "a module the plugin no longer has must not stay importable"
+tgt = os.path.join(INS.LIB, "cadtools", "vendor.py")
+src_vendor = os.path.join(INS.SRC, "vendor.py")
+st = os.stat(src_vendor)
+good = open(tgt, "rb").read()
+open(tgt, "wb").write(b"#" * len(good))                                       # same size ...
+os.utime(tgt, ns=(st.st_atime_ns, st.st_mtime_ns + 5_000_000))                # ... same second, other nanoseconds
+assert INS.sync() >= 1 and open(tgt, "rb").read() == good, "a same-size change in the same second must be copied"
+
+# ---------------------------------------------------------------- portable project: old STEP versions keep their geometry
+import project as PJ  # noqa: E402
+
+hs = os.path.join(d, "hist_src")
+os.makedirs(os.path.join(hs, "20260101-000001"))
+json.dump({"id": "20260101-000001", "hasStep": True}, open(os.path.join(hs, "20260101-000001", "meta.json"), "w"))
+open(os.path.join(hs, "20260101-000001", "model.step"), "w").write("ISO-10303-21;\nEND-ISO-10303-21;\n")
+proot = os.path.join(d, "proj")
+os.makedirs(proot)
+plog = []
+legacy = {"path": os.path.join(d, "old.step"), "step": os.path.join(d, "old.step"), "format": "step"}   # a STEP-only model
+PJ.write_data(proot, legacy, "model/old.step", hs, [], None, plog)
+assert os.path.isfile(os.path.join(proot, "history", "20260101-000001", "model.step")), plog
+
+# ---------------------------------------------------------------- circlip: the ring and its groove come from the same standard
+from cadtools.strojtab import light as LT  # noqa: E402
+from cadtools import std as STD  # noqa: E402
+
+ring = STD.part("DIN 471 65")
+thick = ring.val().BoundingBox().zlen
+g_csn, g_din = LT.circlip(65), LT.circlip(65, std="DIN")
+assert abs(g_din.ring_s - thick) < 1e-6 and g_din.groove_w > g_din.ring_s, "DIN groove must belong to the DIN ring"
+assert g_csn.ring_s != thick and g_csn.din_differs == {"groove_w": 2.65, "ring_s": 2.5}, "the default says what the DIN part would have"
+assert LT.circlip(20).din_differs == {} and LT.circlip(20, std="DIN").groove_w == 1.3
+shaft = cq.Workplane("XY").circle(32.5).extrude(40).val()
+cut = LT.cut_circlip_groove(cq.Workplane("XY").add(shaft), 65, 20, std="DIN").val()
+assert abs((shaft.Volume() - cut.Volume()) - 3.14159265 * (32.5 ** 2 - (g_din.groove_d / 2) ** 2) * g_din.groove_w) < 1.0
+try:
+    LT.circlip(63, std="DIN")
+    raise AssertionError("an unlisted DIN size must raise")
+except ValueError:
+    pass
+
 # ---------------------------------------------------------------- failed sub-computations make a result incomplete
 from cadtools import joints, retain  # noqa: E402
 

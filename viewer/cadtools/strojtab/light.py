@@ -41,14 +41,46 @@ def undercut(d, form="F", alternating=False):
 
 
 # ------------------------------------------------------------------ circlips
-def circlip(d, bore=False):
-    """Pojistný kroužek for shaft d (ČSN 02 2930) or bore d (bore=True, ČSN 02 2931).
+def circlip(d, bore=False, std="CSN"):
+    """Pojistný kroužek for shaft d or bore d (bore=True). `std` picks the table the groove comes from: "CSN" (ČSN 02 2930 /
+    02 2931, the book, default) or "DIN" (DIN 471 / 472, the table of the library part `part("DIN 471 65")`). The ring and its
+    groove must come from the SAME standard: for some sizes the two differ (shaft 65 and 70: ČSN s 2.0 / m 2.15, DIN s 2.5 /
+    m 2.65); then `din_differs` lists what the DIN part would have.
     groove_d / groove_w: the groove to model; edge_min: min. material from groove to the end of shaft/bore;
     ring_s: ring thickness; ring_env_d: envelope diameter of the mounted ring (shaft: outer, bore: inner) for clearance."""
+    din = _din_circlip(d, bore)
+    if str(std).upper().startswith("DIN"):
+        if din is None:
+            raise ValueError(f"DIN {472 if bore else 471}: no ring table entry for d={d} (use std=\"CSN\" or a listed size)")
+        try:
+            csn = _C.bore(d) if bore else _C.shaft(d)
+        except Exception:  # noqa: BLE001 - no book row: edge distance by the usual 3 m
+            csn = {}
+        d2, m, ring_s, a = din
+        env = (d2 - 2 * a) if bore else (d2 + 2 * a)
+        full = {"d1": d, "s": ring_s, "a": a, "d2": d2, "m": m, "n": csn.get("n", round(3 * m, 2)), "depth": round(abs(d - d2) / 2, 3),
+                "d4": csn.get("d4"), "designation": f"DIN {472 if bore else 471} {d}", "src": "DIN 471 / 472 (cadtools.lib_shaft)"}
+        return R(d=d, bore=bore, groove_d=d2, groove_w=m, depth=full["depth"], edge_min=full["n"], ring_s=ring_s,
+                 ring_env_d=round(env, 2), mount_d=full["d4"], designation=full["designation"], full=full, src=full["src"], std="DIN")
     f = _C.bore(d) if bore else _C.shaft(d)
     env = (f["d2"] - 2 * f["a"]) if bore else (f["d2"] + 2 * f["a"])  # mounted: ring seats on groove bottom
+    diff = {}
+    if din is not None:
+        for k, mine, theirs in (("groove_d", f["d2"], din[0]), ("groove_w", f["m"], din[1]), ("ring_s", f["s"], din[2])):
+            if abs(mine - theirs) > 1e-6:
+                diff[k] = theirs
     return R(d=d, bore=bore, groove_d=f["d2"], groove_w=f["m"], depth=f["depth"], edge_min=f["n"], ring_s=f["s"],
-             ring_env_d=round(env, 2), mount_d=f["d4"], designation=f["designation"], full=f, src=f["src"])
+             ring_env_d=round(env, 2), mount_d=f["d4"], designation=f["designation"], full=f, src=f["src"], std="CSN",
+             din_differs=diff)
+
+
+def _din_circlip(d, bore):
+    """(groove d, groove width m, ring s, radial width a) of DIN 471 / 472 for d, or None."""
+    try:
+        from .. import lib_shaft
+    except Exception:  # noqa: BLE001
+        return None
+    return (lib_shaft.D472 if bore else lib_shaft.D471).get(d)
 
 
 # ------------------------------------------------------------------ keys
@@ -594,16 +626,17 @@ def ring_cutter(r_in, r_out, z0, w):
     return cq.Workplane("XY").workplane(offset=z0).circle(r_out).circle(r_in).extrude(w)
 
 
-def circlip_groove_cutter(d, z0, bore=False):
-    """Groove for a circlip on shaft/bore d starting at z0 (groove from z0 to z0+groove_w)."""
-    g = circlip(d, bore)
+def circlip_groove_cutter(d, z0, bore=False, std="CSN"):
+    """Groove for a circlip on shaft/bore d starting at z0 (groove from z0 to z0+groove_w). `std` as in circlip():
+    pass the standard of the ring that goes into it ("DIN" for part("DIN 471 d"))."""
+    g = circlip(d, bore, std)
     if bore:
         return ring_cutter(d / 2 - 0.01, g.groove_d / 2, z0, g.groove_w)
     return ring_cutter(g.groove_d / 2, d / 2 + 1, z0, g.groove_w)
 
 
-def cut_circlip_groove(shape, d, z0, bore=False):
-    return shape.cut(circlip_groove_cutter(d, z0, bore))
+def cut_circlip_groove(shape, d, z0, bore=False, std="CSN"):
+    return shape.cut(circlip_groove_cutter(d, z0, bore, std))
 
 
 def keyseat_cutter(d, L, z0, side=+1):

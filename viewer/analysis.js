@@ -75,9 +75,27 @@ export function collide(a, b, tol) {
       return false;
     },
   });
-  if (!touchA.size) return null;
+  if (!touchA.size) {
+    // no surfaces cross: a part can still lie wholly inside the other (a closed mesh is then inside or outside as one,
+    // so one vertex tells). Without this a cube inside a bigger cube read as "no collision".
+    const dB = firstVertexInside(b, a, toA, tol), dA = firstVertexInside(a, b, toA.clone().invert(), tol);
+    if (dA < 0 && dB < 0) return null;
+    const all = p => new Set(Array.from({ length: p.geo.attributes.position.count }, (_, i) => i));
+    return { touchA: touchA, touchB: touchB, insideA: dA >= 0 ? all(a) : new Set(), insideB: dB >= 0 ? all(b) : new Set(), depth: Math.max(dA, dB) };
+  }
   const inA = inside(a, b, toA.clone().invert(), tol), inB = inside(b, a, toA, tol);
   return { touchA, touchB, insideA: inA.set, insideB: inB.set, depth: Math.max(inA.depth, inB.depth) };
+}
+// depth of p's first vertex below q's surface when it lies inside q (ray parity), else -1
+function firstVertexInside(p, q, pToQ, tol) {
+  const P = p.geo.attributes.position;
+  if (!P.count) return -1;
+  const v = new THREE.Vector3().fromBufferAttribute(P, 0).applyMatrix4(pToQ), target = {};
+  if (!q.geo.boundingBox.containsPoint(v)) return -1;
+  q.geo.boundsTree.closestPointToPoint(v, target);
+  if (target.distance <= tol) return -1;
+  const ray = new THREE.Ray(v.clone(), new THREE.Vector3(0.5773, 0.5774, 0.5775).normalize());
+  return q.geo.boundsTree.raycast(ray, THREE.DoubleSide).length % 2 === 1 ? target.distance : -1;
 }
 // vertices of `p` that lie inside `q` (ray parity), with their depth below q's surface
 function inside(p, q, pToQ, tol) {
