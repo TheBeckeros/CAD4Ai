@@ -1236,3 +1236,4 @@ if (innerWidth < 800) S.side = false; // on a phone / narrow pane the panel woul
 readTheme(); setTool(S.tool); updateBar(); $('zoom').textContent = `${Math.round(view.z * 100)} %`; resize(); drawMini();
 requestAnimationFrame(frame);
 poll();
+window.__canvas = { objs, outbox, commit, get rev() { return rev; } }; // for checks from the browser console

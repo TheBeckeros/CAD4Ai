@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-01
+
+CI and verification release (no behaviour change of the plugin): the viewer node tests find three.js in CI, the fault benchmark is a
+blocking step, and the sync and failed-load logic was checked in a real browser.
+
+### Changed
+- CI installs three.js and three-mesh-bvh for the viewer node tests (`viewer/vendor` is git-ignored; locally the two tests skip without them).
+- The fault benchmark is a blocking CI step (17 of 17 on Ubuntu and Windows); `claude plugin test` runs as a non-blocking step.
+- `window.__canvas` (and a longer `window.__sketch`) expose the sync state for checks from the browser console.
+
+### Verified in the viewer
+- Two canvas tabs: a change still waiting in the outbox is not overwritten by the other tab; after sending, both tabs and the server agree.
+- A model that fails to load keeps the identity of the model on screen and is retried after 15 s.
+
 ## [1.5.0] - 2026-12-01
 
 Audit release: one writer at a time, results that cannot pass after a failed computation, a viewer that keeps the identity of the model it draws.

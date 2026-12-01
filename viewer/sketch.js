@@ -610,4 +610,4 @@ let toastT = 0;
 function toast(msg, err = false) { const el = $('toast'); el.textContent = msg; el.className = err ? 'err' : ''; el.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { el.style.display = 'none'; }, 3500); }
 
 segs(); readTheme(); resize(); setTool(S.tool); viewChanged(); poll(); frame();
-window.__sketch = { items, snaps, get view() { return view; } }; // for checks from the browser console
+window.__sketch = { items, snaps, outbox, commit, get rev() { return rev; }, get view() { return view; } }; // for checks from the browser console
