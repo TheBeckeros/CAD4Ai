@@ -11,6 +11,7 @@ import time
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cadtools import fsutil  # noqa: E402,F401
 import assist  # noqa: E402,F401
 import canvas as CV  # noqa: E402,F401
 import project as PROJ  # noqa: E402,F401
@@ -184,10 +185,33 @@ def compress_history(hdir):
                 pass
 
 
+def _latest_same(cur):
+    """The newest version when it already is this state of the model (the common case: every poll asks), else None."""
+    with LOCK:
+        hdir = history_dir(cur["path"])
+        os.makedirs(hdir, exist_ok=True)
+        entries = history_versions(hdir)
+        if entries:
+            last = read_json(os.path.join(hdir, entries[-1], "meta.json"), {})
+            if (abs(last.get("mtimeMs", 0) - cur["mtimeMs"]) < 1 and last.get("size") == cur["size"]
+                    and (cur.get("format") != "cad4ai" or last.get("hasNative"))):
+                return entries[-1]
+    return None
+
+
 def snapshot_if_changed(cur):
-    """Every new state of the model is stored as a version."""
+    """Every new state of the model is stored as a version. A new one is copied under the model's write lock (taken
+    before LOCK everywhere, as a restore does), so a save cannot prune the shapes while they are being copied."""
     if not cur:
         return None
+    same = _latest_same(cur)
+    if same:
+        return same
+    with fsutil.locked(cur["path"]):
+        return _snapshot_locked(cur)
+
+
+def _snapshot_locked(cur):
     with LOCK:
         hdir = history_dir(cur["path"])
         os.makedirs(hdir, exist_ok=True)

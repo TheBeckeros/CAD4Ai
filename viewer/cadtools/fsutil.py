@@ -49,6 +49,20 @@ def atomic_write(path, data, encoding="utf-8"):
                 os.remove(tmp)
 
 
+def atomic_copy(src, dst):
+    """Copy the file `src` to `dst` so that a reader sees the old or the whole new file."""
+    import shutil
+    os.makedirs(os.path.dirname(os.path.abspath(dst)), exist_ok=True)
+    tmp = f"{dst}.{os.getpid()}.{threading.get_ident()}.tmp"
+    try:
+        shutil.copyfile(src, tmp)
+        patient(os.replace, tmp, dst)
+    finally:
+        with contextlib.suppress(OSError):
+            if os.path.exists(tmp):
+                os.remove(tmp)
+
+
 def lock_file(path):
     key = hashlib.sha1(os.path.normcase(os.path.abspath(path)).encode()).hexdigest()[:20]
     return os.path.join(LOCKS, key + ".lock")

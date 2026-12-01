@@ -173,6 +173,52 @@ H.PROTECT_VERSIONS.clear()
 H.prune_history(h, keep=1)
 assert H.history_versions(h) == ["20260101-000003"]
 
+# ---------------------------------------------------------------- write_json: threads on one path never clash on a tmp
+import srv_base  # noqa: E402
+
+jp = os.path.join(d, "j", "state.json")
+
+
+def spam(k):
+    for i in range(150):
+        srv_base.write_json(jp, {"w": k, "i": i})
+
+
+ts = [threading.Thread(target=spam, args=(k,)) for k in range(4)]
+[t.start() for t in ts]
+[t.join() for t in ts]
+assert json.load(open(jp, encoding="utf-8"))["i"] == 149
+assert not [f for f in os.listdir(os.path.dirname(jp)) if f.endswith(".tmp")]
+
+# ---------------------------------------------------------------- snapshot under the model lock, no lock-order deadlock
+man = os.path.join(fm, "manifest.json")
+
+
+def cur_of(extra=0):
+    st = os.stat(man)
+    return {"path": fm, "format": "cad4ai", "mtimeMs": st.st_mtime * 1000 + extra, "size": st.st_size + extra, "script": None}
+
+
+v1 = H.snapshot_if_changed(cur_of())
+assert v1 and H.snapshot_if_changed(cur_of()) == v1, "an unchanged state is not stored twice"
+out = []
+
+
+def restore_like():            # a restore holds the model lock and snapshots inside it
+    with fsutil.locked(fm):
+        out.append(H.snapshot_if_changed(cur_of(100)))
+
+
+def snap():                    # a poll snapshots a changed state
+    out.append(H.snapshot_if_changed(cur_of(200)))
+
+
+ts = [threading.Thread(target=restore_like), threading.Thread(target=snap), threading.Thread(target=restore_like)]
+[t.start() for t in ts]
+[t.join(timeout=60) for t in ts]
+assert not any(t.is_alive() for t in ts), "deadlock between the model lock and LOCK"
+assert len(out) == 3 and all(out)
+
 # ---------------------------------------------------------------- failed sub-computations make a result incomplete
 from cadtools import joints, retain  # noqa: E402
 

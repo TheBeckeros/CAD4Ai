@@ -15,6 +15,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   unverified / INCOMPLETE results that are not cached; `verify` fails when the function check crashes.
 - Saving parameters: the script is probed before anything is written; if its write fails after the model was saved, the preview
   stays valid for a safe retry. `write_params` keeps CRLF and does not rewrite an unchanged script.
+- **History snapshots** copy a changed model under its write lock (they could silently skip a version when a save pruned the shapes
+  meanwhile); lock order model lock then `LOCK` everywhere. `write_json` no longer shares one fixed `.tmp` name between threads.
+  `fsutil.atomic_copy` replaces two hand-written staged copies.
 - `core.lock` on Windows: a just-deleted lock file ("access denied") is waited out instead of read as "cannot lock".
 
 ## [1.4.0] - 2026-12-01

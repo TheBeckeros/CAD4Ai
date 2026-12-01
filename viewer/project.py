@@ -213,6 +213,7 @@ def project_root(path):
 
 def copy_native_version(source_manifest, source_shapes, target_manifest, target_shapes):
     """Publish a manifest only after all its immutable shapes are available at the destination."""
+    from cadtools import fsutil
     with open(source_manifest, "rb") as f:
         data = f.read()
     shapes = json.loads(data)["shapes"]
@@ -224,24 +225,8 @@ def copy_native_version(source_manifest, source_shapes, target_manifest, target_
         target = os.path.join(target_shapes, name)
         if os.path.isfile(target):
             continue
-        with tempfile.NamedTemporaryFile(dir=target_shapes, delete=False) as tmp:
-            staged = tmp.name
-        try:
-            shutil.copyfile(os.path.join(source_shapes, name), staged)
-            os.replace(staged, target)
-        finally:
-            with contextlib.suppress(FileNotFoundError):
-                os.unlink(staged)
-    with tempfile.NamedTemporaryFile(dir=os.path.dirname(target_manifest), delete=False) as tmp:
-        staged = tmp.name
-        try:
-            tmp.write(data)
-            tmp.close()
-            os.replace(staged, target_manifest)
-        finally:
-            tmp.close()
-            with contextlib.suppress(FileNotFoundError):
-                os.unlink(staged)
+        fsutil.atomic_copy(os.path.join(source_shapes, name), target)
+    fsutil.atomic_write(target_manifest, data)
 
 
 def copy_native_model(src, dst):

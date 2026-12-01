@@ -22,9 +22,24 @@ Mrtvého kódu je málo (jen `famreg.sizes_sorted`, `install.import_lines`). `li
 | K3 | selhání kontroly se změní na text `skipped…`, `ok` zůstane True a výsledek se uloží (`function.check`, `retain`, `joints`, `collide`, `fem`) | čtyřstavový výsledek `ok / fault / skipped / error`, `core.cached` neukládá `error` a `skipped` | P1 „OK po selhání výpočtu“, P1 kolize „bez kolize“, P1 FEM `NaN` |
 | K4 | ~15 modulů si načítá model samostatně přes `core.load(step)` | změřit, zda to stojí čas; jen kandidát | |
 
+Hotovo ve větvi `fix/checks-cache-contract`: K1 (zámek a `atomic_write` v native, selflog, restore), K2 (klíč cache), K3 (neúplný
+výsledek v collide, function, joints, retain, access, expect, FEM, verify), bezpečné pořadí uložení parametrů.
+Zbývá: slití čtyř cache (měřit nejdřív), K4, ruční `os.replace` v `canvas.py`, `motion.py`, `retain.py`, `cc_hook.py`.
+
+### Subsystém 2: uložení a historie (mapování hotovo, opravy hotové)
+Změřeno: historie na tomto PC 88 MB celkem, sdílený pool tvarů 1–14 MB na model, `history.keep` = 30.
+
+| ID | Nález | Rozhodnutí |
+|---|---|---|
+| H1 | `snapshot_if_changed` kopíroval tvary bez zámku modelu; souběžné uložení ho mohlo tiše přeskočit (`FileNotFoundError` → `None`) | hotovo: nová verze se kopíruje pod zámkem modelu; neměnný stav se pozná bez zámku (poll) |
+| H2 | pořadí zámků model → `LOCK` musí být všude stejné (restore drží zámek modelu a volá snapshot) | hotovo, test proti deadlocku |
+| H3 | `write_json` psal do pevného `path + ".tmp"`: dvě vlákna si šlapala po souboru | hotovo: `atomic_write` s vlastním názvem |
+| H4 | ruční kopie souboru s dočasným souborem v `project.copy_native_version` a `srv_runner.copy_preview_file` | hotovo: `fsutil.atomic_copy`, ~35 řádků pryč |
+| H5 | sdílený pool tvarů historie se po mazání verzí neuvolňuje (P3 z auditu) | **neděláme**: při 88 MB celkem a limitu 30 verzí je přínos malý a úklid sdíleného poolu je riziko (souběh s rozpracovaným snapshotem). Vrátit se, až historie přeroste ~1 GB |
+
 ### Další subsystémy (nezačato)
-uložení a historie (`native`, `srv_history`, `project`), viewer (`appjs/*`, `canvas`, `sketch`), hooky a pokyny
-(`register.tsx`, `cc_hook.py`, README, skill), katalogové knihovny (`lib_*`, `strojtab`).
+viewer (`appjs/*`, `canvas`, `sketch`), hooky a pokyny (`register.tsx`, `cc_hook.py`, README, skill), katalogové knihovny
+(`lib_*`, `strojtab`).
 
 ## Backlog z auditu chyb (pořadí podle návrhu)
 1. `/CAD4Ai`: `context` z `register.tsx:868` jako seznam řetězců (+ test v CI).

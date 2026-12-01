@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import assist  # noqa: E402,F401
 import canvas as CV  # noqa: E402,F401
 import project as PROJ  # noqa: E402,F401
+from cadtools import fsutil  # noqa: E402,F401
 from cadtools.params import PARAM_NAME, SECTION, RANGE, parse_params, fmt_value, write_params  # noqa: E402,F401
 from srv_base import HERE, RUNNER_IDLE, RUN_LOCK, STATE, current, model_stat, open_model  # noqa: E402,F401
 from srv_history import copy_native_version, inherit_history, snapshot_if_changed  # noqa: E402,F401
@@ -206,16 +207,7 @@ def copy_preview_file(source, target):
         copy_native_version(os.path.join(source, native.MANIFEST), os.path.join(source, "shapes"),
                             os.path.join(target, native.MANIFEST), os.path.join(target, "shapes"))
     else:
-        folder = os.path.dirname(target)
-        os.makedirs(folder, exist_ok=True)
-        with tempfile.NamedTemporaryFile(dir=folder, delete=False) as tmp:
-            staged = tmp.name
-        try:
-            shutil.copyfile(source, staged)
-            os.replace(staged, target)
-        finally:
-            with contextlib.suppress(FileNotFoundError):
-                os.unlink(staged)
+        fsutil.atomic_copy(source, target)
 
 
 def rebuild_model(cur):
