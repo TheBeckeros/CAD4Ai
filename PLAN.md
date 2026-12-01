@@ -72,7 +72,7 @@ Změřeno: historie na tomto PC 88 MB celkem, sdílený pool tvarů 1–14 MB na
 ### Kategorie 6: P3 z auditu (hotovo)
 | ID | Nález | Rozhodnutí |
 |---|---|---|
-| P3a | benchmark chyb nevynucoval kvalitu (audit: 14 z 17) | hotovo: dnes 17 z 17; `run_faults.py --check` vrací 1 při regresi proti `benchmark/faults/baseline.json` (`known_missed`), otestováno vynuceným minutím; v CI jako `continue-on-error`, dokud neběží zeleně na Ubuntu (neověřeno) |
+| P3a | benchmark chyb nevynucoval kvalitu (audit: 14 z 17) | hotovo: dnes 17 z 17; `run_faults.py --check` vrací 1 při regresi proti `benchmark/faults/baseline.json` (`known_missed`), otestováno vynuceným minutím; v CI jako blokující krok: 17 z 17 ověřeno na Ubuntu i Windows (CI běh po vydání 1.5.0) |
 | P3b | README: špatný příkaz testů, chybějící benchmarky, `/sketch` | hotovo: `run_all.py`, `claude plugin test`, benchmark; nový příkaz `/sketch-open` a odkaz Skicák v záložkách vieweru a plátna |
 | P3c | `tsconfig.json` odkazuje na základ, který v checkoutu chybí | zdokumentováno (README): `claude plugin test` a `claude plugin validate` ho nepotřebují (ověřeno); odkud ho hostitel bere, neověřeno |
 | P3d | název dílu `R&D` rozbil SVG řezu; neplatný znak ve jménu souboru | hotovo: escapování XML a bezpečné jméno souboru; test |
