@@ -1,0 +1,27 @@
+# viewer/appjs: map of the viewer script
+
+`app.js` (ES module) imports three.js and the addons and puts them on `globalThis`.
+The parts below are joined by the server in file-name order into one classic script, `/appjs.js` (so function hoisting
+and top-level `let` order work exactly as in the old single file; browser error lines refer to that joined file, the
+`// ======== appjs/NN-name.js` marker tells the part).
+They share one global scope (top-level `let`/`const`/`function` are visible in all parts), so no code was rewritten.
+Order matters only for top-level statements; functions are called later from events.
+
+| part | content |
+|---|---|
+| 01-core | scene, camera, lights, state, utilities, toast |
+| 02-model | model loading, mesh unpacking, model tabs |
+| 03-view | camera views, rendering, view cube, axis triad |
+| 04-select | selection, drawing |
+| 05-measure | measurement |
+| 06-parts | section, parts, exploded view, parts list |
+| 07-versions | variants, export, versions, notes and pins |
+| 08-markers-params | markers, paint, parameters |
+| 09-modal | note modal |
+| 10-input | pointer, keyboard, context menu |
+| 11-motion | disassembly, motion |
+| 12-analysis | analysis, start |
+| 13-settings | app settings, token savers |
+| 14-windows | Checks, Compute, System windows |
+
+A new part: add the file here (name `NN-name.js`; the server and the project copy pick it up, keep each file under ~60 kB).

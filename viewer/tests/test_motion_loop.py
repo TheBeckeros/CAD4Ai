@@ -30,8 +30,9 @@ with tempfile.TemporaryDirectory() as t:
     mo.needed = lambda s: True  # what a stale server sees: its key never matches the child's
     key = ["k1"]
     mo._key = lambda s: key[0]
-    S.subprocess = types.SimpleNamespace(run=fake_run)
-    S.threading = types.SimpleNamespace(Thread=Now)
+    import srv_base  # auto_motion lives here since the server split
+    srv_base.subprocess = S.subprocess = types.SimpleNamespace(run=fake_run)
+    srv_base.threading = S.threading = types.SimpleNamespace(Thread=Now)
 
     def polls(n=5):
         before = len(runs)

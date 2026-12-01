@@ -34,7 +34,8 @@ CDN = "https://cdn.jsdelivr.net/npm/"
 VENDOR = os.path.join(HERE, "vendor")
 VIEWER_FILES = ["viewer.html", "app.js", "geom.js", "analysis.js", "lib.js", "sketch.html", "sketch.js", "ink.js",
                 "canvas.html", "canvas.js", "geo.js", "server.py", "canvas.py", "export.py", "runner.py", "project.py",
-                "assist.py", "stepcolors.py", "cad4ai.py", "related.py"]
+                "assist.py", "stepcolors.py", "cad4ai.py", "related.py"] + sorted(  # server modules (srv_*.py): picked up by name, a new one needs no entry here
+    f for f in os.listdir(HERE) if f.startswith("srv_") and f.endswith(".py"))
 ROOTS = ["three@0.160.0/build/three.module.js", "three-mesh-bvh@0.7.6/build/index.module.js"]
 PORT = 8780
 NOWIN = 0x08000000 if os.name == "nt" else 0
@@ -455,6 +456,7 @@ def _pack(root, base, cur, history, notes, state, log, trace, with_step, prepare
     for n in VIEWER_FILES:
         if os.path.isfile(os.path.join(HERE, n)):
             copy(os.path.join(HERE, n), vdir)
+    shutil.copytree(os.path.join(HERE, "appjs"), os.path.join(vdir, "appjs"))  # the viewer script parts
     shutil.copytree(os.path.join(HERE, "cadtools"), os.path.join(vdir, "cadtools"),
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     offline = False

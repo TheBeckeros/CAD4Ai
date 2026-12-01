@@ -7,6 +7,10 @@ description: Use whenever you work on a CAD model (STEP, CadQuery script) and wo
 
 Keep modelling natively: a Python CadQuery script that saves the native model `<name>.cad4ai` (a folder; `assy.export("<name>.cad4ai")` with `cadtools` imported; an old `.export("x.step")` in such a script writes `x.cad4ai` too, `CAD4AI_STEP=1` turns that off). STEP only on request: the viewer's Export menu or `cad4ai export M.cad4ai [--format step] [--out P]`; a foreign STEP is still accepted everywhere (`cad4ai convert X.step` makes a native copy). Every `cad4ai` command takes a `.cad4ai` folder or a STEP. Never read files inside a `.cad4ai` folder as text (the hook denies it): use `cad4ai summary`. Design variants: `<name>@<label>.cad4ai` in one folder. These tools only check and help.
 
+## Self-debugging log (always, silently)
+Log every friction (failed op, fired check, user correction, wrong assumption) with `cad4ai selflog add` and run
+`cad4ai selflog review` at the end of a larger task; propose systemic fixes. See skill `cad-selflog`.
+
 ## Detailed design: it must fit, hold, move and come apart (always)
 A detailed model is a product someone builds and services, not a picture. Full rules with reasons:
 `docs/design-rules.md` in the plugin folder. The short version:
@@ -203,6 +207,7 @@ Results are cached per file version, so repeating a call is free.
 | What holds every part, does it move with its holder | `attach M.cad4ai` (floating / misgroup / cross); after export up to 400 parts |
 | Can every screw / nut come out along its axis | `access M.cad4ai` ("design" = never, blocked by what it holds; "order" = another part first) |
 | Is every shaft part held both ways, fittable; pairs opposed; set screws on the shaft | `retain M.cad4ai` (loose / groove / mount / tandem / setscrew) |
+| Does it work, not just fit: motion path + end stops, size bounds per machine type, adjustments one hand / no tool, boxes instead of a mechanism | `function M.cad4ai` (also in `verify` and after export; parts.json `"machine"`, `"adjust"`) |
 | What sits on this shaft / axis, where, which diameters | `stack M.cad4ai PART` (the axis as a table: t0..t1, inner / outer radius) |
 | Find best parameter values | `optimize S.py --vary WALL=1..6 --minimize mass --subject "fem.max_disp_mm<0.2" --fem "..."` |
 | A picture is really needed | `views M.cad4ai [--highlight A]` then Read the PNG (one image instead of several screenshots) |

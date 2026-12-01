@@ -21,6 +21,7 @@
   cad4ai attach   M.cad4ai                    what holds every part; does it move with its holder (motion groups)
   cad4ai access   M.cad4ai                    can every screw / nut come out along its axis (assembly / service)
   cad4ai retain   M.cad4ai                    shaft parts held both ways, fittable, bearing pairs opposed, set screws on the shaft
+  cad4ai function M.cad4ai                    function + realism: motion paths and stops, size bounds per machine type, adjust = one hand no tool, bricks
   cad4ai stack    M.cad4ai PART               every part on PART's axis: position along it, inner / outer radius
   cad4ai vendor   V.step                    mounting interface of a purchased part
   cad4ai fem      M.cad4ai PART --fix xmin --load "xmax=0,0,-100" [--material al] [--elements 60000]
@@ -170,6 +171,12 @@ def cmd_after(a):
             L += ["  " + x for x in retain.text(retain.retain(a.step))]
         except Exception as e:  # noqa: BLE001
             L.append(f"  (retain skipped: {type(e).__name__}: {e})")
+    if 1 < d["parts_n"] <= min(a.max_parts, 400):
+        try:   # function / realism: motion paths + stops, size bounds, one-hand adjustments, box-only models
+            from cadtools import function
+            L += ["  " + x for x in function.text(function.check(a.step, budget=20))]
+        except Exception as e:  # noqa: BLE001
+            L.append(f"  (function skipped: {type(e).__name__}: {e})")
     try:
         from cadtools import libscan  # parts worth a library family (reported once each)
         L += ["  " + x for x in libscan.text(libscan.scan(a.step))]
@@ -285,7 +292,13 @@ def cmd_verify(a):
             fs = parse_fem(a.fem)
             out["fem"] = fem.solve(a.step, fs["part"], fs["fix"], fs["load"], material=fs.get("material"),
                                    elements=fs.get("elements", 60000))
-    out["ok"] = out["valid"] and not out["collisions"]
+    try:
+        from cadtools import function
+        fr = function.check(a.step)
+        out["function"] = {"ok": fr["ok"], "issues": fr["issues"][:12], "checked": fr["checked"]}
+    except Exception as e:  # noqa: BLE001
+        out["function"] = {"ok": True, "skipped": f"{type(e).__name__}: {e}"}
+    out["ok"] = out["valid"] and not out["collisions"] and out["function"]["ok"]
     core.emit(out)
 
 
@@ -349,6 +362,11 @@ def cmd_attach(a):
 def cmd_access(a):
     from cadtools import attach
     core.emit(attach.access(a.step))
+
+
+def cmd_function(a):
+    from cadtools import function
+    core.emit(function.check(a.step, 10 ** 6))
 
 
 def cmd_retain(a):
@@ -441,6 +459,21 @@ def cmd_find(a):
     core.emit(index.find(" ".join(a.query), a.k))
 
 
+def cmd_selflog(a):
+    from cadtools import selflog
+    if a.action == "add":
+        if not a.what or a.cat not in selflog.CATS:
+            core.emit({"ok": False, "error": "selflog add needs --cat " + "|".join(selflog.CATS) + " and --what"})
+            sys.exit(1)
+        core.emit(selflog.add(a.cat, a.what, a.cause, a.fix, a.proposal, a.target, a.cost, a.project or None))
+    elif a.action == "list":
+        core.emit(selflog.listing(a.open, a.last))
+    elif a.action == "done":
+        core.emit(selflog.done(int(a.id), a.note, a.rejected))
+    else:
+        core.emit(selflog.review(a.days))
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="cad4ai", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = p.add_subparsers(dest="cmd", required=True)
@@ -493,6 +526,7 @@ def main(argv=None):
     add("attach", cmd_attach, "step")
     add("access", cmd_access, "step")
     add("retain", cmd_retain, "step")
+    add("function", cmd_function, "step")
     add("stack", cmd_stack, "step", "part")
     s = add("fem", cmd_fem, "step", "part")
     s.add_argument("--fix", action="append", required=True)
@@ -530,6 +564,21 @@ def main(argv=None):
     s = add("find", cmd_find)
     s.add_argument("query", nargs="+")
     s.add_argument("-k", type=int, default=6)
+    s = add("selflog", cmd_selflog, "action")
+    s.add_argument("id", nargs="?")
+    s.add_argument("--cat", default="")
+    s.add_argument("--what", default="")
+    s.add_argument("--cause", default="")
+    s.add_argument("--fix", default="")
+    s.add_argument("--proposal", default="")
+    s.add_argument("--target", default="other")
+    s.add_argument("--cost", type=int, default=1)
+    s.add_argument("--project", default="")
+    s.add_argument("--open", action="store_true")
+    s.add_argument("--last", type=int, default=15)
+    s.add_argument("--days", type=int, default=90)
+    s.add_argument("--note", default="")
+    s.add_argument("--rejected", action="store_true")
     a = p.parse_args(argv)
     try:
         from cadtools import install

@@ -28,6 +28,7 @@ jobs:
         shell: bash
         run: |
           node --input-type=module --check < app.js
+          for f in appjs/*.js; do node --check "$f"; done
           for f in geom.js analysis.js geo.js ink.js canvas.js sketch.js lib.js; do node --check "$f" 2>/dev/null || node --input-type=module --check < "$f"; done
           node --test tests/geo.test.js tests/ink.test.js tests/markers.test.mjs
       - name: Server and tools (every viewer/tests/test_*.py)

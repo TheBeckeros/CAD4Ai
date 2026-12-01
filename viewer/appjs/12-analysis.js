@@ -1,0 +1,236 @@
+// CAD4Ai viewer part 12-analysis: analysis, start.
+// Classic script (shares the global scope with the other parts); see appjs/README.md.
+'use strict';
+// ================================================================ analysis
+// Colour maps (wall thickness, draft, overhang), collisions and mass properties. Everything is
+// computed and shown here in the browser; nothing of it goes into notes for Claude.
+const anaState = { kind: '', values: new Map(), thick: new Map(), colliding: null, homeContacts: null, liveT: 0, poseRaf: 0 };
+const parseDir = s => new THREE.Vector3(...s.split(',').map(Number));
+/** A world direction expressed in the part's own frame (the motion pose may rotate parts). */
+function dirInPart(p, d) { return d.clone().applyMatrix3(new THREE.Matrix3().setFromMatrix4(p.pose.matrix).invert()).normalize(); }
+function anaParams() { return { minWall: Math.max(0.001, +$('anaMinWall').value || 1), minDraft: Math.max(0, +$('anaMinDraft').value || 0), crit: Math.min(89, Math.max(0, +$('anaCrit').value || 45)) }; }
+
+function runAnalysis() {
+  const kind = anaState.kind;
+  if (!kind || kind === 'collide' || !model.parts.length) return;
+  const P = anaParams();
+  if (kind === 'thick' && model.parts.some(p => !anaState.thick.has(p.index))) {
+    $('loading').textContent = 'Measuring wall thickness…'; $('loading').classList.add('on');
+    // let the overlay paint before the (synchronous) ray casting
+    return setTimeout(() => {
+      try { for (const p of model.parts) if (!anaState.thick.has(p.index)) anaState.thick.set(p.index, ana.thickness(p.geo, model.radius * 1e-5, model.radius * 4)); }
+      finally { $('loading').classList.remove('on'); $('loading').textContent = 'Loading model…'; }
+      runAnalysis();
+    }, 30);
+  }
+  let worst = null, bad = 0;
+  for (const p of model.parts) {
+    let vals, color;
+    if (kind === 'thick') {
+      vals = anaState.thick.get(p.index);
+      color = i => ana.scales.thick(vals[i], P.minWall);
+      for (let i = 0; i < vals.length; i++) if (isFinite(vals[i]) && (!worst || vals[i] < worst.v)) worst = { v: vals[i], p };
+    } else if (kind === 'draft') {
+      const pull = dirInPart(p, parseDir($('anaPull').value));
+      vals = ana.normalAngles(p.geo, pull);
+      color = i => ana.scales.draft(vals[i], P.minDraft);
+      for (const f of p.an.faces) if (f.type === 'plane' && f.normal && Math.abs(Math.asin(Math.max(-1, Math.min(1, pull.dot(new THREE.Vector3(...f.normal))))) * 180 / Math.PI) < P.minDraft) bad++;
+    } else {
+      const up = dirInPart(p, parseDir($('anaBuild').value));
+      const ang = ana.normalAngles(p.geo, up), hgt = ana.heights(p.geo, up), bed = model.radius * 1e-3;
+      vals = ang.map(a => -a);   // degrees the surface faces downwards: 90 = flat ceiling
+      color = i => hgt[i] < bed && vals[i] > 89 ? ana.NEUTRAL : ana.scales.overhang(vals[i], P.crit);
+    }
+    anaState.values.set(p.index, vals);
+    ana.paint(p.geo, color);
+    applyPartLook(p);
+  }
+  const L = (c, t) => `<div class="k"><i style="background:rgb(${c.map(x => Math.round(x * 255)).join(',')})"></i>${t}</div>`;
+  if (kind === 'thick') {
+    $('legend').innerHTML = `<div class="t">Wall thickness</div>${L(ana.RED, `under ${fmtn(P.minWall)} mm`)}${L(ana.YELLOW, `${fmtn(P.minWall)} – ${fmtn(P.minWall * 1.5)} mm`)}${L(ana.GREEN, `up to ${fmtn(P.minWall * 2)} mm`)}${L(ana.NEUTRAL, 'thicker')}`;
+    $('anaStats').innerHTML = worst ? `Thinnest wall <b style="color:${worst.v < P.minWall ? 'var(--bad)' : 'var(--ok)'}">${fmtn(worst.v)} mm</b>${model.parts.length > 1 ? ` in ${esc(worst.p.name)}` : ''}. Hover the model to read the thickness.` : 'No walls found.';
+  } else if (kind === 'draft') {
+    $('legend').innerHTML = `<div class="t">Draft to ${$('anaPull').selectedOptions[0].text}</div>${L(ana.GREEN, `≥ ${fmtn(P.minDraft, 1)}° towards the pull`)}${L(ana.BLUE, `≥ ${fmtn(P.minDraft, 1)}° the other way`)}${L(ana.RED, `under ${fmtn(P.minDraft, 1)}° (needs draft)`)}`;
+    $('anaStats').innerHTML = bad ? `<b style="color:var(--bad)">${bad}</b> planar face${bad > 1 ? 's' : ''} with too little draft. Hover to read the angle.` : 'Every planar face has enough draft (or is square to the pull).';
+  } else {
+    $('legend').innerHTML = `<div class="t">Overhang, build ${$('anaBuild').selectedOptions[0].text}</div>${L(ana.RED, `needs support (over ${fmtn(P.crit, 0)}°)`)}${L(ana.ORANGE, `close to the limit`)}${L(ana.NEUTRAL, 'prints without support')}`;
+    $('anaStats').textContent = 'Faces resting on the bed are not marked. Hover to read the angle from vertical.';
+  }
+  $('legend').classList.add('on');
+}
+function clearColours() {
+  for (const p of model.parts) resetVertexColors(p);
+  if (ghost.geo) computeDiff();
+}
+function setAnalysis(kind) {
+  anaState.kind = kind;
+  document.querySelectorAll('#anaSeg button').forEach(b => b.classList.toggle('on', b.dataset.k === (kind === 'collide' ? '' : kind)));
+  for (const [id, k] of [['anaThickCtl', 'thick'], ['anaDraftCtl', 'draft'], ['anaOverCtl', 'overhang']]) $(id).style.display = kind === k ? '' : 'none';
+  anaState.values.clear();
+  if (!kind) { clearColours(); for (const p of model.parts) applyPartLook(p); $('legend').classList.remove('on'); $('anaStats').textContent = ''; return; }
+  if (kind !== 'collide') runAnalysis();
+}
+function anaReadout(h) {
+  const v = anaState.values.get(h.part)?.[h.vertex];
+  if (v === undefined) return '';
+  if (anaState.kind === 'thick') return isFinite(v) ? ` · wall ${fmtn(v)} mm` : '';
+  if (anaState.kind === 'draft') return ` · draft ${fmtn(v, 1)}°`;
+  if (anaState.kind === 'overhang') return v > 0 ? ` · overhang ${fmtn(v, 1)}° from vertical` : '';
+  return '';
+}
+
+// --- collisions
+function partMatrix(p, home) {
+  p.mesh.updateWorldMatrix(true, false);
+  return home ? new THREE.Matrix4().makeTranslation(p.group.position.x, p.group.position.y, p.group.position.z) : p.mesh.matrixWorld.clone();
+}
+function pairs(home) {
+  const vis = model.parts.filter(p => p.visible), out = [];
+  for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) {
+    const a = vis[i], b = vis[j], ma = partMatrix(a, home), mb = partMatrix(b, home);
+    if (a.bbox.clone().applyMatrix4(ma).intersectsBox(b.bbox.clone().applyMatrix4(mb))) out.push({ a, b, ma, mb });
+  }
+  return out;
+}
+function runCollisions() {
+  if (model.parts.length < 2) { $('colList').textContent = 'Collisions need an assembly of two or more parts.'; return; }
+  const tol = Math.max(0, +$('colTol').value || 0);
+  const res = [];
+  for (const { a, b, ma, mb } of pairs(false)) {
+    const r = ana.collide({ geo: a.geo, mw: ma }, { geo: b.geo, mw: mb }, tol);
+    if (r) res.push({ a, b, r, ma });
+  }
+  anaState.kind = 'collide';
+  setAnalysis('collide');
+  // paint: grey everywhere, orange where surfaces meet, red where one part is inside the other
+  // STEP is meshed with a chord error of 0.15 % of the model size: round parts in bores dip in by up to that much
+  const meshTol = model.exact ? model.bbox.min.distanceTo(model.bbox.max) * 0.0015 : 0;
+  const mark = new Map(model.parts.map(p => [p.index, { touch: new Set(), inside: new Set() }]));
+  for (const { a, b, r } of res) {
+    for (const v of r.touchA) mark.get(a.index).touch.add(v); for (const v of r.touchB) mark.get(b.index).touch.add(v);
+    if (r.depth <= Math.max(tol, meshTol)) continue;
+    for (const v of r.insideA) mark.get(a.index).inside.add(v);
+    for (const v of r.insideB) mark.get(b.index).inside.add(v);
+  }
+  for (const p of model.parts) {
+    const m = mark.get(p.index);
+    ana.paint(p.geo, i => m.inside.has(i) ? ana.RED : m.touch.has(i) ? ana.ORANGE : ana.NEUTRAL);
+    applyPartLook(p);
+  }
+  anaState.colliding = res;
+  const L = (c, t) => `<div class="k"><i style="background:rgb(${c.map(x => Math.round(x * 255)).join(',')})"></i>${t}</div>`;
+  $('legend').innerHTML = `<div class="t">Collisions</div>${L(ana.RED, 'inside another part')}${L(ana.ORANGE, 'surfaces touch or cross')}`;
+  $('legend').classList.add('on');
+  const nVis = model.parts.filter(p => p.visible).length;
+  $('colList').classList.toggle('muted', !res.length);
+  $('colList').innerHTML = res.length ? res.map((x, i) => {
+    const deep = x.r.depth > Math.max(tol, meshTol);
+    return `<div class="item"><div class="row" style="margin:0"><span class="t grow">${esc(x.a.name)} ↔ ${esc(x.b.name)}</span><span class="badge ${deep ? 'bad' : 'open'}">${deep ? 'interference' : 'contact'}</span></div>
+      <div class="d">${deep ? `goes ${fmtn(x.r.depth)} mm deep` : (x.r.depth > 0 ? `touch (${fmtn(x.r.depth)} mm overlap is within mesh accuracy)` : 'surfaces touch, nothing goes inside')} · <button class="ghost" data-i="${i}" style="padding:0 6px">Focus</button></div></div>`;
+  }).join('') : `No collisions between the ${nVis} visible parts.`;
+  $('colList').querySelectorAll('button[data-i]').forEach(btn => btn.onclick = () => {
+    const x = res[+btn.dataset.i], P = x.a.geo.attributes.position, pts = [];
+    for (const v of [...x.r.touchA].slice(0, 2000)) pts.push(new THREE.Vector3().fromBufferAttribute(P, v).applyMatrix4(x.ma));
+    if (pts.length) fitTo(new THREE.Sphere().setFromPoints(pts));
+  });
+}
+// while the mechanism moves: flag pairs that touch now but did not touch in the home pose
+function liveCollisions() {
+  if (!$('colLive').checked || !motion.def) return;
+  const now = performance.now();
+  if (now - anaState.liveT < 120) return;
+  anaState.liveT = now;
+  if (!anaState.homeContacts) {
+    // shortcut: pairs already touching at home (pins in bores…) are not checked live; a real clash between them would be missed
+    anaState.homeContacts = new Set(pairs(true).filter(({ a, b, ma, mb }) => a.geo.boundsTree.intersectsGeometry(b.geo, ma.clone().invert().multiply(mb))).map(({ a, b }) => a.name + '|' + b.name));
+  }
+  const hit = new Set(), names = [];
+  for (const { a, b, ma, mb } of pairs(false)) {
+    if (anaState.homeContacts.has(a.name + '|' + b.name)) continue;
+    if (a.geo.boundsTree.intersectsGeometry(b.geo, ma.clone().invert().multiply(mb))) { hit.add(a); hit.add(b); names.push(`${a.name} ↔ ${b.name}`); }
+  }
+  for (const p of model.parts) if (p.alert !== hit.has(p)) { p.alert = hit.has(p); applyPartLook(p); }
+  $('colList').classList.toggle('muted', !names.length);
+  $('colList').innerHTML = names.length ? `<b style="color:var(--bad)">Colliding now:</b> ${names.map(esc).join(', ')}` : `Live: no new collisions${anaState.homeContacts.size ? ` · ${anaState.homeContacts.size} pair(s) touching at home are not checked` : ''}.`;
+}
+function onPoseChange() {
+  liveCollisions();
+  if ((anaState.kind === 'draft' || anaState.kind === 'overhang' || $('massCom').checked) && !anaState.poseRaf) {
+    anaState.poseRaf = requestAnimationFrame(() => { anaState.poseRaf = 0; if (anaState.kind === 'draft' || anaState.kind === 'overhang') runAnalysis(); if ($('massCom').checked) renderMass(); });
+  }
+}
+
+// --- mass properties
+const comMarker = (() => {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: C_SEL, depthTest: false, transparent: true, opacity: 0.9 })));
+  for (const ax of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) {
+    const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...ax).multiplyScalar(-2.5), new THREE.Vector3(...ax).multiplyScalar(2.5)]);
+    g.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xfaf9f5, depthTest: false })));
+  }
+  g.traverse(o => { o.renderOrder = 12; });
+  g.visible = false; scene.add(g);
+  return g;
+})();
+function renderMass() {
+  if (!model.parts.length) { $('massOut').innerHTML = ''; comMarker.visible = false; return; }
+  const rho = Math.max(1e-6, +$('massRho').value || 1) / 1000;   // g/mm³
+  const items = model.parts.filter(p => p.visible).map(p => {
+    p.massProps ??= ana.massProps(p.geo);
+    const mp = p.massProps, m = mp.volume * rho;
+    return { p, mass: m, com: mp.com.clone().applyMatrix4(p.pose.matrix), inertia: ana.rotateInertia(mp.inertia.map(r => r.map(x => x * rho)), p.pose.matrix) };
+  });
+  if (!items.length) { $('massOut').innerHTML = '<div class="d muted">No visible parts.</div>'; comMarker.visible = false; return; }
+  const tot = ana.combineMass(items);
+  const fm = g => g >= 1000 ? `${fmtn(g / 1000, 3)} kg` : `${fmtn(g, 1)} g`;
+  const pr = tot.principal.values.map(v => fmtn(v / 1000, 1));   // g·mm² → kg·mm²
+  $('massOut').innerHTML = `<div class="kv" style="margin-top:4px">
+      <span>Mass</span><b>${fm(tot.mass)}</b>
+      <span>Volume</span><span>${fmtn(tot.mass / rho / 1000, 2)} cm³</span>
+      <span>Centre of mass</span><span class="mono">${fmtv(tot.com.toArray())} mm</span>
+      <span>Principal inertia</span><span class="mono">${pr.join(' · ')} kg·mm²</span></div>
+    ${items.length > 1 ? `<h4>Per part</h4>${items.map(i => `<div class="row" style="margin:2px 0"><span class="grow">${esc(i.p.name)}</span><span class="mono">${fm(i.mass)}</span></div>`).join('')}` : ''}
+    <div class="d muted" style="margin-top:6px">Visible parts only, current pose, without the exploded offset.</div>`;
+  comMarker.visible = $('massCom').checked;
+  comMarker.position.copy(tot.com);
+  comMarker.scale.setScalar(model.radius * 0.025);
+}
+
+function initAnalysis() {
+  document.querySelectorAll('#anaSeg button').forEach(b => b.onclick = () => setAnalysis(b.dataset.k));
+  for (const id of ['anaMinWall', 'anaMinDraft', 'anaCrit', 'anaPull', 'anaBuild']) $(id).oninput = () => runAnalysis();
+  $('colRun').onclick = runCollisions;
+  $('colLive').onchange = e => {
+    anaState.homeContacts = null;
+    if (!e.target.checked) { for (const p of model.parts) if (p.alert) { p.alert = false; applyPartLook(p); } $('colList').textContent = ''; return; }
+    if (!motion.def) toast('Live checking needs motion (Motion tab).', true);
+    anaState.liveT = 0; liveCollisions();
+  };
+  $('massMat').innerHTML = ana.MATERIALS.map(([n, r]) => `<option value="${r}">${n}</option>`).join('') + '<option value="">Custom…</option>';
+  let saved = null; try { saved = localStorage.getItem('cadp.density'); } catch { /* default */ }
+  $('massRho').value = saved || '7.85';
+  $('massMat').value = [...$('massMat').options].some(o => o.value === $('massRho').value) ? $('massRho').value : '';
+  $('massMat').onchange = e => { if (e.target.value) $('massRho').value = e.target.value; else $('massRho').focus(); saveRho(); renderMass(); };
+  $('massRho').oninput = () => { $('massMat').value = [...$('massMat').options].some(o => o.value === $('massRho').value) ? $('massRho').value : ''; saveRho(); renderMass(); };
+  $('massCom').onchange = renderMass;
+  function saveRho() { try { localStorage.setItem('cadp.density', $('massRho').value); } catch { /* per-viewer convenience */ } }
+}
+
+// --- help
+$('bHelp').onclick = () => $('help').classList.add('open');
+$('helpClose').onclick = () => $('help').classList.remove('open');
+$('help').addEventListener('pointerdown', e => { if (e.target === $('help')) $('help').classList.remove('open'); });
+
+// ================================================================= start
+// v2: the grid starts off; settings saved before that keep everything except the grid
+try { const { axes: _, v, ...saved } = JSON.parse(localStorage.getItem('cadp.display') || '{}'); if (v !== 2) delete saved.grid; Object.assign(display, saved); } catch { /* defaults */ }
+applyDisplay();
+initAnalysis();
+if (location.search.includes('selftest')) { const ok = ana.selfTest(); toast(ok ? 'Self-test passed' : 'Self-test FAILED', !ok); }
+setTool('select');
+resize();
+poll();
+setInterval(() => { if (model.info) loadNotes(false); }, 3000);
+setInterval(() => { if (model.info) loadVariants(); }, 4000);  // variants Claude exports later appear in the switcher
+setInterval(() => { if (model.info && document.querySelector('#tabs button[data-tab="vers"]').classList.contains('on')) loadVersions(); }, 4000);
+window.__cad = { model, motion, setMotionT, motionHome, selection, measurements, section, strokes, notes: () => notes, pickAt, faceHit, setView, setTool, computeMeasure, entGeom, toggleSelect, addMeasurement, openNote, saveShot, setSectionOn, updateSection, loadGhost, clearGhost, versions: () => versions, setOrtho, camera: () => camera, controls };

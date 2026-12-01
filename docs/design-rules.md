@@ -191,3 +191,30 @@ still wrong as a product. Check these before calling a machine finished.
 - Name screws and nuts with the size (`..._M12x70`, `..._NUT_M12`), otherwise `collide` reports the overlap with a
   tapped hole as a collision instead of a thread engagement.
 - Build a variant at every extreme of every adjustment (sled ends, tilt ends, backrest ends) and collide each one.
+
+## 18. Valid geometry is not a working product: function checks (`cad4ai function`)
+
+Leg press v1 and v2 passed collide, attach, access, retain and expect and were still unreal. Those checks prove the
+geometry; these four prove the function. They run after every export (condensed), in `verify` and alone
+(`cad4ai function M.cad4ai`, full result as JSON with a reason per issue). Plugin code: `cadtools/function.py`.
+
+- **Motion path and end stops.** For every joint of `<model>.motion.json` the moving group is swept from home to both
+  ends of its range; it must not pass through another part, and one step beyond each end something must block it
+  (rest end of a press and an unlimited rotate excepted). *Why:* a range that is only typed into parts.json ("range")
+  is never searched for collisions, and a carriage without an end stop leaves its rail on the first hard push. A lock
+  pin, pawl or rack in the path is a warning, not a fault (it retracts or the part has a notch). Energy-chain links
+  and parts engaged at home (pin, shaft, shank) are no obstacles.
+- **Sizes against the machine type.** parts.json top-level `"machine": "leg_press"` (or a model name that contains
+  the type) selects the bounds of `cadtools/function_limits.py`: grip diameter, handle height, seat height, mass.
+  Extend without editing the plugin: `~/.CAD4Ai/function_limits.json` or `<model>.limits.json`
+  (`{"machines": {"<type>": {"aliases": [...], "rules": [{"label", "measure", "part", "min", "max", "why"}]}}}`).
+  *Why:* the bounds catch unit slips and toy proportions (a 700 mm "grip"), they are not standards. No type, no bounds.
+- **Adjustments by one hand, no tool.** An adjustable part carries `"adjust": {"how": "spring index plunger",
+  "parts": ["PLUNGER_"], "hands": 1}` in parts.json. A grub screw, bolt, nut or cross pin as the lock, `"tools": true`
+  or two linked actions is a **fail**; an `adjust` that says nothing about its operation is a warning.
+  *Why:* section 17 first rule; it was found by the user, not by a check.
+- **Boxes instead of a mechanism.** In a model with 8 or more drawn parts: 40 % or more plain boxes (6 faces, no
+  hole, no radius), a solid bar 6:1 with a 25 mm cross-section where a tube belongs, or a drawn part that touches
+  nothing (no holder, no seat) is reported. A model where most parts touch nothing is a part layout (catalogue), not
+  an assembly, and is not judged. *Why:* "no collisions" is also true of a pile of boxes.
+

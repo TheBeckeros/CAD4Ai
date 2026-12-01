@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-01
+
+Self-improvement and structure: the plugin watches its own work, measures how reliable its checks are, and the two biggest files are split into modules.
+
+### Added
+- Self-debugging log: `cad4ai selflog add|list|review|done` (`~/.CAD4Ai/selflog/log.jsonl`, shared by all projects) and skill
+  `cad-selflog`. Claude logs every friction (failed operation, fired check, user correction, wrong assumption) with cause and
+  a systemic proposal; a repeated category is flagged, `review` ranks open proposals and counts doctor failures from the hook log.
+  The session-start hint shows the number of open proposals.
+- `cad4ai function`: checks of function, not only geometry (motion path and end stops, dimension limits per machine type,
+  one-hand adjustment, boxes without holders), wired into `verify` and condensed into the export hook.
+- `benchmark/faults/`: 17 seeded real faults with correct control models; `python benchmark/faults/run_faults.py` prints
+  "caught X of 17" (first result 14 of 17; the three missed ones are proposals for new checks) and appends to `results.jsonl` (R8).
+- `viewer/tests/run_all.py`: runs every `tests/test_*.py` and JS test in parallel, one line per file.
+- `docs/design-rules.md` section 17: rules from the leg press benchmark (one-hand adjustments, self-engaging
+  safety, double-shear hinges, planar mitred frames, roller carriages, sleeves in tubes, finished pads).
+- `benchmark/legpress-project`: a 575-solid leg press built with the new helpers (`lp_geo`: rounded RHS with mitre
+  trims, bent tubes, coils, spring collar, sawtooth rack, pads; `lp_hw`: joint / hole registry).
+
+### Changed
+- `viewer/server.py` split into `srv_base`, `srv_system`, `srv_history`, `srv_notes`, `srv_runner`, `srv_sketch` (2485 -> 1109 lines);
+  `server.py` re-exports every name, so `server.X` keeps working. The pack list of a saved project picks up `srv_*.py` by name.
+- `viewer/app.js` split into an ES module entry (libraries) and 14 parts `viewer/appjs/NN-*.js`; the server joins the parts into one
+  classic script `/appjs.js` (same scope and hoisting as the old single file). The project copy includes `appjs/`; CI checks each part.
+
 ### Fixed
 - `cad4ai retain` no longer crashes with `Bnd_Box is void` on an empty probe shape.
 - CI: `test_cycle_f0.test_hook` was flaky on fast runners (the poll command started within the hook's 50 ms
@@ -15,12 +40,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Design notes of features that shipped in 0.37-0.38 (`docs/specs/` parameters preview, plugin update button, open
   announce): the behaviour is in this changelog; the file history keeps the text.
 - `examples/katalog/katalog.parts.json` is no longer tracked (the example script writes it, like `knihovna`).
-
-### Added
-- `docs/design-rules.md` section 17: rules from the leg press benchmark (one-hand adjustments, self-engaging
-  safety, double-shear hinges, planar mitred frames, roller carriages, sleeves in tubes, finished pads).
-- `benchmark/legpress-project`: a 575-solid leg press built with the new helpers (`lp_geo`: rounded RHS with mitre
-  trims, bent tubes, coils, spring collar, sawtooth rack, pads; `lp_hw`: joint / hole registry).
 
 ## [0.40.0] - 2026-11-30
 
@@ -390,7 +409,8 @@ Own model format `<name>.cad4ai/` (PLAN.md phase F1) and a faster edit cycle of 
 - First public version as `cad-preview`: STEP / STL viewer pane for Claude Code with parts panel,
   navigation, measurement and a marketplace manifest.
 
-[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.40.0...HEAD
+[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v0.40.0...v1.1.0
 [0.40.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.40.0
 [0.39.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.39.0
 [0.38.0]: https://github.com/TheBeckeros/CAD4Ai/releases/tag/v0.38.0
