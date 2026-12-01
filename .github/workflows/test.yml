@@ -44,3 +44,9 @@ jobs:
             echo "::endgroup::"
           done
           exit $fail
+      - name: Fault benchmark (regression against benchmark/faults/baseline.json)
+        continue-on-error: true   # first runs on Ubuntu are unverified: it reports, it does not turn CI red yet (remove this line once it is green there)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python benchmark/faults/run_faults.py --check --no-log

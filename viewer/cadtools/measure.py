@@ -1,6 +1,8 @@
 """Measurements Claude would otherwise script by hand: distance between parts, cross-section, mass table."""
 import math
 import os
+import re
+from xml.sax.saxutils import escape
 
 from . import core
 
@@ -99,16 +101,16 @@ def _svg(step, spec, polys):
     sc = 800 / max(w, h)
     pal = ["#c0392b", "#2471a3", "#239b56", "#b9770e", "#7d3c98", "#17a589", "#566573"]
     L = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 {w * sc + 40:.0f} {h * sc + 60:.0f}" '
-         f'style="background:#fff"><text x="0" y="-5" font-size="14">{spec}  ({w:.1f} x {h:.1f} mm)</text>']
+         f'style="background:#fff"><text x="0" y="-5" font-size="14">{escape(spec)}  ({w:.1f} x {h:.1f} mm)</text>']
     for k, (nm, segs) in enumerate(polys):
         c = pal[k % len(pal)]
         for s in segs:
             d = " ".join(f"{(q[0] - x0) * sc:.1f},{(y1 - q[1]) * sc:.1f}" for q in s)
             L.append(f'<polyline points="{d}" fill="none" stroke="{c}" stroke-width="1.5"/>')
         q = segs[0][0] if segs and segs[0] else (x0, y0)
-        L.append(f'<text x="{(q[0] - x0) * sc:.0f}" y="{(y1 - q[1]) * sc:.0f}" font-size="11" fill="{c}">{nm}</text>')
+        L.append(f'<text x="{(q[0] - x0) * sc:.0f}" y="{(y1 - q[1]) * sc:.0f}" font-size="11" fill="{c}">{escape(nm)}</text>')
     L.append("</svg>")
-    p = os.path.join(core.out_dir(step, "section"), spec.replace("=", "_").replace(" ", "_").replace(",", "_") + ".svg")
+    p = os.path.join(core.out_dir(step, "section"), re.sub(r"[^\w.-]+", "_", spec) + ".svg")   # any spec is a legal file name
     with open(p, "w", encoding="utf-8") as f:
         f.write("\n".join(L))
     return p

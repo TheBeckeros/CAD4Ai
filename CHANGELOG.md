@@ -41,6 +41,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   version comparison is dropped when another model is opened, the overhang preview uses one build plate for the whole assembly.
 - **Canvas and sketch pad sync:** an object still waiting in the outbox is not overwritten by another device's edit, a refused
   batch reloads the server state, closing the page with unsent changes asks first.
+- **Fault benchmark regression mode:** `python benchmark/faults/run_faults.py --check` exits 1 when a case is not caught and is not in
+  `benchmark/faults/baseline.json` (17 of 17 caught now); in CI as a non-blocking step until it has run green on Ubuntu.
+- **`/sketch-open`** command and a *Skicák* tab in the viewer and the canvas; `/cad-open` and `/canvas-open` fall back to port 8766.
+- Section SVG: part names with `&` or `<` are escaped, any spec is a legal file name; `cad4ai` help lists the real `verify` options;
+  README: the real test commands, the benchmarks, the missing `tsconfig` base.
 - `core.lock` on Windows: a just-deleted lock file ("access denied") is waited out instead of read as "cannot lock".
 
 ## [1.4.0] - 2026-12-01

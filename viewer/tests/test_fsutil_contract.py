@@ -377,6 +377,14 @@ try:
 except ValueError:
     pass
 
+# ---------------------------------------------------------------- section SVG: a part name with & or < is escaped
+import xml.etree.ElementTree as ET  # noqa: E402
+from cadtools import measure as MS  # noqa: E402
+
+svg = MS._svg(fm, "Z=5 & <x>", [("R&D <A>", [[(0, 0), (4, 0), (4, 3)]])])
+root_el = ET.parse(svg).getroot()                       # raises on invalid XML
+assert any("R&D <A>" in (t.text or "") for t in root_el.iter("{http://www.w3.org/2000/svg}text"))
+
 # ---------------------------------------------------------------- failed sub-computations make a result incomplete
 from cadtools import joints, retain  # noqa: E402
 

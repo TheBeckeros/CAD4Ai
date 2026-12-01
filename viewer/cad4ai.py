@@ -7,7 +7,7 @@
   cad4ai dist     M.cad4ai A B                minimum distance between two parts
   cad4ai section  M.cad4ai "Z=20" [--parts ..] section areas + SVG
   cad4ai mass     M.cad4ai                    mass table (parts.json materials)
-  cad4ai verify   M.cad4ai [--level 2|3] [--script S.py]   B-rep validity + collisions (+ DFM, FEM if asked)
+  cad4ai verify   M.cad4ai [--level 2|3] [--limit 0.2] [--process print] [--fem "..."] [--max-parts 12]   B-rep validity + collisions (+ DFM, FEM if asked)
   cad4ai after    M.cad4ai                    short report after a rebuild (diff + validity + new collisions)
   cad4ai doctor   S.py                      run a failing script, find the line, bisect fillet/chamfer
   cad4ai lint     S.py [--info]             static check before running (names, fillets, hole sizes, params)

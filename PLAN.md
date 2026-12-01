@@ -69,8 +69,20 @@ Změřeno: historie na tomto PC 88 MB celkem, sdílený pool tvarů 1–14 MB na
 | V10 | náhled převisů: každý díl měl vlastní podložku (plovoucí díl vypadal, že leží na stole) | hotovo: společná podložka pro viditelné díly (`ana.lowest`, `heights(…, floor)`); `dirInPart` používá plnou matici dílu |
 | V11 | canvas/sketch: změna cizího zařízení přepsala rozpracovanou lokální změnu a vlastní revize se pak zahazovala | hotovo: objekt ve frontě odeslání drží lokální stav, potvrzená revize se zobrazí; po zamítnutí (400) se stav načte znovu; `beforeunload` varuje před zavřením s neodeslanou frontou; `tests/sync.test.mjs`. **Neověřeno na dvou zařízeních** |
 
-### Další subsystémy (nezačato)
-sjednocení pokynů pro Clauda (V3), U10 (`claude plugin test` v CI), zbytek P3 z auditu (README, tsconfig, benchmark s návratovým kódem).
+### Kategorie 6: P3 z auditu (hotovo)
+| ID | Nález | Rozhodnutí |
+|---|---|---|
+| P3a | benchmark chyb nevynucoval kvalitu (audit: 14 z 17) | hotovo: dnes 17 z 17; `run_faults.py --check` vrací 1 při regresi proti `benchmark/faults/baseline.json` (`known_missed`), otestováno vynuceným minutím; v CI jako `continue-on-error`, dokud neběží zeleně na Ubuntu (neověřeno) |
+| P3b | README: špatný příkaz testů, chybějící benchmarky, `/sketch` | hotovo: `run_all.py`, `claude plugin test`, benchmark; nový příkaz `/sketch-open` a odkaz Skicák v záložkách vieweru a plátna |
+| P3c | `tsconfig.json` odkazuje na základ, který v checkoutu chybí | zdokumentováno (README): `claude plugin test` a `claude plugin validate` ho nepotřebují (ověřeno); odkud ho hostitel bere, neověřeno |
+| P3d | název dílu `R&D` rozbil SVG řezu; neplatný znak ve jménu souboru | hotovo: escapování XML a bezpečné jméno souboru; test |
+| P3e | nápověda `verify --script` neexistuje | hotovo: nápověda ze skutečných parametrů |
+| P3f | příkazy `/cad-open`, `/canvas-open` zkoušely port 10723 | hotovo: záloha 8766 (výchozí port `start-viewer.bat`), jinak jedna věta, že server startuje s další zprávou; skutečná adresa zůstává z řádku systémového promptu |
+| P3g | Python 3.10 (README) vs CI jen 3.12; `cadquery` a `numpy` bez fixace | zdokumentováno, **nepřidáno do CI**: nemám jak ověřit 3.10 lokálně |
+
+### Další kroky (nezačato)
+sjednocení pokynů pro Clauda (V3: jedno kanonické místo pro konvence, změřit na benchmarku), U10 (`claude plugin test` v CI, CI nemá `claude`),
+D6 část `CAD4AI_HOME` vs šablona, ověření V11 (canvas/sketch) na dvou zařízeních a V5/V10 v prohlížeči.
 
 ## Backlog z auditu chyb (pořadí podle návrhu)
 1. `/CAD4Ai`: `context` z `register.tsx:868` jako seznam řetězců (+ test v CI).

@@ -128,6 +128,8 @@ def main():
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--no-log", action="store_true")
     ap.add_argument("--self-enhance", action="store_true")
+    ap.add_argument("--check", action="store_true",
+                    help="regression mode: exit code 1 when a case is not caught and is not listed in baseline.json (known_missed)")
     a = ap.parse_args()
     sel = [c for c in C.CASES if not a.only or c["id"] in a.only]
     t0 = time.time()
@@ -158,6 +160,20 @@ def main():
             f.write(json.dumps({"date": datetime.datetime.now().isoformat(timespec="seconds"), "plugin": v, "commit": h,
                                 "caught": len(caught), "total": n, "missed": [r["id"] for r in missed],
                                 "status": {r["id"]: r["status"] for r in res}}) + "\n")
+    if a.check:
+        try:
+            with open(os.path.join(HERE, "baseline.json"), encoding="utf-8") as f:
+                known = set(json.load(f).get("known_missed", []))
+        except (OSError, ValueError):
+            known = set()
+        regress = [r["id"] for r in missed if r["id"] not in known]
+        fixed = sorted(known & {r["id"] for r in caught})
+        if fixed:
+            print(f"\nNow caught, remove from baseline.json known_missed: {', '.join(fixed)}")
+        if regress:
+            print(f"\nREGRESSION: not caught and not a known miss: {', '.join(regress)}")
+            sys.exit(1)
+        print("\nno regression against baseline.json")
     if a.self_enhance:
         cli = os.path.join(REPO, "viewer", "cad4ai.py")
         for r in missed:

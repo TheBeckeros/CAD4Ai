@@ -171,10 +171,10 @@ them against a catalogue for production.
 
 ### Sketch pad and construction canvas
 
-- **Sketch pad** (`/sketch`, skill `cad-sketch`): an infinite canvas with a pressure-sensitive pen
+- **Sketch pad** (the *Skicák* tab, address `/sketch`, command `/sketch-open`, skill `cad-sketch`): an infinite canvas with a pressure-sensitive pen
   (Apple Pencil on an iPad over the LAN), marker, lasso, text and images. **Snap ✦** boxes a region; you
   describe the change and Claude redraws only that region for you to accept.
-- **Construction canvas** (the *Plátno* tab, `/canvas`, skill `cad-canvas`): an engineering whiteboard with
+- **Construction canvas** (the *Plátno* tab, address `/canvas`, command `/canvas-open`, skill `cad-canvas`): an engineering whiteboard with
   QuickShape+ (held strokes turn into exact lines, circles and arcs), trim, snapping, dimensions and 9 layers.
   You send a lasso selection to Claude, answer its briefing bubbles pinned to the drawing, and accept or
   reject its proposal.
@@ -299,7 +299,7 @@ session data aimed here is redirected to `~/.CAD4Ai/sessions`, leftovers are mov
 .claude-plugin/   plugin and marketplace manifests
 hooks/            Claude Code hooks and the viewer pane mod (register.tsx)
 skills/           cad-annotate, cad-tools, cad-motion, cad-explode, cad-sketch, cad-canvas
-commands/         /cad-open and /canvas-open: open the viewer or canvas in the browser pane, with the tablet address
+commands/         /cad-open, /canvas-open and /sketch-open: open the viewer, canvas or sketch pad in the browser pane, with the tablet address
 viewer/           viewer server (server.py), web app (viewer.html, app.js), sketch pad and canvas,
                   cad4ai.py CLI, the warm check process (checkd.py) and the cadtools package
                   (checks, FEM, library, motion…)
@@ -309,12 +309,24 @@ docs/             design-rules.md (rules for detailed models), images/ (screensh
                   specs/ and plans/ (design notes of bigger changes)
 examples/         knihovna (one part of every library family), katalog (library parts and ČSN profiles)
 benchmark/        frezka-project: a 1:1 portal router (~1100 parts) with bench.py for timing the tools,
-                  cycle/ (the edit-cycle measurement), notes/ (review and lessons of the router)
+                  legpress-project: a leg press (575 solids, real mechanisms), cycle/ (the edit-cycle measurement),
+                  faults/ (17 built-in design faults and whether the checks catch them; baseline.json for the CI check)
 PLAN.md           the one plan: findings, architecture, phases and the diary
 start-viewer.bat  starts the viewer without Claude
 ```
 
-Tests: `python -m pytest viewer/tests` and `node --test viewer/tests/*.test.js`.
+Tests (CI runs the same):
+
+```bash
+python viewer/tests/run_all.py                                   # every viewer/tests/test_*.py and the node tests, one line per file
+claude plugin test                                               # the hooks (hooks/*.test.tsx) in the environment of Claude Code
+python benchmark/faults/run_faults.py --check --no-log           # the fault benchmark: exit code 1 on a regression (see baseline.json)
+```
+
+The Python tests are scripts (each file runs itself), not pytest modules. `tsconfig.json` extends a host base config
+(`.claude-plugin/types/tsconfig.json`) that is not part of this repository, so an editor reports it missing in a clean checkout;
+`claude plugin test` and `claude plugin validate` do not need it. Python: tested on 3.12 (CI) and 3.13; CadQuery and NumPy are
+not pinned (CI installs the current releases).
 
 ## Changelog
 
