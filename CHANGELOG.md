@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-01
+
+Audit release: one writer at a time, results that cannot pass after a failed computation, a viewer that keeps the identity of the model it draws.
+
 ### Fixed
 - **One writer at a time:** new `cadtools.fsutil` (`atomic_write`, `locked`, cross-process and reentrant). Saving a native model,
   the self-enhance log and a history restore take the model's lock; a restore protects the version it restores from pruning.
