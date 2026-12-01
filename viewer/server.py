@@ -111,6 +111,7 @@ STATIC = {"/": "viewer.html", "/index.html": "viewer.html", "/app.js": "app.js",
 
 # ---------------------------------------------------------------- params
 
+from cadtools import fsutil  # noqa: E402,F401
 from cadtools.params import PARAM_NAME, SECTION, RANGE, parse_params, fmt_value, write_params  # noqa: E402,F401
 
 
@@ -162,6 +163,7 @@ from srv_system import (  # noqa: E402,F401
     system_info,
 )
 from srv_history import (  # noqa: E402,F401
+    PROTECT_VERSIONS,
     _HIST_IMPORTED,
     _STEP_HISTORY_IMPORTED,
     compress_history,
@@ -915,40 +917,45 @@ class Handler(BaseHTTPRequestHandler):
                 meta = read_json(os.path.join(vdir, "meta.json"), None)
                 if meta is None:
                     return self._send(404, {"error": "version does not exist"})
-                snapshot_if_changed(cur)
-                native_manifest = os.path.join(vdir, "manifest.json")
-                step = hist_file(vdir, "model.step")
-                stl = hist_file(vdir, "model.stl")
-                if cur["format"] == "cad4ai" and (os.path.isfile(native_manifest) or step):
-                    model = cur["path"]
-                    source_shapes = os.path.join(hdir, "shapes")
-                    if not os.path.isfile(native_manifest):
-                        from cadtools import native
-                        with tempfile.TemporaryDirectory(prefix="cad4ai_restore_") as tmp:
-                            restored_step = os.path.join(tmp, os.path.basename(model)[:-len(native.EXT)] + ".step")
-                            hist_restore(step, restored_step)
-                            converted = native.from_step(restored_step)
-                            copy_native_version(os.path.join(converted, native.MANIFEST), os.path.join(converted, "shapes"),
-                                                os.path.join(model, native.MANIFEST), os.path.join(model, "shapes"))
-                    else:
-                        copy_native_version(native_manifest, source_shapes, os.path.join(model, "manifest.json"),
-                                            os.path.join(model, "shapes"))
-                elif cur["format"] != "cad4ai":
-                    if stl and cur["format"] == "stl":
-                        hist_restore(stl, cur["path"])
-                    if step and cur.get("step"):
-                        hist_restore(step, cur["step"])
-                if os.path.isfile(os.path.join(vdir, "script.py")) and cur.get("script"):
-                    shutil.copy2(os.path.join(vdir, "script.py"), cur["script"])
-                now = time.time()
-                if cur["format"] != "cad4ai":
-                    os.utime(cur["path"], (now, now))
-                if cur.get("step") and cur["format"] != "cad4ai":
-                    os.utime(cur["step"], (now, now))
-                STATE["pending_label"] = "restored from version " + time.strftime(
-                    "%H:%M:%S", time.localtime(meta.get("time", now)))
-                snapshot_if_changed(current())
-                return self._send(200, {"ok": True})
+                with fsutil.locked(cur["path"]):
+                    PROTECT_VERSIONS.add((hdir, vid))  # the version being restored survives the backup's pruning
+                    try:
+                        snapshot_if_changed(cur)
+                        native_manifest = os.path.join(vdir, "manifest.json")
+                        step = hist_file(vdir, "model.step")
+                        stl = hist_file(vdir, "model.stl")
+                        if cur["format"] == "cad4ai" and (os.path.isfile(native_manifest) or step):
+                            model = cur["path"]
+                            source_shapes = os.path.join(hdir, "shapes")
+                            if not os.path.isfile(native_manifest):
+                                from cadtools import native
+                                with tempfile.TemporaryDirectory(prefix="cad4ai_restore_") as tmp:
+                                    restored_step = os.path.join(tmp, os.path.basename(model)[:-len(native.EXT)] + ".step")
+                                    hist_restore(step, restored_step)
+                                    converted = native.from_step(restored_step)
+                                    copy_native_version(os.path.join(converted, native.MANIFEST), os.path.join(converted, "shapes"),
+                                                        os.path.join(model, native.MANIFEST), os.path.join(model, "shapes"))
+                            else:
+                                copy_native_version(native_manifest, source_shapes, os.path.join(model, "manifest.json"),
+                                                    os.path.join(model, "shapes"))
+                        elif cur["format"] != "cad4ai":
+                            if stl and cur["format"] == "stl":
+                                hist_restore(stl, cur["path"])
+                            if step and cur.get("step"):
+                                hist_restore(step, cur["step"])
+                        if os.path.isfile(os.path.join(vdir, "script.py")) and cur.get("script"):
+                            shutil.copy2(os.path.join(vdir, "script.py"), cur["script"])
+                        now = time.time()
+                        if cur["format"] != "cad4ai":
+                            os.utime(cur["path"], (now, now))
+                        if cur.get("step") and cur["format"] != "cad4ai":
+                            os.utime(cur["step"], (now, now))
+                        STATE["pending_label"] = "restored from version " + time.strftime(
+                            "%H:%M:%S", time.localtime(meta.get("time", now)))
+                        snapshot_if_changed(current())
+                        return self._send(200, {"ok": True})
+                    finally:
+                        PROTECT_VERSIONS.discard((hdir, vid))
         except Exception as exc:  # noqa: BLE001
             return self._send(500, {"error": str(exc)})
         return self._send(404, {"error": "not found"})

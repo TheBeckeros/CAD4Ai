@@ -371,6 +371,10 @@ def bricks(step, d=None, att=None, pj=None):
 
 
 # ------------------------------------------------------------------------------------------------ all
+def _user_limits_stamp():
+    return core._stamp(os.path.join(os.path.expanduser("~"), ".CAD4Ai", "function_limits.json"))
+
+
 def check(step, max_parts=400, budget=None):
     """All four checks in one dict; cached per model version."""
     def go():
@@ -378,13 +382,14 @@ def check(step, max_parts=400, budget=None):
         d = digest.digest(step)
         pj = _parts_json(step)
         md = _read_json(motion.motion_file(step))
-        res = {"ok": True, "issues": [], "checked": {}}
+        res = {"ok": True, "issues": [], "checked": {}, "errors": []}
         try:
             r = path(step, md, budget)
             res["issues"] += r["issues"]
             res["checked"]["path"] = f"{r['joints']} joints" + (", PARTIAL (time budget): run `cad4ai function`" if r.get("partial") else "")
         except Exception as e:  # noqa: BLE001
-            res["checked"]["path"] = f"skipped: {type(e).__name__}: {e}"
+            res["checked"]["path"] = f"error: {type(e).__name__}: {e}"
+            res["errors"].append(f"path: {type(e).__name__}: {e}")
         r = limits(step, d, md, pj)
         res["issues"] += r["issues"]
         res["checked"]["limits"] = f"{r['machine']}: {r['rules']} rules" if r["machine"] else "no machine type"
@@ -397,21 +402,29 @@ def check(step, max_parts=400, budget=None):
                 r = joints.check(step, budget)
                 res["issues"] += r["issues"]
                 res["checked"]["joints"] = ", ".join(f"{k} {v}" for k, v in r["checked"].items())
+                if r.get("complete") is False:
+                    res["errors"].append(f"joints: {r['unverified_n']} computation(s) failed ({'; '.join(r['unverified'][:2])})")
             except Exception as e:  # noqa: BLE001
-                res["checked"]["joints"] = f"skipped: {type(e).__name__}: {e}"
+                res["checked"]["joints"] = f"error: {type(e).__name__}: {e}"
+                res["errors"].append(f"joints: {type(e).__name__}: {e}")
             r = bricks(step, d, None, pj)
             res["issues"] += r["issues"]
             res["checked"]["bricks"] = (f"{r['boxes']} boxes of {r['custom']} custom parts" +
                                         (", layout (not an assembly)" if r.get("layout") else ""))
-        res["ok"] = not any(i["level"] == "fail" for i in res["issues"])
+        # a check that crashed is neither a pass nor a found fault: the result is incomplete (not ok, not cached)
+        res["complete"] = not res["errors"]
+        res["ok"] = res["complete"] and not any(i["level"] == "fail" for i in res["issues"])
         return res
-    return core.cached(step, "function", f"v1:b{budget}:" + core.module_version(__name__), go)
+    return core.cached(step, "function", f"v2:b{budget}:m{max_parts}:{core.side_stamp(step, '.motion.json', '.limits.json')}:{_user_limits_stamp()}:" +
+                       core.module_version(__name__), go)
 
 
 def text(res):
     """Condensed lines for the hook report: one line when fine, else one line per issue (max 6)."""
     if not res:
         return []
+    if res.get("complete") is False:
+        return [f"function: INCOMPLETE, a check crashed (not a pass): " + "; ".join(res["errors"][:3])] + [f"  [{i['check']}/{i['level']}] {i['part']}: {i['why']}" for i in res["issues"][:4]]
     if not res["issues"]:
         done = [f"{k}: {v}" for k, v in res["checked"].items() if not re.match(r"0 |no machine", str(v))]
         return ["function: OK" + (" (" + ", ".join(done) + ")" if done else " (nothing to check: no motion, adjust or machine type)")]

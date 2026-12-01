@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **One writer at a time:** new `cadtools.fsutil` (`atomic_write`, `locked`, cross-process and reentrant). Saving a native model,
+  the self-enhance log and a history restore take the model's lock; a restore protects the version it restores from pruning.
+- **Cache identity:** `file_key` includes `.parts.json`; the `function` key also `.motion.json`, limits and `max_parts`.
+- **A failed computation is not a pass:** unfinished collision booleans, crashed sub-checks of `function` / `joints`, failed
+  booleans in `retain` / `joints` / `access`, NaN clearances, FEM with zero load or without convergence give
+  unverified / INCOMPLETE results that are not cached; `verify` fails when the function check crashes.
+- Saving parameters: the script is probed before anything is written; if its write fails after the model was saved, the preview
+  stays valid for a safe retry. `write_params` keeps CRLF and does not rewrite an unchanged script.
+- `core.lock` on Windows: a just-deleted lock file ("access denied") is waited out instead of read as "cannot lock".
+
 ## [1.4.0] - 2026-12-01
 
 Self-enhance: the self-debugging log is renamed and every open proposal of its first day is built.

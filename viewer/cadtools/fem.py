@@ -202,6 +202,8 @@ def solve(step, part, fix, loads, material=None, elements=60000, gravity=False, 
     free = ~fixed
     if not fixed.any():
         raise ValueError("no fixed region: the part would fly away")
+    if not np.any(F[free]):
+        raise ValueError("no load: the force on the free nodes is zero (a zero load has no solution to find)")
 
     def Kmul(u):
         ue = u[edof]
@@ -216,12 +218,14 @@ def solve(step, part, fix, loads, material=None, elements=60000, gravity=False, 
     rz = r @ z
     nb = math.sqrt(r @ r) or 1
     it = 0
+    conv = False
     for it in range(1, maxiter + 1):
         Ap = np.where(free, Kmul(p), 0)
         alpha = rz / (p @ Ap)
         u += alpha * p
         r -= alpha * Ap
         if math.sqrt(r @ r) / nb < tol:
+            conv = True
             break
         z = Minv * r
         rz_new = r @ z
@@ -239,9 +243,10 @@ def solve(step, part, fix, loads, material=None, elements=60000, gravity=False, 
     imgs = _images(step, inst.name, occ, el, vm, x0, h)
     pts_file = _points(step, inst.name, x0 + (el + 0.5) * hv, vm, disp_el=None)
     vox_vol = len(el) * float(np.prod(hv))
-    res = {"ok": True, "part": inst.name, "material": mat, "E": E, "nu": nu, "yield": fy,
+    finite = bool(np.isfinite(vm).all() and np.isfinite(disp).all())
+    res = {"ok": conv and finite, "part": inst.name, "material": mat, "E": E, "nu": nu, "yield": fy,
            "voxel_mm": core.r(hv.tolist(), 3), "voxel_volume_ratio": core.r(vox_vol / vol, 3), "elements": int(len(el)), "dof": int(ndof), "cg_iters": it,
-           "converged": it < maxiter, "loads": load_info, "fix": fix,
+           "converged": conv, "loads": load_info, "fix": fix,
            "max_disp_mm": core.r(float(disp.max()), 4), "max_disp_at": core.r((X[int(np.argmax(disp))]).tolist()),
            "vm_max_MPa": core.r(float(vm.max()), 1), "vm_max_at": core.r(cmax.tolist()),
            "vm_p99_5_MPa": core.r(p995, 1), "vm_mean_MPa": core.r(float(vm.mean()), 2),

@@ -70,6 +70,9 @@ def inherit_step_history(path):
             _STEP_HISTORY_IMPORTED.add(key)
 
 
+PROTECT_VERSIONS = set()  # {(history dir, version id)}: versions that a running restore needs (never pruned)
+
+
 def prune_history(hdir, keep=None):
     """Keep the newest `keep` versions of a model (setting history.keep); older ones are deleted."""
     keep = keep or assist.load_settings()["history.keep"]
@@ -78,6 +81,7 @@ def prune_history(hdir, keep=None):
     except OSError:
         return 0
     old = entries[:-keep] if keep > 0 and len(entries) > keep else []
+    old = [e for e in old if (hdir, e) not in PROTECT_VERSIONS]
     for e in old:
         shutil.rmtree(os.path.join(hdir, e), ignore_errors=True)
     return len(old)

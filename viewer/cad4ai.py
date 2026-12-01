@@ -97,12 +97,16 @@ def _coll_line(c):
         sh = c["short_engagement"]
         extra.append(f"SHORT SCREWS {c['short_engagement_n']}: engaged less than 1 d (" + ", ".join(
             f"{x['screw']} {x['engaged_mm']:g}/{x['need_mm']:g} mm in {x['part']}" for x in sh[:4]) + ")")
+    if c.get("unverified_n"):
+        extra.append(f"UNVERIFIED {c['unverified_n']} pair(s), computation failed: " + ", ".join(
+            f"{x['a']} x {x['b']}" for x in c["unverified"][:4]))
     tail = (f"; {'; '.join(extra)}" if extra else "")
     if c["collisions"]:
         return (f"COLLISIONS ({len(c['collisions'])}): " + "; ".join(
             f"{x['a']} x {x['b']} {x['overlap_mm3']} mm3 @{x['at']}" + (f" ({x['note']})" if x.get("note") else "")
             for x in c["collisions"][:8]) + tail)
-    return f"collisions: none ({c['pairs_checked']} pairs, {c.get('pairs_reused', 0)} reused{tail})"
+    return (f"collisions: {'none' if c.get('complete', True) else 'none FOUND, NOT VERIFIED'} "
+            f"({c['pairs_checked']} pairs, {c.get('pairs_reused', 0)} reused{tail})")
 
 
 def cmd_after(a):
@@ -296,8 +300,11 @@ def cmd_verify(a):
         from cadtools import function
         fr = function.check(a.step)
         out["function"] = {"ok": fr["ok"], "issues": fr["issues"][:12], "checked": fr["checked"]}
+        if fr.get("errors"):
+            out["function"]["errors"] = fr["errors"]
     except Exception as e:  # noqa: BLE001
-        out["function"] = {"ok": True, "skipped": f"{type(e).__name__}: {e}"}
+        # the function check crashing is not a pass: report it and fail the verify (it was "ok": True)
+        out["function"] = {"ok": False, "error": f"{type(e).__name__}: {e}"}
     out["ok"] = out["valid"] and not out["collisions"] and out["function"]["ok"]
     core.emit(out)
 

@@ -20,7 +20,7 @@ import sys
 import tempfile
 import time
 
-from . import core
+from . import core, fsutil
 
 EXT = ".cad4ai"
 MANIFEST = "manifest.json"
@@ -46,15 +46,7 @@ def folder_of(path):
     return stem + EXT if ext.lower() in (".step", ".stp") else p
 
 
-def _patient(fn, *a):
-    """fn(*a), waiting out a Windows sharing violation while another process has the file open."""
-    for k in range(50):
-        try:
-            return fn(*a)
-        except PermissionError:
-            if k == 49:
-                raise
-            time.sleep(0.1)
+_patient = fsutil.patient
 
 
 def _read_json(p):
@@ -199,10 +191,7 @@ def _put_shape(sdir, shape):
     h = hashlib.sha1(data).hexdigest()[:16]
     p = os.path.join(sdir, h + ".brep")
     if not os.path.isfile(p):
-        tmp = f"{p}.{os.getpid()}.tmp"
-        with open(tmp, "wb") as f:
-            f.write(data)
-        _patient(os.replace, tmp, p)
+        fsutil.atomic_write(p, data)
     return h
 
 
@@ -235,6 +224,13 @@ def _source(folder, main=None):
 
 
 def _write(folder, name, leaves, source=None, known=None):
+    """`_write_locked` under the model's write lock: two saves (or a save and a history restore) of one model never
+    interleave, so one's pruning cannot delete a shape the other's manifest has just chosen."""
+    with fsutil.locked(folder):
+        return _write_locked(folder, name, leaves, source, known)
+
+
+def _write_locked(folder, name, leaves, source=None, known=None):
     """New shapes first, then the manifest (atomic: the commit point of the save), then prune unused shapes and
     meshes; a reader of the previous manifest that finds its shape gone reads the new one. A shape the previous
     manifest (or `known`, {h: entry} measured elsewhere) already has (same h = same BREP text) keeps its measured
@@ -272,10 +268,7 @@ def _write(folder, name, leaves, source=None, known=None):
     man = {"format": "cad4ai", "v": 1, "name": name, "units": "mm", "saved": time.strftime("%Y-%m-%dT%H:%M:%S"),
            "plugin": _plugin_version(), "source": _source(folder) if source is None else source, "shapes": shapes,
            "instances": instances}
-    tmp = os.path.join(folder, f"{MANIFEST}.{os.getpid()}.tmp")
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(man, f, ensure_ascii=False, separators=(",", ":"))
-    _patient(os.replace, tmp, os.path.join(folder, MANIFEST))
+    fsutil.atomic_write(os.path.join(folder, MANIFEST), json.dumps(man, ensure_ascii=False, separators=(",", ":")))
     for sub, h_of in (("shapes", lambda f: f[:-5] if f.endswith(".brep") else None),
                       ("mesh", lambda f: f.split("-", 1)[0] if f.endswith(".bin") else None)):
         try:

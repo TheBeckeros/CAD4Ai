@@ -15,7 +15,7 @@ import os
 import time
 from collections import defaultdict
 
-from . import core
+from . import core, fsutil
 
 DIR = os.path.join(core.APP_HOME, "self-enhance")
 OLD_DIR = os.path.join(core.APP_HOME, "selflog")   # before the rename (1.4)
@@ -70,14 +70,10 @@ def _read(path):
 
 
 def _write_all(rows):
-    os.makedirs(DIR, exist_ok=True)
-    tmp = LOG + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        for r in rows:
-            f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    os.replace(tmp, LOG)
+    fsutil.atomic_write(LOG, "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
 
 
+@fsutil.locking(lambda *a, **k: LOG)
 def add(cat, what, cause="", fix="", proposal="", target="other", cost=1, project=None, sev="", theme=""):
     rows = _read(LOG)
     nid = max([r.get("id", 0) for r in rows] + [0]) + 1
@@ -100,6 +96,7 @@ def add(cat, what, cause="", fix="", proposal="", target="other", cost=1, projec
     return out
 
 
+@fsutil.locking(lambda *a, **k: LOG)
 def set_fields(nid, sev="", theme=""):
     rows = _read(LOG)
     for r in rows:
@@ -115,6 +112,7 @@ def set_fields(nid, sev="", theme=""):
     return {"ok": False, "error": f"no entry {nid}"}
 
 
+@fsutil.locking(lambda *a, **k: LOG)
 def reopen(nid):
     rows = _read(LOG)
     for r in rows:
@@ -134,6 +132,7 @@ def listing(open_only=False, last=15):
             for r in rows[-last:]]
 
 
+@fsutil.locking(lambda *a, **k: LOG)
 def done(nid, note="", rejected=False):
     rows = _read(LOG)
     for r in rows:

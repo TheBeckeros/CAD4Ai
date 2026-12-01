@@ -84,7 +84,7 @@ def fmt_value(val, kind):
 
 def write_params(script, values):
     params = {p["name"]: p for p in parse_params(script)}
-    with open(script, encoding="utf-8") as f:
+    with open(script, encoding="utf-8", newline="") as f:   # newline="": a CRLF script stays CRLF
         lines = f.read().split("\n")
     changes = []
     # back to front by position so offsets do not shift
@@ -103,8 +103,9 @@ def write_params(script, values):
             continue
         lines[i] = (b[:p["col"]] + new.encode("utf-8") + b[p["endCol"]:]).decode("utf-8")
         changes.append(f"{name} {old}→{new}")
-    with open(script, "w", encoding="utf-8", newline="") as f:
-        f.write("\n".join(lines))
+    if changes:   # nothing to change: the file is not touched (its mtime, line endings, a read-only copy)
+        from . import fsutil
+        fsutil.atomic_write(script, "\n".join(lines))
     return changes
 
 

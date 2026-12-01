@@ -278,6 +278,9 @@ def _check(kind, kw, insts, ps, model, Dist, core):
                 ov = core.props(BRepAlgoAPI_Common(a.shape, b.shape).Shape())[0]
                 v = -ov if ov > 1e-3 else 0.0  # negative = overlap volume
             ds.append((b.name, v))
+        nan = [n for n, v in ds if v != v]
+        if nan:  # NaN compares false with every limit: a failed distance must not pass as "within limits"
+            return False, f"not verified: distance to {', '.join(nan)} could not be computed"
         bad = [(n, v) for n, v in ds if (kw["min"] is not None and v < kw["min"] - 1e-6) or (kw["max"] is not None and v > kw["max"] + 1e-6)]
         txt = ", ".join(f"{n}: {'overlap ' + format(-v, '.2f') + ' mm3' if v < 0 else format(v, '.3f') + ' mm'}" for n, v in (bad or ds))
         return not bad, txt
@@ -285,6 +288,8 @@ def _check(kind, kw, insts, ps, model, Dist, core):
         from . import collide
         c = collide.check(model_path(model), 0.0, [i.name for i in insts] if len(insts) < len(model) else None, parallel=False)
         coll = c["collisions"] + ([] if kw["ignore"] else c["fastener_overlaps"])
+        if not coll and c.get("unverified_n"):
+            return False, f"not verified: {c['unverified_n']} pair(s) could not be computed ({c['unverified'][0]['a']} x {c['unverified'][0]['b']}: {c['unverified'][0]['error']})"
         return not coll, ("; ".join(f"{x['a']} x {x['b']} {x['overlap_mm3']} mm3" for x in coll[:6]) if coll else "none")
     return False, f"unknown check {kind}"
 

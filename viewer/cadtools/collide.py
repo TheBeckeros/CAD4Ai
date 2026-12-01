@@ -46,6 +46,9 @@ def _pair(a, b):
     if dist < 1e-6:
         com = BRepAlgoAPI_Common(a.shape, b.shape)
         vol = 0.0
+        if not com.IsDone():
+            # an unfinished boolean is not "no overlap": the pair is unverified (never stored as a result)
+            res["error"] = "boolean common not done"
         if com.IsDone():
             v, _, c = core.props(com.Shape())
             vol = v
@@ -258,9 +261,12 @@ def check(step, limit=0.5, names=None, parallel=True):
         store = {k: v for k, v in prev.items() if isinstance(v, dict)}
         if len(store) > max(20000, 6 * len(pairs)):
             store = dict(list(store.items())[-max(20000, 6 * len(pairs)):])
+        unverified = []
         for a, b, r in results:
-            if r is None:
-                continue  # not computable: tried again next time
+            if r is None or r.get("error"):
+                # not computable: reported as unverified, never stored or counted as clear; tried again next time
+                unverified.append({"a": a, "b": b, "error": (r or {}).get("error", "distance not computed")})
+                continue
             r["fa"] = _who(fps[a])
             t0 = _first_t(fps[a], fps[b])
             if t0 is not None:
@@ -325,5 +331,6 @@ def check(step, limit=0.5, names=None, parallel=True):
                 "expected_flexible_contacts": len(flex), "flexible_contacts": flex[:10],
                 "self_overlaps": selfov,
                 "touching_n": len(touch), "touching": touch[:30], "clearance_below_limit": clear[:30],
-                "clearance_n": len(clear), "limit": limit}
+                "clearance_n": len(clear), "limit": limit,
+                "complete": not unverified, "unverified_n": len(unverified), "unverified": unverified[:20]}
     return core.cached(step, "collide", f"{limit}|{names}", go)

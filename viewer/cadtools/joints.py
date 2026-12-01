@@ -71,7 +71,8 @@ def _overlap(a, b, g=0.0):
 def _vol(a, inst):
     try:
         return a.intersect(_cq().Shape.cast(inst.shape)).Volume()
-    except Exception:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
+        core.fail("overlap boolean", e)
         return 0.0
 
 
@@ -95,7 +96,8 @@ def _screws(insts):
 def _inside(shape, p):
     try:
         return bool(shape.isInside(_cq().Vector(*p), 1e-4))
-    except Exception:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
+        core.fail("point-in-solid test", e)
         return False
 
 
@@ -244,8 +246,8 @@ def _holders(pin, insts, o, d, r):
                     ts = [sum((v - o[k]) * d[k] for k, v in enumerate((cx, cy, cz)))
                           for cx in (bb.xmin, bb.xmax) for cy in (bb.ymin, bb.ymax) for cz in (bb.zmin, bb.zmax)]
                     lo, hi = min(ts), max(ts)
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as e:  # noqa: BLE001
+                core.fail("pin overlap boolean", e)
         if lo is not None:
             res.append((i, lo, hi))
     return res
@@ -308,7 +310,8 @@ def crush(insts, deadline=None):
             bv = max((bx[3] - bx[0]) * (bx[4] - bx[1]) * (bx[5] - bx[2]), 1e-9)
             try:
                 hollow[t.name] = cq.Shape.cast(t.shape).Volume() / bv < HOLLOW_FILL
-            except Exception:  # noqa: BLE001
+            except Exception as e:  # noqa: BLE001
+                core.fail("volume", e)
                 hollow[t.name] = False
         return hollow[t.name]
     for b in insts:
@@ -415,6 +418,7 @@ def check(step, budget=None):
     deadline = time.time() + budget if budget else None
 
     def go():
+        mark = len(core.FAILS)
         insts = core.load(step)
         res = {"ok": True, "issues": [], "checked": {}}
         for name, fn in (("reach", lambda: reach(insts, deadline)), ("shear", lambda: shear(step, insts, deadline)),
@@ -422,18 +426,22 @@ def check(step, budget=None):
             try:
                 iss, n = fn()
             except Exception as e:  # noqa: BLE001
-                res["checked"][name] = f"skipped: {type(e).__name__}: {e}"
+                res["checked"][name] = f"error: {type(e).__name__}: {e}"
+                core.fail(f"{name} crashed", e)
                 continue
             res["issues"] += iss
             res["checked"][name] = f"{n} checked"
         res["ok"] = not any(i["level"] == "fail" for i in res["issues"])
-        return res
+        return core.finish(res, mark)
     return core.cached(step, "joints", f"v1:b{budget}:" + core.module_version(__name__), go)
 
 
 def text(res):
     if not res:
         return []
+    if res.get("complete") is False:
+        head = [f"joints: INCOMPLETE, {res['unverified_n']} computation(s) failed ({'; '.join(res['unverified'][:3])}): not a pass"]
+        return head + [f"  [{i['check']}/{i['level']}] {i['part']}: {i['why']}" for i in res["issues"][:4]]
     if not res["issues"]:
         return ["joints: OK (" + ", ".join(f"{k} {v}" for k, v in res["checked"].items()) + ")"]
     L = [f"joints: {len(res['issues'])} issue(s)"]

@@ -34,6 +34,8 @@ def _metrics(step, need_coll, fem_spec):
     if fem_spec:
         r = fem.solve(step, fem_spec["part"], fem_spec["fix"], fem_spec["load"],
                       elements=fem_spec.get("elements", 25000))
+        if not r.get("ok"):  # not converged / not finite numbers: no metric, not a measurement the search may use
+            raise ValueError("FEM did not converge: its numbers are not usable")
         for k in ("max_disp_mm", "vm_p99_5_MPa", "safety_vs_yield_p99_5"):
             m["fem." + k] = r[k]
     return m

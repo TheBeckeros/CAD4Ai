@@ -225,18 +225,21 @@ def _vol(a, inst):
     import cadquery as cq
     try:
         return a.intersect(cq.Shape.cast(inst.shape)).Volume()
-    except Exception:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
+        core.fail("overlap boolean", e)
         return 0.0
 
 
 def _acc_job(names):
-    return [(o, _acc_one(o)) for o in names]
+    """(results, failures of this worker): a failure in a worker process has to travel back with its results."""
+    return [(o, _acc_one(o)) for o in names], list(core.FAILS)
 
 
 def access(step):
     """Every fastener must leave its thread and its holes along its axis (one way or the other). Studs (two
     threads) and slot / T-nuts (they slide in their slot) are left out."""
     def go():
+        mark = len(core.FAILS)
         info = core.parts_info(step)
         model = core.load(step)
         by = {}
@@ -257,11 +260,12 @@ def access(step):
             n = max(1, min(len(fasteners) // 8, (os.cpu_count() or 2) - 1))
             chunks = [fasteners[i::n] for i in range(n)]
             with ProcessPoolExecutor(max_workers=n, initializer=_acc_init, initargs=(step,)) as ex:
-                for r in ex.map(_acc_job, chunks):
+                for r, fl in ex.map(_acc_job, chunks):
                     res += r
+                    core.FAILS.extend(fl)
         else:
             _acc_init(step)
-            res = _acc_job(fasteners)
+            res, _ = _acc_job(fasteners)
         touch = {}
         for x, y, _, _ in contacts(step):
             touch.setdefault(x, set()).add(y)
@@ -279,9 +283,9 @@ def access(step):
             elif any(LOCKWASHER.search(label(h[0])) for h in hits) or LOCKNUT.search(label(o)):
                 kind = "special"   # lock nut behind a tab washer / in a keyway: bend the tab, then unscrew
             stuck.append({"part": o, "kind": kind, "hits": [{"part": h[0], "after_mm": h[1]} for h in hits]})
-        return {"ok": True, "fasteners": len(fasteners), "design": sum(s["kind"] == "design" for s in stuck),
-                "order": sum(s["kind"] == "order" for s in stuck), "special": sum(s["kind"] == "special" for s in stuck),
-                "stuck": stuck}
+        return core.finish({"ok": True, "fasteners": len(fasteners), "design": sum(s["kind"] == "design" for s in stuck),
+                            "order": sum(s["kind"] == "order" for s in stuck),
+                            "special": sum(s["kind"] == "special" for s in stuck), "stuck": stuck}, mark)
     return core.cached(step, "access", "v4", go)
 
 
@@ -311,6 +315,9 @@ def text(step, att=None, acc=None):
             ex = [s for s in acc["stuck"] if s["kind"] == "order"][:3]
             L.append(f"access: {n_ord} fastener(s) need another part off first (assembly order), e.g. "
                      + "; ".join(f"{s['part']} behind {s['hits'][0]['part']}" for s in ex))
-        if not acc["stuck"]:
+        if acc.get("complete") is False:
+            L.append(f"access: INCOMPLETE, {acc['unverified_n']} computation(s) failed ({'; '.join(acc['unverified'][:3])}): "
+                     "a blocked fastener may be missing above")
+        elif not acc["stuck"]:
             L.append(f"access: OK (all {acc['fasteners']} fasteners come out along their axis)")
     return L

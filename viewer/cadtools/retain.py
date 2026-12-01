@@ -109,7 +109,8 @@ def _common(a, b):
         return 0.0
     try:
         return a.intersect(b).Volume()
-    except Exception:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
+        core.fail("overlap boolean", e)
         return 0.0
 
 
@@ -322,6 +323,7 @@ def _store_file(step):
 
 def retain(step):
     def go():
+        mark = len(core.FAILS)
         _BOX.clear()
         _VOL.clear()
         _DIST.clear()
@@ -403,13 +405,17 @@ def retain(step):
                     issues.append({"part": f"{a[0]} + {b[0]}", "kind": "tandem",
                                    "note": "angular contact pair with the same orientation: carries axial load one "
                                            "way only - mount face to face (DF) or back to back (DB)"})
-        return {"ok": True, "checked": len(cands), "reused": reused, "issues": issues}
+        return core.finish({"ok": True, "checked": len(cands), "reused": reused, "issues": issues}, mark)
     return core.cached(step, "retain", "v3", go)
 
 
 def text(res):
     if not res:
         return []
+    if res.get("complete") is False:
+        head = [f"retain: INCOMPLETE, {res['unverified_n']} computation(s) failed ({'; '.join(res['unverified'][:3])}): "
+                "not a pass, the overlaps behind it were read as 0"]
+        return head + [f"  {x['kind']}: {x['part']}: {x['note']}" for x in res["issues"][:6]]
     if not res["issues"]:
         return [f"retain: OK ({res['checked']} shaft parts held both ways, fittable, pairs opposed, set screws on the shaft)"]
     L = [f"retain: {len(res['issues'])} functional fault(s) - 0 collisions does not mean it works:"]

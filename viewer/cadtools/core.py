@@ -146,12 +146,48 @@ def r(v, n=2):
 
 # ---------------------------------------------------------------- cache
 
+FAILS = []  # failed sub-computations of this process (a boolean that did not finish ...), newest last
+
+
+def fail(where, exc=None):
+    """Record a computation that failed where the code goes on with a neutral value (volume 0, "not inside"): the
+    check's result then says it is not complete instead of passing as clean."""
+    FAILS.append(f"{where}: {type(exc).__name__}" if exc is not None else where)
+
+
+def finish(res, mark):
+    """res of a check that began at len(FAILS) == mark: incomplete (not cached, reported as such) when anything
+    failed meanwhile."""
+    new = FAILS[mark:]
+    if new and isinstance(res, dict):
+        res["complete"] = False
+        res["unverified"] = sorted(set(new))[:5]
+        res["unverified_n"] = len(new)
+    return res
+
+
+def _stamp(p):
+    try:
+        st = os.stat(p)
+        return f"{st.st_mtime_ns}:{st.st_size}"
+    except OSError:
+        return "-"
+
+
+def side_stamp(path, *suffixes):
+    """Version of the side files a model's results can depend on (e.g. ".parts.json", ".motion.json"); a variant
+    <model>@<label> also answers to <model>'s file, as parts_info does."""
+    base = side_base(path)
+    return ",".join(_stamp(b + sfx) for sfx in suffixes for b in dict.fromkeys((base, base.split("@", 1)[0])))
+
+
 def file_key(path):
-    """Version of a model file; of a native model folder, its manifest's (written last by every save)."""
+    """Version of a model: of a native model folder, its manifest's (written last by every save), plus its
+    .parts.json (material, standard, motion keys: results such as mass or the parts tree follow it)."""
     if os.path.isdir(path):
         path = os.path.join(path, "manifest.json")
     st = os.stat(path)
-    return f"{os.path.abspath(path).lower()}|{st.st_mtime_ns}|{st.st_size}"
+    return f"{os.path.abspath(path).lower()}|{st.st_mtime_ns}|{st.st_size}|{side_stamp(path, '.parts.json')}"
 
 
 def cache_path(path, tool, args="", version=None):
@@ -167,12 +203,13 @@ def lock(path, ready, stale=900):
     for _ in range(3600):
         try:
             return os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY), None
-        except FileExistsError:
+        except (FileExistsError, PermissionError):   # Windows: a lock file just deleted by its holder says "denied"
             try:
                 if time.time() - os.path.getmtime(path) > stale:
                     os.remove(path)
                     continue
             except OSError:
+                time.sleep(0.01)
                 continue
             time.sleep(0.25)
             res = ready()
@@ -220,6 +257,8 @@ def cached(path, tool, args, fn, version=None):
         res = fn()
         if isinstance(res, dict):
             res.setdefault("seconds", round(time.time() - t0, 1))
+            if res.get("complete") is False:
+                return res  # an incomplete result (a check could not run) is not kept: the next call tries again
         tmp = cp + f".{os.getpid()}.tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(res, f, ensure_ascii=False)

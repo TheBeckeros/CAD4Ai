@@ -325,6 +325,12 @@ def save_preview(cur):
     pv = active_preview(cur)
     if not pv:
         return None
+    # the script is the second write: find out now that it cannot be written, while nothing has changed yet
+    try:
+        with open(pv["script"], "ab"):
+            pass
+    except OSError as e:
+        return {"ok": False, "error": f"cannot write the script {os.path.basename(pv['script'])}: {e}; nothing was saved"}
     snapshot_if_changed(cur)  # keep the original state as a version
     failed = []
     write_target = pv["write_target"]
@@ -335,7 +341,15 @@ def save_preview(cur):
             if _norm(target) == _norm(write_target):
                 return {"ok": False, "error": f"cannot write {os.path.basename(target)}: {e}"}
             failed.append(os.path.basename(target))  # e.g. a table open in Excel
-    changes = write_params(pv["script"], pv["values"])
+    try:
+        changes = write_params(pv["script"], pv["values"])
+    except OSError as e:
+        # the model is saved, the script is not: keep the preview valid (new stamps) so Save can be repeated safely
+        try:
+            pv["stamp"] = (os.path.getmtime(pv["script"]), model_stat(pv["target"]).st_mtime)
+        except OSError:
+            pass
+        return {"ok": False, "error": f"model saved, but the script could not be written: {e}; press Save again"}
     STATE["pending_label"] = "parameters: " + ", ".join(changes)
     if _norm(write_target) != _norm(pv["target"]):
         inherit_history(cur["path"], write_target)
