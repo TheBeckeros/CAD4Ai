@@ -86,6 +86,8 @@ The viewer's Self-enhance window shows the same as Ideas / Roadmap / Log, with A
 
 ## Rules
 - Log facts, no excuses and no blame; short; Czech or English as the project goes.
+- What the user corrects most is time and surprises: say before acting what will be rebuilt, deleted or take long
+  (the `workflow:slow-turns` idea measures short requests that took 10+ minutes); change only what was asked.
 - Never put secrets or customer data into the log (it is shared by all projects). The miners keep only short
   snippets as evidence and send nothing anywhere; do not copy transcript content into the plugin's code or docs.
 - A proposal changes the plugin only after the user agrees; the log itself needs no asking.

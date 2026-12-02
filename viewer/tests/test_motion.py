@@ -177,6 +177,16 @@ with tempfile.TemporaryDirectory() as d:
     assert abs(js["PISTON"]["max"] - js["PISTON"]["min"] - 40) < 0.01, js["PISTON"]
     js, notes, _ = run(d, "engine_bad", engine(80), {"CRANK": {"motion": {"type": "crank", "rod": "NOPE", "slider": "PISTON"}}})
     assert not js and "not a part" in notes[0], notes
+    # no subassembly, no "with": the gudgeon pin fitted in the piston's bore is carried by itself (inferred),
+    # and an unknown motion key is reported
+    js, notes, _ = run(d, "engine_infer", engine(80),
+                       {"CRANK": {"motion": {"type": "crank", "rod": "ROD", "slider": "PISTON", "slidr_with": ["X"]}}})
+    assert set(js["PISTON"]["parts"]) == {"PISTON", "GUDGEON"} and js["ROD"]["parts"] == ["ROD"], (js, notes)
+    assert any("inferred" in n for n in notes) and any("slidr_with" in n for n in notes), notes
+    # "with" on the slider's own entry counts like slider_with
+    js, notes, _ = run(d, "engine_with", engine(80), {"CRANK": {"motion": {"type": "crank", "rod": "ROD", "slider": "PISTON"}},
+                                                      "PISTON": {"with": ["FRAME_A"]}})
+    assert "FRAME_A" in js["PISTON"]["parts"], js["PISTON"]
 
 print("synthetic: ok")
 

@@ -127,7 +127,12 @@ async function loadMotion() {
   const samePath = motion.modelPath === (info?.path || '');
   motion.modelPath = info?.path || '';
   if (!info?.motion) { setMotionDef(null, ''); return; }
-  try { setMotionDef(await api('/api/motion'), '', samePath); }
+  try {
+    const def = await api('/api/motion');
+    // computed for an older geometry: not applied; the PC recomputes it and the new file reloads by itself
+    if (def?.stale) { setMotionDef(null, 'Motion is being recomputed for the changed geometry…'); return; }
+    setMotionDef(def, '', samePath);
+  }
   catch (e) { setMotionDef(null, e.message); }
 }
 const jMin = j => j.min ?? (j.type === 'prismatic' ? 0 : -180);

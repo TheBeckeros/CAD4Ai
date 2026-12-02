@@ -48,6 +48,43 @@ def _chain(node):
     return list(reversed(names)), root
 
 
+_SIZES = {}
+
+
+def body_sizes(tree, params):
+    """Parameters used as a body's own extent: extrude(P), box(P, ..), rect(P, ..), circle(P / 2) outside any cut()."""
+    if id(tree) in _SIZES:
+        return _SIZES[id(tree)]
+    tools = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "cut":
+            tools |= {id(x) for a in n.args for x in ast.walk(a)}
+    out = set()
+    for n in ast.walk(tree):
+        if id(n) in tools or not (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)):
+            continue
+        if n.func.attr in ("extrude", "box", "rect", "circle"):
+            for a in n.args:
+                if isinstance(a, ast.Name) and a.id in params:
+                    out.add(a.id)
+                elif isinstance(a, ast.BinOp) and isinstance(a.left, ast.Name) and a.left.id in params \
+                        and isinstance(a.op, ast.Div) and isinstance(a.right, ast.Constant) and a.right.value == 2:
+                    out.add(a.left.id)
+    _SIZES.clear()
+    _SIZES[id(tree)] = out
+    return out
+
+
+def _full_span_tool(arg, params, sizes):
+    """Two or more of a cut tool's rect()/box() sizes are the body's own full sizes: the tool goes right through."""
+    for n in ast.walk(arg):
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ("rect", "box"):
+            full = [a.id for a in n.args if isinstance(a, ast.Name) and a.id in params and a.id in sizes]
+            if len(full) >= 2:
+                return full
+    return None
+
+
 def lint(script):
     with open(script, encoding="utf-8", errors="replace") as f:
         src = f.read()
@@ -123,11 +160,19 @@ def lint(script):
                 for kw in node.keywords:
                     if kw.arg == "name" and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
                         nm = kw.value.value
+                        if re.fullmatch(r"NAUO\d*|SOLID|Body|Open CASCADE STEP translator.*", nm, re.I):
+                            add(node.lineno, "info", f"part name \"{nm}\" is what STEP writers give unnamed parts: "
+                                "a STEP export read elsewhere renames it part<N>; a specific name keeps parts.json keys valid")
                         if nm in names_seen and names_seen[nm] != node.lineno:
                             add(node.lineno, "error", f"assembly name \"{nm}\" used twice (also line {names_seen[nm]})")
                         names_seen.setdefault(nm, node.lineno)
             if m in ("export", "save", "exportStep") or (m == "export" and root == "exporters"):
                 exports.append(node)
+            if m == "cut" and node.args:
+                span = _full_span_tool(node.args[0], params, body_sizes(tree, params))
+                if span:
+                    add(node.lineno, "warn", f"cut tool spans the full {' x '.join(span)} of the body: it cuts through "
+                        f"the part (a crown, a floor, a wall goes too) - intended? Limit it to the pocket's real depth")
             if m == "hole" and node.args and isinstance(node.args[0], ast.Constant) and \
                     isinstance(node.args[0].value, (int, float)) and node.args[0].value in NOMINAL:
                 cl, tap = NOMINAL[node.args[0].value]

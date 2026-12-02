@@ -23,6 +23,9 @@ collision search), pin (name prefix of the fixed pin / axle that gives the axis)
 drive {"part": name, "ratio": r}, group (animation name).
 
 One joint per STEP instance: all its solids (name#1, name#2 ...) move together on the axis of the largest one.
+A fixed part fitted into a bore of exactly one moving part (pin, bushing, bearing, screw) is carried with it by
+itself (note "inferred"); "with" on the part's own entry counts for every motion type, a crank's rod and slider
+included; unknown motion keys and a "with" nobody reads are reported.
 Parts are also carried when their parts.json "subassembly" equals the moving part's (unless that subassembly
 holds half the model or more, i.e. it is the whole machine). Flexible parts (cables, straps) never stop a motion.
 
@@ -453,7 +456,14 @@ def _crank(geo, solids, sp, taken):
 
     rod, slider = solids_of(sp.get("rod"), "rod"), solids_of(sp.get("slider"), "slider")
     groups = []
-    for sol, pats in ((solids, sp.get("with")), (slider, sp.get("slider_with")), (rod, sp.get("rod_with"))):
+
+    def pats_of(sol, *keys):   # one rule: a "with" on the part's own parts.json entry counts like the linkage keys
+        out = []
+        for v in [sp.get(k) for k in keys] + [(sol[0].info or {}).get("with")]:
+            out += [v] if isinstance(v, str) else list(v or [])
+        return out
+    for sol, pats in ((solids, pats_of(solids, "with")), (slider, pats_of(slider, "slider_with")),
+                      (rod, pats_of(rod, "rod_with"))):
         g = [n for n in group(sol, pats) if n not in taken]
         g = [n for n in g if n in {s.name for s in sol} or n not in {s.name for x in (solids, slider, rod) for s in x}]
         taken |= set(g)
@@ -743,7 +753,72 @@ def build(step):
                 j["drive"]["joint"] = d
             else:
                 j.pop("drive")
+    _carry_inferred(geo, insts, joints, notes)
+    _check_keys(insts, joints, notes)
     return joints, notes
+
+
+MOTION_KEYS = {"type", "axis", "range", "with", "on", "home", "origin", "stroke", "pin", "max", "travel", "ignore",
+               "drive", "group", "rod", "slider", "slider_with", "rod_with"}
+
+
+def _check_keys(insts, joints, notes):
+    """Say when a parts.json key is not read, with the key that would be: a silent no-op leaves parts behind."""
+    linked = {n for j in joints for n in j["parts"]}
+    seen = set()
+    for i in insts:
+        info = i.info or {}
+        k = _base(i.owner)
+        if k in seen:
+            continue
+        seen.add(k)
+        m = info.get("motion")
+        if isinstance(m, dict):
+            bad = sorted(set(m) - MOTION_KEYS)
+            if bad:
+                notes.append(f"WARNING parts.json {k}: motion key(s) {', '.join(bad)} not known (known: "
+                             f"{', '.join(sorted(MOTION_KEYS))})")
+        for key in ("with", "slider_with", "rod_with"):
+            if info.get(key) and not m and i.name not in linked:
+                notes.append(f"WARNING parts.json {k}: \"{key}\" on a part that does not move is not read; put "
+                             f"\"with\" on the moving part (inside its \"motion\", or on a crank's slider / rod entry)")
+
+
+def _carry_inferred(geo, insts, joints, notes):
+    """A fixed part fitted into a bore of exactly one moving part (pin, bushing, bearing, screw, insert): its coaxial
+    cylinder lies inside that part's box and no fixed part holds it the same way. It moves with that part; the note
+    names it so a wrong guess is seen (keep it fixed with that joint's "ignore")."""
+    owner_joint = {n: j for j in joints for n in j["parts"]}
+    if not owner_joint:
+        return
+    tol = 0.5
+
+    def inside(a, b):
+        return all(a[k] >= b[k] - tol for k in range(3)) and all(a[k + 3] <= b[k + 3] + tol for k in range(3))
+
+    def holds(m, i):
+        if not inside(geo.bb(i), geo.bb(m)) or _vol(i.shape) >= _vol(m.shape):
+            return False
+        return any(_same_line(f, g) for f in geo.cyl(i) for g in geo.cyl(m))
+
+    fixed = [i for i in insts if i.name not in owner_joint and not i.flexible]
+    moving = [i for i in insts if i.name in owner_joint]
+    for i in fixed:
+        if not geo.cyl(i):
+            # no bore to go by: a fixed part wholly inside a moving one would be left behind; say so
+            hosts = sorted({owner_joint[m.name]["name"] for m in moving
+                            if inside(geo.bb(i), geo.bb(m)) and _vol(i.shape) < 0.5 * _vol(m.shape)})
+            if hosts:
+                notes.append(f"WARNING {i.name}: lies inside moving {', '.join(hosts)} but stays fixed; add it to "
+                             f"that part's \"with\" if it belongs to it")
+            continue
+        js = {owner_joint[m.name]["name"]: owner_joint[m.name] for m in moving if holds(m, i)}
+        if len(js) != 1 or any(holds(o, i) for o in fixed if o is not i):
+            continue
+        j = next(iter(js.values()))
+        j["parts"].append(i.name)
+        owner_joint[i.name] = j
+        notes.append(f"{j['name']}: carries {i.name} (fitted in its bore, inferred)")
 
 
 def _animations(joints):

@@ -425,6 +425,14 @@ class Handler(BaseHTTPRequestHandler):
                         data = json.load(f)
                 except ValueError as e:
                     return self._send(400, {"error": f"invalid {os.path.basename(cur[key])}: {e}"})
+                if key == "motion" and not pv and isinstance(data, dict) and data.get("generated") and cur.get("step"):
+                    # joints computed for another geometry would move parts about the wrong points: not applied
+                    try:
+                        from cadtools import motion as mo
+                        if data.get("source_key") != mo._key(cur["step"]):
+                            data = {"stale": True, "joints": []}
+                    except Exception:  # noqa: BLE001
+                        pass
                 return self._send(200, data)
             if url.path == "/api/params":
                 cur = current()

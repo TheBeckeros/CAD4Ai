@@ -52,5 +52,12 @@ with tempfile.TemporaryDirectory() as d:
     assert any("boxes joined at sharp corners" in m for _, _, m in lint.lint(f)), lint.lint(f)
     open(f, "w", encoding="utf-8").write(body.format(doc='"""Machined hanger (not bent)."""'))
     assert not any("boxes joined" in m for _, _, m in lint.lint(f)), lint.lint(f)
+    # a cut tool as big as the body itself goes right through it (a piston crown went); a pocket does not
+    src = ('D = 50.0  # diameter [mm]\nH = 40.0  # height [mm]\nT = 10.0  # slot [mm]\n'
+           'p = cq.Workplane().circle(D / 2).extrude(H)\np = p.cut(cq.Workplane("XZ").rect({}).extrude(T))\n')
+    open(f, "w", encoding="utf-8").write(src.format("D, H"))
+    assert any("spans the full D x H" in m for _, _, m in lint.lint(f)), lint.lint(f)
+    open(f, "w", encoding="utf-8").write(src.format("T, H - 8"))
+    assert not any("spans the full" in m for _, _, m in lint.lint(f)), lint.lint(f)
 print("lint ok")
 print("OK")

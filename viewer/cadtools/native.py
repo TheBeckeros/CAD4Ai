@@ -95,6 +95,9 @@ def save(obj, path):
     return folder
 
 
+TRANSLATOR = __import__("re").compile(r"^(NAUO\d*|Open CASCADE STEP translator.*|\s*)$")  # never a user's name
+
+
 def leaf_name(cands, path, solids_before, stem):
     """The first candidate name that is not generic (core.GENERIC: empty, NAUO<n>, SOLID, Body, the translator's),
     else the file stem at the top level and part<N> below it (N = solids before it + 1): the names the STEP read has
@@ -122,7 +125,9 @@ def _leaves(obj, stem):
         loc = loc * node.loc
         if not path and not node.children:
             path = [stem]  # a lone root part sits in an assembly named after the file, as in its STEP
-        nm = leaf_name((node.name,), path, n[0], stem)
+        # a name the script gave is the user's own (BODY, Body): only an empty one is replaced; the generic-name
+        # rule is for what foreign STEP writers put in (leaf_name below, used by the STEP conversion)
+        nm = node.name if not TRANSLATOR.match(node.name or "") else leaf_name((node.name,), path, n[0], stem)
         if node.obj is not None and node.shapes:
             k = id(node.obj)
             if k not in comps:  # one compound per part object: its copies share the shape (and its hash)

@@ -29,7 +29,7 @@ PLUGIN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 VIEWER = os.path.join(PLUGIN, "viewer")
 CLAUDE_PROJECTS = os.environ.get("CAD4AI_TRANSCRIPTS") or os.path.join(os.path.expanduser("~"), ".claude", "projects")
 CACHE = os.path.join(core.APP_HOME, "self-enhance", "mine-cache")
-FEAT_VERSION = 5         # bump when the per-session features change: the cache is rebuilt
+FEAT_VERSION = 6        # bump when the per-session features change: the cache is rebuilt
 SNIP = 160
 
 # ---------------------------------------------------------------- topics of throwaway scripts
@@ -192,8 +192,15 @@ def _parse(path):
     calls = {}           # tool_use id -> (name, cad subcommand, script)
     f = {"t0": 0.0, "t1": 0.0, "project": "", "cad": False, "dev": False, "tools": 0, "users": 0,
          "cad_cmds": Counter(), "cad_errs": Counter(), "inline": [], "errors": Counter(), "runs": Counter(),
-         "corrections": [], "edit_fail": 0, "edits_plugin": 0, "edits_model": 0}
+         "corrections": [], "edit_fail": 0, "edits_plugin": 0, "edits_model": 0, "slow": []}
     last_files, cwd = [], ""
+    turn = None          # [start t, prompt, last t, tool calls] of the user's request being worked on
+
+    def end_turn():
+        # a short request that kept Claude busy for long: the path it took is a candidate to make cheap
+        if turn and turn[2] - turn[0] >= SLOW_S and len(turn[1]) < 400:
+            f["slow"].append({"t": turn[0], "min": round((turn[2] - turn[0]) / 60, 1), "calls": turn[3],
+                              "text": turn[1][:SNIP], "files": last_files[-3:]})
     with open(path, encoding="utf-8", errors="replace") as fh:
         for ln in fh:
             if '"type":"assistant"' not in ln and '"type":"user"' not in ln and '"type": "assistant"' not in ln \
@@ -211,10 +218,16 @@ def _parse(path):
                 f["t1"] = t
             cwd = e.get("cwd") or cwd
             c = (e.get("message") or {}).get("content")
+            if turn and t:
+                turn[2] = t
+            if e["type"] == "assistant" and turn and isinstance(c, list):
+                turn[3] += sum(1 for b in c if isinstance(b, dict) and b.get("type") == "tool_use")
             if e["type"] == "user" and not e.get("isMeta") and not (
                     isinstance(c, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in c)):
                 txt = _user_text(c).strip()
                 if txt and not txt.startswith("<"):
+                    end_turn()
+                    turn = [t, " ".join(txt.split()), t, 0] if t else None
                     f["users"] += 1
                     if len(txt) < 700 and CORRECTION.search(txt):
                         f["corrections"].append({"t": t, "text": " ".join(txt.split())[:SNIP], "after": last_files[-3:]})
@@ -274,6 +287,7 @@ def _parse(path):
                     if name == "Edit" and "not found" in body:
                         f["edit_fail"] += 1
                     f["errors"][f"{name}: {_norm_err(body)}"] += 1
+    end_turn()
     f["project"] = _project(path, cwd)
     in_plugin = bool(cwd) and (os.path.normcase(os.path.abspath(cwd)).startswith(os.path.normcase(PLUGIN))
                                or bool(re.search(r"claude-plugins|[\\/]plugins?[\\/]", cwd, re.I)))
@@ -484,11 +498,60 @@ def mine_corrections(ss):
             items.append((f["file"], f["project"], c["t"], c["text"] + ctx))
     if len(items) < 3:
         return []
-    ideas = [_idea("knowhow:corrections", "knowhow", f"User corrections ({len(items)})",
-                   "Read the examples and turn each repeated kind into a design rule (docs/design-rules.md), a lint, "
-                   "or a check, so the user does not have to say it again.", "design-rules",
-                   _ev(items, [i[3] for i in sorted(items, key=lambda i: -i[2])], 12), None, 1.6)]
+    # one idea per kind of correction, so each gets its own fix; the rest keeps the old key (and its decision)
+    by = {}
+    for it in items:
+        by.setdefault(next((k for k, rx, *_ in CORR_THEMES if rx.search(it[3])), ""), []).append(it)
+    ideas = []
+    for k, rx, title, proposal, target in CORR_THEMES:
+        its = by.get(k, [])
+        if len(its) >= 3:
+            ideas.append(_idea(f"knowhow:corrections-{k}", "knowhow", f"{title} ({len(its)})", proposal, target,
+                               _ev(its, [i[3] for i in sorted(its, key=lambda i: -i[2])], 12), None, 1.6))
+    rest = by.get("", []) + [i for k, *_ in CORR_THEMES if len(by.get(k, [])) < 3 for i in by.get(k, [])]
+    if len(rest) >= 3:
+        ideas.append(_idea("knowhow:corrections", "knowhow", f"User corrections, design ({len(rest)})",
+                           "Read the examples and turn each repeated kind into a design rule (docs/design-rules.md), "
+                           "a lint, or a check, so the user does not have to say it again.", "design-rules",
+                           _ev(rest, [i[3] for i in sorted(rest, key=lambda i: -i[2])], 12), None, 1.6))
     return ideas
+
+
+SLOW_S = 600   # a short request that keeps Claude busy 10+ minutes
+
+
+def mine_slow(ss):
+    """Short requests that took long: the measured side of "why did that take so long"."""
+    items = []
+    for f in ss:
+        if not f["cad"] or f["dev"]:
+            continue
+        for s in f.get("slow", []):
+            ctx = f" [after {', '.join(s['files'])}]" if s.get("files") else ""
+            items.append((f["file"], f["project"], s["t"], f"{s['min']} min, {s['calls']} tool calls: {s['text']}{ctx}"))
+    if len(items) < 3:
+        return []
+    return [_idea("workflow:slow-turns", "workflow", f"Short requests that took 10+ minutes ({len(items)})",
+                  "Look at what each of these turns spent its time on (rebuilds, retries, searching, checks on everything) "
+                  "and make that path cheap: incremental rebuild of the changed part, a targeted tool, a cached result; "
+                  "when it cannot be fast, say so before starting.", "workflow",
+                  _ev(items, [i[3] for i in sorted(items, key=lambda i: -i[2])], 12), None, 1.3)]
+
+
+CORR_THEMES = [
+    ("speed", re.compile(r"dlouho|pomal|trv[aá]|slow|so long|takes? long|zdlouhav", re.I), "The user found it slow",
+     "Find the step that took the time (the hook's edit-duration entries say which): a rebuild that was not needed, "
+     "a check run on everything, a search by trial. Make that path cheap (incremental rebuild, a targeted tool, a cached "
+     "result) and say up front when a step will take long.", "workflow"),
+    ("tell", re.compile(r"ne[řr]ekl|d[řr][ií]v|vysv[ěe]tl|why didn.?t you|tell me|neupozorn", re.I),
+     "The user learned something too late",
+     "Say limits, side effects and costs before acting (what will be rebuilt, deleted, how long it takes), not after; "
+     "add the line to the skill whose step it was.", "skill"),
+    ("scope", re.compile(r"mazat|sma[žz]|nechci|proč bych|don.?t (delete|remove)|nem[aá]š", re.I),
+     "Claude did more than asked",
+     "Change only what was asked; deleting or replacing anything the user built needs their yes first. Add a guard "
+     "where the step happens (hook or skill line).", "skill"),
+]
 
 
 # ---------------------------------------------------------------- the script corpus
@@ -722,7 +785,7 @@ def mine(days=90, folders=None, transcripts=True, scripts=True):
     sources = []
     if transcripts:
         sources.append("transcripts")
-        for fn in (mine_inline, mine_cli, mine_errors, mine_churn, mine_corrections):
+        for fn in (mine_inline, mine_cli, mine_errors, mine_churn, mine_corrections, mine_slow):
             try:
                 ideas += [dict(i, src="transcripts") for i in fn(ss)] if ss else []
             except Exception as ex:  # noqa: BLE001 - one broken miner must not stop the others

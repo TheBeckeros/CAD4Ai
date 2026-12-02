@@ -429,13 +429,14 @@ def test_from_step(tmp):
     assert _nop(G) == _nop(old), (_nop(G), _nop(old))
     assert [i.name for i in G] == ["part1", "part2#1", "part2#2", "BALL", "part5"], _nop(G)
     S = native.load(native.save(_generic(), os.path.join(tmp, "gen.cad4ai")))
-    assert [(i.name, i.owner) for i in S] == [(i.name, i.owner) for i in G], (_nop(S), _nop(G))
+    # a native save keeps the names the script gave (SOLID, body, BODY are the user's own); only the STEP
+    # translator's leftovers (NAUO<n>, "Open CASCADE STEP translator", empty) get part<N> as in the STEP read
+    assert [i.name for i in S] == ["SOLID", "body#1", "body#2", "BALL", "part5"], _nop(S)
     _same_solids(G, S)
     solo = cq.Assembly(cq.Workplane().sphere(5), name="Body", loc=cq.Location((1, 2, 3)))  # lone generic root part
     s1 = _export_step(solo, tmp, "sologen")
     assert _nop(core.load(s1)) == _nop(_old_read(s1))
-    assert [i.name for i in native.load(native.save(solo, os.path.join(tmp, "sologen2.cad4ai")))] == \
-        [i.name for i in core.load(s1)]
+    assert [i.name for i in native.load(native.save(solo, os.path.join(tmp, "sologen2.cad4ai")))] == ["Body"]
     try:
         core.load(os.path.join(tmp, "x.stl"))
         raise AssertionError("loaded an STL")

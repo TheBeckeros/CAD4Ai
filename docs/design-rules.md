@@ -68,6 +68,10 @@ can reach (not from inside a closed cavity), threads with a run-out. `cad4ai dfm
 Motion groups follow the holders: a screw belongs to the part its head clamps, a carriage to the plate it is
 bolted to (not to the rail), a bearing to its housing. Stacked axes chain with `on` (X carries Y carries Z);
 a part with its own joint never sits in another part's `with` (it would lose its joint).
+A part fitted into a bore of one moving part (pin, bushing, bearing) is carried with it by itself; `with` on any
+part's own entry counts for every motion type (a crank's rod and slider too); unknown motion keys and a `with`
+that nothing reads are reported, and joints computed for another geometry are not applied (2026-12: a wrist pin
+stayed in the air twice).
 `cad4ai attach` reports parts that ride on a group they do not move with (`misgroup`) and contacts between
 groups that are no moving interface (`cross`).
 
@@ -153,6 +157,9 @@ Tapped holes, nuts and the dedicated motion families can use cosmetic rings from
 
 After the checks, look at close-ups of the critical details (bearing seats, couplings, end stops, threads):
 `cad4ai views M.cad4ai --highlight A B`. The circlip fault was obvious in one look and invisible in the numbers.
+"Fast" or "quick" from the user shortens the design, not this look: one `views` of every new custom part before
+saying done. A clearance cut sized by a full rect went through a piston crown and reached the user; lint now warns
+when a cut tool spans the body's full sizes (2026-12).
 
 ## 16. Shaft stacks from one place, purchased units from the library
 
