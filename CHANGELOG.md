@@ -6,15 +6,47 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-02
+
+Self-enhance rounds 3 and 4: the causes behind repeated corrections, built as general fixes.
+
 ### Added
+- **Ask Claude** buttons (`→ Claude`) in Settings → Candidates and in the Self-enhance window: one card, a theme or the
+  filtered set goes into the chat message box, ready to send (`POST /api/ask`). Both lists have a filter and sorting;
+  self-enhance cards read *What it is / What it causes / Solution / Benefit* (`self-enhance add --benefit`).
+- Motion: a part fitted into the bore of one moving part (pin, bushing, bearing, screw) is carried with it by itself.
+- `cad4ai pdf FILE --pages 1-3`: PDF pages as PNG plus their text without poppler; a PDF Read without poppler is pointed there.
+- `cad4ai std CODE` returns the part's `envelope`; `cadtools.prim.tube()` (hollow rectangular or round tube).
+- Lint: a cut tool that spans the body's full sizes ("cuts through the part - intended?"); a STEP-generic part name.
+- Self-mine: corrections split by theme; `workflow:slow-turns` measures short requests by busy time and where it went.
+- Test `test_library_valid`: every library family builds valid B-rep.
+
+### Fixed
+- Parameter preview recomputes motion from the previewed geometry (linked parts flew apart); the viewer does not apply
+  joints computed for another geometry.
+- `"with"` on a part's own parts.json entry counts for every motion type (crank rod and slider too); unknown motion keys,
+  an unread `"with"` and fixed parts inside moving ones are reported.
+- A native save keeps the names the script gave (`BODY`, `Body`, `SOLID`); only STEP translator leftovers become part<N>.
+- retain: no "loose" along a part's own prismatic or free joint; skipped on catalogue sheets; each fault kind says its fix.
+- attach: a sheet where most parts stand apart is one "catalogue layout" line. Collision reports name the usual cause.
+- JSON commands keep stdout one parsable document (other prints go to stderr).
+
+### Changed
+- The after-export report says when it rewrote parts.json / motion.json. A PreToolUse hint catches `python -c` with
+  mixed quotes. Self-enhance asks for the general cause, not the model (`too_specific` warning); commands run by hooks
+  count as used.
+
+### Also in 1.8.0 (earlier the same day)
+
+#### Added
 - Motion kind **`crank`** (parts.json): links crank, rod and slider. Dragging any of them in the viewer moves all three;
   the crank turns without an end stop. Pins, rod length and slide axis are found from the shared cylinders.
 
-### Fixed
+#### Fixed
 - False alarms: split bearing shells (`retain` mount), plain bushes drawn at press-fit size (`retain` loose), dowels across
   a parting (`access`), a pin held in two bosses of one part (`joints` shear), a piston in its bore (`attach` cross).
 
-### Changed
+#### Changed
 - The hook does not repeat attach / access / retain / function findings the session already received word for word within
   the last hour. Collisions, invalid shapes, expect() failures and new findings are always given in full.
 - The generated motion file holds joints only. Animations are added with `"animations": true` in parts.json.
@@ -617,7 +649,8 @@ Own model format `<name>.cad4ai/` (PLAN.md phase F1) and a faster edit cycle of 
 - First public version as `cad-preview`: STEP / STL viewer pane for Claude Code with parts panel,
   navigation, measurement and a marketplace manifest.
 
-[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.5.2...v1.6.0
 [1.5.2]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.5.1...v1.5.2
