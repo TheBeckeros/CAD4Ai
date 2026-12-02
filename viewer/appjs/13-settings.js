@@ -176,17 +176,54 @@ function renderLibs() {
   $('libMain').querySelectorAll('[data-row]').forEach(b => b.onclick = () => open(famCode(f, f.rows[+b.dataset.row], +b.dataset.row)));
 }
 $('libQ').oninput = () => { if (plugCat) renderLibs(); };
+/** "Ask Claude" buttons: the text lands in the chat's message box, ready to send with Enter. */
+async function askClaude(text) {
+  try { await api('/api/ask', { text }); toast('Added to your message in the chat: press Enter to send.'); }
+  catch (e) { toast(e.message, true); }
+}
+const askBtn = (attr, title = 'Put a ready request into the chat message box') => `<button class="ghost askc" ${attr} title="${esc(title)}">→ Claude</button>`;
+
+let candQ = '', candKind = '', candSt = 'open', candSort = 'count';
+const CAND_KIND = { keyword: 'By name', repeated: 'Repeated shape' };
+function candPrompt(list) {
+  const line = c => `- ${c.title} (${CAND_KIND[c.kind] || c.kind}, ${c.count}× in ${c.models.length} model(s), e.g. ${c.examples.slice(0, 3).join(', ')}; id ${c.id})`;
+  return (list.length === 1 ? 'Library candidate from the CAD4Ai viewer:' : `${list.length} library candidates from the CAD4Ai viewer:`) + '\n'
+    + list.slice(0, 40).map(line).join('\n') + (list.length > 40 ? `\n- … and ${list.length - 40} more of the same filter` : '')
+    + '\nJudge whether each is worth a cadtools library family (real standard or a part I reuse). For the good ones accept the candidate'
+    + ' and fill the family in ~/.CAD4Ai/library/families with real sizes; dismiss the rest with a one-line reason. Give me a short summary.';
+}
 function renderCands() {
   const live = c => c.status === 'suggested' || c.status === 'new';
-  const cs = (plugCat.candidates || []).slice().sort((a, b) => (live(a) ? 0 : 1) - (live(b) ? 0 : 1) || b.count - a.count);
-  $('sp-cands').innerHTML = `<div class="muted">Parts in your models that could become a library family (found locally after each export, no tokens). Accept = a family skeleton is created in <span class="mono">~/.CAD4Ai/library/families</span>; then ask Claude to fill it in.</div>`
-    + (cs.length ? `<table class="ptable"><thead><tr><th>Candidate</th><th>Why</th><th>Examples</th><th>Status</th><th></th></tr></thead><tbody>${cs.map(c => `<tr>
-      <td><b>${esc(c.title)}</b><div class="muted mono" style="font-size:10.5px">${esc(c.id.slice(0, 60))}</div></td>
-      <td>${esc(c.kind)} · ${c.count}× · ${c.models.length} model(s)</td><td>${esc(c.examples.slice(0, 3).join(', '))}</td>
-      <td><span class="badge ${c.status === 'accepted' ? 'ok' : c.status === 'dismissed' ? '' : 'warn'}">${esc(c.status)}</span></td>
-      <td style="white-space:nowrap">${live(c) ? `<button class="primary" data-c="${esc(c.id)}" data-d="accept">Accept</button> <button class="ghost" data-c="${esc(c.id)}" data-d="dismiss">Dismiss</button>` : `<button class="ghost" data-c="${esc(c.id)}" data-d="reset">Reset</button>`}</td></tr>`).join('')}</tbody></table>`
-      : '<div class="muted" style="margin-top:10px">Nothing yet. Candidates appear after models are exported.</div>');
-  $('sp-cands').querySelectorAll('[data-c]').forEach(b => b.onclick = async () => {
+  const all = plugCat.candidates || [];
+  const q = candQ.toLowerCase();
+  const cs = all.filter(c => (!candKind || c.kind === candKind)
+      && (candSt === 'all' || (candSt === 'open' ? live(c) : c.status === candSt))
+      && (!q || [c.title, c.id, ...c.examples].join(' ').toLowerCase().includes(q)))
+    .sort(candSort === 'models' ? (a, b) => b.models.length - a.models.length || b.count - a.count
+      : candSort === 'name' ? (a, b) => a.title.localeCompare(b.title) : (a, b) => b.count - a.count);
+  const n = st => all.filter(c => st === 'open' ? live(c) : st === 'all' || c.status === st).length;
+  const seg = (vals, cur, attr) => `<span class="seg">${vals.map(([k, t]) => `<button ${attr}="${k}" class="${cur === k ? 'on' : ''}">${t}</button>`).join('')}</span>`;
+  $('sp-cands').innerHTML = `<div class="muted">Parts in your models that could become a library family (found locally after each export, no tokens). <b>Accept</b> creates a family skeleton; <b>→ Claude</b> puts a ready request into the chat.</div>
+    <div class="row candbar" style="gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">
+      <input id="candQ" placeholder="Filter: name, example part…" value="${esc(candQ)}" style="flex:1;min-width:160px">
+      ${seg([['open', `Open ${n('open')}`], ['accepted', `Accepted ${n('accepted')}`], ['dismissed', `Dismissed ${n('dismissed')}`], ['all', 'All']], candSt, 'data-cst')}
+      ${seg([['', 'Any kind'], ...Object.entries(CAND_KIND)], candKind, 'data-ckind')}
+      <select id="candSort"><option value="count">Most uses</option><option value="models">In most models</option><option value="name">Name A–Z</option></select>
+      ${cs.length ? askBtn('id="candAskAll"', 'All candidates shown by this filter as one request') .replace('→ Claude', `→ Claude (${Math.min(cs.length, 40)} shown)`) : ''}</div>`
+    + (cs.length ? `<table class="ptable"><thead><tr><th>Candidate</th><th>Found</th><th>Examples</th><th></th></tr></thead><tbody>${cs.map(c => `<tr>
+      <td><b>${esc(c.title)}</b> <span class="badge ${c.kind === 'keyword' ? 'info' : ''}">${esc(CAND_KIND[c.kind] || c.kind)}</span>${live(c) ? '' : ` <span class="badge ${c.status === 'accepted' ? 'ok' : ''}">${esc(c.status)}</span>`}</td>
+      <td style="white-space:nowrap">${c.count}× · ${c.models.length} model${c.models.length === 1 ? '' : 's'}</td><td class="muted">${esc(c.examples.slice(0, 3).join(', '))}</td>
+      <td style="white-space:nowrap">${askBtn(`data-cask="${esc(c.id)}"`)} ${live(c) ? `<button class="primary" data-c="${esc(c.id)}" data-d="accept">Accept</button> <button class="ghost" data-c="${esc(c.id)}" data-d="dismiss">Dismiss</button>` : `<button class="ghost" data-c="${esc(c.id)}" data-d="reset">Reset</button>`}</td></tr>`).join('')}</tbody></table>`
+      : `<div class="muted" style="margin-top:10px">${all.length ? 'Nothing matches the filter.' : 'Nothing yet. Candidates appear after models are exported.'}</div>`);
+  const el = $('sp-cands');
+  $('candSort').value = candSort;
+  $('candSort').onchange = () => { candSort = $('candSort').value; renderCands(); };
+  $('candQ').oninput = () => { candQ = $('candQ').value; const p = $('candQ').selectionStart; renderCands(); $('candQ').focus(); $('candQ').setSelectionRange(p, p); };
+  el.querySelectorAll('[data-cst]').forEach(b => b.onclick = () => { candSt = b.dataset.cst; renderCands(); });
+  el.querySelectorAll('[data-ckind]').forEach(b => b.onclick = () => { candKind = b.dataset.ckind; renderCands(); });
+  el.querySelectorAll('[data-cask]').forEach(b => b.onclick = () => askClaude(candPrompt(cs.filter(c => c.id === b.dataset.cask))));
+  if ($('candAskAll')) $('candAskAll').onclick = () => askClaude(candPrompt(cs));
+  el.querySelectorAll('[data-c]').forEach(b => b.onclick = async () => {
     try { const r = await plugAct({ action: 'candidate', id: b.dataset.c, decision: b.dataset.d }); if (r.family_file) toast('Family skeleton: ' + r.family_file); await loadCatalog(true); renderCands(); }
     catch (e) { toast(e.message, true); }
   });

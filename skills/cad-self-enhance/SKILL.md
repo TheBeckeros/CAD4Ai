@@ -18,7 +18,8 @@ Do not try to foresee every flaw. Watch your own work and fix the system when th
 python "<plugin>/viewer/cad4ai.py" self-enhance add --cat method|code|check|tool|knowledge|workflow \
    --what "symptom" --cause "root cause" --fix "what I did now" \
    --proposal "systemic change so it cannot recur" --target design-rules|lint|check|cadtools|skill|hook|viewer \
-   --cost <extra rounds> --sev critical|high|medium|low --theme <short-slug>
+   --cost <extra rounds> --sev critical|high|medium|low --theme <short-slug> \
+   --benefit "what gets better for the user once it is built (first-time-right, fewer rounds, safer product)"
 ```
 Severity (`--sev`): critical = unsafe or wrong product, high = a rule or check was blind and the user found it or it cost 3+
 rounds, medium = cost 2 rounds, low = small. Theme (`--theme`): a short slug for the KIND of problem, reuse an existing one from

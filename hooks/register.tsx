@@ -611,6 +611,8 @@ function markerLines(ms: Marker[]): string[] {
 }
 
 function annotationPrompt(a: Annotation, dataPath?: string): string {
+  // "Ask Claude" buttons (Candidates, Self-enhance): the viewer wrote the whole request
+  if (a.kind === 'ask') return a.comment
   // the Motion tab button: a plain request, without the cad-annotate trigger phrase
   if (a.kind === 'motion') return [`Create motion for the assembly ${a.model} (skill cad-motion).`, a.id ? `Note ID: ${a.id}` : ''].filter(Boolean).join('\n')
   if (a.kind === 'explode')

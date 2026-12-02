@@ -496,7 +496,7 @@ def cmd_self_enhance(a):
             core.emit({"ok": False, "error": "self-enhance add needs --cat " + "|".join(selfenhance.CATS) + " and --what"})
             sys.exit(1)
         core.emit(selfenhance.add(a.cat, a.what, a.cause, a.fix, a.proposal, a.target, a.cost, a.project or None, a.sev,
-                               a.theme))
+                               a.theme, a.benefit))
     elif a.action == "list":
         core.emit(selfenhance.listing(a.open, a.last))
     elif a.action == "set":
@@ -624,6 +624,7 @@ def main(argv=None):
     s.add_argument("--cause", default="")
     s.add_argument("--fix", default="")
     s.add_argument("--proposal", default="")
+    s.add_argument("--benefit", default="", help="what gets better once the proposal is built")
     s.add_argument("--target", default="other")
     s.add_argument("--cost", type=int, default=1)
     s.add_argument("--project", default="")

@@ -26,6 +26,7 @@ API:
   POST /api/open {path}             shows an existing .cad4ai folder (or its manifest.json) / .stl / .step
   GET  /api/variants                design variants <base>@<label>.step next to the model
   POST /api/variants/choose {path}  marks the chosen variant, adds a message for Claude
+  POST /api/ask {text}              a ready request for Claude, appended to the chat draft (Ask Claude buttons)
   GET  /api/export/formats          formats the Export menu offers
   POST /api/export {format, quality} converts the model, asks where to save (native dialog)
   POST /api/project/save {state, as?, dest?} saves a parameter preview in place and updates the open project; with
@@ -568,6 +569,17 @@ class Handler(BaseHTTPRequestHandler):
                 write_json(os.path.join(inbox, f"{sid}.json"), {"id": sid, "kind": "newmodel", "model": name, "name": name,
                                                                  "comment": str(body.get("text") or "")[:4000], "created": time.time()})
                 return self._send(200, {"ok": True, "name": name})
+
+            if url.path == "/api/ask":  # "Ask Claude" buttons: a ready request appended to the chat draft (inbox)
+                text = str(body.get("text") or "").strip()[:8000]
+                if not text or not STATE["data"]:
+                    return self._send(400, {"error": "no text" if not text else "no data dir"})
+                inbox = os.path.join(data_dir(), "inbox")
+                os.makedirs(inbox, exist_ok=True)
+                sid = stamp()
+                write_json(os.path.join(inbox, f"{sid}.json"), {"id": sid, "kind": "ask", "model": "", "name": "ask",
+                                                                 "comment": text, "created": time.time()})
+                return self._send(200, {"ok": True})
 
             if url.path == "/api/variants/choose":
                 cur = current()

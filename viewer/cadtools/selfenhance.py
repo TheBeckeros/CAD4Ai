@@ -85,7 +85,7 @@ def _write_all(rows):
 
 
 @fsutil.locking(lambda *a, **k: LOG)
-def add(cat, what, cause="", fix="", proposal="", target="other", cost=1, project=None, sev="", theme=""):
+def add(cat, what, cause="", fix="", proposal="", target="other", cost=1, project=None, sev="", theme="", benefit=""):
     rows = _read(LOG)
     nid = max([r.get("id", 0) for r in rows] + [0]) + 1
     row = {"id": nid, "t": time.time(), "project": project or os.path.basename(os.getcwd()), "cat": cat,
@@ -95,6 +95,8 @@ def add(cat, what, cause="", fix="", proposal="", target="other", cost=1, projec
         row["sev"] = sev
     if theme:
         row["theme"] = theme
+    if benefit:
+        row["benefit"] = benefit
     os.makedirs(DIR, exist_ok=True)
     with open(LOG, "a", encoding="utf-8") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
