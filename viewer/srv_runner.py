@@ -294,9 +294,33 @@ def make_preview(cur, values):
         files[write_target] = step
     drop_preview()
     STATE["preview"] = {"script": script, "target": target, "values": values, "out": out, "files": files,
-                        "step": step, "stamp": stamps, "write_target": write_target}
+                        "step": step, "stamp": stamps, "write_target": write_target,
+                        "motion": preview_motion(cur, step)}
     res["changes"] = [f"{k} {text(k, known[k]['value'])}\u2192{text(k, v)}" for k, v in values.items()]
     return res
+
+
+def preview_motion(cur, step):
+    """Joints derived from the previewed geometry, so links (crank pin, wrist, hinge axes) follow the new sizes
+    instead of the saved model's positions. The model's parts.json goes beside the preview; None without motion."""
+    from cadtools import core
+    try:
+        base = core.side_base(cur["path"])
+        src = next((c for c in (base + ".parts.json", core.variant_base(base) + ".parts.json") if os.path.isfile(c)),
+                   None)
+        if not src:
+            return None
+        with open(src, encoding="utf-8") as f:
+            if not any("motion" in (v or {}) for v in (json.load(f).get("parts") or {}).values()):
+                return None
+        dst = core.side_base(step) + ".parts.json"
+        shutil.copyfile(src, dst)
+        subprocess.run([sys.executable, "-B", os.path.join(HERE, "cad4ai.py"), "motion", step], capture_output=True,
+                       timeout=600, creationflags=0x08000000 if os.name == "nt" else 0)
+        out = core.side_base(step) + ".motion.json"
+        return out if os.path.isfile(out) else None
+    except Exception:  # noqa: BLE001  a preview without motion is still a preview
+        return None
 
 
 def trace_build(cur, values=None):

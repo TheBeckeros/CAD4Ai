@@ -340,6 +340,8 @@ class Handler(BaseHTTPRequestHandler):
                     if pv:  # path and side files stay those of the model
                         preview_path = pv["step"]
                         cur.update(step=preview_path, stepMtimeMs=model_stat(preview_path).st_mtime * 1000, preview=True)
+                        if pv.get("motion"):  # joints of the previewed geometry, not the saved model's
+                            cur.update(motion=pv["motion"], motionMtimeMs=os.path.getmtime(pv["motion"]) * 1000)
                         if preview_path.lower().endswith(".cad4ai"):
                             cur["format"] = "cad4ai"
                 return self._send(200, cur)
@@ -412,6 +414,9 @@ class Handler(BaseHTTPRequestHandler):
             if url.path in ("/api/motion", "/api/explode", "/api/parts"):
                 key = url.path.rsplit("/", 1)[1]
                 cur = current()
+                pv = key == "motion" and active_preview(cur)
+                if pv and pv.get("motion"):
+                    cur["motion"] = pv["motion"]
                 if not cur.get(key):
                     return self._send(404, {"error": f"no {key} file"})
                 try:
