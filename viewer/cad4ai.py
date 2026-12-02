@@ -367,6 +367,17 @@ def cmd_std(a):
     out = {"ok": True, "code": code, "dims": d,
            "use": f'import os, sys; sys.path.insert(0, os.path.expanduser("~/.CAD4Ai/lib")); '
                   f'from cadtools.parts import place; s = place("{code}", at=(x, y, z), up=(0, 0, 1))'}
+    # the part's box as place(code, at=(0, 0, 0), up=(0, 0, 1)) puts it: no throwaway script to measure it
+    try:
+        from cadtools.parts import place
+        w = place(code, at=(0, 0, 0), up=(0, 0, 1))
+        bb = (w.val() if hasattr(w, "val") else w).BoundingBox()
+        out["envelope"] = {"min": [round(bb.xmin, 3), round(bb.ymin, 3), round(bb.zmin, 3)],
+                           "max": [round(bb.xmax, 3), round(bb.ymax, 3), round(bb.zmax, 3)],
+                           "size": [round(bb.xlen, 3), round(bb.ylen, 3), round(bb.zlen, 3)],
+                           "frame": "place(code, at=(0,0,0), up=(0,0,1))"}
+    except Exception:  # noqa: BLE001  a table-only code (thread, key) has no solid
+        pass
     if a.step:
         out["step"] = std.step_file(code)
     core.emit(out)

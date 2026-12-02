@@ -270,7 +270,7 @@ def _one(model, info, own, k, sols, cand_owners, touch):
     near = [j for j in _near(model, body) if j.owner != own]
     plus, minus = _blocked(body, near, d, 1), _blocked(body, near, d, -1)
     if (not plus or not minus) and not (k != "circlip" and BUSH.search(_label(sols[0], info)) and _pressed(body, near, o, d)):
-        issues.append({"part": own, "kind": "loose",
+        issues.append({"part": own, "kind": "loose", "axis": [round(float(x), 6) for x in d],
                        "note": f"slides {NUDGE} mm {'+' if not plus else '-'}axis without hitting anything "
                                f"(held only by: {', '.join(sorted(set(plus + minus))) or 'nothing'})"})
     if k == "circlip":
@@ -431,7 +431,37 @@ def retain(step):
                                    "note": "angular contact pair with the same orientation: carries axial load one "
                                            "way only - mount face to face (DF) or back to back (DB)"})
         return core.finish({"ok": True, "checked": len(cands), "reused": reused, "issues": issues}, mark)
-    return core.cached(step, "retain", "v3", go)
+    res = core.cached(step, "retain", "v4", go)
+    return _drop_designed_motion(step, res)
+
+
+def _drop_designed_motion(step, res):
+    """A part whose joint moves it along the axis it 'slides' on (piston, button, carriage) or a free part is meant
+    to move: no 'loose' fault for that. Read after the cache, so a motion change needs no re-check."""
+    if not res or not res.get("issues"):
+        return res
+    try:
+        from . import motion as mo
+        with open(mo.motion_file(step), encoding="utf-8") as f:
+            joints = json.load(f).get("joints") or []
+    except (OSError, ValueError):
+        return res
+    def designed(x):
+        if x["kind"] != "loose" or not x.get("axis"):
+            return False
+        for j in joints:
+            if not any(p == x["part"] or p.split("#")[0] == x["part"] for p in j.get("parts", [])):
+                continue
+            if j.get("type") == "free":
+                return True
+            if j.get("type") == "prismatic" and j.get("axis") and \
+                    abs(abs(sum(a * b for a, b in zip(j["axis"], x["axis"]))) - 1) < 1e-3:
+                return True
+        return False
+    kept = [x for x in res["issues"] if not designed(x)]
+    if len(kept) == len(res["issues"]):
+        return res
+    return dict(res, issues=kept, moving=len(res["issues"]) - len(kept))
 
 
 def text(res):
@@ -446,4 +476,20 @@ def text(res):
     L = [f"retain: {len(res['issues'])} functional fault(s) - 0 collisions does not mean it works:"]
     for x in res["issues"][:10]:
         L.append(f"  {x['kind']}: {x['part']}: {x['note']}")
+    kinds = []
+    for x in res["issues"]:
+        if x["kind"] not in kinds:
+            kinds.append(x["kind"])
+    L += [f"  fix {k}: {FIX[k]}" for k in kinds if k in FIX]
     return L
+
+
+# the remedy per fault, so the next edit is right the first time (retain stack PART shows a shaft's whole stack)
+FIX = {
+    "loose": "hold it both ways: a shaft shoulder or spacer on one side, a circlip (strojtab circlip()), nut or "
+             "end cap on the other; a press fit counts only for a bush. A part meant to slide needs a motion key",
+    "groove": "cut the groove into the shaft / bore (strojtab circlip(): groove_d, groove_w, edge_min beyond it)",
+    "mount": "leave one side open to slide it in and close that side with a snap ring, nut or cover",
+    "setscrew": "the set screw must reach the shaft: hole length = hub wall, tip on the shaft surface (or a flat)",
+    "tandem": "flip one bearing: face to face (DF) or back to back (DB)",
+}

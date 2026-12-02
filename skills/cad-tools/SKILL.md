@@ -202,6 +202,16 @@ Run `python "<CAD4Ai>/viewer/cad4ai.py" <command> ...` (the SessionStart note gi
 Prefer these over writing your own analysis scripts, reading model files, or screenshots.
 Results are cached per file version, so repeating a call is free.
 
+Reach for these at the moment they fit (they were never called in 38 CAD sessions, while throwaway scripts did their job):
+- About to `place()` a part in a script just to see its size: `std CODE` gives `envelope` (box in the place() frame).
+- The user asks for weight, centre of gravity or "how heavy": `mass M.cad4ai` (materials from parts.json).
+- A part will be printed, milled or moulded: `dfm M.cad4ai PART --process ...` before saying done.
+- You are trying values of a parameter by hand (rebuild, look, change): `optimize S.py --vary P=a..b ...`.
+- A vendor sent a STEP (motor, rail, gearbox): `vendor V.step` for its envelope, mounting holes and shafts;
+  a foreign STEP to work on: `convert X.step`.
+- Variants were exported (`<name>@<label>`): `variants M` compares them in one table.
+- A written summary for someone else: `report M.cad4ai`. Parts list for parts.json by hand: `partsjson M.cad4ai`.
+
 | Need | Command |
 |---|---|
 | What is in the model (parts, sizes, mass, hole patterns with PCD/pitch) | `summary M.cad4ai` (`--json`, `--full`) |

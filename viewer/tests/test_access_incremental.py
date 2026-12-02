@@ -61,7 +61,7 @@ try:
         a.add(cq.Workplane("XY").box(5, 5, 5).translate((k * 20, 0, 0)), name=f"ITEM_{k}")
     c = native.save(a, os.path.join(cat, "cat.cad4ai"))
     txt = attach.text(c, attach.attach(c))
-    assert len(txt) == 1 and "12 of 12 parts touch nothing" in txt[0] and "layout" in txt[0], txt
+    assert len(txt) == 1 and "catalogue layout (12 of 12" in txt[0] and "layout" in txt[0], txt
     with open(os.path.join(cat, "cat.parts.json"), "w", encoding="utf-8") as f:
         json.dump({"layout": "catalog", "parts": {}}, f)
     shutil.rmtree(os.path.join(os.environ["CAD4AI_HOME"], "cache", "attach"), ignore_errors=True)

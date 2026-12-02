@@ -60,4 +60,25 @@ with tempfile.TemporaryDirectory() as d:
     open(f, "w", encoding="utf-8").write(src.format("T, H - 8"))
     assert not any("spans the full" in m for _, _, m in lint.lint(f)), lint.lint(f)
 print("lint ok")
+
+# 4. retain: a part whose joint moves it along the axis it slides on (piston, button) is not "loose";
+#    the report says how to fix each kind; attach calls a sheet of parts standing apart a catalogue
+import json  # noqa: E402
+from cadtools import retain, attach, motion as mo  # noqa: E402
+
+with tempfile.TemporaryDirectory() as d:
+    step = os.path.join(d, "m.cad4ai")
+    with open(mo.motion_file(step), "w", encoding="utf-8") as fh:
+        json.dump({"joints": [{"name": "PISTON", "type": "prismatic", "parts": ["PISTON", "PIN"], "axis": [0, 0, 1]}]}, fh)
+    res = {"ok": True, "checked": 3, "issues": [
+        {"part": "PISTON", "kind": "loose", "axis": [0, 0, -1], "note": "slides"},
+        {"part": "PIN", "kind": "loose", "axis": [0, 1, 0], "note": "slides"},
+        {"part": "SHAFT", "kind": "loose", "axis": [0, 0, 1], "note": "slides"}]}
+    out = retain._drop_designed_motion(step, res)
+    assert [x["part"] for x in out["issues"]] == ["PIN", "SHAFT"] and out["moving"] == 1, out
+    assert any(line.startswith("  fix loose:") for line in retain.text(out)), retain.text(out)
+    cat = attach.text(step, {"floating": [f"P{i}" for i in range(20)], "parts": 21, "gaps": [], "misgroup": [],
+                             "cross": {}, "motion": False})
+    assert cat and "catalogue layout" in cat[0] and "P3" not in cat[0], cat
+print("retain / attach ok")
 print("OK")

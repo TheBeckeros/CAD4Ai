@@ -418,7 +418,11 @@ def text(step, att=None, acc=None):
     L = []
     if att:
         nf, n = len(att["floating"]), att.get("parts") or 1
-        if nf >= 10 and nf > 0.5 * n:
+        if nf >= 10 and nf > 0.8 * n:
+            # nearly nothing touches anything: a catalogue / showcase sheet laid out on purpose, not a fault list
+            L.append(f"attach: catalogue layout ({nf} of {n} parts stand apart) - floating not reported; put "
+                     "\"layout\": \"catalog\" into parts.json to say so, or assemble the parts if it is a product")
+        elif nf >= 10 and nf > 0.5 * n:
             # most parts touch nothing: a catalogue / layout sheet, or a model that was never assembled
             L.append(f"attach: {nf} of {n} parts touch nothing - if this is a catalogue / layout, put \"layout\": "
                      "\"catalog\" into its parts.json (no more floating reports); otherwise the parts are not assembled yet")

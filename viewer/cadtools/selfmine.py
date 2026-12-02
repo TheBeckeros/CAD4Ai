@@ -29,7 +29,7 @@ PLUGIN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 VIEWER = os.path.join(PLUGIN, "viewer")
 CLAUDE_PROJECTS = os.environ.get("CAD4AI_TRANSCRIPTS") or os.path.join(os.path.expanduser("~"), ".claude", "projects")
 CACHE = os.path.join(core.APP_HOME, "self-enhance", "mine-cache")
-FEAT_VERSION = 6        # bump when the per-session features change: the cache is rebuilt
+FEAT_VERSION = 7       # bump when the per-session features change: the cache is rebuilt
 SNIP = 160
 
 # ---------------------------------------------------------------- topics of throwaway scripts
@@ -194,13 +194,17 @@ def _parse(path):
          "cad_cmds": Counter(), "cad_errs": Counter(), "inline": [], "errors": Counter(), "runs": Counter(),
          "corrections": [], "edit_fail": 0, "edits_plugin": 0, "edits_model": 0, "slow": []}
     last_files, cwd = [], ""
-    turn = None          # [start t, prompt, last t, tool calls] of the user's request being worked on
+    # the user's request being worked on: start, prompt, last event, tool calls, busy seconds, seconds per kind of
+    # step, the step running now. Gaps over IDLE_S are waiting (for the user, a permission), not work.
+    turn = None
 
     def end_turn():
-        # a short request that kept Claude busy for long: the path it took is a candidate to make cheap
-        if turn and turn[2] - turn[0] >= SLOW_S and len(turn[1]) < 400:
-            f["slow"].append({"t": turn[0], "min": round((turn[2] - turn[0]) / 60, 1), "calls": turn[3],
-                              "text": turn[1][:SNIP], "files": last_files[-3:]})
+        # a short, focused request that kept Claude busy for long: where the time went is the path to make cheap
+        if turn and turn["busy"] >= SLOW_S and len(turn["text"]) < 400 and not BIG_ASK.search(turn["text"]):
+            top = sorted(turn["by"].items(), key=lambda kv: -kv[1])[:3]
+            f["slow"].append({"t": turn["t0"], "min": round(turn["busy"] / 60, 1), "calls": turn["calls"],
+                              "text": turn["text"][:SNIP], "files": last_files[-3:],
+                              "spent": ", ".join(f"{k} {round(v / 60, 1)} min" for k, v in top)})
     with open(path, encoding="utf-8", errors="replace") as fh:
         for ln in fh:
             if '"type":"assistant"' not in ln and '"type":"user"' not in ln and '"type": "assistant"' not in ln \
@@ -219,15 +223,24 @@ def _parse(path):
             cwd = e.get("cwd") or cwd
             c = (e.get("message") or {}).get("content")
             if turn and t:
-                turn[2] = t
+                gap = t - turn["last"]
+                if 0 < gap <= IDLE_S:
+                    turn["busy"] += gap
+                    turn["by"][turn["step"]] = turn["by"].get(turn["step"], 0) + gap
+                turn["last"] = t
             if e["type"] == "assistant" and turn and isinstance(c, list):
-                turn[3] += sum(1 for b in c if isinstance(b, dict) and b.get("type") == "tool_use")
+                uses = [b for b in c if isinstance(b, dict) and b.get("type") == "tool_use"]
+                turn["calls"] += len(uses)
+                turn["step"] = _step_kind(uses[-1]) if uses else "thinking / writing"
+            elif e["type"] == "user" and turn:
+                turn["step"] = "thinking / writing"   # a tool result came back: the model works on it
             if e["type"] == "user" and not e.get("isMeta") and not (
                     isinstance(c, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in c)):
                 txt = _user_text(c).strip()
                 if txt and not txt.startswith("<"):
                     end_turn()
-                    turn = [t, " ".join(txt.split()), t, 0] if t else None
+                    turn = {"t0": t, "text": " ".join(txt.split()), "last": t, "calls": 0, "busy": 0.0, "by": {},
+                            "step": "thinking / writing"} if t else None
                     f["users"] += 1
                     if len(txt) < 700 and CORRECTION.search(txt):
                         f["corrections"].append({"t": t, "text": " ".join(txt.split())[:SNIP], "after": last_files[-3:]})
@@ -405,6 +418,27 @@ def mine_inline(ss):
     return ideas
 
 
+def auto_commands():
+    """cad4ai commands the hooks and the viewer server start themselves ("cad4ai.py", "doctor" / cad4ai.py lint)."""
+    found = set()
+    roots = [os.path.join(PLUGIN, "hooks"), VIEWER]
+    rx = re.compile(r"cad4ai(?:\.py)?['\"]?\s*,?\s*['\"]?([a-z][a-z-]+)")
+    for r in roots:
+        try:
+            names = [os.path.join(r, n) for n in os.listdir(r) if n.endswith((".py", ".tsx", ".ts", ".js", ".mjs", ".json"))]
+        except OSError:
+            continue
+        for p in names:
+            if os.path.basename(p) == "cad4ai.py":
+                continue
+            try:
+                with open(p, encoding="utf-8", errors="replace") as fh:
+                    found |= set(rx.findall(fh.read()))
+            except OSError:
+                pass
+    return found & set(cli_commands())
+
+
 def mine_cli(ss):
     """cad4ai commands: never used (discoverability or prune) and error-prone ones (fix the command)."""
     use, err, last = Counter(), Counter(), {}
@@ -417,7 +451,8 @@ def mine_cli(ss):
     cmds = cli_commands()
     ideas = []
     cad_sessions = sum(1 for f in ss if f["cad"] and not f["dev"])
-    unused = [c for c in cmds if not use.get(c)]
+    auto = auto_commands()   # run by a hook or the viewer on every export: used, just not typed by Claude
+    unused = [c for c in cmds if not use.get(c) and c not in auto]
     if unused and cad_sessions >= 3:
         ideas.append(_idea("knowhow:unused-cli", "knowhow", f"{len(unused)} cad4ai commands never used",
                            f"Never called in {cad_sessions} CAD sessions: {', '.join(unused)}. For each: either the skill "
@@ -518,6 +553,32 @@ def mine_corrections(ss):
 
 
 SLOW_S = 600   # a short request that keeps Claude busy 10+ minutes
+IDLE_S = 300   # a longer gap between two events is waiting, not work
+# requests that are big by their nature (do everything, go through the whole plugin): long is expected there
+BIG_ASK = re.compile(r"\b(cel[ýéáou]|v[šs]echno|v[šs]e\b|implementuj|projdi|uklid|ukli[ďd]|uhla[ďd]|cleanup|"
+                     r"whole|everything|all of|kompletn|nejvy[šs]š[ií] [úu]rovn)", re.I)
+
+
+def _step_kind(use):
+    """What a tool call spends time on, in words the user knows."""
+    name, inp = use.get("name", ""), use.get("input") or {}
+    if name in ("Bash", "PowerShell"):
+        cmd = str(inp.get("command", ""))
+        m = re.search(r"cad4ai(?:\.py)?\s+([a-z-]+)", cmd)
+        if m:
+            return f"cad4ai {m.group(1)}"
+        if re.search(r"run_all|pytest|tests?[\\/]test_", cmd):
+            return "tests"
+        if re.search(r"python\s+[^|;&]*\.py", cmd):
+            return "model / script run"
+        return "shell"
+    if name in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
+        return "editing"
+    if name in ("Read", "Grep", "Glob"):
+        return "reading / searching"
+    if name in ("Agent", "Task"):
+        return "subagent"
+    return "browser" if "Browser" in name or "chrome" in name else name.split("__")[-1] or "other"
 
 
 def mine_slow(ss):
@@ -528,7 +589,9 @@ def mine_slow(ss):
             continue
         for s in f.get("slow", []):
             ctx = f" [after {', '.join(s['files'])}]" if s.get("files") else ""
-            items.append((f["file"], f["project"], s["t"], f"{s['min']} min, {s['calls']} tool calls: {s['text']}{ctx}"))
+            spent = f" (time: {s['spent']})" if s.get("spent") else ""
+            items.append((f["file"], f["project"], s["t"],
+                          f"{s['min']} min busy, {s['calls']} tool calls{spent}: {s['text']}{ctx}"))
     if len(items) < 3:
         return []
     return [_idea("workflow:slow-turns", "workflow", f"Short requests that took 10+ minutes ({len(items)})",
