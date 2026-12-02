@@ -134,9 +134,17 @@ def mech_of(material):
 
 # ---------------------------------------------------------------- output
 
+OUT = None        # the real stdout while cad4ai.py holds back other prints (see cad4ai.main)
+EMITTED = False   # a JSON answer was written: other stdout text of the command goes to stderr
+
+
 def emit(obj):
     """One compact JSON document on stdout (what Claude reads)."""
-    sys.stdout.write(json.dumps(obj, ensure_ascii=False, separators=(",", ":")) + "\n")
+    global EMITTED
+    EMITTED = True
+    out = OUT or sys.stdout
+    out.write(json.dumps(obj, ensure_ascii=False, separators=(",", ":")) + "\n")
+    out.flush()
 
 
 def r(v, n=2):

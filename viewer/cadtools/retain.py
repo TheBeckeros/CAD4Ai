@@ -431,8 +431,23 @@ def retain(step):
                                    "note": "angular contact pair with the same orientation: carries axial load one "
                                            "way only - mount face to face (DF) or back to back (DB)"})
         return core.finish({"ok": True, "checked": len(cands), "reused": reused, "issues": issues}, mark)
+    if _catalog(step):   # parts shown side by side (library sheet): a set screw has no hub to hold, nothing to check
+        return {"ok": True, "checked": 0, "issues": [], "catalog": True}
     res = core.cached(step, "retain", "v4", go)
     return _drop_designed_motion(step, res)
+
+
+def _catalog(step):
+    """A catalogue / showcase sheet: parts.json says "layout": "catalog", or 80 % of 10+ parts touch nothing."""
+    try:
+        from . import attach
+        if attach._layout(step) == "catalog":
+            return True
+        a = attach.attach(step)
+        n, nf = a.get("parts") or 0, len(a.get("floating") or [])
+        return nf >= 10 and nf > 0.8 * n
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _drop_designed_motion(step, res):
@@ -471,6 +486,8 @@ def text(res):
         head = [f"retain: INCOMPLETE, {res['unverified_n']} computation(s) failed ({'; '.join(res['unverified'][:3])}): "
                 "not a pass, the overlaps behind it were read as 0"]
         return head + [f"  {x['kind']}: {x['part']}: {x['note']}" for x in res["issues"][:6]]
+    if res.get("catalog"):
+        return ["retain: skipped (catalogue layout: the parts stand apart, nothing holds them)"]
     if not res["issues"]:
         return [f"retain: OK ({res['checked']} shaft parts held both ways, fittable, pairs opposed, set screws on the shaft)"]
     L = [f"retain: {len(res['issues'])} functional fault(s) - 0 collisions does not mean it works:"]

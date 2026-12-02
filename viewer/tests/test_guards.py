@@ -81,4 +81,21 @@ with tempfile.TemporaryDirectory() as d:
                              "cross": {}, "motion": False})
     assert cat and "catalogue layout" in cat[0] and "P3" not in cat[0], cat
 print("retain / attach ok")
+
+# 5. stdout of a JSON command is one parsable document even when the library prints; the collision report names
+#    the usual cause; python -c with mixed quotes gets a hint; prim.tube is hollow
+import subprocess  # noqa: E402
+cli = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cad4ai.py")
+r = subprocess.run([sys.executable, cli, "std", "6204"], capture_output=True, text=True, encoding="utf-8")
+assert json.loads(r.stdout)["ok"], r.stdout
+import cad4ai as C  # noqa: E402
+hints = C._coll_hints([{"a": "SL_CAPBA_L", "b": "SL_FRAME", "overlap_mm3": 22592.6},
+                       {"a": "SL_CAPBA_R", "b": "SL_FRAME", "overlap_mm3": 22592.6}])
+assert hints and "hollow" in hints[0], hints
+import cc_hook  # noqa: E402
+assert cc_hook._quote_trap("python -c \"print(f'{d[\"a\"]}')\"") and not cc_hook._quote_trap('python -c "print(1)"')
+from cadtools import prim  # noqa: E402
+t = prim.tube((0, 0, 0), (0, 0, 100), 40, 20, 2)
+assert t.isValid() and abs(t.Volume() - (40 * 20 - 36 * 16) * 100) < 1, t.Volume()
+print("stdout / hints / tube ok")
 print("OK")

@@ -174,6 +174,26 @@ def cyl(r, h, p=(0, 0, 0), d=(0, 0, 1)):
     return cq.Solid.makeCylinder(r, h, v(*p), v(*d))
 
 
+def tube(p0, p1, w, h=None, t=2.0, xd=(1, 0, 0), round_=False):
+    """Hollow tube from p0 to p1 (the one helper models copied as their own): rectangular w x h (w along xd) with
+    wall t, or round with outer diameter w when round_=True. A cap or plug can then sit inside it without
+    colliding with a solid bar. Returns a cq.Solid."""
+    axis = tuple(b - a for a, b in zip(p0, p1))
+    length = math.sqrt(sum(c * c for c in axis))
+    if round_:
+        outer = cq.Solid.makeCylinder(w / 2, length)
+        inner = cq.Solid.makeCylinder(w / 2 - t, length + 2, v(0, 0, -1))
+    else:
+        h = w if h is None else h
+        outer = cq.Solid.makeBox(w, h, length, v(-w / 2, -h / 2, 0))
+        inner = cq.Solid.makeBox(w - 2 * t, h - 2 * t, length + 2, v(-(w - 2 * t) / 2, -(h - 2 * t) / 2, -1))
+    z = unit(axis)
+    x = unit(xd)
+    if abs(sum(a * b for a, b in zip(x, z))) > 0.999:
+        x = perp(z)
+    return outer.cut(inner).moved(frame(tuple(p0), x, z))
+
+
 def cut_all(body, tools):
     """One boolean for many tool solids (holes, pockets). Threaded tools (cosmetic rings) skip `clean`, which would
     merge the rings back into one face."""

@@ -211,6 +211,9 @@ Reach for these at the moment they fit (they were never called in 38 CAD session
   a foreign STEP to work on: `convert X.step`.
 - Variants were exported (`<name>@<label>`): `variants M` compares them in one table.
 - A written summary for someone else: `report M.cad4ai`. Parts list for parts.json by hand: `partsjson M.cad4ai`.
+- A PDF (data sheet, drawing) and no poppler on the PC: `pdf FILE --pages 1-3` gives PNG pages and their text.
+- A hollow tube or rectangular profile in a script: `cadtools.prim.tube(p0, p1, w, h, t)`; a cap or plug inside a
+  solid bar is a collision, the hook says so.
 
 | Need | Command |
 |---|---|

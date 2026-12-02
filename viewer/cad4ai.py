@@ -39,6 +39,7 @@ Results are cached (~/.CAD4Ai/cache); a second call on an unchanged file is inst
 import argparse
 import json
 import os
+import re
 import sys
 
 sys.dont_write_bytecode = True  # no __pycache__ inside the app folder
@@ -87,6 +88,27 @@ def _expect_result(step):
         return None
 
 
+_INSERT = re.compile(r"CAP|PLUG|Z[AÁ]TK|KRYTK|V[IÍ]?[CČ]K|GRIP|INSERT|BUSH|SLV|SLEEVE|POUZD", re.I)
+_SLOTNUT = re.compile(r"T_?NUT|TB_NUT|SLOT_?NUT|DRAZK|M[AÁ]TICE_T", re.I)
+
+
+def _coll_hints(cols):
+    """The usual cause of a recurring kind of overlap, said once (collisions repeat in L/R pairs)."""
+    hints = []
+    pairs = [(x["a"], x["b"]) for x in cols]
+    if any(_SLOTNUT.search(a + " " + b) for a, b in pairs):
+        hints.append("a slot nut sits in a channel with no slot: cut the T-slot into the profile "
+                     "(cadtools.prim.tslot_tool) or use the library profile, which has it")
+    if any(_INSERT.search(a) or _INSERT.search(b) for a, b in pairs):
+        hints.append("a cap / plug / sleeve goes into a part modelled solid: make the tube hollow "
+                     "(cadtools.prim.tube, a library profile) or seat the cap on the end face instead of inside")
+    vols = [x["overlap_mm3"] for x in cols]
+    if not hints and len(vols) >= 2 and len(set(vols)) < len(vols):
+        hints.append("the same overlap repeats on mirrored parts: one placement rule is off - place the part "
+                     "against its mating face (cadtools.prim frame / place(anchor=...)) instead of by numbers")
+    return hints
+
+
 def _coll_line(c):
     extra = []
     if c["expected_fastener_overlaps"]:
@@ -107,7 +129,7 @@ def _coll_line(c):
     if c["collisions"]:
         return (f"COLLISIONS ({len(c['collisions'])}): " + "; ".join(
             f"{x['a']} x {x['b']} {x['overlap_mm3']} mm3 @{x['at']}" + (f" ({x['note']})" if x.get("note") else "")
-            for x in c["collisions"][:8]) + tail)
+            for x in c["collisions"][:8]) + tail + "".join(f"\n  fix: {h}" for h in _coll_hints(c["collisions"])))
     return (f"collisions: {'none' if c.get('complete', True) else 'none FOUND, NOT VERIFIED'} "
             f"({c['pairs_checked']} pairs, {c.get('pairs_reused', 0)} reused{tail})")
 
@@ -137,7 +159,8 @@ def cmd_after(a):
         from cadtools import scaffold
         added = scaffold.fill_parts_json(a.step)
         if added:
-            L.append(f"  parts.json: added {len(added)} parts ({', '.join(added[:6])}{'...' if len(added) > 6 else ''})")
+            L.append(f"  parts.json: added {len(added)} parts ({', '.join(added[:6])}{'...' if len(added) > 6 else ''})"
+                     " - the file changed on disk: read it again before editing it, or edit it with cad4ai set")
     except Exception:  # noqa: BLE001
         pass
     if d["parts_n"] > 1 and d["parts_n"] <= a.max_parts:
@@ -158,7 +181,8 @@ def cmd_after(a):
         from cadtools import motion  # parts.json "motion" keys -> motion.json, follows every rebuild
         r = motion.ensure(a.step)
         if r and r.get("ok"):
-            L.append(f"  motion: {r['joints']} joints regenerated -> " + "; ".join(r["notes"][:8]))
+            L.append(f"  motion: {r['joints']} joints regenerated (motion.json rewritten: read it again before "
+                     "editing) -> " + "; ".join(r["notes"][:8]))
         elif r and r.get("error"):
             L.append(f"  motion: not generated ({r['error']})")
     except Exception:  # noqa: BLE001
@@ -332,6 +356,28 @@ def cmd_doctor(a):
         with open(a.traceback_file, encoding="utf-8", errors="replace") as f:
             tb = f.read()
     core.emit(doctor.diagnose(a.script, a.workers, tb))
+
+
+def cmd_pdf(a):
+    """PDF pages to PNG (+ their text) without poppler, which the Read tool needs for PDFs (PyMuPDF instead)."""
+    import fitz  # PyMuPDF
+    doc = fitz.open(a.path)
+    want = []
+    for part in a.pages.split(","):
+        lo, _, hi = part.partition("-")
+        want += list(range(int(lo), int(hi or lo) + 1))
+    out_dir = os.path.join(core.CACHE, "pdf", core.model_key(a.path))
+    os.makedirs(out_dir, exist_ok=True)
+    pages = []
+    for n in want:
+        if not 1 <= n <= doc.page_count:
+            continue
+        pg = doc[n - 1]
+        png = os.path.join(out_dir, f"page{n}.png")
+        pg.get_pixmap(dpi=a.dpi).save(png)
+        pages.append({"page": n, "png": png, "text": pg.get_text()[:3000]})
+    core.emit({"ok": True, "file": a.path, "page_count": doc.page_count, "pages": pages,
+               "next": "Read the png files to see the pages"})
 
 
 def cmd_std(a):
@@ -558,6 +604,9 @@ def main(argv=None):
     s = add("new", cmd_new, "script")
     s.add_argument("--title")
     add("partsjson", cmd_partsjson, "step")
+    s = add("pdf", cmd_pdf, "path")
+    s.add_argument("--pages", default="1-5", help="e.g. 1-3 or 2,4")
+    s.add_argument("--dpi", type=int, default=110)
     s = add("collide", cmd_collide, "step")
     s.add_argument("--limit", type=float, default=0.5)
     s.add_argument("--parts", nargs="*")
@@ -662,6 +711,12 @@ def main(argv=None):
         from cadtools import native  # one spelling of a native model (folder / trailing separator / manifest)
         if native.is_native(a.step):
             a.step = native.folder_of(a.step)
+    # stdout carries only what the command answers: a JSON command's stdout stays one JSON document that a pipe
+    # can parse (library prints, warnings go to stderr); a text command (summary, lint, after) prints as before
+    import io
+    real, buf = sys.stdout, io.StringIO()
+    core.OUT = real
+    sys.stdout = buf
     try:
         a.fn(a)
     except SystemExit:
@@ -669,6 +724,13 @@ def main(argv=None):
     except Exception as e:  # noqa: BLE001
         core.emit({"ok": False, "error": f"{type(e).__name__}: {e}"})
         sys.exit(1)
+    finally:
+        sys.stdout = real
+        core.OUT = None
+        text = buf.getvalue()
+        if text:
+            (sys.stderr if core.EMITTED else real).write(text)
+            (sys.stderr if core.EMITTED else real).flush()
 
 
 if __name__ == "__main__":

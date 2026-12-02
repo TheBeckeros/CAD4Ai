@@ -20,6 +20,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -208,13 +209,41 @@ def _model_of(p):
 def pre(ev):
     if ev.get("tool_name") in ("Bash", "PowerShell") or "command" in (ev.get("tool_input") or {}):
         _cmd_started(ev)
+        hint = _quote_trap(str((ev.get("tool_input") or {}).get("command", "")))
+        if hint:
+            out({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": hint}})
         return
     p = (ev.get("tool_input") or {}).get("file_path", "")
+    if p.lower().endswith(".pdf") and not shutil.which("pdftoppm"):
+        # the Read tool renders PDF pages with poppler, which this PC lacks: the call would only fail
+        out({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+             "permissionDecisionReason": f'pdftoppm (poppler) is not installed, so Read cannot show PDF pages. Use: '
+                                         f'python "{CLI}" pdf "{p}" [--pages 1-3] (PNG pages + text, then Read the '
+                                         'PNGs); to make Read work, the user can install poppler (winget install '
+                                         'oschwartz10612.Poppler).'}})
+        return
     m = _model_of(p)
     if m or p.lower().endswith(CAD_EXT):
         out({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
              "permissionDecisionReason": f'CAD files are not read as text (tokens). Use: python "{CLI}" summary "{m or p}" '
                                          '(or holes/dist/section/views).'}})
+
+
+def _quote_trap(cmd):
+    """A python -c program that the shell is likely to cut (SyntaxError: unterminated string literal): several
+    lines, or both quote kinds inside its quotes. One hint, the command still runs."""
+    m = re.search(r"python[0-9.]*(?:\.exe)?\s+(?:-\w+\s+)*-c\s+([\"'])", cmd)
+    if not m:
+        return None
+    q = m.group(1)
+    body = cmd[m.end():]
+    other = "'" if q == '"' else '"'
+    # an f-string in the other quotes that uses the outer quote inside ({x["a"]}) ends the shell string there;
+    # escaped outer quotes are the same trap one step removed
+    if re.search(rf"\bf{other}[^{other}\n]*{q}", body) or ("\\" + q) in body:
+        return ("python -c with mixed quotes breaks in the shell (unterminated string literal): "
+                "put the program in a heredoc (python - <<'EOF' ... EOF) or a file in the scratchpad instead")
+    return None
 
 
 def _state_file(cwd):
