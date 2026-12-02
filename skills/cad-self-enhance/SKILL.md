@@ -28,6 +28,19 @@ Categories: method = how the design was approached; code = bug in cadtools/viewe
 tool = missing CLI/library function; knowledge = wrong fact or standard; workflow = order of steps, tokens, time.
 Always give a `--cause` (a symptom alone teaches nothing) and a `--proposal` when one is visible.
 
+### Log the general cause, not the model
+The log is read in later projects with other parts. An entry about "the pin did not move with the piston" teaches
+nothing there; "a link key in the wrong place is ignored silently, so a carried part stays behind" does. So:
+- `--what`: the CLASS of failure in general words (a carried part, a clearance cut, a mating face), never only this
+  model's part names. Name the concrete case at most as "e.g. ..." at the end.
+- `--cause`: why the system let it happen (an undocumented key, no validation, no check, an unclear rule, a habit
+  of skipping a step), not what you typed wrong this once.
+- `--proposal`: improve the whole area so the next model is right the first time: one consistent rule, validation
+  that names the right fix, automatic inference, a check that would have caught every instance of the class.
+  A fix that only repairs the current model belongs in `--fix`, not in `--proposal`.
+- `--theme`: the area (motion-links, clearance-cuts), so recurrences of the class meet under one theme.
+`self-enhance add` warns when `--what`/`--proposal` read as model-specific (UPPER_CASE part names); rewrite them.
+
 ## Recurrence rule
 `self-enhance add` answers with `recurrence` when the same cat/target is open again. Then do not just fix the instance:
 propose the systemic change (a new design rule with its reason, a lint/check, a library function, a skill line)

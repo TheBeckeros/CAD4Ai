@@ -22,6 +22,7 @@ computations to hand over to the PC. Stored in ~/.CAD4Ai/self-enhance/insights.j
 """
 import json
 import os
+import re
 import time
 from collections import defaultdict
 
@@ -103,7 +104,26 @@ def add(cat, what, cause="", fix="", proposal="", target="other", cost=1, projec
     out = {"ok": True, "id": nid}
     if same:
         out["recurrence"] = f"{len(same) + 1}x {th}: propose a systemic fix now (ids {[r['id'] for r in same]})"
+    specific = _model_specific(what, proposal)
+    if specific:
+        out["too_specific"] = (f"--what/--proposal name model parts ({', '.join(specific)}): log the general class of "
+                               "failure, its systemic cause and a fix for the whole area (skill: 'Log the general cause')")
     return out
+
+
+_PART_NAME = re.compile(r"\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b|\b[A-Z]{3,}[0-9]*\b")
+_NOT_PARTS = {"STEP", "STL", "JSON", "CLI", "API", "DFM", "FEM", "ISO", "DIN", "CSN", "EN", "PNG", "PDF", "UI", "TODO",
+              "PC", "LAN", "HTML", "CSS", "BREP", "OCC", "OCCT", "CAD", "NOT", "AND", "THE"}
+
+
+def _model_specific(*texts):
+    """UPPER_CASE part names (PISTON, WRIST_PIN) in a log entry: a sign it describes this model, not the class."""
+    hits = []
+    for t in texts:
+        for m in _PART_NAME.findall(t or ""):
+            if m not in _NOT_PARTS and m not in hits:
+                hits.append(m)
+    return hits
 
 
 @fsutil.locking(lambda *a, **k: LOG)
