@@ -207,6 +207,7 @@ def _holders(pin, insts, o, d, r):
             continue
         sh = cq.Shape.cast(i.shape)
         lo = hi = None
+        spans = []
         for f in sh.Faces():
             a = BRepAdaptor_Surface(f.wrapped)
             if a.GetType() != GeomAbs_Cylinder:
@@ -238,6 +239,7 @@ def _holders(pin, insts, o, d, r):
                         ts.append(sum((v - o[k]) * d[k] for k, v in enumerate((cx, cy, cz))))
             lo = min(ts) if lo is None else min(lo, min(ts))
             hi = max(ts) if hi is None else max(hi, max(ts))
+            spans.append((min(ts), max(ts)))
         if lo is None:      # no coaxial hole (pin modelled through solid): the part's overlap with the pin
             try:
                 com = cq.Shape.cast(pin.shape).intersect(sh)
@@ -248,7 +250,15 @@ def _holders(pin, insts, o, d, r):
                     lo, hi = min(ts), max(ts)
             except Exception as e:  # noqa: BLE001
                 core.fail("pin overlap boolean", e)
-        if lo is not None:
+        if lo is not None and spans:    # a fork / two bosses of one part hold the pin in two places: one entry each
+            joined = []
+            for a, b in sorted(spans):
+                if joined and a < joined[-1][1] + 1.5:
+                    joined[-1][1] = max(joined[-1][1], b)
+                else:
+                    joined.append([a, b])
+            res += [(i, a, b) for a, b in joined]
+        elif lo is not None:
             res.append((i, lo, hi))
     return res
 

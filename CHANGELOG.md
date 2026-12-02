@@ -10,7 +10,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Motion kind **`crank`** (parts.json): links crank, rod and slider. Dragging any of them in the viewer moves all three;
   the crank turns without an end stop. Pins, rod length and slide axis are found from the shared cylinders.
 
+### Fixed
+- False alarms: split bearing shells (`retain` mount), plain bushes drawn at press-fit size (`retain` loose), dowels across
+  a parting (`access`), a pin held in two bosses of one part (`joints` shear), a piston in its bore (`attach` cross).
+
 ### Changed
+- The hook does not repeat attach / access / retain / function findings the session already received word for word within
+  the last hour. Collisions, invalid shapes, expect() failures and new findings are always given in full.
 - The generated motion file holds joints only. Animations are added with `"animations": true` in parts.json.
 
 ## [1.7.0] - 2026-12-02

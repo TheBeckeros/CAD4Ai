@@ -66,6 +66,41 @@ def _groups(step):
     return group, free, chain
 
 
+def _guides(step):
+    """{joint name: unit slide axis} of the prismatic joints."""
+    try:
+        with open(core.side_base(step) + ".motion.json", encoding="utf-8") as fh:
+            js = json.load(fh).get("joints", [])
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for j in js:
+        n = math.sqrt(sum(float(x) ** 2 for x in j.get("axis") or [])) if j.get("type") == "prismatic" else 0
+        if n:
+            out[j["name"]] = [float(x) / n for x in j["axis"]]
+    return out
+
+
+def _guided(mov, fix, d, imov, ifix):
+    """A piston / plunger / ring in its bore: both parts have cylinders on one line along the slide axis, one a shaft and
+    one a bore, with the same radius (0.1 mm). Fasteners never count as a guide."""
+    if "fastener" in ((imov or {}).get("type"), (ifix or {}).get("type")):
+        return False
+    from .digest import _cyl_features
+
+    def feats(sols):
+        return [f for s in sols for f in _cyl_features(s.shape) if abs(abs(sum(f["dir"][k] * d[k] for k in range(3))) - 1) < 1e-4]
+    fb = feats(fix)
+    for p in feats(mov):
+        for q in fb:
+            v = [q["foot"][k] - p["foot"][k] for k in range(3)]
+            t = sum(v[k] * d[k] for k in range(3))
+            if (p["concave"] != q["concave"] and abs(p["r"] - q["r"]) < 0.1 and
+                    math.sqrt(max(0.0, sum(c * c for c in v) - t * t)) < 0.1):
+                return True
+    return False
+
+
 def attach(step):
     def go():
         info = core.parts_info(step)
@@ -79,7 +114,15 @@ def attach(step):
         g = {o: group.get(o, "FIXED") for o in owners}
         flex = {o for o in owners if FLEX.search(o) or (info.get(o) or {}).get("type") in ("cable", "hose")} | chain
 
+        guides = _guides(step)
+        sol = {}
+        for i in core.load(step):
+            sol.setdefault(i.owner, []).append(i)
+
         def moving_if(a, b):
+            for x, y in ((a, b), (b, a)):
+                if g[x] in guides and g[x] != g[y] and _guided(sol[x], sol[y], guides[g[x]], info.get(x), info.get(y)):
+                    return True
             ka, kb = _key(a, info), _key(b, info)
             if (info.get(a) or {}).get("type") in ("bearing", "seal") or (info.get(b) or {}).get("type") in ("bearing", "seal"):
                 return True
@@ -177,7 +220,7 @@ def _acc_init(step):
     by = {}
     for i in model:
         by.setdefault(i.owner, []).append(i)
-    _A.update(by=by, box={o: core.bbox(v[0].shape, False) if len(v) == 1 else
+    _A.update(step=None, by=by, box={o: core.bbox(v[0].shape, False) if len(v) == 1 else
                           [min(core.bbox(x.shape, False)[k] for x in v) for k in range(3)] +
                           [max(core.bbox(x.shape, False)[k + 3] for x in v) for k in range(3)] for o, v in by.items()},
               shape={o: cq.Shape.cast(v[0].shape) for o, v in by.items()})
@@ -230,6 +273,33 @@ def _acc_one(o):
             return None
         hits.append(hit)
     return hits
+
+
+PLAIN_PIN = re.compile(r"ISO ?(?:8734|8735|2338|2339)|DIN ?(?:6325|7|1)(?!\d)|dowel|kol[ií]k", re.I)
+
+
+def _across_parting(o, hits):
+    """A dowel pin whose two ways out are blocked by two different parts, each of which alone lets it out the other way:
+    it is free as soon as the two parts come apart."""
+    import cadquery as cq
+    if len(hits) != 2 or hits[0][0] == hits[1][0]:
+        return False
+    by, box = _A["by"], _A["box"]
+    sh, (_, d), b = _A["shape"][o], _axis(by[o][0].shape), box[o]
+    travel = abs(d[0]) * (b[3] - b[0]) + abs(d[1]) * (b[4] - b[1]) + abs(d[2]) * (b[5] - b[2]) + 1.0
+    for n, _mm in hits:
+        base = sum(_vol(sh, x) for x in by[n])
+
+        def free(sgn):
+            for k in range(1, 9):
+                t = sgn * travel * k / 8
+                mv = sh.moved(cq.Location(cq.Vector(*(c * t for c in d))))
+                if sum(_vol(mv, x) for x in by[n]) > base + max(0.05, 1e-3 * sh.Volume()):
+                    return False
+            return True
+        if not (free(1) or free(-1)):
+            return False
+    return True
 
 
 def _vol(a, inst):
@@ -298,6 +368,7 @@ def access(step):
             touch.setdefault(x, set()).add(y)
             touch.setdefault(y, set()).add(x)
         stuck = []
+        _A["step"] = None    # the warm process keeps _A between models and versions
         for o, hits in sorted(res):
             if not hits:
                 continue
@@ -305,6 +376,12 @@ def access(step):
             # blocked by some other part: that part has to come off first (assembly / service order)
             design = all(h[0] in touch.get(o, set()) for h in hits)
             kind = "design" if design else "order"
+            if design and PLAIN_PIN.search(label(o)):
+                if _A.get("step") != step:
+                    _acc_init(step)
+                    _A["step"] = step
+                if _across_parting(o, hits):
+                    continue
             if SETSCREW.search(label(o)):
                 kind = "special"   # a set screw on a shaft flat: the axial pull test cannot judge it (retain does)
             elif any(LOCKWASHER.search(label(h[0])) for h in hits) or LOCKNUT.search(label(o)):

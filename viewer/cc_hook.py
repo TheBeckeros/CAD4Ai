@@ -553,6 +553,85 @@ def _doctor_text(script, tb=None):
     return "\n".join(L)
 
 
+SECTION = re.compile(r"^  (attach|access|retain|function):")
+REPEAT_S = 3600      # a report older than this may have left Claude's context: given in full again
+
+
+def _sections(text):
+    """[(check name or None, [lines])] of one report: a check line with the deeper indented lines under it."""
+    blocks = []
+    for ln in text.split("\n"):
+        m = SECTION.match(ln)
+        if m:
+            blocks.append((m.group(1), [ln]))
+        elif ln.startswith("    ") and blocks and blocks[-1][0]:
+            blocks[-1][1].append(ln)
+        else:
+            blocks.append((None, [ln]))
+    return blocks
+
+
+def deliver_text(reports, session, now, limit):
+    """The text for Claude from [(model path or None, report)]. Findings of attach / access / retain / function that this
+    session already got word for word are replaced by one line. What was really delivered is remembered (not what was
+    computed: a report may be dropped or cut), so nothing new is ever left out."""
+    f = os.path.join(APP_HOME, "cache", "hook", "said", re.sub(r"\W", "_", session) + ".json") if session else None
+    said = {}
+    if f:
+        try:
+            with open(f, encoding="utf-8") as fh:
+                said = json.load(fh)
+        except (OSError, ValueError):
+            pass
+    out_, pending = [], []
+    for model, text in reports:
+        if not model or not f:
+            out_.append(text)
+            continue
+        known = said.get(os.path.normcase(model)) or {}
+        lines, same, cur = [], [], {}
+        groups = {}
+        for name, ls in _sections(text):
+            if name:
+                groups.setdefault(name, []).extend(ls)
+        done = set()
+        for name, ls in _sections(text):
+            if not name:
+                lines += ls
+                continue
+            if name in done:
+                continue
+            done.add(name)
+            block = "\n".join(groups[name])
+            old = known.get(name)
+            if old and old["text"] == block and now - old["t"] < REPEAT_S and "INCOMPLETE" not in block and ": OK" not in block:
+                same.append(name)
+                cur[name] = (block, old["t"], True)
+            else:
+                lines += groups[name]
+                cur[name] = (block, now, False)
+        if same:
+            lines.append(f"  {', '.join(same)}: findings as before (full: cad4ai {same[0]} M)")
+        out_.append("\n".join(lines))
+        pending.append((os.path.normcase(model), cur))
+    txt = "\n".join(out_)[:limit]
+    if f:
+        for m, cur in pending:
+            said[m] = {n: {"text": b, "t": t} for n, (b, t, was) in cur.items() if was or b in txt}
+        try:
+            d = os.path.dirname(f)
+            os.makedirs(d, exist_ok=True)
+            for n in os.listdir(d):      # sessions that ended days ago
+                p = os.path.join(d, n)
+                if time.time() - os.path.getmtime(p) > 7 * 86400:
+                    os.remove(p)
+            with open(f, "w", encoding="utf-8") as fh:
+                json.dump(said, fh)
+        except OSError:
+            pass
+    return txt
+
+
 def post(ev):
     cwd = ev.get("cwd") or os.getcwd()
     event = ev.get("hook_event_name") or "PostToolUse"
@@ -599,7 +678,7 @@ def post(ev):
         r = _result(jp)
         if r is not None:
             _drop(jp, ".out.json")
-            reports.append(r["text"])
+            reports.append((p, r["text"]))
         else:
             reports.append(f"[CAD4Ai] {os.path.basename(p)}: the checks of this export take longer than {wait:g} s "
                            "(big model) and go on in the background; their report comes with a later command. "
@@ -607,7 +686,8 @@ def post(ev):
     if len(steps) > 2:
         reports.append(f"[CAD4Ai] +{len(steps) - 2} more changed models not checked")
     if reports:
-        out({"hookSpecificOutput": {"hookEventName": event, "additionalContext": "\n".join(reports)[:3500]}})
+        txt = deliver_text([x if isinstance(x, tuple) else (None, x) for x in reports], str(ev.get("session_id") or ""), now, 3500)
+        out({"hookSpecificOutput": {"hookEventName": event, "additionalContext": txt}})
 
 
 def edit(ev):

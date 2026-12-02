@@ -218,6 +218,31 @@ def _orientation(inst, o, d):
     return 0 if abs(off) < 1e-3 else (1 if off > 0 else -1)
 
 
+def _half(inst, o, d, r):
+    """A split half (bearing shell): it lies on one side of its axis and goes on radially. The centre of mass of a half
+    ring is 0.64 r off the axis, of a ring with a slot almost 0."""
+    c = _sh(inst.shape).Center().toTuple()
+    v = [c[i] - o[i] for i in range(3)]
+    t = sum(v[i] * d[i] for i in range(3))
+    return math.dist((0, 0, 0), tuple(v[i] - t * d[i] for i in range(3))) > 0.5 * (r[0] + r[1]) / 2
+
+
+BUSH = re.compile(r"pouzdr|bush", re.I)
+
+
+def _pressed(inst, near, o, d):
+    """A plain bush with exactly the diameter of the bore it sits in: a press fit (drawn at nominal size, like every
+    press fit). Any play drawn in the model means it is not pressed."""
+    r = _radii(inst.shape, o, d)
+    if not r:
+        return False
+    for j in near:
+        rj = _radii(j.shape, o, d)
+        if rj and abs(rj[0] - r[1]) < 1e-3 and _volume(j.shape) > _volume(inst.shape):
+            return True
+    return False
+
+
 def _body(own, sols):
     """A multi-solid part (bearing rings, balls) as one body."""
     if len(sols) == 1:
@@ -244,7 +269,7 @@ def _one(model, info, own, k, sols, cand_owners, touch):
         return issues, None
     near = [j for j in _near(model, body) if j.owner != own]
     plus, minus = _blocked(body, near, d, 1), _blocked(body, near, d, -1)
-    if not plus or not minus:
+    if (not plus or not minus) and not (k != "circlip" and BUSH.search(_label(sols[0], info)) and _pressed(body, near, o, d)):
         issues.append({"part": own, "kind": "loose",
                        "note": f"slides {NUDGE} mm {'+' if not plus else '-'}axis without hitting anything "
                                f"(held only by: {', '.join(sorted(set(plus + minus))) or 'nothing'})"})
@@ -259,7 +284,7 @@ def _one(model, info, own, k, sols, cand_owners, touch):
     brg = (own, o, d, body) if k == "bearing" and ANGULAR.search(_label(sols[0], info)) else None
     # mount: each larger touching part on its own must leave a way in along the axis
     r = _radii(body.shape, o, d)
-    if r and k in ("bearing", "onshaft"):
+    if r and k in ("bearing", "onshaft") and not _half(body, o, d, r):
         vol = _volume(body.shape)
         t0, t1 = _span(body.shape, o, d)
         for j in near:
