@@ -12,9 +12,9 @@ design; it costs a lot of tokens, so wait for a clear yes. `<model>.motion.json`
 the viewer's **Motion** tab joint sliders, Play / Pause, scrubbing and the joint axes.
 
 **Cheapest first:** buttons, knobs, wheels, lids/doors and drawers need no motion file. Add
-`"motion": "press" | "rotate" | "hinge" | "slide" | "free"` (free = a loose part held by nothing) to those
+`"motion": "press" | "rotate" | "hinge" | "slide" | "free"` (free = a loose part held by nothing; linked crank - rod - slider: type `crank`, below) to those
 parts in `<model>.parts.json`, never to screws, nuts, rivets, pins or fixed parts; the PC
-generates `<model>.motion.json` (axes, strokes, collision limits, animations) and regenerates it after every
+generates `<model>.motion.json` (axes, strokes, collision limits; animations only with a top-level `"animations": true` in parts.json, set it only when the user asks for animations) and regenerates it after every
 rebuild (`cad4ai motion M.cad4ai` runs it at once). A door that moves with its hinge leaf, lock and screws:
 `{"motion": {"type": "door", "with": ["DOOR_"], "home": 80}}` (`home` = the angle the model was saved at;
 the axis comes from the knuckle bore on the fixed pin, `"pin": "<prefix>"` forces it). Press goes on the
@@ -42,7 +42,7 @@ Read the geometry and the design intent, not just the names:
 | Two meshing gears | the driven gear gets `drive: {joint: <driver>, ratio: -z_driver / z_driven}` |
 | Rack and pinion | rack `prismatic` with `drive: {joint: <pinion>, ratio: π·m·z / 360}` (mm per degree) |
 | Part carried by a moving part (knob on a lid, wheel on an arm) | its own joint with `parent: <carrier joint>` |
-| Crank-slider (piston engine, pump) | `joints.py slider-crank` writes the whole file (see below) |
+| Crank-slider (piston engine, pump) | no file: `"motion": {"type": "crank", "rod": "ROD", "slider": "PISTON"}` on the crank in parts.json; the viewer keeps the linkage closed while the user drags any of the three. A recorded animation (`joints.py slider-crank`) only when asked for |
 | Four-bar linkage | `joints.py four-bar` writes the whole file |
 | Other closed loop (scissor, …) | solve the positions yourself and write `animations[].keyframes` (see below) |
 

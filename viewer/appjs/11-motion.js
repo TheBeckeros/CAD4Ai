@@ -133,6 +133,7 @@ async function loadMotion() {
 const jMin = j => j.min ?? (j.type === 'prismatic' ? 0 : -180);
 const jMax = j => j.max ?? (j.type === 'prismatic' ? 10 : 180);
 const jHome = j => j.home ?? 0;
+const limited = (j, v) => j.wrap ? jMin(j) + THREE.MathUtils.euclideanModulo(v - jMin(j), 360) : THREE.MathUtils.clamp(v, jMin(j), jMax(j));   // wrap: turns round and round
 const isLoose = j => j.type === 'free';           // a part held by nothing: dragged and turned freely
 const isFree = j => !j.drive && !isLoose(j);      // a joint with its own slider (not driven by another)
 function setMotionDef(def, error, keep) {
@@ -184,9 +185,33 @@ function sampleAnimation(a, t) {
   }
   return out;
 }
+// crank - rod - slider: where the slider (mm from home) and the rod (deg from home) are when the crank turned by `deg`.
+// The wrist stays on its line and at the rod length from the crank pin, on the side it was modelled.
+function crankSolve(c, deg) {
+  const V = v => new THREE.Vector3(...v);
+  const C = V(c.center), ax = V(c.axis).normalize(), W = V(c.wrist), s = V(c.slide).normalize();
+  const P0 = V(c.pin), P = P0.clone().sub(C).applyAxisAngle(ax, THREE.MathUtils.degToRad(deg)).add(C);
+  const r0 = P0.clone().sub(W), q = W.clone().sub(P), b = q.dot(s);
+  const root = Math.sqrt(Math.max(0, b * b - q.lengthSq() + r0.lengthSq()));
+  const slider = -b + (r0.dot(s) <= 0 ? root : -root);
+  const r1 = P.clone().sub(W).addScaledVector(s, -slider);
+  return { slider, rod: THREE.MathUtils.radToDeg(Math.atan2(r0.clone().cross(r1).dot(ax), r0.dot(r1))) };
+}
+// dragging the rod or the slider: the crank angle within `span` deg of `from` with the smallest cost(angle) [px]. At a dead
+// centre both ways are equally good; then the crank keeps turning the way it turned last (dir).
+function crankDrag(from, dir, cost, span = 60) {
+  const best = sign => {
+    let v = from, c = cost(from);
+    for (let d = 0.25; d <= span; d += 0.25) { const k = cost(from + sign * d) + 0.02 * d; if (k < c - 1e-9) { c = k; v = from + sign * d; } }
+    return { v, c };
+  };
+  const p = best(1), n = best(-1);
+  return Math.abs(p.c - n.c) < 0.5 ? (dir >= 0 ? p.v : n.v) : p.c < n.c ? p.v : n.v;
+}
 function jointValue(j, depth = 0) {
   const src = j.drive && depth < 16 && motion.byName[j.drive.joint];
-  if (src) return jointValue(src, depth + 1) * (j.drive.ratio ?? 1) + (j.drive.offset ?? 0);
+  if (src && j.drive.crank) return crankSolve(j.drive.crank, jointValue(src, depth + 1) - jHome(src))[j.drive.out];
+  if (src) return jointValue(src, depth + 1) *(j.drive.ratio ?? 1) + (j.drive.offset ?? 0);
   return motion.values[j.name] ?? jHome(j);
 }
 function jointMatrix(j, cache, depth = 0) {
@@ -358,7 +383,10 @@ function jointOfPart(i) {
 }
 function dragTarget(j) {   // the joint that really moves, and how much of it reaches the dragged part
   let ratio = 1;
-  for (let k = 0; j?.drive && k < 16 && motion.byName[j.drive.joint]; k++) { ratio *= j.drive.ratio ?? 1; j = motion.byName[j.drive.joint]; }
+  for (let k = 0; j?.drive && k < 16 && motion.byName[j.drive.joint]; k++) {
+    if (j.drive.crank) return { j: motion.byName[j.drive.joint], ratio: 1, follower: j };
+    ratio *= j.drive.ratio ?? 1; j =motion.byName[j.drive.joint];
+  }
   return { j, ratio: ratio || 1 };
 }
 function parentMatrix(j) { return j.parent && motion.byName[j.parent] ? jointMatrix(motion.byName[j.parent], new Map()) : new THREE.Matrix4(); }
@@ -368,7 +396,7 @@ function startPartDrag(ev) {
   const j0 = h && jointOfPart(h.part);
   if (!j0) return false;
   if (ev.button === 2 && !isLoose(j0)) return false;   // right-drag over a jointed part pans as before
-  const { j, ratio } = dragTarget(j0);
+  const { j, ratio, follower } = dragTarget(j0);
   const pm = parentMatrix(j);
   // a part on stacked slides (spindle on Z on Y on X) follows the cursor with all of them; Shift keeps one axis
   const slides = [];
@@ -379,7 +407,10 @@ function startPartDrag(ev) {
     o: new THREE.Vector3(...(j.origin ?? [0, 0, 0])).applyMatrix4(pm),
     a: new THREE.Vector3(...(j.axis ?? [0, 0, 1])).transformDirection(pm), turned: 0, prev: null,
     slides: slides.length > 1 && !ev.shiftKey && ev.button === 0 ? slides : null };
-  if (!isLoose(j) && j.type !== 'prismatic') {
+  if (follower) {   // rod or slider of a crank: the grabbed point follows the cursor by turning the crank
+    partDrag.follower = follower;
+    partDrag.local = h.world.clone().applyMatrix4(jointMatrix(follower, new Map()).invert());
+  } else if (!isLoose(j) && j.type !== 'prismatic') {
     // grabbed on the axis (a knob's face) or the axis seen edge-on: a sideways drag turns it instead
     const p = planeHit(ev, partDrag.o, partDrag.a);
     if (p && p.distanceTo(partDrag.o) > model.radius * 0.04) partDrag.prev = p; else partDrag.linear = true;
@@ -408,6 +439,18 @@ function movePartDrag(ev) {
   if (d.slides) {   // the grabbed point stays under the cursor at its depth; each slide takes its share of the move
     const off = rayPointAt(ev, viewDepth(d.grab)).sub(d.grab);
     for (const s of d.slides) motion.values[s.j.name] = THREE.MathUtils.clamp(s.v0 + off.dot(s.a), jMin(s.j), jMax(s.j));
+    applyMotion();
+    return true;
+  }
+  if (d.follower) {
+    const px = eventPx(ev), v0 = motion.values[j.name] ?? jHome(j);
+    const v = crankDrag(v0, motion.crankDir?.[j.name] ?? 1, a => {
+      motion.values[j.name] = a;
+      const s = toScreen(d.local.clone().applyMatrix4(jointMatrix(d.follower, new Map())), px);
+      return Math.hypot(s.x - px.x, s.y - px.y);
+    });
+    if (Math.abs(v - v0) > 1e-9) (motion.crankDir ??= {})[j.name] = Math.sign(v - v0);
+    motion.values[j.name] = limited(j, v);
     applyMotion();
     return true;
   }
@@ -442,7 +485,7 @@ function movePartDrag(ev) {
       d.prev = p;
       delta = d.turned;
     }
-    motion.values[j.name] = THREE.MathUtils.clamp(d.v0 + delta / d.ratio, jMin(j), jMax(j));
+    motion.values[j.name] = limited(j, d.v0 + delta / d.ratio);
   }
   applyMotion();
   return true;
@@ -494,7 +537,7 @@ function renderMotion() {
     const head = `<span class="nm">${esc(j.name)}</span><span class="mono" data-jv="${esc(j.name)}"></span>`;
     if (isLoose(j)) return `<div class="param"><span class="nm">${esc(j.name)}</span><span class="cm">free part ${esc((j.parts ?? []).join(', '))} · drag it in the view, right-drag turns it · Home puts it back</span></div>`;
     const what = `${j.type === 'prismatic' ? 'slides' : 'rotates'} ${esc((j.parts ?? []).join(', '))}${j.parent ? ` · on ${esc(j.parent)}` : ''}${j.note ? ' · ' + esc(j.note) : ''}`;
-    if (!isFree(j)) return `<div class="param">${head}<span class="cm">${what} · follows ${esc(j.drive.joint)} × ${j.drive.ratio ?? 1}${j.drive.offset ? ` + ${j.drive.offset}` : ''}</span></div>`;
+    if (!isFree(j)) return `<div class="param">${head}<span class="cm">${what} · follows ${esc(j.drive.joint)}${j.drive.crank ? ' (crank linkage)' : ` × ${j.drive.ratio ?? 1}`}${j.drive.offset ? ` + ${j.drive.offset}` : ''}</span></div>`;
     return `<div class="param">${head}<input type="range" data-j="${esc(j.name)}" min="${jMin(j)}" max="${jMax(j)}" step="${j.type === 'prismatic' ? 0.1 : 0.5}">
       <span class="cm">${what} · ${jMin(j)} … ${jMax(j)} ${unit}</span></div>`;
   }).join('');

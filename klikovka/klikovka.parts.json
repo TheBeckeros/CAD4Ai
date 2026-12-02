@@ -1,0 +1,214 @@
+{
+ "parts": {
+  "KLIKOVY_HRIDEL": {
+   "type": "custom",
+   "subassembly": "Klika",
+   "material": "42CrMo4",
+   "motion": {
+    "type": "crank",
+    "rod": "OJNICE",
+    "slider": "PIST"
+   }
+  },
+  "SETRVACNIK": {
+   "type": "custom",
+   "subassembly": "Klika",
+   "material": "EN-GJL-250"
+  },
+  "PERO_SETRVACNIK": {
+   "type": "other",
+   "subassembly": "Klika",
+   "standard": "DIN 6885 A 8x7x25"
+  },
+  "PERO_VYSTUP": {
+   "type": "other",
+   "subassembly": "Klika",
+   "standard": "DIN 6885 A 8x7x25"
+  },
+  "PODLOZKA_M20": {
+   "type": "fastener",
+   "subassembly": "Klika",
+   "standard": "ISO 7089 M20"
+  },
+  "MATICE_M20": {
+   "type": "fastener",
+   "subassembly": "Klika",
+   "standard": "ISO 7040 M20"
+  },
+  "OJNICE": {
+   "type": "custom",
+   "subassembly": "Ojnice",
+   "material": "42CrMo4"
+  },
+  "VICKO_OJNICE": {
+   "type": "custom",
+   "subassembly": "Ojnice",
+   "material": "42CrMo4"
+  },
+  "PANEV_HORNI": {
+   "type": "bearing",
+   "subassembly": "Ojnice",
+   "material": "ocel + AlSn20"
+  },
+  "PANEV_DOLNI": {
+   "type": "bearing",
+   "subassembly": "Ojnice",
+   "material": "ocel + AlSn20"
+  },
+  "POUZDRO_OKA": {
+   "type": "bearing",
+   "subassembly": "Ojnice",
+   "material": "CuSn8"
+  },
+  "SROUB_OJNICE_M8x35_1": {
+   "type": "fastener",
+   "subassembly": "Ojnice",
+   "standard": "ISO 4762 M8x35"
+  },
+  "SROUB_OJNICE_M8x35_2": {
+   "type": "fastener",
+   "subassembly": "Ojnice",
+   "standard": "ISO 4762 M8x35"
+  },
+  "PIST": {
+   "type": "custom",
+   "subassembly": "Pist",
+   "material": "AlSi12CuNiMg"
+  },
+  "PISTNI_CEP": {
+   "type": "custom",
+   "subassembly": "Pist",
+   "material": "16MnCr5"
+  },
+  "KROUZEK_TESNICI_1": {
+   "type": "other",
+   "subassembly": "Pist",
+   "material": "EN-GJL-250"
+  },
+  "KROUZEK_TESNICI_2": {
+   "type": "other",
+   "subassembly": "Pist",
+   "material": "EN-GJL-250"
+  },
+  "KROUZEK_STIRACI": {
+   "type": "other",
+   "subassembly": "Pist",
+   "material": "EN-GJL-250"
+  },
+  "POJISTKA_CEPU_L": {
+   "type": "fastener",
+   "subassembly": "Pist",
+   "standard": "DIN 472 16"
+  },
+  "POJISTKA_CEPU_P": {
+   "type": "fastener",
+   "subassembly": "Pist",
+   "standard": "DIN 472 16"
+  },
+  "SKRIN_L": {
+   "type": "custom",
+   "subassembly": "Skrin",
+   "material": "AlSi9Cu3"
+  },
+  "LOZISKO_6206_L": {
+   "type": "bearing",
+   "subassembly": "Skrin",
+   "standard": "6206"
+  },
+  "GUFERO_L": {
+   "type": "seal",
+   "subassembly": "Skrin",
+   "standard": "DIN 3760 28x40x7"
+  },
+  "SKRIN_P": {
+   "type": "custom",
+   "subassembly": "Skrin",
+   "material": "AlSi9Cu3"
+  },
+  "LOZISKO_6206_P": {
+   "type": "bearing",
+   "subassembly": "Skrin",
+   "standard": "6206"
+  },
+  "GUFERO_P": {
+   "type": "seal",
+   "subassembly": "Skrin",
+   "standard": "DIN 3760 28x40x7"
+  },
+  "VALEC": {
+   "type": "custom",
+   "subassembly": "Skrin",
+   "material": "EN-GJL-250"
+  },
+  "SROUB_VALCE_M8x25_1": {
+   "type": "fastener",
+   "subassembly": "Skrin",
+   "standard": "ISO 4762 M8x25"
+  },
+  "SROUB_VALCE_M8x25_2": {
+   "type": "fastener",
+   "subassembly": "Skrin",
+   "standard": "ISO 4762 M8x25"
+  },
+  "SROUB_VALCE_M8x25_3": {
+   "type": "fastener",
+   "subassembly": "Skrin",
+   "standard": "ISO 4762 M8x25"
+  },
+  "SROUB_VALCE_M8x25_4": {
+   "type": "fastener",
+   "subassembly": "Skrin",
+   "standard": "ISO 4762 M8x25"
+  },
+  "SROUB_SKRINE_M6x20_1": {
+   "type": "fastener",
+   "subassembly": "Skrin",
+   "standard": "ISO 4762 M6x20"
+  },
+  "SROUB_SKRINE_M6x20_2": {
+   "type": "fastener",
+   "subassembly": "Skrin",
+   "standard": "ISO 4762 M6x20"
+  },
+  "SROUB_SKRINE_M6x20_3": {
+   "type": "fastener",
+   "subassembly": "Skrin",
+   "standard": "ISO 4762 M6x20"
+  },
+  "SROUB_SKRINE_M6x20_4": {
+   "type": "fastener",
+   "subassembly": "Skrin",
+   "standard": "ISO 4762 M6x20"
+  },
+  "SROUB_SKRINE_M6x20_5": {
+   "type": "fastener",
+   "subassembly": "Skrin",
+   "standard": "ISO 4762 M6x20"
+  },
+  "SROUB_SKRINE_M6x20_6": {
+   "type": "fastener",
+   "subassembly": "Skrin",
+   "standard": "ISO 4762 M6x20"
+  },
+  "SROUB_SKRINE_M6x20_7": {
+   "type": "fastener",
+   "subassembly": "Skrin",
+   "standard": "ISO 4762 M6x20"
+  },
+  "SROUB_SKRINE_M6x20_8": {
+   "type": "fastener",
+   "subassembly": "Skrin",
+   "standard": "ISO 4762 M6x20"
+  },
+  "KOLIK_6x16_1": {
+   "type": "fastener",
+   "subassembly": "Skrin",
+   "standard": "ISO 8734 6x16"
+  },
+  "KOLIK_6x16_2": {
+   "type": "fastener",
+   "subassembly": "Skrin",
+   "standard": "ISO 8734 6x16"
+  }
+ }
+}

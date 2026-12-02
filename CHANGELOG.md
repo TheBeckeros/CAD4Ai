@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- Motion kind **`crank`** (parts.json): links crank, rod and slider. Dragging any of them in the viewer moves all three;
+  the crank turns without an end stop. Pins, rod length and slide axis are found from the shared cylinders.
+
+### Changed
+- The generated motion file holds joints only. Animations are added with `"animations": true` in parts.json.
+
 ## [1.7.0] - 2026-12-02
 
 The first five ideas of the self-enhance analysis, built.

@@ -112,7 +112,7 @@ The browser renders the meshes with three.js and preserves the B-rep face bounda
 
 - **Parts tree** grouped by sub-assembly, part type or flat, driven by `<model>.parts.json`
   (type, standard, material, sub-assembly). You can hide, isolate, make transparent and recolour parts.
-- **Automatic motion**: give a moving part one word in `parts.json` (`press`, `rotate`, `hinge`, `slide`, or `free` for a loose part).
+- **Automatic motion**: give a moving part one word in `parts.json` (`press`, `rotate`, `hinge`, `slide`, `crank` for a crank - rod - slider linkage, or `free` for a loose part).
   The PC then derives the axis, stroke and collision limits from the geometry and keeps `<model>.motion.json`
   in sync after every rebuild, with no AI step.
 - **Motion tab**: joint sliders, Play / Pause, scrubbing and joint axes. The **`cad-motion` skill** writes

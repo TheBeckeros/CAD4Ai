@@ -19,7 +19,8 @@ from . import core, fsutil
 
 PART_KEYS = ("type", "subassembly", "standard", "material", "motion", "adjust", "with")
 MODEL_KEYS = ("layout", "machine", "adjust", "notes")
-MOTION_KEYS = ("axis", "origin", "range", "max", "travel", "home", "with", "ignore", "pin", "on", "drive", "group")
+MOTION_KEYS = ("axis", "origin", "range", "max", "travel", "home", "with", "ignore", "pin", "on", "drive", "group",
+               "rod", "slider", "rod_with", "slider_with")
 LIST_KEYS = ("with", "ignore")
 NUM_LISTS = ("range", "origin")
 FASTENER_NAME = re.compile(r"(?:^|_)(?:M\d|SCREW|BOLT|NUT|RIVET|PIN|SROUB|MATIC|NYT|KOLIK)|ISO ?\d{3,5}|DIN ?\d{2,5}", re.I)

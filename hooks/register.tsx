@@ -511,7 +511,7 @@ const openHint = (): string =>
   `"subassembly": "Frame/Cover", "standard": "ISO 4017 M5x16", "material": "S235"}}} (only the keys you know); the viewer ` +
   `groups its parts tree by it. A part that moves against the rest of the product in use (button, knob/wheel, ` +
   `lid/door/lever, drawer/carriage; a loose part not held at all: "free") also gets ` +
-  `"motion": "press|rotate|hinge|slide|free" there from the first export, unasked (keys are name prefixes, e.g. "BTN_"); never ` +
+  `"motion": "press|rotate|hinge|slide|free|crank" there from the first export, unasked (keys are name prefixes, e.g. "BTN_"; crank: {"type": "crank", "rod": "ROD", "slider": "PISTON"} links all three); never ` +
   `on screws, nuts, rivets, pins or anything fixed (a door's screws go in its "with"); the user drags these parts along ` +
   `their motion in the viewer; the PC ` +
   `derives axis, stroke and limits from the geometry and keeps <name>.motion.json in sync after every rebuild, at no token ` +

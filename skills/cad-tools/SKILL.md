@@ -116,6 +116,9 @@ before the script. Sections:
   `"DRAWER": {"motion": "slide"}`, `"BALL": {"motion": "free"}` for a loose part held by nothing (keys are name
   prefixes, so one line covers all buttons). Only parts that move against the rest of the product in use:
   never screws, nuts, rivets, pins, welded or fixed parts; a door's screws go in its `"with"` list.
+  Crank - rod - slider (engine, pump, press): `"CRANK": {"motion": {"type": "crank", "rod": "ROD", "slider": "PISTON"}}`;
+  give each of the three its own `subassembly` so pins, rings, bolts, flywheel move along. Parts are linked for dragging;
+  never write an animation with a model ("make it work" means links, not an animation).
   In the viewer the user drags a part along its joint (left button) and turns a free part (right button).
   The PC derives axis, pivot, stroke and limits from the geometry and writes `<model>.motion.json` after every
   rebuild (also when the user changes a parameter in the viewer): no motion file to write, no tokens.

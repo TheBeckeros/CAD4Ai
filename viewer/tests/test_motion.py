@@ -126,8 +126,14 @@ with tempfile.TemporaryDirectory() as d:
     _, _, step = run(d, "door_open2", door_model(60),
                      {"DOOR": {"motion": {"type": "door", "home": 60, "with": ["DOOR_"]}}})
     r = M.generate(step)
+    assert "animations" not in json.load(open(r["file"], encoding="utf-8")), "no animations unless asked for"
+    pj = os.path.join(d, "door_open2.parts.json")
+    asked = dict(json.load(open(pj, encoding="utf-8")), animations=True)
+    with open(pj, "w", encoding="utf-8") as fh:
+        json.dump(asked, fh)
+    r = M.generate(step)
     data = json.load(open(r["file"], encoding="utf-8"))
-    kf = data["animations"][0]["keyframes"]
+    kf= data["animations"][0]["keyframes"]
     vals = [k["values"]["DOOR"] for k in kf]
     assert vals[0] == 60 and vals[-1] == 60 and min(vals) == 0 and max(vals) > 85, vals
 
@@ -140,7 +146,37 @@ with tempfile.TemporaryDirectory() as d:
     assert set(js) == {"KNOB", "BALL"}, list(js)
     assert js["BALL"]["type"] == "free" and np.allclose(js["BALL"]["origin"], (0, 60, 20), atol=0.01), js["BALL"]
     data = json.load(open(M.generate(step)["file"], encoding="utf-8"))
-    assert all("BALL" not in k["values"] for a in data["animations"] for k in a["keyframes"]), data["animations"]
+    assert "animations" not in data and all("BALL" not in k["values"] for a in M._animations(M.build(step)[0]) for k in a["keyframes"])
+
+    # crank - rod - slider: pins, length and slide axis from the shared cylinders; the rod pin goes with the slider
+    def cyl(r, x0, x1, z):
+        return cq.Workplane("YZ", origin=(x0, 0, z)).circle(r).extrude(x1 - x0)
+
+    def engine(rod_len):
+        e = cq.Assembly(name="E")
+        e.add(cyl(10, -40, -8, 0).union(cyl(32, -12, -8, 0)).union(cyl(8, -8, 8, 20)), name="CRANK")
+        zw = 20 + rod_len
+        rod = (cyl(14, -6, 6, 20).union(cyl(9, -6, 6, zw)).union(cq.Workplane().box(8, 8, rod_len).translate((0, 0, 20 + rod_len / 2)))
+               .cut(cyl(8.02, -9, 9, 20)).cut(cyl(5.02, -9, 9, zw)))
+        e.add(rod, name="ROD")
+        e.add(cq.Workplane("XY", origin=(0, 0, zw - 8)).circle(20).extrude(30).cut(cq.Workplane().box(14, 60, 40).translate((0, 0, zw - 5)))
+              .cut(cyl(5.01, -30, 30, zw)), name="PISTON")
+        e.add(cyl(5, -18, 18, zw), name="GUDGEON")
+        for i in range(6):
+            e.add(cq.Workplane().box(5, 5, 5).translate((100 + 10 * i, 0, 0)), name=f"FRAME_{'ABCDEF'[i]}")
+        return e
+    spec = {"CRANK": {"motion": {"type": "crank", "rod": "ROD", "slider": "PISTON"}},
+            "PISTON": {"subassembly": "P"}, "GUDGEON": {"subassembly": "P"}}
+    js, notes, _ = run(d, "engine", engine(80), spec)
+    assert set(js) == {"CRANK", "PISTON", "ROD"}, notes
+    assert set(js["PISTON"]["parts"]) == {"PISTON", "GUDGEON"} and js["ROD"]["parts"] == ["ROD"], js
+    lk = js["ROD"]["drive"]["crank"]
+    assert lk == js["PISTON"]["drive"]["crank"] and js["ROD"]["parent"] == "PISTON" and js["CRANK"]["wrap"]
+    assert np.allclose(np.array(lk["pin"]) - lk["center"], (0, 0, 20), atol=0.01), lk
+    assert np.allclose(np.array(lk["wrist"]) - lk["pin"], (0, 0, 80), atol=0.01) and parallel(lk["slide"], (0, 0, 1), sign=1), lk
+    assert abs(js["PISTON"]["max"] - js["PISTON"]["min"] - 40) < 0.01, js["PISTON"]
+    js, notes, _ = run(d, "engine_bad", engine(80), {"CRANK": {"motion": {"type": "crank", "rod": "NOPE", "slider": "PISTON"}}})
+    assert not js and "not a part" in notes[0], notes
 
 print("synthetic: ok")
 

@@ -11,7 +11,7 @@ When a convention changes, change it here, in those texts and in the facts block
   "lib_path": "sys.path.insert(0, os.path.expanduser(\"~/.CAD4Ai/lib\"))",
   "export": "assy.export(\"<name>.cad4ai\")",
   "part_types": ["custom", "fastener", "bearing", "seal", "spring", "purchased", "electrical", "other"],
-  "motions": ["press", "rotate", "hinge", "slide", "free"],
+  "motions": ["press", "rotate", "hinge", "slide", "free", "crank"],
   "variant_pattern": "<name>@<label>.cad4ai"
 }
 ```
@@ -37,10 +37,12 @@ When a convention changes, change it here, in those texts and in the facts block
   "subassembly": "Frame/Cover", "standard": "ISO 4017 M5x16", "material": "S235"}}}` (only the keys you know).
   The viewer groups its parts tree by it; missing entries are added automatically after each export.
 - **Moving parts** (a part that moves against the rest of the product in use: button, knob / wheel, lid / door / lever,
-  drawer / carriage; a loose part not held at all is `free`) get `"motion": "press|rotate|hinge|slide|free"` in
+  drawer / carriage; a loose part not held at all is `free`) get `"motion": "press|rotate|hinge|slide|free|crank"` in
   `parts.json` from the first export, unasked. Keys are name prefixes (`"BTN_"`). Never on screws, nuts, rivets, pins or
   anything fixed (a door's screws go in its `"with"`). The PC derives axis, stroke and limits from the geometry and keeps
   `<name>.motion.json` in sync after every rebuild, at no token cost; the user drags these parts along their motion.
+  `crank` links crank, rod and slider: `{"type": "crank", "rod": "ROD", "slider": "PISTON"}` on the crank. Animations are
+  never made together with a model, only when the user asks (`"animations": true`).
   Details and overrides: skill `cad-motion`.
 
 ## Scripts

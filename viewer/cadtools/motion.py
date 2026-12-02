@@ -8,7 +8,11 @@
               "WHEEL": {"motion": {"type": "rotate", "range": [-90, 90], "on": "ARM"}},
               "BALL":  {"motion": "free"}}                   # loose part, not held at all: drag and turn it freely
 
-Kinds: press|button, rotate|knob|wheel|spin, hinge|door|lid|lever, slide|drawer|rail, free|loose.
+Kinds: press|button, rotate|knob|wheel|spin, hinge|door|lid|lever, slide|drawer|rail, free|loose, crank.
+crank = a linkage crank - rod - slider: {"type": "crank", "rod": "ROD", "slider": "PISTON"} on the crank's key. The
+pins, the rod length and the slide axis come from the cylinders the three parts share; parts of the same
+subassembly (or "with", "rod_with", "slider_with") move along. The viewer solves the linkage while any of the three
+is dragged. No animations are written unless parts.json has "animations": true at the top level.
 Fasteners (screws, nuts, rivets, pins) never get a joint of their own when the key reaches them only as a name
 prefix: they move with what they hold ("with" / subassembly) or stay put.
 Optional dict keys (override what is detected): axis ("X", "-Z" or [x,y,z]), origin [x,y,z], range [min,max]
@@ -47,7 +51,7 @@ KINDS = {"press": "press", "button": "press", "push": "press",
          "rotate": "rotate", "knob": "rotate", "wheel": "rotate", "spin": "rotate", "dial": "rotate",
          "hinge": "hinge", "door": "hinge", "lid": "hinge", "lever": "hinge", "flap": "hinge",
          "slide": "slide", "drawer": "slide", "rail": "slide", "slider": "slide",
-         "free": "free", "loose": "free"}
+         "free": "free", "loose": "free", "crank": "crank"}
 AX = {"X": (1, 0, 0), "Y": (0, 1, 0), "Z": (0, 0, 1), "-X": (-1, 0, 0), "-Y": (0, -1, 0), "-Z": (0, 0, -1)}
 TOL = 0.5  # mm3 of new overlap that counts as a collision
 PIN_WORD = re.compile(r"pin|cep|čep|axle|shaft|hinge|pant|osa|osick|osičk|pivot|knuckle|bolzen|achse", re.I)
@@ -424,12 +428,106 @@ def _sweep_reach(geo, origin, axis):
     return reach
 
 
+# ---------------------------------------------------------------- crank - rod - slider
+def _same_line(f, g):
+    return _line_dist(f, np.array(g["foot"], float), np.array(g["dir"], float)) < 0.1
+
+
+def _crank(geo, solids, sp, taken):
+    """The three joints of one crank linkage: (joints, note). Raises ValueError with the reason when it is not one."""
+    insts = geo.insts
+
+    def solids_of(ref, what):
+        hit = [i for i in insts if i.owner == ref or _base(i.name) == ref] or [i for i in insts if ref and _hit(i.name, [ref])]
+        if not hit:
+            raise ValueError(f"{what} '{ref}' is not a part")
+        return [i for i in insts if i.owner == hit[0].owner]
+
+    def group(sol, pats):
+        sub = (sol[0].info or {}).get("subassembly")
+        pats = [pats] if isinstance(pats, str) else list(pats or [])
+        same = [i for i in insts if sub and (i.info or {}).get("subassembly") == sub]
+        if len(same) >= 0.5 * len(insts):
+            same = []
+        return [i.name for i in insts if i in sol or i in same or _hit(i.name, pats)]
+
+    rod, slider = solids_of(sp.get("rod"), "rod"), solids_of(sp.get("slider"), "slider")
+    groups = []
+    for sol, pats in ((solids, sp.get("with")), (slider, sp.get("slider_with")), (rod, sp.get("rod_with"))):
+        g = [n for n in group(sol, pats) if n not in taken]
+        g = [n for n in g if n in {s.name for s in sol} or n not in {s.name for x in (solids, slider, rod) for s in x}]
+        taken |= set(g)
+        groups.append(g)
+    fc, fs, fr = ([f for s in sol for f in geo.cyl(s)] for sol in (solids, slider, rod))
+    big = [f for f in fr if any(_same_line(f, c) for c in fc)]
+    small = [f for f in fr if any(_same_line(f, s) for s in fs) and not any(_same_line(f, c) for c in fc)]
+    if not big or not small:
+        raise ValueError("no pin axis shared by " + ("the rod and the crank" if not big else "the rod and the slider"))
+    pin, wrist = max(big, key=lambda f: f["area"]), max(small, key=lambda f: f["area"])
+    d = np.array(pin["dir"], float)
+    d /= np.linalg.norm(d)
+    if d[int(np.argmax(np.abs(d)))] < 0:
+        d = -d
+    mains = {}
+    for f in fc:
+        if abs(abs(np.dot(f["dir"], d)) - 1) < 1e-4 and not _same_line(f, pin):
+            k = next((k for k in mains if _same_line(f, mains[k][0])), len(mains))
+            mains.setdefault(k, []).append(f)
+    if not mains:
+        raise ValueError("the crank has no main axis parallel to its pin")
+    main = max(mains.values(), key=lambda fs_: sum(f["area"] for f in fs_))[0]
+
+    def on_mid(f):          # the axes as points in one plane normal to the crank axis
+        p = np.array(f["foot"], float)
+        return p - d * np.dot(p, d)
+    ob = geo.bb(max(rod, key=lambda s: _vol(s.shape)))
+    mid = d * float(np.dot(_center(ob), d))
+    c, p, w = (on_mid(f) + mid for f in (main, pin, wrist))
+    slide = [f for f in fs if abs(np.dot(f["dir"], d)) < 1e-3]
+    a = _parse_axis(sp["axis"]) if sp.get("axis") else (max(slide, key=lambda f: f["area"])["dir"] if slide else w - c)
+    a = np.array(a, float) / np.linalg.norm(a)
+    if np.dot(a, w - c) < 0:
+        a = -a
+    r, length = float(np.linalg.norm(p - c)), float(np.linalg.norm(p - w))
+    off = abs(float(np.dot(w - c, np.cross(d, a))))
+    if length <= r + off:
+        raise ValueError(f"rod {length:.2f} mm is too short for crank radius {r:.2f} + offset {off:.2f}: no full turn")
+    h = float(np.dot(w - c, a))
+    top, low = math.sqrt((length + r) ** 2 - off ** 2) - h, math.sqrt((length - r) ** 2 - off ** 2) - h
+    swing = math.degrees(math.asin(min(1.0, (r + off) / length)))
+
+    def pt(v):
+        return [round(float(x), 4) + 0.0 for x in v]
+    link = {"center": pt(c), "axis": pt(d), "pin": pt(p), "wrist": pt(w), "slide": pt(a)}
+    cn, sn, rn = solids[0].owner, slider[0].owner, rod[0].owner
+    joints = [
+        {"name": cn, "type": "revolute", "parts": groups[0], "origin": pt(c), "axis": pt(d), "min": 0, "max": 360, "home": 0,
+         "wrap": True, "note": "auto (rotate): crank, main axis and pin from its cylinders"},
+        {"name": sn, "type": "prismatic", "parts": groups[1], "origin": pt(w), "axis": pt(a), "min": round(low, 4),
+         "max": round(top, 4), "home": 0, "drive": {"joint": cn, "crank": link, "out": "slider"}, "note": "auto (crank): slider"},
+        {"name": rn, "type": "revolute", "parts": groups[2], "origin": pt(w), "axis": pt(d), "min": -round(2 * swing, 2),
+         "max": round(2 * swing, 2), "home": 0, "parent": sn, "drive": {"joint": cn, "crank": link, "out": "rod"},
+         "note": "auto (crank): rod"}]
+    for j in joints:
+        j["_group"] = "Crank"
+    return joints, f"{cn}: crank, radius {r:.2f}, rod {sn} - {rn} {length:.2f} mm, stroke {top - low:.2f} mm"
+
+
 # ---------------------------------------------------------------- joints
 def build(step):
     insts = core.load(step)
     geo = _Geo(insts)
     items = specs(step)
-    moving_owner = {g[0].owner for g, _, _ in items}
+    linked, linked_notes, taken = [], [], set()
+    for solids, sp, _ in [it for it in items if it[1]["type"] == "crank"]:
+        try:
+            js, note = _crank(geo, solids, sp, taken)
+            linked += js
+            linked_notes.append(note)
+        except ValueError as e:
+            linked_notes.append(f"WARNING {solids[0].owner}: crank linkage not built: {e}")
+    items = [it for it in items if it[1]["type"] != "crank" and not any(s.name in taken for s in it[0])]
+    moving_owner = {g[0].owner for g, _, _ in items} | {i.owner for i in insts if i.name in taken}
     n_all = len(insts)
     plan = []
     for solids, sp, key in items:
@@ -449,9 +547,9 @@ def build(step):
                     carried += extra
                     why.append(f"subassembly {sub}")
         plan.append((solids, sp, main, carried, why))
-    all_moving = {i.name for s, _, _, c, _ in plan for i in s + c}
+    all_moving = {i.name for s, _, _, c, _ in plan for i in s + c} | taken
 
-    joints, notes = [], []
+    joints, notes = linked, linked_notes
     for o in _DROPPED.get(step, []):
         notes.append(f"WARNING {o}: has its own 'motion' but another part's 'with' carries it, so it gets no joint; "
                      f"chain nested axes with 'on' and keep it out of the carrier's 'with'")
@@ -682,8 +780,19 @@ def _animations(joints):
                 kf.append({"t": 0.5, "values": {j["name"]: full(j) for j in one}})
             kf.append({"t": 1, "values": {j["name"]: h(j) for j in js}})
             kf.sort(key=lambda k: k["t"])
+        if g == "Crank":    # one turn
+            kf = [{"t": t, "values": {j["name"]: 360 * t for j in js}} for t in (0, 1)]
         anims.append({"name": g, "duration": max(2, min(12, 0.8 * n)) if g == "Buttons" else 4, "keyframes": kf})
     return anims
+
+
+def _wants_animations(step):
+    """Animations only on request: "animations": true at the top level of parts.json (kept over every rebuild)."""
+    try:
+        with open(core.variant_base(core.side_base(step)) + ".parts.json", encoding="utf-8") as fh:
+            return json.load(fh).get("animations") is True
+    except (OSError, ValueError):
+        return False
 
 
 def _chains(step, joints):
@@ -721,11 +830,13 @@ def generate(step, force=False):
             os.remove(f)
             return {"ok": True, "removed": f}
         return {"ok": False, "skipped": "no part has a 'motion' key in parts.json"}
-    anims = _animations(joints)
+    anims = _animations(joints) if _wants_animations(step) else []
     for j in joints:
         j.pop("_group", None)
     data = {"generated": "cad4ai motion (from parts.json motion keys; regenerated on every rebuild)",
-            "source_key": _key(step), "joints": joints, "animations": anims}
+            "source_key": _key(step), "joints": joints}
+    if anims:
+        data["animations"] = anims
     chains = _chains(step, joints)
     if chains:
         data["chains"] = chains

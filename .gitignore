@@ -13,6 +13,7 @@ benchmark/**/model/*.motion.json
 
 # generated models (a build writes them next to its script; they are not source)
 *.cad4ai/
+klikovka/klikovka.motion.json
 examples/knihovna/knihovna.parts.json
 examples/katalog/katalog.parts.json
 *.prof
