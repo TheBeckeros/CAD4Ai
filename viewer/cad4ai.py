@@ -7,6 +7,9 @@
   cad4ai dist     M.cad4ai A B                minimum distance between two parts
   cad4ai section  M.cad4ai "Z=20" [--parts ..] section areas + SVG
   cad4ai mass     M.cad4ai                    mass table (parts.json materials)
+  cad4ai query    M.cad4ai "bbox P" "dist A B" "overlap A B" "faces P >Z" "at x,y,z" ...   many geometry questions,
+                                              one load (instead of a throwaway CadQuery script; see cadtools/query.py)
+  cad4ai set      M.cad4ai parts|motion NAME key=value ...   edit <model>.parts.json / .motion.json (validated)
   cad4ai verify   M.cad4ai [--level 2|3] [--limit 0.2] [--process print] [--fem "..."] [--max-parts 12]   B-rep validity + collisions (+ DFM, FEM if asked)
   cad4ai after    M.cad4ai                    short report after a rebuild (diff + validity + new collisions)
   cad4ai doctor   S.py                      run a failing script, find the line, bisect fillet/chamfer
@@ -160,15 +163,15 @@ def cmd_after(a):
             L.append(f"  motion: not generated ({r['error']})")
     except Exception:  # noqa: BLE001
         pass
-    if 1 < d["parts_n"] <= min(a.max_parts, 400):
-        try:   # assembly checks: what holds every part, can every fastener come out
+    if 1 < d["parts_n"] <= a.max_parts:
+        # assembly checks on every size: attach reads the contact pairs the collision check already has (0.2 s on
+        # 1143 parts); access keeps each fastener's result while it and the parts around it are unchanged (a big
+        # machine pays its ~60 s once, later exports only the fasteners near what changed)
+        try:
             from cadtools import attach
             L += ["  " + x for x in attach.text(a.step, attach.attach(a.step), attach.access(a.step))]
         except Exception as e:  # noqa: BLE001
             L.append(f"  (attach / access skipped: {type(e).__name__}: {e})")
-    if d["parts_n"] > 400:
-        L.append(f"  attach / access not run after export ({d['parts_n']} parts): `cad4ai attach` and `cad4ai access` "
-                 "before calling the design done")
     if 1 < d["parts_n"] <= a.max_parts:
         try:   # functional checks of shaft parts (few parts, cheap): held both ways, fittable, pairs, set screws
             from cadtools import retain
@@ -259,6 +262,19 @@ def cmd_dist(a):
 def cmd_section(a):
     from cadtools import measure
     core.emit(measure.section(a.step, a.plane, a.parts))
+
+
+def cmd_set(a):
+    from cadtools import setjson
+    r = setjson.set_fields(a.step, a.scope, a.name, a.items)
+    core.emit(r)
+    if not r.get("ok"):
+        sys.exit(1)
+
+
+def cmd_query(a):
+    from cadtools import query
+    core.emit(query.query(a.step, a.questions))
 
 
 def cmd_mass(a):
@@ -539,6 +555,11 @@ def main(argv=None):
     s = add("section", cmd_section, "step", "plane")
     s.add_argument("--parts", nargs="*")
     add("mass", cmd_mass, "step")
+    s = add("set", cmd_set, "step", "scope")
+    s.add_argument("name", nargs="?", help="part name / prefix (parts, motion) or the first key=value (model)")
+    s.add_argument("items", nargs="*", help="key=value ... (motion: the kind first, then key=value)")
+    s = add("query", cmd_query, "step")
+    s.add_argument("questions", nargs="+", help='"bbox PART" "dist A B" "faces P >Z" "at x,y,z" ... (see cadtools/query.py)')
     s = add("verify", cmd_verify, "step")
     s.add_argument("--level", type=int, default=2)
     s.add_argument("--limit", type=float, default=0.2)

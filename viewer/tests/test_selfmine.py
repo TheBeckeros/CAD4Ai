@@ -67,9 +67,10 @@ for proj, fn in (("frezka", "fz_common.py"), ("lis", "lp_common.py"), ("lis", "l
     os.makedirs(os.path.join(DOCS, proj), exist_ok=True)
     with open(os.path.join(DOCS, proj, fn), "w", encoding="utf-8") as f:
         f.write("import cadquery as cq\n\n"
-                "def tslot_tool(w, h):\n    a = cq.Workplane().box(w, h, 1)\n    b = a.faces('>Z')\n    c = b.hole(3)\n    return c\n\n"
+                "def slot_cutter(w, h):\n    a = cq.Workplane().box(w, h, 1)\n    b = a.faces('>Z')\n    c = b.hole(3)\n    return c\n\n"
+                "def rounded_block(a, b, c):\n    w = cq.Workplane().box(a, b, c)\n    w = w.edges('|Z').fillet(1)\n    w = w.translate((0, 0, 1))\n    return w\n\n"
                 "def prism(a, b, c):\n    w = cq.Workplane().box(a, b, c)\n    w = w.edges('|Z').fillet(1)\n    w = w.translate((0, 0, 1))\n    return w\n\n"
-                "result = prism(1, 2, 3)\ncq.exporters.export(result, 'x.step')\n")
+                "result = rounded_block(1, 2, 3)\ncq.exporters.export(result, 'x.step')\n")
 os.makedirs(os.path.join(DOCS, "solo"), exist_ok=True)
 with open(os.path.join(DOCS, "solo", "a.py"), "w", encoding="utf-8") as f:
     f.write("import cadquery as cq\n\ndef only_here(x):\n    a = 1\n    b = 2\n    c = 3\n    return a + b + c + x\n"
@@ -91,7 +92,9 @@ assert "code:cli-errors:collide" in keys
 assert "workflow:rebuild-churn" in keys and "knowhow:corrections" in keys
 assert "automation:checks-skipped" in keys
 lib = [i for i in b["new"] if i["key"].startswith("library:helpers:")]
-assert len(lib) == 1 and sorted(lib[0]["evidence"]["helpers"]) == ["prism", "tslot_tool"], lib
+# prism() is in cadtools.prim now: a copy of it is "rewritten although the library has it", not a new candidate
+assert len(lib) == 1 and sorted(lib[0]["evidence"]["helpers"]) == ["rounded_block", "slot_cutter"], lib
+assert "knowhow:reimpl:prism" in keys, keys.keys()
 assert not any("only_here" in json.dumps(i) for i in b["new"])
 
 # lifecycle: refine, accept -> a log entry with theme = key; done on the log closes the idea; reject is remembered

@@ -17,7 +17,7 @@ import math
 import os
 import re
 
-from . import collide, core
+from . import collide, core, fsutil
 
 FLEX = re.compile(r"cable|kabel|hose|hadic|strap|wire|CABLE_", re.I)
 SLIDE_NUT = re.compile(r"slot.?nut|_SN_|T-?nut|TNUT|DIN 508|nutenstein", re.I)
@@ -87,6 +87,8 @@ def attach(step):
                        for x, y in MOVING)
 
         floating = [o for o in owners if not edges[o] and o not in free and o not in flex]
+        if _layout(step) == "catalog":   # parts laid out side by side on purpose (a library / catalogue sheet)
+            floating = []
         misgroup, cross = [], {}
         for o in owners:
             if o in free or o in flex or not edges[o]:
@@ -101,7 +103,16 @@ def attach(step):
                     cross.setdefault(k, []).append(f"{o} | {n}")
         return {"ok": True, "parts": len(owners), "motion": bool(group), "floating": floating, "misgroup": misgroup,
                 "cross": {k: {"n": len(v), "pairs": v[:6]} for k, v in cross.items()}, "gaps": _gaps(step, floating)}
-    return core.cached(step, "attach", "v2", go)
+    return core.cached(step, "attach", "v3", go)
+
+
+def _layout(step):
+    """parts.json top-level "layout": "catalog" marks a model whose parts are shown side by side, not assembled."""
+    try:
+        with open(core.side_base(step) + ".parts.json", encoding="utf-8") as fh:
+            return (json.load(fh) or {}).get("layout")
+    except (OSError, ValueError, AttributeError):
+        return None
 
 
 def _gaps(step, floating, limit=0.5):
@@ -254,18 +265,34 @@ def access(step):
                      and not CIRCLIP.search(label(o)) and not LOCKWASHER.search(label(o))
                      and ((info.get(o) or {}).get("type") == "fastener" or by[o][0].type == "fastener")
                      and FAST_NAME.search(label(o))]
-        res = []
-        if len(fasteners) > 16:
+        # Incremental: a fastener whose own placed shape and every part near it are unchanged since an earlier
+        # version keeps its result; after a small edit of a big machine only the fasteners around it are pulled again.
+        keys = _acc_keys(step, by, fasteners)
+        pf = os.path.join(core.CACHE, "access_parts", core.model_key(core.variant_base(step)) + ".json")
+        try:
+            with open(pf, encoding="utf-8") as fh:
+                old = json.load(fh)
+            old = old["r"] if old.get("v") == ACC_PARTS_V else {}
+        except (OSError, ValueError, KeyError):
+            old = {}
+        res = [(o, [tuple(h) for h in old[keys[o]]] if old[keys[o]] else None) for o in fasteners if keys[o] in old]
+        todo = [o for o in fasteners if keys[o] not in old]
+        fails_before = len(core.FAILS)
+        if len(todo) > 16:
             from concurrent.futures import ProcessPoolExecutor
-            n = max(1, min(len(fasteners) // 8, (os.cpu_count() or 2) - 1))
-            chunks = [fasteners[i::n] for i in range(n)]
+            n = max(1, min(len(todo) // 8, (os.cpu_count() or 2) - 1))
+            chunks = [todo[i::n] for i in range(n)]
             with ProcessPoolExecutor(max_workers=n, initializer=_acc_init, initargs=(step,)) as ex:
                 for r, fl in ex.map(_acc_job, chunks):
                     res += r
                     core.FAILS.extend(fl)
-        else:
+        elif todo:
             _acc_init(step)
-            res, _ = _acc_job(fasteners)
+            r, _ = _acc_job(todo)
+            res += r
+        if len(core.FAILS) == fails_before:   # a run with failed booleans is not stored: it may have missed a hit
+            new = {keys[o]: [list(h) for h in hits] if hits else None for o, hits in res}
+            fsutil.atomic_write(pf, json.dumps({"v": ACC_PARTS_V, "r": new}))
         touch = {}
         for x, y, _, _ in contacts(step):
             touch.setdefault(x, set()).add(y)
@@ -285,16 +312,41 @@ def access(step):
             stuck.append({"part": o, "kind": kind, "hits": [{"part": h[0], "after_mm": h[1]} for h in hits]})
         return core.finish({"ok": True, "fasteners": len(fasteners), "design": sum(s["kind"] == "design" for s in stuck),
                             "order": sum(s["kind"] == "order" for s in stuck),
-                            "special": sum(s["kind"] == "special" for s in stuck), "stuck": stuck}, mark)
-    return core.cached(step, "access", "v4", go)
+                            "special": sum(s["kind"] == "special" for s in stuck), "stuck": stuck,
+                            "recomputed": len(todo)}, mark)
+    return core.cached(step, "access", "v5", go)
+
+
+ACC_PARTS_V = 1
+
+
+def _acc_keys(step, by, fasteners):
+    """Per fastener: a hash of its placed shape and of every part whose box meets the region it can be pulled
+    through (its box grown by its own length plus 1 mm in every direction: both pull directions, any axis)."""
+    import hashlib
+    fp = {o: "+".join(collide.fingerprint(i) for i in v) for o, v in by.items()}
+    box = {o: [min(core.bbox(x.shape, False)[k] for x in v) for k in range(3)] +
+              [max(core.bbox(x.shape, False)[k + 3] for x in v) for k in range(3)] for o, v in by.items()}
+    out = {}
+    for o in fasteners:
+        b = box[o]
+        g = max(b[3] - b[0], b[4] - b[1], b[5] - b[2]) + 1.0
+        near = sorted(f"{n}:{fp[n]}" for n in by if n != o and _ovl(b, box[n], g))   # names: the result names them
+        out[o] = hashlib.sha1((o + ":" + fp[o] + "|" + "|".join(near)).encode()).hexdigest()[:24]
+    return out
 
 
 def text(step, att=None, acc=None):
     """A few lines for the hook report."""
     L = []
     if att:
-        if att["floating"]:
-            L.append(f"attach: {len(att['floating'])} part(s) touch nothing (not held): " + ", ".join(att["floating"][:8]))
+        nf, n = len(att["floating"]), att.get("parts") or 1
+        if nf >= 10 and nf > 0.5 * n:
+            # most parts touch nothing: a catalogue / layout sheet, or a model that was never assembled
+            L.append(f"attach: {nf} of {n} parts touch nothing - if this is a catalogue / layout, put \"layout\": "
+                     "\"catalog\" into its parts.json (no more floating reports); otherwise the parts are not assembled yet")
+        elif nf:
+            L.append(f"attach: {nf} part(s) touch nothing (not held): " + ", ".join(att["floating"][:8]))
         for g in (att.get("gaps") or [])[:6]:
             L.append(f"attach: {g['part']} is {g['gap']} mm off {g['nearest']}: a seat meant to touch - fix it, "
                      "it is not numeric noise")

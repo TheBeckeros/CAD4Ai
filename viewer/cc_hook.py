@@ -138,9 +138,12 @@ def start(ev):
     if not _is_cad_folder(ev.get("cwd") or os.getcwd()):
         return  # no CAD work here: no tokens spent on the hint
     out({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext":
-         f'CAD4Ai local tools (heavy work on this PC, short JSON back): python "{CLI}" <summary|diff|collide|holes|dist|'
-         'section|mass|verify|doctor|lint|new|std|vendor|fem|dfm|optimize|views|find> ... (skill cad-tools). '
-         'Hooks already report: doctor on a failing script, diff/validity/collisions/expect() after a .cad4ai export, '
+         f'CAD4Ai local tools (heavy work on this PC, short JSON back): python "{CLI}" <summary|diff|query|collide|holes|'
+         'dist|section|mass|set|verify|doctor|lint|new|std|vendor|fem|dfm|optimize|views|find> ... (skill cad-tools). '
+         'Measure geometry with `cad4ai query M "bbox P" "dist A B" "overlap A B" "faces P >Z" "at x,y,z"` (many '
+         'questions, one call), never with importStep in a throwaway script; edit parts.json / motion.json with '
+         '`cad4ai set`, not a json script. '
+         'Hooks already report: doctor on a failing script, diff/validity/collisions/expect()/attach/access after a .cad4ai export, '
          'lint after writing a script. Models are saved natively: the script ends with assy.export("<name>.cad4ai") '
          '(variants <name>@<label>.cad4ai); an old .export("x.step") writes x.cad4ai too. STEP only on request '
          '(the Export menu of the viewer or: cad4ai export M.cad4ai --format step). Never read files inside a .cad4ai '

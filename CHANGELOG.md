@@ -6,6 +6,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-02
+
+The first five ideas of the self-enhance analysis, built.
+
+### Added
+- **`cad4ai query`**: many geometry questions about one model in one call (one load). Questions: `bbox`, `size`,
+  `volume`, `area`, `center`, `mass`, `info`, `faces P >Z` (CadQuery selector), `holes`, `dist A B`, `overlap A B`,
+  `section P Z=120`, `at x,y,z` (which part contains or is near a point), `largest N`, `parts GLOB`. Part names accept
+  globs. A failing question returns its error and does not stop the others. It replaces the throwaway CadQuery
+  scripts that measured models by hand (92 + 39 + 81 found). The SessionStart hint and the skill `cad-tools` now
+  point to it.
+- **`cad4ai set M parts|motion|model ...`**: changes `parts.json` fields without a JSON script (66 such scripts
+  found). Values are checked against the conventions (part types, motion kinds and keys) and the write is atomic.
+  `set motion` writes the motion key into `parts.json` and regenerates `motion.json`. It never edits the generated
+  file by hand, because that would stop its regeneration. A motion set on a fastener gives a warning.
+- **`cadtools.prim`**: the machine helpers that the frezka and legpress benchmarks each carried as an identical
+  copy (`fz_common.py`, `lp_common.py`). They are frames, instanced library parts placed by anchor, a `Builder` with
+  parts.json records, tapped holes with thread rings, one boolean for many tools, and hole tables M3 to M20. The two
+  files now only forward to the library. Both machines were rebuilt with no geometric change.
+- `CLAUDE.md` for work on the plugin: edits go through the Edit tool, not through `replace` scripts. The analysis
+  found 490 such scripts, and their escapes broke files.
+
+### Changed
+- **attach and access run after every export, at any size.** Until now they stopped at 400 parts, which skipped
+  them on exactly the big machines (38 times in the hook log). attach reads the contact pairs that the collision
+  check already has (0.2 s on 1,143 parts). access keeps each fastener's result while the fastener and the parts
+  around it are unchanged: the mill took 60 s once, and 1.5 s when nothing changed.
+- attach reports a model whose parts mostly touch nothing in one line (a catalogue sheet, or a model not yet
+  assembled). `"layout": "catalog"` in parts.json turns the floating report off for it.
+
 ## [1.6.0] - 2026-12-02
 
 ### Added
@@ -574,7 +604,8 @@ Own model format `<name>.cad4ai/` (PLAN.md phase F1) and a faster edit cycle of 
 - First public version as `cad-preview`: STEP / STL viewer pane for Claude Code with parts panel,
   navigation, measurement and a marketplace manifest.
 
-[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.5.2...v1.6.0
 [1.5.2]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.5.0...v1.5.1

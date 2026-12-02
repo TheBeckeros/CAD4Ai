@@ -205,7 +205,9 @@ Results are cached per file version, so repeating a call is free.
 | What my rebuild changed | `diff M.cad4ai` (the hook already reports this after a Bash run that saves a model) |
 | Collisions / clearances (all pairs, all cores) | `collide M.cad4ai --limit 0.5` |
 | Holes, shafts, planes of one part | `holes M.cad4ai PART` (planes: outward normal `n`, `d` = n·p, `dev` = flatness; flat B-spline faces of foreign STEPs count, `surface: bspline`) |
+| **Any geometry question** (box, size, volume, mass, centre, faces by selector, holes, distance, overlap volume, section, which part is at a point, biggest parts) | `query M.cad4ai "bbox P" "dist A B" "overlap A B" "faces P >Z" "holes P" "section P Z=120" "at x,y,z" "largest 5"`: many questions, one model load, globs (`G_*`) allowed. **Never import the STEP in a throwaway CadQuery script to measure it.** |
 | Distance between parts, section, mass | `dist M.cad4ai A B`, `section M.cad4ai "Z=20"` (writes SVG), `mass M.cad4ai` |
+| Set a parts.json / motion.json field | `set M.cad4ai parts PART type=fastener standard="ISO 4017 M5x16"`, `set M.cad4ai motion PREFIX motion=hinge` (validated, atomic; `PART key=` removes the key). Never a load-edit-dump json script. |
 | CLAUDE.md change mode 2 / 3 | `verify M.cad4ai --level 2` / `--level 3 [--fem "part=P fix=xmin load=xmax=0,0,-100"]` |
 | Check a script before running | `lint S.py [--info]` |
 | Fill parts.json | `partsjson M.cad4ai` (also automatic) |
@@ -214,14 +216,15 @@ Results are cached per file version, so repeating a call is free.
 | Purchased part from a vendor STEP | `vendor V.step`: envelope, mounting faces, hole patterns, shafts |
 | Stress / deflection | `fem M.cad4ai PART --fix hole:6.6 --load "zmax=0,0,-200" [--material al]` |
 | Manufacturability | `dfm M.cad4ai PART --process print|mill|mould` |
-| What holds every part, does it move with its holder | `attach M.cad4ai` (floating / misgroup / cross); after export up to 400 parts |
-| Can every screw / nut come out along its axis | `access M.cad4ai` ("design" = never, blocked by what it holds; "order" = another part first) |
+| What holds every part, does it move with its holder | `attach M.cad4ai` (floating / misgroup / cross); after every export, any size. A catalogue / layout sheet: `"layout": "catalog"` in parts.json |
+| Can every screw / nut come out along its axis | `access M.cad4ai` ("design" = never, blocked by what it holds; "order" = another part first); after every export, only the fasteners near a change are pulled again |
 | Is every shaft part held both ways, fittable; pairs opposed; set screws on the shaft | `retain M.cad4ai` (loose / groove / mount / tandem / setscrew) |
 | Does it work, not just fit: motion path + end stops, size bounds per machine type, adjustments one hand / no tool, boxes instead of a mechanism | `function M.cad4ai` (also in `verify` and after export; parts.json `"machine"`, `"adjust"`) |
 | What sits on this shaft / axis, where, which diameters | `stack M.cad4ai PART` (the axis as a table: t0..t1, inner / outer radius) |
 | Find best parameter values | `optimize S.py --vary WALL=1..6 --minimize mass --subject "fem.max_disp_mm<0.2" --fem "..."` |
 | A picture is really needed | `views M.cad4ai [--highlight A]` then Read the PNG (one image instead of several screenshots) |
 | Built something similar before? | `find "bearing housing 6204"` (`index` rebuilds the index) |
+| A big machine (hundreds of parts) | in the script: `from cadtools.prim import Builder, frame, move, box, cyl, cut_all, hole_tools, tslot_tool, prism, revolve_z, TAP, CLR, CB`: instanced library parts placed by anchor, parts.json records, tapped holes with thread rings, one boolean for many holes (the frezka / legpress helpers; never copy them into the project) |
 
 Notes
 - Part names: exact, or a case-insensitive substring; `*` = all.
