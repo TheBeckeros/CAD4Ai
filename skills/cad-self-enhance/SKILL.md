@@ -1,6 +1,6 @@
 ---
 name: cad-self-enhance
-description: Use in every CAD project, silently, whenever something cost extra rounds (a failed fillet/boolean, a check that fired, a user correction, a repeated attempt, a wrong assumption, a hook false alarm, a missing tool), and at the end of each larger task. Keeps a self-enhance log and turns recurring problems into proposed fixes of the method, the code, the checks or the tools.
+description: Use in every CAD project, silently, whenever something cost extra rounds (a failed fillet/boolean, a check that fired, a user correction, a repeated attempt, a wrong assumption, a hook false alarm, a missing tool), and at the end of each larger task. Keeps a self-enhance log and turns recurring problems into proposed fixes of the method, the code, the checks or the tools. Also when SessionStart says mined improvement ideas wait, or the user asks what the plugin could learn, automate, compute or add next: judge, sharpen and present the ideas (self-enhance analyze / refine / accept).
 ---
 
 # Self-enhance log (cad4ai self-enhance)
@@ -38,7 +38,40 @@ Run `self-enhance review`. It ranks open proposals by cost and recurrence and sh
 themselves (`doctor_failures_by_project`). Tell the user in 3-5 lines: what hurt most, what you propose, what it
 would cost. When a proposal is built: `self-enhance done ID --note ...` (or `--rejected` when the user declines).
 
+## Ideas: what the work leaves behind (self-enhance 2)
+The log only holds what you noticed. The miners (`cadtools/selfmine.py`, run daily by the hook and by `analyze`) read
+what nobody reported, all on this PC:
+- the Claude Code transcripts: throwaway Python (what was computed or measured by hand), `cad4ai` usage and errors,
+  tool errors, the user's corrections, model scripts rebuilt by trial and error
+- the CadQuery script corpus: helpers copied between projects, reimplementations of cadtools functions, standard parts
+  typed by hand
+- the hook log: checks and lint rules that keep firing after exports
+They turn the patterns into ranked **ideas** of seven kinds: `compute` (hand it to the PC), `tool` (new command),
+`library` (new or better cadtools function), `knowhow` (skill line, design rule, "the tool exists but is not used"),
+`automation` (a repeated chore), `workflow`, `code`.
+
+The miners see patterns, not designs. Your part is the judgement:
+1. `cad4ai self-enhance analyze` (SessionStart says when ideas wait; do it at a natural pause, at the end of a larger
+   task, or when the user asks how the plugin could improve; never in the middle of their design work).
+2. For each new idea read the evidence (examples, counts, projects) and decide whether it is real. A pattern from
+   plugin development, a one-off project or a false match is rejected with a note, not shown to the user.
+3. Turn the real ones into a concrete design: which function or command, its signature and inputs, where it lives,
+   what it replaces, how it is tested. `cad4ai self-enhance refine KEY --proposal ".." --effort S|M|L`.
+   Think wider than the miner's text: what would make the whole class of work cheaper, not just this instance.
+   - compute: what is deterministic and repeated (formulas, standard lookups, sweeps, geometry measures) goes to a
+     cadtools function or a `cad4ai` command with units in and out; judgement stays with Claude.
+   - knowhow: the cheapest fix is often one line in the skill or the SessionStart hint at the moment it is needed.
+   - library: one tested version with parameters for what the copies do differently; the copies then import it.
+4. Show the user the best 3 to 5: what, the evidence in one line, the gain, the effort. Accept / reject on their word
+   (`self-enhance accept|reject KEY`); accept opens a log entry with theme = KEY. Build only after a yes.
+5. When it is built: `self-enhance done ID` on that log entry. The next analyses measure the effect (the pattern's
+   count before and after: `better`, `no change yet`, `not working`). A built idea that does not work is a new
+   friction to log, with its cause.
+`self-enhance roadmap` lists what to build next (accepted first, value per effort) and whether built ideas worked.
+The viewer's Self-enhance window shows the same as Ideas / Roadmap / Log, with Accept and Reject buttons.
+
 ## Rules
 - Log facts, no excuses and no blame; short; Czech or English as the project goes.
-- Never put secrets or customer data into the log (it is shared by all projects).
+- Never put secrets or customer data into the log (it is shared by all projects). The miners keep only short
+  snippets as evidence and send nothing anywhere; do not copy transcript content into the plugin's code or docs.
 - A proposal changes the plugin only after the user agrees; the log itself needs no asking.

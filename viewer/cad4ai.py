@@ -487,8 +487,22 @@ def cmd_self_enhance(a):
         core.emit(selfenhance.set_fields(int(a.id), a.sev, a.theme))
     elif a.action == "done":
         core.emit(selfenhance.done(int(a.id), a.note, a.rejected))
-    else:
+    elif a.action == "analyze":
+        core.emit(selfenhance.analyze(a.days, scripts=not a.no_scripts, limit=a.limit))
+    elif a.action == "ideas":
+        core.emit(selfenhance.ideas_list(a.status, a.kind, a.limit))
+    elif a.action == "roadmap":
+        core.emit(selfenhance.roadmap(a.limit))
+    elif a.action == "refine":
+        core.emit(selfenhance.refine(a.id or "", a.proposal, a.title, a.effort))
+    elif a.action in ("accept", "reject"):
+        core.emit(selfenhance.decide(a.id or "", a.action, a.note))
+    elif a.action == "review":
         core.emit(selfenhance.review(a.days))
+    else:
+        core.emit({"ok": False, "error": "self-enhance action: add|set|list|done|review|analyze|ideas|roadmap|refine|"
+                                         "accept|reject"})
+        sys.exit(1)
 
 
 def main(argv=None):
@@ -598,6 +612,12 @@ def main(argv=None):
     s.add_argument("--last", type=int, default=15)
     s.add_argument("--days", type=int, default=90)
     s.add_argument("--note", default="")
+    s.add_argument("--limit", type=int, default=12)
+    s.add_argument("--status", default="")
+    s.add_argument("--kind", default="")
+    s.add_argument("--title", default="")
+    s.add_argument("--effort", default="")
+    s.add_argument("--no-scripts", action="store_true", help="analyze: skip the script corpus scan")
     s.add_argument("--rejected", action="store_true")
     a = p.parse_args(argv)
     try:

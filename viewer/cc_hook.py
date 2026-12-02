@@ -100,8 +100,8 @@ def _daily():
     with open(stamp, "w") as f:
         f.write(str(time.time()))
     flags = (0x00000008 | 0x08000000) if os.name == "nt" else 0  # DETACHED_PROCESS | CREATE_NO_WINDOW
-    code = ("import sys; sys.path.insert(0, r'%s'); from cadtools import index, core, install; "
-            "install.sync(); core.prune_cache(); index.build()") % HERE
+    code = ("import sys; sys.path.insert(0, r'%s'); from cadtools import index, core, install, selfenhance; "
+            "install.sync(); core.prune_cache(); index.build(); selfenhance.analyze()") % HERE   # analyze: the ideas
     try:
         subprocess.Popen([sys.executable, "-B", "-c", code], creationflags=flags, stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
@@ -115,11 +115,16 @@ def _self_enhance_hint():
         sys.path.insert(0, HERE)
         from cadtools import selfenhance
         n = sum(1 for r in selfenhance._read(selfenhance.LOG) if r.get("status") == "open")
+        ideas = selfenhance._load_insights()["ideas"].values()
+        k = sum(1 for i in ideas if i.get("status") == "new" and not i.get("stale") and i.get("score", 0) >= 20)
     except Exception:  # noqa: BLE001
         return ""
-    return (f' Self-enhance log (skill cad-self-enhance): log every friction with `cad4ai self-enhance add`; {n} open proposal(s), '
-            'run `cad4ai self-enhance review` and propose fixes to the user.' if n else
-            ' Self-enhance log (skill cad-self-enhance): log every friction with `cad4ai self-enhance add` (cause + proposal).')
+    s = ' Self-enhance (skill cad-self-enhance): log every friction with `cad4ai self-enhance add` (cause + proposal)'
+    if n:
+        s += f'; {n} open proposal(s)'
+    if k:
+        s += f'; {k} mined improvement idea(s) wait (`cad4ai self-enhance analyze`, offer the best at a natural pause)'
+    return s + '.'
 
 
 def start(ev):

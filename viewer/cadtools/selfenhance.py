@@ -9,6 +9,16 @@ happens again. Lives in ~/.CAD4Ai/self-enhance/log.jsonl (user level, shared by 
     cad4ai self-enhance list [--open] [--last N]
     cad4ai self-enhance review [--days 90]  # recurrences + open proposals, ranked; hook-log doctor failures included
     cad4ai self-enhance done ID [--note ..] # proposal implemented (or --rejected)
+
+Ideas (self-enhance 2): the miners in selfmine.py read what the work leaves behind (Claude Code transcripts, the
+CadQuery script corpus, the hook log) and propose library / know-how improvements, new tools, automation and
+computations to hand over to the PC. Stored in ~/.CAD4Ai/self-enhance/insights.json.
+    cad4ai self-enhance analyze [--days 90] [--limit 12] [--no-scripts]   # mine, merge, brief for Claude
+    cad4ai self-enhance ideas [--status new|accepted|done|rejected] [--kind K]
+    cad4ai self-enhance refine KEY --proposal ".." [--title ..] [--effort S|M|L]   # Claude's concrete design
+    cad4ai self-enhance accept KEY [--note ..]   # opens a log entry (theme = KEY); its `done` closes the idea
+    cad4ai self-enhance reject KEY [--note ..]   # comes back only when the evidence doubles
+    cad4ai self-enhance roadmap                  # what to build next, value per effort
 """
 import json
 import os
@@ -120,6 +130,7 @@ def reopen(nid):
             r["status"] = "open" if r.get("proposal") else "noted"
             r.pop("note", None)
             _write_all(rows)
+            _idea_follows_log(r)
             return {"ok": True, "id": nid, "status": r["status"]}
     return {"ok": False, "error": f"no entry {nid}"}
 
@@ -140,6 +151,7 @@ def done(nid, note="", rejected=False):
             r["status"] = "rejected" if rejected else "done"
             r["note"] = note
             _write_all(rows)
+            _idea_follows_log(r)
             return {"ok": True, "id": nid, "status": r["status"]}
     return {"ok": False, "error": f"no entry {nid}"}
 
@@ -164,8 +176,15 @@ def review(days=90):
     for e in _read(HOOKLOG):
         if e.get("kind") == "doctor" and e.get("t", 0) >= since:
             hook[os.path.basename(e.get("cwd") or "?")] += 1
+    ins = _load_insights()
+    new = sorted((i for i in ins["ideas"].values() if i.get("status") == "new" and not i.get("stale")),
+                 key=lambda i: -i.get("score", 0))
+    last = (ins["runs"] or [{}])[-1].get("t")
     return {"entries": len(rows), "open_proposals": sum(1 for r in live if r.get("status") == "open"),
-            "ranked": ranked[:8], "doctor_failures_by_project": dict(sorted(hook.items(), key=lambda x: -x[1])[:6])}
+            "ranked": ranked[:8], "doctor_failures_by_project": dict(sorted(hook.items(), key=lambda x: -x[1])[:6]),
+            "ideas": {"new": len(new), "top": [f"{i['key']}: {i['title']}" for i in new[:5]],
+                      "last_analyze_days": round((time.time() - last) / 86400, 1) if last else None,
+                      "hint": "self-enhance analyze for the evidence; refine / accept / reject with the user"}}
 
 
 def ui_data(days=365):
@@ -195,4 +214,234 @@ def ui_data(days=365):
     for e in _read(HOOKLOG):
         if e.get("kind") == "doctor" and e.get("t", 0) >= since:
             hook[os.path.basename(e.get("cwd") or "?")] += 1
-    return {"entries": entries, "groups": ranked, "doctor_failures_by_project": dict(hook), "log": LOG}
+    ins = _load_insights()
+    ideas = sorted(ins["ideas"].values(), key=lambda i: -_rank(i))
+    return {"entries": entries, "groups": ranked, "doctor_failures_by_project": dict(hook), "log": LOG,
+            "ideas": [_public(i) for i in ideas[:120]], "ideas_run": (ins["runs"] or [{}])[-1],
+            "roadmap": roadmap()}
+
+
+# ================================================================= ideas: what the work leaves behind (selfmine)
+# The log above holds what Claude reported. The ideas below are found by the miners in cadtools/selfmine.py
+# (transcripts, script corpus, hook log): improvements of the library and the know-how, new tools, automation,
+# computations to hand over to the PC. Lifecycle: new -> accepted (a log entry is opened, theme = idea key) ->
+# done (via the log entry) | rejected. A rejected idea comes back only when its evidence has doubled.
+INSIGHTS = os.path.join(DIR, "insights.json")
+KIND_CAT = {"compute": "tool", "tool": "tool", "library": "code", "knowhow": "knowledge", "automation": "workflow",
+            "workflow": "workflow", "code": "code"}
+KIND_LABEL = {"compute": "Hand to the PC", "tool": "New tool", "library": "Library", "knowhow": "Know-how",
+              "automation": "Automation", "workflow": "Workflow", "code": "Code fix"}
+EFFORT_W = {"S": 1.0, "M": 2.0, "L": 4.0}
+
+
+def _load_insights():
+    try:
+        with open(INSIGHTS, encoding="utf-8") as f:
+            d = json.load(f)
+        d.setdefault("ideas", {})
+        d.setdefault("runs", [])
+        return d
+    except (OSError, ValueError):
+        return {"ideas": {}, "runs": []}
+
+
+def _save_insights(d):
+    os.makedirs(DIR, exist_ok=True)
+    fsutil.atomic_write(INSIGHTS, json.dumps(d, ensure_ascii=False, indent=1))
+
+
+def _rank(i):
+    """Order on the screen: what waits for a decision first, by score; then accepted by value per effort."""
+    st = i.get("status", "new")
+    base = {"new": 3, "accepted": 2, "done": 0, "rejected": -1}.get(st, 0) * 10000
+    return base + i.get("score", 0) / EFFORT_W.get(i.get("effort") or "M", 2.0) * (2.0 if i.get("refined") else 1.0)
+
+
+def _public(i):
+    out = {k: i.get(k) for k in ("key", "kind", "title", "proposal", "refined", "target", "existing", "score", "status",
+                                 "effort", "note", "log_id", "first_seen", "last_seen", "returned", "stale", "effect")}
+    out["evidence"] = i.get("evidence", {})
+    out["trend"] = i.get("trend", [])[-20:]
+    out["label"] = KIND_LABEL.get(i.get("kind"), i.get("kind"))
+    return out
+
+
+@fsutil.locking(lambda *a, **k: INSIGHTS)
+def analyze(days=90, folders=None, transcripts=True, scripts=True, limit=12):
+    """Run the miners, merge the ideas (status, trend, effect), return a short brief for Claude."""
+    from . import selfmine
+    found, stats = selfmine.mine(days, folders, transcripts, scripts)
+    d = _load_insights()
+    now = time.time()
+    seen = set()
+    for i in found:
+        k = i["key"]
+        seen.add(k)
+        old = d["ideas"].get(k)
+        n = i["evidence"].get("count", 0)
+        if old is None:
+            i.update(status="new", first_seen=now, last_seen=now, trend=[[now, n]])
+            d["ideas"][k] = i
+            continue
+        keep = {x: old.get(x) for x in ("status", "first_seen", "note", "log_id", "refined", "effort", "decided_t",
+                                         "count_at_decision", "done_t", "count_at_done") if old.get(x) is not None}
+        trend = old.get("trend", [])
+        if trend and now - trend[-1][0] < 20 * 3600:
+            trend[-1] = [now, n]           # one point a day
+        else:
+            trend.append([now, n])
+        i.update(keep, last_seen=now, trend=trend[-60:])
+        i.pop("stale", None)
+        if i.get("status") == "rejected" and n >= 2 * max(1, i.get("count_at_decision") or 1):
+            i["status"], i["returned"] = "new", True     # the evidence doubled since the rejection: ask again
+        if i.get("status") == "done":
+            i["effect"] = _effect(i)
+        d["ideas"][k] = i
+    for k, i in d["ideas"].items():
+        if k not in seen and i.get("src", "transcripts") in stats.get("sources", ()):   # a skipped source proves nothing
+            i["stale"] = True               # the pattern is gone from the window: for a done idea, that is the goal
+            if i.get("status") == "done":
+                i["effect"] = {"at_done": i.get("count_at_done"), "now": 0, "verdict": "gone"}
+    d["runs"] = (d["runs"] + [{"t": now, "days": days, "stats": stats, "found": len(found)}])[-50:]
+    _save_insights(d)
+    return brief(limit, d)
+
+
+def _effect(i):
+    n0, n1 = i.get("count_at_done"), (i.get("trend") or [[0, 0]])[-1][1]
+    if n0 is None:
+        return None
+    later = [c for t, c in i.get("trend", []) if t > (i.get("done_t") or 0)]
+    v = "better" if n1 < n0 * 0.7 else "no change yet" if len(later) < 7 else "not working" if n1 >= n0 else "slightly better"
+    return {"at_done": n0, "now": n1, "verdict": v}
+
+
+def brief(limit=12, d=None):
+    """Short JSON for Claude: what waits for a decision, with the evidence it needs to judge and sharpen it."""
+    d = d or _load_insights()
+    ideas = list(d["ideas"].values())
+    by = defaultdict(int)
+    for i in ideas:
+        by[i.get("status", "new")] += 1
+    new = sorted((i for i in ideas if i.get("status") == "new" and not i.get("stale")), key=lambda i: -i.get("score", 0))
+    run = (d["runs"] or [{}])[-1]
+    out = {"ok": True, "stats": run.get("stats"), "status": dict(by),
+           "new": [{"key": i["key"], "kind": i["kind"], "title": i["title"], "score": i["score"],
+                    "evidence": {k: v for k, v in i["evidence"].items() if k in ("count", "sessions", "projects", "examples",
+                                                                                "helpers", "tool_uses")},
+                    "proposal": i.get("refined") or i["proposal"], "existing": i.get("existing"),
+                    "returned": i.get("returned")} for i in new[:limit]],
+           "accepted_open": [{"key": i["key"], "title": i["title"], "log_id": i.get("log_id")}
+                             for i in ideas if i.get("status") == "accepted"][:10],
+           "effects": [{"key": i["key"], "title": i["title"], **(i.get("effect") or {})}
+                       for i in ideas if i.get("status") == "done" and i.get("effect")][:10],
+           "next": "Judge each new idea with the evidence; sharpen a generic one: self-enhance refine KEY --proposal "
+                   "'..' --effort S|M|L; then show the user the best 3-5 (what, evidence, value) and accept / reject on "
+                   "their word: self-enhance accept|reject KEY"}
+    return out
+
+
+def ideas_list(status="", kind="", limit=30):
+    d = _load_insights()
+    xs = [i for i in d["ideas"].values() if (not status or i.get("status") == status) and (not kind or i.get("kind") == kind)]
+    xs.sort(key=lambda i: -_rank(i))
+    return [{k: i.get(k) for k in ("key", "kind", "status", "score", "effort", "title")} |
+            {"n": i.get("evidence", {}).get("count"), "proposal": (i.get("refined") or i.get("proposal") or "")[:200]}
+            for i in xs[:limit]]
+
+
+@fsutil.locking(lambda *a, **k: INSIGHTS)
+def refine(key, proposal="", title="", effort=""):
+    """Claude's sharper version of a mined idea (the miners only see the pattern, not the design)."""
+    d = _load_insights()
+    i = d["ideas"].get(key)
+    if not i:
+        return {"ok": False, "error": f"no idea {key}"}
+    if proposal:
+        i["refined"] = proposal
+    if title:
+        i["title"] = title
+    if effort:
+        if effort not in EFFORT_W:
+            return {"ok": False, "error": "effort is S, M or L"}
+        i["effort"] = effort
+    _save_insights(d)
+    return {"ok": True, "key": key}
+
+
+def decide(key, decision, note=""):
+    """accept: a log entry with the proposal is opened (theme = key) and the idea follows it; reject; new (undo)."""
+    if decision not in ("accept", "reject", "new"):
+        return {"ok": False, "error": "decision is accept, reject or new"}
+    with fsutil.locked(INSIGHTS):
+        d = _load_insights()
+        i = d["ideas"].get(key)
+        if not i:
+            return {"ok": False, "error": f"no idea {key}"}
+        n = i.get("evidence", {}).get("count", 0)
+        log_id = i.get("log_id")
+        if decision == "reject":
+            i.update(status="rejected", decided_t=time.time(), count_at_decision=n, note=note or i.get("note"))
+        elif decision == "new":
+            i["status"] = "new"
+        else:
+            i.update(status="accepted", decided_t=time.time(), count_at_decision=n)
+            if note:
+                i["note"] = note
+        _save_insights(d)
+    if decision == "accept" and not log_id:
+        ev = i.get("evidence", {})
+        cause = f"found by self-enhance analyze: {ev.get('count')}x in {ev.get('sessions')} session(s)/project(s)" + (
+            f"; e.g. {'; '.join(str(x) for x in ev.get('examples', [])[:2])[:300]}" if ev.get("examples") else "")
+        r = add(KIND_CAT.get(i["kind"], "workflow"), i["title"], cause=cause, proposal=i.get("refined") or i["proposal"],
+                target=i.get("target") or "other", cost=1, project="self-enhance", theme=key,
+                sev="high" if i.get("score", 0) >= 80 else "medium" if i.get("score", 0) >= 20 else "low")
+        with fsutil.locked(INSIGHTS):
+            d = _load_insights()
+            d["ideas"][key]["log_id"] = r["id"]
+            _save_insights(d)
+        return {"ok": True, "key": key, "status": "accepted", "log_id": r["id"]}
+    if decision == "reject" and log_id:
+        done(log_id, note or "idea rejected", rejected=True)
+    return {"ok": True, "key": key, "status": i["status"]}
+
+
+def _idea_follows_log(row):
+    """A log entry opened from an idea carries the idea along: done -> done (effect measured from here)."""
+    key = row.get("theme")
+    if not key or ":" not in key:
+        return
+    try:
+        with fsutil.locked(INSIGHTS):
+            d = _load_insights()
+            i = d["ideas"].get(key)
+            if not i or i.get("log_id") != row.get("id"):
+                return
+            st = row.get("status")
+            if st == "done":
+                i.update(status="done", done_t=time.time(), count_at_done=i.get("evidence", {}).get("count", 0))
+            elif st == "rejected":
+                i["status"] = "rejected"
+            elif st in ("open", "noted"):
+                i["status"] = "accepted"
+                i.pop("effect", None)
+            _save_insights(d)
+    except OSError:
+        pass
+
+
+def roadmap(limit=15):
+    """What to build next, in order: accepted ideas first (value per effort), then the strongest new ones; grouped
+    by where the change goes (cadtools, cli, skill, design-rules, hook, viewer)."""
+    d = _load_insights()
+    xs = [i for i in d["ideas"].values() if i.get("status") in ("accepted", "new") and not i.get("stale")]
+    xs.sort(key=lambda i: (i.get("status") != "accepted", -i.get("score", 0) / EFFORT_W.get(i.get("effort") or "M", 2.0)))
+    steps = []
+    for n, i in enumerate(xs[:limit], 1):
+        steps.append({"step": n, "key": i["key"], "status": i["status"], "kind": KIND_LABEL.get(i["kind"], i["kind"]),
+                      "target": i.get("target"), "effort": i.get("effort") or "?", "title": i["title"],
+                      "value": round(i.get("score", 0) / EFFORT_W.get(i.get("effort") or "M", 2.0), 1),
+                      "proposal": (i.get("refined") or i.get("proposal") or "")[:240]})
+    done_ = [{"key": i["key"], "title": i["title"], "effect": i.get("effect")} for i in d["ideas"].values()
+             if i.get("status") == "done"]
+    return {"steps": steps, "done": done_[:20]}

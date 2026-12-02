@@ -57,7 +57,7 @@ def load(hash_):
     return p, console
 
 
-for hash_, expect in (("", "PLATE"), ("#selfenhance", "open proposals"), ("#system", "This computer and the plugin")):
+for hash_, expect in (("", "PLATE"), ("#selfenhance", "new ideas"), ("#system", "This computer and the plugin")):
     p, console = load(hash_)
     assert p.returncode == 0 and len(p.stdout) > 5000, (hash_, p.returncode, p.stderr[-400:])
     errs = [l for l in console if "Uncaught" in l or "is not defined" in l or "SyntaxError" in l or "TypeError" in l]

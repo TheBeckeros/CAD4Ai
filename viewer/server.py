@@ -816,6 +816,11 @@ class Handler(BaseHTTPRequestHandler):
                 if self.client_address[0] not in ("127.0.0.1", "::1"):
                     return self._send(403, {"error": "only on this computer"})
                 from cadtools import selfenhance
+                if body.get("analyze"):   # {analyze: true}: run the miners now (seconds; transcripts are cached)
+                    return self._send(200, selfenhance.analyze(int(body.get("days") or 90)))
+                if body.get("key"):       # {key, decision: accept|reject|new, note?} on a mined idea
+                    return self._send(200, selfenhance.decide(str(body["key"]), str(body.get("decision") or ""),
+                                                              str(body.get("note") or "")))
                 st = body.get("status")
                 if st == "open":
                     return self._send(200, selfenhance.reopen(int(body["id"])))

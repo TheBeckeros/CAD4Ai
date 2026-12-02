@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-02
+
+### Added
+- **Self-enhance 2: the plugin watches how we work and proposes what to build next.** New miners (`cadtools/selfmine.py`)
+  read what the work leaves behind, all on this PC. They read the Claude Code transcripts: throwaway Python by topic,
+  `cad4ai` usage and error rates, recurring tool errors, the user's corrections, model scripts rebuilt by trial and
+  error. They read the CadQuery script corpus: helpers copied between projects, reimplementations of cadtools
+  functions, standard parts typed by hand. They also read the hook log: check and lint findings that keep coming back
+  after exports. The patterns become ranked **ideas** of seven kinds: hand to the PC, new tool, library, know-how,
+  automation, workflow, code fix. Each idea keeps short evidence snippets and a trend.
+  - CLI: `cad4ai self-enhance analyze | ideas | roadmap | refine KEY | accept KEY | reject KEY`. Accept opens a log
+    entry (theme = the idea). Its `done` closes the idea, and later analyses measure the effect (the pattern's count
+    before and after). A rejected idea returns only when its evidence doubles.
+  - Viewer: the Self-enhance window has the tabs **Ideas** (filters, Accept / Reject, evidence, trend), **Roadmap**
+    (value per effort, did the built ideas work) and **Log**, plus an **Analyze now** button
+    (`POST /api/self-enhance {analyze}` / `{key, decision}`).
+  - Hook: the daily background job runs the analysis. SessionStart says in one line how many ideas wait. The skill
+    `cad-self-enhance` tells Claude to judge each idea, sharpen it into a concrete design (`refine`), and offer the
+    best 3 to 5 to the user.
+  - Transcripts are parsed once per file (cache by size + mtime): about 10 s for 120 sessions, 8,000 tool calls and
+    80 model scripts.
+
 ## [1.5.2] - 2026-12-01
 
 ### Fixed
@@ -552,7 +574,11 @@ Own model format `<name>.cad4ai/` (PLAN.md phase F1) and a faster edit cycle of 
 - First public version as `cad-preview`: STEP / STL viewer pane for Claude Code with parts panel,
   navigation, measurement and a marketplace manifest.
 
-[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.5.2...v1.6.0
+[1.5.2]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.5.1...v1.5.2
+[1.5.1]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.5.0...v1.5.1
+[1.5.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.2.0...v1.2.1
