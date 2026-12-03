@@ -6,15 +6,15 @@ Real details: underhead fillet, thread length b by the standard, tip chamfer / p
 118 deg drill point, slot, cross recess, hexalobular), head chamfers, washer faces, nut double chamfer and 120 deg
 countersinks.
 
-External screw threads use a smooth cylinder at the nominal diameter. A circular edge marks its transition
-to the plain shank. Nut bores use the tap-drill diameter and can still have cosmetic rings for colouring.
+Threads, external and internal: the threaded surface (nominal diameter on screws, tap drill in nuts and tapped holes)
+is one smooth face, marked with its pitch (cadtools.threads); the viewer draws the helix on it, no thread geometry.
 """
 import math
 
 METAL = (0.70, 0.69, 0.67)        # sRGB (as written to STEP): body colour of steel parts
 THREAD_DARK = (0.40, 0.40, 0.41)  # every other thread ring
 THREAD_SHADE = (0.56, 0.555, 0.54)  # smooth external thread zone: a shade darker than METAL
-_THREAD_ZONES = []  # (r, z0, z1) of the thread zones of the profile being built; _revolve paints them
+_THREAD_ZONES = []  # (r, z0, z1, P) of the thread zones of the profile being built; _revolve marks them
 
 # underhead fillet r min (ISO 4762 / 4017 / 4014) and hex washer face dw min, c max (ISO 4017 / 4014)
 UNDERHEAD_R = {"M2": 0.1, "M2.5": 0.1, "M3": 0.1, "M4": 0.2, "M5": 0.2, "M6": 0.25, "M8": 0.4, "M10": 0.4,
@@ -54,55 +54,36 @@ def _revolve(cq, segs, clean=False):
         wp = wp.threePointArc(s[1], s[2]) if s[0] == "arc" else wp.lineTo(*s)
     body = wp.close().revolve(360, (0, 0, 0), (0, 1, 0), clean=clean)
     if _THREAD_ZONES:
-        _paint_threads(body)
+        zones = list(_THREAD_ZONES)
+        _THREAD_ZONES.clear()
+        mark_thread(body, *zones)
     return body
 
 
-def _thread_zone(r, z0, z1):
-    """Remember a smooth external thread zone; the next _revolve of the body paints its face THREAD_SHADE."""
+def _thread_zone(r, z0, z1, P):
+    """Remember an external thread zone; the next _revolve marks its face."""
     if abs(z1 - z0) > 1e-6:
-        _THREAD_ZONES.append((r, min(z0, z1), max(z0, z1)))
+        _THREAD_ZONES.append((r, z0, z1, P))
 
 
 def mark_thread(body, *zones):
-    """Paint the smooth external thread faces of a built body: zones = (r, z0, z1) about the Z axis."""
-    _THREAD_ZONES[:] = [(r, min(a, b), max(a, b)) for r, a, b in zones]
-    _paint_threads(body)
-    _THREAD_ZONES.clear()
-    return body
+    """Mark the smooth thread faces (external or internal) of a built body: zones = (r, z0, z1, P) about the Z axis."""
+    from . import threads
+    return threads.mark(body, *zones)
 
 
-def _paint_threads(body):
-    from .famreg import paint
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
-    from OCP.GeomAbs import GeomAbs_Cylinder
-    hit = set()
-    for f in (body.faces().vals() if hasattr(body, 'faces') and callable(body.faces) and hasattr(body, 'vals') else body.Faces()):
-        ad = BRepAdaptor_Surface(f.wrapped)
-        if ad.GetType() != GeomAbs_Cylinder:
-            continue
-        bb = f.BoundingBox()
-        for i, (r, z0, z1) in enumerate(_THREAD_ZONES):
-            if abs(ad.Cylinder().Radius() - r) < 1e-6 and abs(bb.zmin - z0) < 1e-4 and abs(bb.zmax - z1) < 1e-4:
-                paint(f, THREAD_SHADE)
-                hit.add(i)
-    if hit:
-        _THREAD_ZONES.clear()
+def thread_tool(r, h, P, p=(0, 0, 0), dn=(0, 0, 1)):
+    """Solid cylinder r x h from point p along dn that cuts a tapped hole of pitch P; mark the hole in the cut body with
+    threads.mark_like(body, [tool])."""
+    import cadquery as cq
+    s = cq.Solid.makeCylinder(r, h, cq.Vector(*p), cq.Vector(*dn))
+    s._thread = float(P)
+    return s
 
 
-MAX_RINGS = 300
-
-
-def _bands(x, z0, z1, w):
-    """Profile points on radius x from z0 to z1 (either direction) splitting it every w (P/2). Long threads use a
-    multiple of w so a part never gets more than MAX_RINGS rings (thread_faces finds the rings by their common width)."""
-    n = int(abs(z1 - z0) / w + 1e-9)
-    if n > MAX_RINGS:
-        w *= math.ceil(n / MAX_RINGS)
-        n = int(abs(z1 - z0) / w + 1e-9)
-    step = w if z1 > z0 else -w
-    pts = [(x, z0 + i * step) for i in range(1, n + 1) if abs(z0 + i * step - z1) > 1e-6]
-    return pts + [(x, z1)]
+def _bands(x, z0, z1, w=None):
+    """Profile points of a threaded length: one smooth segment (w kept for old scripts that asked for rings)."""
+    return [(x, z1)]
 
 
 def tip_profile(d, P, L, tip="chamfer", dp=None, z_len=None):
@@ -130,14 +111,14 @@ def tip_profile(d, P, L, tip="chamfer", dp=None, z_len=None):
 
 
 def shank(d, P, L, z_top, thread_top, tip="chamfer", **tipkw):
-    """Profile from the tip via the thread end to the top, one segment per cylindrical surface."""
+    """Profile from the tip via the thread (rings of one pitch) to the plain top."""
     r = d / 2
     _THREAD_ZONES.clear()
     segs, z0 = tip_profile(d, P, L, tip, **tipkw)
     top = min(thread_top, z_top)
     if top > z0 + 1e-6:
-        segs.append((r, top))
-        _thread_zone(r, z0, top)
+        segs += _bands(r, z0, top, P)
+        _thread_zone(r, z0, top, P)
     if z_top > max(top, z0) + 1e-6:
         segs.append((r, z_top))
     return segs
@@ -246,7 +227,7 @@ def headed(d, P, L, head, b=None, tip="chamfer", rf=None, **h):
     if head in ("csk", "raised_csk"):
         dk, k = h["dk"], h["k"]
         land = max(0.1, 0.03 * dk)
-        thread_top = -L + b if b else -k - max(P, 0.5)
+        thread_top = -L + b if b else -k - max(1.2 * P, 0.5)   # runout: not one pitch, or it reads as a ring
         segs = shank(d, P, L, -k, thread_top, tip)
         segs += [(dk / 2 - land, -land), (dk / 2 - land, 0)]
         f = h.get("f", 0)
@@ -363,7 +344,7 @@ def set_screw(d, P, L, point, drive_kind, **h):
 
 
 def stud(d, P, L, bm, b=None):
-    """Stud (DIN 938/939/835/940): one cylinder per threaded end, with a plain middle. DIN 976 rod: bm = 0, full."""
+    """Stud (DIN 938/939/835/940): rings on both threaded ends, plain middle. DIN 976 rod: bm = 0, full."""
     import cadquery as cq
     r = d / 2
     ch = min(0.7 * P, r * 0.3)
@@ -372,10 +353,11 @@ def stud(d, P, L, bm, b=None):
     _THREAD_ZONES.clear()
     segs = [(0, -bm), (r - ch, -bm), (r, -bm + ch)]
     if bm > 0:
-        segs += [(r, -0.5 * P), (r, max(top - b, 0))]
-        _thread_zone(r, -bm + ch, -0.5 * P)
-    _thread_zone(r, max(top - b, 0) if bm > 0 else -bm + ch, top - ch)
-    segs.append((r, top - ch))
+        segs += _bands(r, -bm + ch, -0.5 * P, P) + [(r, max(top - b, 0))]
+        _thread_zone(r, -bm + ch, -0.5 * P, P)
+    z_nut = max(top - b, 0) if bm > 0 else -bm + ch
+    _thread_zone(r, z_nut, top - ch, P)
+    segs += _bands(r, z_nut, top - ch, P)
     segs += [(r - ch, top), (0, top)]
     return _revolve(cq, segs)
 
@@ -408,16 +390,16 @@ def screw(d_):
 # ---------------------------------------------------------------- nuts
 
 def nut_bore(cq, body, d, P, tap, z0, z1, csk=True):
-    """Cut the threaded bore (tap drill, P/2 rings) with 120 deg countersinks to ~1.08 d at both open ends."""
+    """Cut the threaded bore (tap drill, rings of one pitch) with 120 deg countersinks to ~1.08 d at both open ends."""
     da = 1.08 * d
     k60 = math.tan(math.radians(60))
     zc = (da / 2 - tap / 2) / k60 if csk else 0.0
     out = 0.5
     tool = [(0, z0 - out), (da / 2 + out * k60 if csk else tap / 2, z0 - out)]
     tool += [(tap / 2, z0 + zc)]
-    tool += _bands(tap / 2, z0 + zc, z1 - (zc if csk else 0), P / 2)
+    tool += _bands(tap / 2, z0 + zc, z1 - (zc if csk else 0), P)
     tool += [(da / 2 + out * k60 if csk else tap / 2, z1 + out), (0, z1 + out)]
-    return body.cut(_revolve(cq, tool), clean=False)
+    return mark_thread(body.cut(_revolve(cq, tool), clean=False), (tap / 2, z0 + zc, z1 - zc, P))
 
 
 def hex_nut(d, P, tap, s, m, sides=6, csk=True, chamfer=(True, True)):
@@ -470,7 +452,8 @@ def _thread_pitches(r):
 
 
 def thread_faces(shape):
-    """Faces of a shape to shade as thread: the P/2 rings of each ringed thread (found by radius + width)."""
+    """Faces of a shape to shade as thread: the rings of each ringed thread (found by radius + width) and the narrower
+    rest ring at its ends."""
     from OCP.BRepAdaptor import BRepAdaptor_Surface
     from OCP.GeomAbs import GeomAbs_Cylinder
     groups = {}
@@ -484,7 +467,8 @@ def thread_faces(shape):
         if not Ps:
             continue
         h = f.Area() / (2 * math.pi * r)
-        if not any(abs(h / (P / 2) - round(h / (P / 2))) * (P / 2) <= 2e-3 and 1 <= round(h / (P / 2)) <= 12 for P in Ps):
+        whole = any(abs(h / (P / 2) - round(h / (P / 2))) * (P / 2) <= 2e-3 and 1 <= round(h / (P / 2)) <= 12 for P in Ps)
+        if not whole and h >= max(Ps):
             continue
         ax = cyl.Axis()
         dv, lp = ax.Direction(), ax.Location()
@@ -496,15 +480,21 @@ def thread_faces(shape):
         foot = tuple(round(o[i] - t0 * dvec[i], 3) for i in range(3))
         key = (tuple(round(c, 4) for c in dvec), foot, round(r, 4))
         c = f.Center()
-        groups.setdefault(key, []).append((c.x * dvec[0] + c.y * dvec[1] + c.z * dvec[2], f, round(h, 3)))
+        groups.setdefault(key, []).append((c.x * dvec[0] + c.y * dvec[1] + c.z * dvec[2], f, round(h, 3), whole))
     out = []
-    for rings in groups.values():
-        hs = [h for _, _, h in rings]
+    for faces in groups.values():
+        hs = [h for _, _, h, w in faces if w]
+        if not hs:
+            continue
         mode = max(set(hs), key=hs.count)          # the ring width; a plain shank face of another height drops out
-        rings = sorted([r for r in rings if r[2] == mode], key=lambda x: x[0])
+        rings = [x for x in faces if x[2] == mode]
+        rings = [x for x in rings if any(abs(abs(x[0] - y[0]) - mode) < 5e-3 for y in rings)]   # side by side: two
+        # equal bores apart on one axis (a fork, a bearing housing) are not a thread
         if len(rings) < 2:
             continue
-        out += [f for _, f, _ in rings]          # the whole thread zone, one shade darker than the part
+        rest = [x for x in faces if x[2] < mode      # the rest ring: narrower, touching a full ring
+                and any(abs(abs(x[0] - y[0]) - (x[2] + mode) / 2) < 5e-3 for y in rings)]
+        out += [x[1] for x in rings + rest]      # the whole thread zone, one shade darker than the part
     return out
 
 

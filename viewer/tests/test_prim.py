@@ -1,5 +1,5 @@
 """python viewer/tests/test_prim.py : cadtools.prim (the machine helpers that were fz_common.py / lp_common.py):
-frames, one prototype per key, the Builder's parts.json records, tapped holes with thread rings, one boolean for
+frames, one prototype per key, the Builder's parts.json records, tapped holes with thread marks, one boolean for
 many tools, revolve, prism, T-slot tool, hole tables M3..M20."""
 import math
 import os
@@ -37,6 +37,28 @@ assert set(P.TAP) == set(P._M) and "M20" in P.CB and P.TAP["M5"] == 4.2 and P.CL
 tapped = P.hole_tools([(20, 25, 10)], P.TAP["M5"], 8, (0, 0, -1))
 plain = P.hole_tools([(60, 25, 10)], P.CLR["M5"], 10, (0, 0, -1), cb_d=P.CB["M5"][0], cb_h=P.CB["M5"][1])
 assert getattr(tapped[0], "_thread", False) and len(plain) == 2
+
+# a tapped hole is one smooth face marked with its pitch; a library part's marks belong to it only
+import cadquery as cq  # noqa: E402
+from cadtools import digest, parts as PT, std as SD, threads as TH  # noqa: E402
+for q in (PT.cut(P.box(0, 40, 0, 40, 0, 10), "ISO 4762 M6x16", "tap", at=(20, 20, 10)),
+          PT.drill(P.box(0, 40, 0, 40, 0, 10), (20, 20, 10), 5.0, P=1.0)):
+    found = TH.find(q.val().rotate(cq.Vector(0, 0, 0), cq.Vector(1, 1, 0), 33))     # found again after a move
+    assert [x[-1] for x in found] == [1.0], found
+    holes, _, _ = digest.holes_and_shafts(q.val().wrapped, None)
+    assert len(holes) == 1 and holes[0]["through"] and abs(holes[0]["len"] - 10) < 1e-3, holes
+TH.MARKS.clear()
+for code, pitches in (("ISO 4762 M8x50", [1.25]), ("ISO 4032 M8", [1.25]), ("DIN 938 M10x40", [1.5, 1.5]), ("ISO 8734 8x40", []),
+                      ("BF12", []), ("HGH20CA", [0.8] * 4), ("HGW25CB", []), ("NEMA17 x48", [0.5] * 4), ("KM4", [1.0]),
+                      ("ISO 4766 M5x8", None), ("SNUT M12x1", [1.0]), ("DIN 71752 M8", [1.25]), ("insert M3", [0.5])):
+    got = [x[-1] for s in SD.part(code).vals() for x in TH.find(s)]
+    assert got == pitches if pitches is not None else got, (code, got)
+d = cq.Workplane("XY").circle(4).extrude(28)                                        # a plain pin of the same diameter
+assert not TH.find(d.val())
+h = TH.dump(SD.part("ISO 4762 M8x50").val())                                        # a cached part brings its marks back
+TH.SCOPED.clear()
+TH.load(h)
+assert [x[-1] for x in TH.find(SD.part("ISO 4762 M8x50").val())] == [1.25]
 body = P.cut_all(P.box(0, 100, 0, 50, 0, 10), tapped + plain)
 v0 = 100 * 50 * 10
 assert v0 - body.val().Volume() > math.pi * 2.1 ** 2 * 8 * 0.8          # the holes are cut

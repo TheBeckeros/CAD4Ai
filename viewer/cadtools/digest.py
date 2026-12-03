@@ -76,7 +76,9 @@ def _cyl_features(shape):
         feats.append({"r": R, "dir": dv, "foot": foot, "t0": min(ts), "t1": max(ts), "concave": concave,
                       "ang": span, "area": g.Mass()})
     merged = []
-    for fe in feats:
+    for i, fe in enumerate(feats):
+        fe["i"] = i
+    for fe in sorted(feats, key=lambda x: x["t0"]):   # along the axis: the rings of one thread chain into one feature
         for m in merged:
             if m["concave"] == fe["concave"] and abs(m["r"] - fe["r"]) < 1e-3 and \
                     sum(abs(a - b) for a, b in zip(m["dir"], fe["dir"])) < ANG_TOL * 3 and \
@@ -84,10 +86,11 @@ def _cyl_features(shape):
                 m["t0"], m["t1"] = min(m["t0"], fe["t0"]), max(m["t1"], fe["t1"])
                 m["ang"] += fe["ang"]
                 m["area"] += fe["area"]
+                m["i"] = min(m["i"], fe["i"])
                 break
         else:
             merged.append(dict(fe))
-    return merged
+    return sorted(merged, key=lambda x: x["i"])
 
 
 def _canon(d):

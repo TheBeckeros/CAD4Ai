@@ -36,9 +36,9 @@ A detailed model is a product someone builds and services, not a picture. Full r
    `edge_min` beyond it (`strojtab.circlip`), fixed / floating bearing on purpose, seats open from one side,
    angular pairs opposed, set screws on a shaft flat, KM + MB with a keyway, nut thread up to the journal.
    `cad4ai retain` (loose / groove / mount / tandem / setscrew), `cad4ai stack M.cad4ai PART` (the axis as a table).
-10. **Screw threads**: use one same-colour cylindrical face per threaded zone and a circular edge at the
-   plain shank. Preserve the edge with `clean=False`. Tapped holes, nuts and motion families can use
-   cosmetic rings from `screws._bands`.
+10. **Threads, external and internal**: one smooth face marked with its pitch, only where the thread is; the
+   viewer draws a helix. No grooves, no rings. Library parts and `tap` tools mark it; own ones
+   `screws.mark_thread(body, (r, z0, z1, P))`, `drill(.., P=pitch)`. Mark last (a cut through the face loses it).
 11. **Measured, then "done"**: never write "OK" without a measurement; verify each fix the way the fault was
    found; a warning (floating, 0.05 gap, unexpected change) is a fault until explained; look at close-ups of
    the critical details (`cad4ai views --highlight`). Functional reviews: strongest model, high effort.
@@ -106,8 +106,8 @@ before the script. Sections:
   Table values win over generic gaps; a size not in a table raises NotInTable (pick a standard size).
   All columns, sources and known misprints: cadtools.strojtab.full, `python -m cadtools.strojtab.validate`.
 - Library parts preserve standard geometry and thread lengths. Screw threads use a smooth cylinder at the
-  nominal diameter. Call `apply_colors(assy)` before export to apply family colours, seals, inserts, balls and
-  the cosmetic rings used by other families. Use cosmetic thread geometry for assembly models.
+  nominal diameter. Call `apply_colors(assy)` before export to apply family colours, seals, inserts and
+  balls. Threads need no colours: the viewer draws the helix on the marked faces (rule 10).
 - Conventions in full (files, variants, assemblies, parts.json, parameters, what not to build): `docs/conventions.md`.
 - parts.json: missing entries are added automatically after each export (type, standard, subassembly);
   write only what cannot be guessed (material, special types).
@@ -240,7 +240,7 @@ Reach for these at the moment they fit (they were never called in 38 CAD session
 | Find best parameter values | `optimize S.py --vary WALL=1..6 --minimize mass --subject "fem.max_disp_mm<0.2" --fem "..."` |
 | A picture is really needed | `views M.cad4ai [--highlight A]` then Read the PNG (one image instead of several screenshots) |
 | Built something similar before? | `find "bearing housing 6204"` (`index` rebuilds the index) |
-| A big machine (hundreds of parts) | in the script: `from cadtools.prim import Builder, frame, move, box, cyl, cut_all, hole_tools, tslot_tool, prism, revolve_z, TAP, CLR, CB`: instanced library parts placed by anchor, parts.json records, tapped holes with thread rings, one boolean for many holes (the frezka / legpress helpers; never copy them into the project) |
+| A big machine (hundreds of parts) | in the script: `from cadtools.prim import Builder, frame, move, box, cyl, cut_all, hole_tools, tslot_tool, prism, revolve_z, TAP, CLR, CB`: instanced library parts placed by anchor, parts.json records, tapped holes with thread marks, one boolean for many holes (the frezka / legpress helpers; never copy them into the project) |
 
 Notes
 - Part names: exact, or a case-insensitive substring; `*` = all.

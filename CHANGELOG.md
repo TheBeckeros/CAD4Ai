@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-03
+
+### Added
+- Cosmetic threads as a helix: every threaded face of the library (screws, nuts, tapped holes, lead and ball screws) stays
+  one smooth cylinder marked with its pitch (`cadtools.threads`, `threads` in the manifest); the viewer draws the helix
+  on the GPU (`appjs/16-threads.js`). Own threads: `screws.mark_thread`, `drill(.., P=pitch)`.
+- Examples `knihovna_komplet` (every library family) and `zavit_test` (rod and tapped block).
+
+### Changed
+- Thread faces are no longer darkened by `apply_colors`. Models show the new threads after they are exported again.
+
+### Known limits
+- STEP files carry no thread marks; a cut through a marked face loses its mark (mark threads last).
+
 ## [1.8.0] - 2026-12-02
 
 Self-enhance rounds 3 and 4: the causes behind repeated corrections, built as general fixes.
@@ -649,7 +663,8 @@ Own model format `<name>.cad4ai/` (PLAN.md phase F1) and a faster edit cycle of 
 - First public version as `cad-preview`: STEP / STL viewer pane for Claude Code with parts panel,
   navigation, measurement and a marketplace manifest.
 
-[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.5.2...v1.6.0

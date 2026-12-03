@@ -268,9 +268,9 @@ def apply_colors(assy):
                     c = _PAINT.get(_sig(f))
                     if c:
                         subs.append((f, c))
-        done = {id(f) for f, _ in subs}
+        done = {f for f, _ in subs}      # compared as OCC faces: thread_faces makes its own Python objects
         rings = [f for s in shapes for f in screws.thread_faces(s)]
-        subs += [(f, screws.THREAD_DARK) for f in rings if id(f) not in done]
+        subs += [(f, screws.THREAD_DARK) for f in rings if f not in done]
         return body, subs, bool(rings)
     def cached_look(obj):
         """look() remembered on disk by the shapes' BREP hash: an unchanged part is not measured again next build."""

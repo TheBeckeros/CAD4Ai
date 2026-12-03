@@ -97,7 +97,8 @@ def _hole_tools():
         return F.ring(dc / 2, 0, d["L"] + 2, -d["L"] - 1)
 
     def tapped(d):
-        return F.ring(d["tap"] / 2, 0, d["L"] + 2 * d["P"] + 1, -d["L"] - 2 * d["P"])
+        import cadquery as cq
+        return cq.Workplane("XY").add(S.thread_tool(d["tap"] / 2, d["L"] + 2 * d["P"], d["P"], dn=(0, 0, -1)))
 
     def cbore(d):
         from .std import CBORE
@@ -457,7 +458,8 @@ def _stud_family(fid, nums, title, factor, sub):
                     example=f"{fid} M10x40", aliases="závrtný šroub svorník bez hlavy stud " + ("jemný " if False else ""),
                     source="DIN stud ends bm = k d, nut end thread b = 2d+6", note="Metal end bm to -Z from Z=0, nut end L to +Z. Fine thread: M10x1.25x40.",
                     anchors=lambda d: {"face": (0, 0, 0), "metal_end": (0, 0, -d["bm"]), "nut_end": (0, 0, d["L"]), "axis": "+Z = nut end"},
-                    tools={"tap": lambda d: F.ring(d["tap"] / 2, 0, d["bm"] + 3 * d["P"], -d["bm"] - 3 * d["P"])}))
+                    tools={"tap": lambda d: __import__("cadquery").Workplane("XY").add(
+                        S.thread_tool(d["tap"] / 2, d["bm"] + 3 * d["P"], d["P"], dn=(0, 0, -1)))}))
 
 
 _stud_family("DIN 938", ["DIN 938"], "Závrtný šroub, konec 1d (ocel)", 1.0, "Závrtný šroub (bez hlavy)")

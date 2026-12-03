@@ -28,7 +28,7 @@ function unpackMeshV2(buf, head, o) {
     const positions = new Float32Array(buf, o, h.np); o += 4 * h.np;
     const normals = h.nn >= 0 ? new Float32Array(buf, o, h.nn) : null; o += 4 * Math.max(h.nn, 0);
     const index = new Uint32Array(buf, o, h.ni); o += 4 * h.ni;
-    return { positions, normals, index, fr: h.fr };
+    return { positions, normals, index, fr: h.fr, th: h.th };
   });
   return head.parts.map(p => {
     const g = meshes[p.mesh], m = p.m;
@@ -50,7 +50,7 @@ function unpackMeshV2(buf, head, o) {
         }
       }
     }
-    return { name: p.name, path: p.path, color: p.color, positions, normals, index: g.index,
+    return { name: p.name, path: p.path, color: p.color, positions, normals, index: g.index, threads: placeThreads(g.th, m),
       faceRanges: g.fr.map(([first, last], k) => ({ first, last, color: p.fc ? p.fc[k] : null })) };
   });
 }
@@ -106,6 +106,7 @@ function buildPart(src, i, count) {
     matcap: clipMat(new THREE.MeshMatcapMaterial({ color, matcap: MATCAP.clay, vertexColors: true, ...po })),
     xray: clipMat(new THREE.MeshMatcapMaterial({ color, matcap: MATCAP.xray, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })),
   };
+  if (src.threads) setThreads(geo, an, src.threads, Object.values(mats));
   const mat = mats[display.look];
   const mesh = new THREE.Mesh(geo, mat);
   mesh.castShadow = mesh.receiveShadow = true;
@@ -126,7 +127,7 @@ function buildPart(src, i, count) {
   pose.add(group);
   const bb = geo.boundingBox;
   return {
-    index: i, name: src.name, path: src.path || [], an, geo, bvhGeo, mesh, cap, edgesObj, group, pose, mat, mats, alert: false, baseCol, faceTint: !!baseCol, vtint: !!baseCol, paint: new Map(), paintRev: 0, vSig: '',
+    index: i, name: src.name, threads: src.threads || null, path: src.path || [], an, geo, bvhGeo, mesh, cap, edgesObj, group, pose, mat, mats, alert: false, baseCol, faceTint: !!baseCol, vtint: !!baseCol, paint: new Map(), paintRev: 0, vSig: '',
     // per-part display: '' follows the Display menu; a mesh without B-rep faces (STL, scan) with
     // thousands of estimated edges would be a black tangle, so it starts shaded without edges
     mode: !src.faceRanges && an.edges.length > 1500 ? 'shaded' : '',

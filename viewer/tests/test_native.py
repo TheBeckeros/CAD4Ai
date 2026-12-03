@@ -151,31 +151,27 @@ def test_colours(tmp):
     assert next(i for i in m["instances"] if i["name"] == "POST").get("color") is None
     for inst in (i for i in m["instances"] if i["name"].startswith("RAIL_M5x16_")):
         assert all(abs(x - y) < 1e-6 for x, y in zip(inst["color"], screws.METAL)), inst
-        fc = m["shapes"][inst["shape"]]["face_colors"]    # only the thread zone: a shade of the screw colour
-        shade = [round(v * famreg.THREAD_FACTOR, 4) for v in screws.METAL]
-        assert fc and all(max(abs(x - y) for x, y in zip(c, shade)) < 1e-3 for c in fc.values()), (inst, fc)
+        th = m["shapes"][inst["shape"]]["threads"]         # one smooth face marked with the pitch, no face colours
+        assert [t[:2] for t in th.values()] == [[0.8, 2.5]] and not m["shapes"][inst["shape"]].get("face_colors"), th
     partial = next(i for i in m["instances"] if i["name"] == "PARTIAL")
     assert all(abs(x - y) < 1e-6 for x, y in zip(partial["color"], (0.2, 0.3, 0.5))), partial
-    pfc = m["shapes"][partial["shape"]]["face_colors"]   # the thread zone, a shade of the part's own blue
-    assert len(pfc) == 1 and max(abs(x - y * famreg.THREAD_FACTOR) for x, y in zip(next(iter(pfc.values())), (0.2, 0.3, 0.5))) < 1e-3, pfc
+    pth = m["shapes"][partial["shape"]]["threads"]
+    assert [t[:2] for t in pth.values()] == [[1.25, 4.0]], pth
     shape = cq.Shape.cast(next(i.shape for i in native.load(f) if i.name == "PARTIAL"))
     assert shape.isValid()
     shank = [face for face in shape.Faces() if face.geomType() == "CYLINDER"
              and abs(BRepAdaptor_Surface(face.wrapped).Cylinder().Radius() - 4.0) < 1e-6]
     thread_end = -50 + screws.thread_length("ISO 4014", 8, 50)
-    assert len(shank) == 2
+    assert len(shank) == 2                                   # the threaded face and the plain shank
     boundary = [edge for edge in shape.Edges() if edge.geomType() == "CIRCLE"
                 and abs(BRepAdaptor_Curve(edge.wrapped).Circle().Location().Z() - thread_end) < 1e-6]
     assert len(boundary) == 1
-    assert all(any(e.wrapped.IsSame(boundary[0].wrapped) for e in face.Edges()) for face in shank)
+    assert sum(any(e.wrapped.IsSame(boundary[0].wrapped) for e in face.Edges()) for face in shank) == 2
     inst = next(i for i in m["instances"] if i["name"] == "NUT")
     nut_shape = m["shapes"][inst["shape"]]
-    assert nut_shape["face_colors"] and all(len(c) == 3 for c in nut_shape["face_colors"].values())
-    rings = next(n for k, n in a.traverse() if k == "NUT")._subshape_colors
-    assert len(nut_shape["face_colors"]) == len(rings), (len(nut_shape["face_colors"]), len(rings))
-    assert all(max(abs(x - y * famreg.THREAD_FACTOR) for x, y in zip(c, screws.METAL)) < 1e-3 for c in nut_shape["face_colors"].values())
+    assert [t[0] for t in nut_shape["threads"].values()] == [0.8], nut_shape
     assert not any("face_colors" in i for i in m["instances"])               # copies coloured as their shape
-    # the indices name the ring faces of the stored BREP as any OCC reader sees it (TopExp_Explorer order, no repeats)
+    # the index names the thread face of the stored BREP as any OCC reader sees it (TopExp_Explorer order, no repeats)
     shp = TopoDS_Shape()
     BRepTools.Read_s(shp, os.path.join(f, "shapes", inst["shape"] + ".brep"), BRep_Builder())
     order = []
@@ -183,7 +179,9 @@ def test_colours(tmp):
         if not any(fc.IsSame(o) for o in order):
             order.append(fc)
     assert len(order) == nut_shape["faces"]
-    assert sorted(_face_sig(order[int(k)]) for k in nut_shape["face_colors"]) == sorted(_face_sig(s.wrapped) for s in rings)
+    for k, (pitch, r, o, axis, length) in nut_shape["threads"].items():
+        ad = BRepAdaptor_Surface(order[int(k)])
+        assert abs(ad.Cylinder().Radius() - r) < 1e-4 and abs(ad.LastVParameter() - ad.FirstVParameter() - length) < 1e-4
 
 
 def test_dedup_and_resave(tmp):
@@ -398,7 +396,7 @@ def test_from_step(tmp):
     screw = m["shapes"][next(i for i in m["instances"] if i["name"] == "RAIL_M5x16_0")["shape"]]
     saved = native.read_manifest(native.save(_demo(), os.path.join(tmp, "dfs.cad4ai")))
     sscrew = saved["shapes"][next(i for i in saved["instances"] if i["name"] == "RAIL_M5x16_0")["shape"]]
-    assert screw["face_colors"] and sorted(screw["face_colors"]) == sorted(sscrew["face_colors"]), (screw, sscrew)
+    assert screw["threads"] == sscrew["threads"], (screw, sscrew)            # library marks found on the STEP's faces
     assert next(i for i in m["instances"] if i["name"] == "POST").get("color") is None
     core._LOADED.clear()                                                     # a fresh process: reads the cache
     N2 = core.load(step)
@@ -974,6 +972,8 @@ def test_pack(tmp):
     assert sorted(n.split("-q")[0] for n in os.listdir(cache)) == sorted(shapes)
 
     assert json.loads(packed[4:4 + struct.unpack_from("<I", packed)[0]])["v"] == 2   # each mesh once
+    h2 = json.loads(packed[4:4 + struct.unpack_from("<I", packed)[0]])
+    assert json.dumps(h2).count('"th"') >= 2, h2      # screw and nut tell the viewer their thread faces
     packed = native.expand_pack(packed)   # = what the browser builds from it
     size, = struct.unpack_from("<I", packed)
     header = json.loads(packed[4:4 + size])
@@ -1008,16 +1008,8 @@ def test_pack(tmp):
         assert end == len(triangles)
         if name.startswith("ŠROUB"):
             assert np.allclose(part["color"], [0.21404114] * 3), part
-        if name == "RAIL_M5x16_0":
-            shaded = [color for _, _, color in part["fr"] if color is not None]   # the thread zone only
-            assert part["color"] and len(shaded) == 1, part
-        if name == "NUT":
-            from cadtools import screws
-            face_colors = [color for _, _, color in part["fr"] if color is not None]
-            from cadtools import famreg
-            expected = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-                        for c in (round(v * famreg.THREAD_FACTOR, 4) for v in screws.METAL)]
-            assert face_colors and np.allclose(face_colors, expected), part
+        if name in ("RAIL_M5x16_0", "NUT"):      # one colour: the viewer draws the thread, no shaded faces
+            assert part["color"] and not any(color is not None for _, _, color in part["fr"]), part
         if name == "RAIL":  # outward normals and triangle winding agree, including reversed box faces
             pts = positions[triangles]
             cross = np.cross(pts[:, 1] - pts[:, 0], pts[:, 2] - pts[:, 0])

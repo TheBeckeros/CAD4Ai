@@ -20,7 +20,7 @@ import sys
 import tempfile
 import time
 
-from . import core, fsutil
+from . import core, fsutil, threads
 
 EXT = ".cad4ai"
 MANIFEST = "manifest.json"
@@ -259,6 +259,10 @@ def _write_locked(folder, name, leaves, source=None, known=None):
                 e = prev.get(h)
                 ok = isinstance(e, dict) and all(k in e for k in PROPS)
                 shapes[h] = {k: e[k] for k in PROPS} if ok else _shape_entry(shp, fmap)
+                # cosmetic threads {face index: [pitch, r, start, axis, length]}; a shape re-saved by another process keeps them
+                th = threads.entries(shp, fmap) or (e.get("threads") if ok else None)
+                if th:
+                    shapes[h]["threads"] = th
             done[id(shp)] = (shp, h, fmap)  # the shape is kept so its id is not reused meanwhile
         _, h, fmap = done[id(shp)]
         k = (id(shp), id(lf["subs"]))  # a STEP part label's instances share one list of coloured sub-shapes
@@ -518,6 +522,10 @@ def _pack(folder, cached_only, shapes_dir):
                 ids.append(len(heads))
                 heads.append({"np": head["np"], "nn": head["nn"], "ni": head["ni"],
                               "fr": [[first, last] for first, last, _ in head["fr"]], "faces": [f for _, _, f in head["fr"]]})
+                th = shape.get("threads") or {}
+                found = [[k, *th[f]] for k, f in enumerate(heads[-1]["faces"]) if f in th]
+                if found:
+                    heads[-1]["th"] = found     # [face range, pitch, r, start, axis, length] in the shape's frame
                 arrays.extend((positions.astype("<f4").tobytes(), normals.astype("<f4").tobytes(), index))
             meshes[h] = ids
         ids = meshes[h]

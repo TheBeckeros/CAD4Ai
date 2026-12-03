@@ -96,8 +96,8 @@ def _cyl_thread(d):
         return body
     P, tp = THREAD[th][:2]
     tool = S._revolve(cq, [(0, d["L"] + 1), (tp / 2 + 0.4, d["L"] + 1), (tp / 2, d["L"] - 0.2)]
-                      + S._bands(tp / 2, d["L"] - 0.2, d["L"] - depth, P / 2) + [(0, d["L"] - depth - tp / 2 * 0.6)])
-    return body.cut(tool, clean=False)
+                      + S._bands(tp / 2, d["L"] - 0.2, d["L"] - depth, P) + [(0, d["L"] - depth - tp / 2 * 0.6)])
+    return S.mark_thread(body.cut(tool, clean=False), (tp / 2, d["L"] - depth, d["L"], P))
 
 
 pin_family("ISO 8735", "Válcový kolík kalený s vnitřním závitem", CYL, ["ISO 8735", "DIN 7979"], _cyl_thread, "ISO 8735 10x40",
@@ -261,9 +261,9 @@ def _fork(d):
     body = body.cut(cq.Workplane("XY").workplane(offset=l1 - gl).rect(w + 2, b).extrude(gl + w))
     body = body.cut(cq.Workplane("XZ").center(0, l1).circle(dp / 2).extrude(w, both=True))
     depth = 1.5 * d["d"] + 2
-    tool = S._revolve(cq, [(0, -1), (d["d"] * 0.54 + 0.6, -1), (d["tap"] / 2, 0.3)] + S._bands(d["tap"] / 2, 0.3, depth, d["P"] / 2)
+    tool = S._revolve(cq, [(0, -1), (d["d"] * 0.54 + 0.6, -1), (d["tap"] / 2, 0.3)] + S._bands(d["tap"] / 2, 0.3, depth, d["P"])
                       + [(0, depth + d["tap"] / 2 * 0.6)])
-    return F.body_color(body.cut(tool, clean=False), F.STEEL)
+    return F.body_color(S.mark_thread(body.cut(tool, clean=False), (d["tap"] / 2, 0, depth, d["P"])), F.STEEL)
 
 
 register(Family("DIN 71752", "Vidlice (vidlicový kloub)", "Čepy/Vidlice", nums=["DIN 71752", "ISO 8140"], regex=r"G?\s*M?(?P<d>\d+(?:\.\d+)?)",

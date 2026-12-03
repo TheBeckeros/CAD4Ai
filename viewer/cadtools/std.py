@@ -247,11 +247,13 @@ def part(code, **kw):
     if key in _PARTS:
         return _PARTS[key]
     fam, d = famreg.lookup(code, kw)
+    from . import threads
+    out = []
+    with threads.scope(out):   # its thread marks belong to this part only
+        out.append(fam.build(d) if fam else _legacy_part(code))
     if fam:
-        w = fam.build(d)
-        _PARTS[key] = w
-        return w
-    return _legacy_part(code)
+        _PARTS[key] = out[0]
+    return out[0]
 
 
 def tool(code, kind, **kw):
@@ -341,7 +343,12 @@ def _legacy_part(code):
         pts = [(hp, hp), (-hp, hp), (hp, -hp), (-hp, -hp)]
         if through:
             return body.cut(cq.Workplane("XY").pushPoints(pts).circle(hd / 2).extrude(-tf - 1).translate((0, 0, 0.5)))
-        return body.faces(">Z[-2]").workplane().pushPoints(pts).hole(hd, 8)
+        from .screws import thread_tool
+        from .threads import mark_like
+        tools = [thread_tool(hd / 2, 8, THREAD[d["screw"]][0], (x, y, 0), (0, 0, -1)) for x, y in pts]
+        for t in tools:
+            body = body.cut(cq.Workplane("XY").add(t))
+        return mark_like(body, tools)
     if "profile" in d:
         L = d["L"] or 100
         w, h = d["w"], d["h"] if d["h"] > 10 else d["w"]

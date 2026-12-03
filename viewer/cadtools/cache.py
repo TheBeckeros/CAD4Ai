@@ -199,7 +199,8 @@ def cached_part(fn):
             STATS["skip"] += 1
             return fn(*args, **kwargs)
         import cadquery as cq
-        brep, meta = os.path.join(DIR, key + ".brep"), os.path.join(DIR, key + ".json")
+        from . import threads
+        brep, meta =os.path.join(DIR, key + ".brep"), os.path.join(DIR, key + ".json")
         if os.path.isfile(brep) and os.path.isfile(meta):
             try:
                 with open(meta, encoding="utf-8") as f:
@@ -207,6 +208,9 @@ def cached_part(fn):
                 if not _files_same(m.get("files")):
                     raise LookupError("a file the part read has changed")
                 shp = cq.Shape.importBrep(brep)
+                if "threads" not in m:
+                    raise LookupError("saved before thread marks")
+                threads.load(m["threads"])
                 STATS["hit"] += 1
                 for s in _READS:          # an outer cached part depends on the files of this one too
                     s.update(m.get("files") or {})
@@ -242,7 +246,8 @@ def cached_part(fn):
             shp.exportBrep(tmp)
             os.replace(tmp, brep)
             with open(meta, "w", encoding="utf-8") as f:
-                json.dump({"kind": kind, "n": n, "fn": fn.__qualname__, "files": _files_meta(reads)}, f)
+                json.dump({"kind": kind, "n": n, "fn": fn.__qualname__, "files": _files_meta(reads),
+                           "threads": threads.dump(shp)}, f)
         except Exception:  # noqa: BLE001 - caching must never break the model
             pass
         return res

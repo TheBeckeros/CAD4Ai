@@ -16,6 +16,8 @@ benchmark/**/model/*.motion.json
 klikovka/klikovka.motion.json
 examples/knihovna/knihovna.parts.json
 examples/katalog/katalog.parts.json
+examples/knihovna_komplet/*.parts.json
+examples/zavit_test/*.parts.json
 *.prof
 *.out
 examples/plech/plech.parts.json

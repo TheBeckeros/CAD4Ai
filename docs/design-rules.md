@@ -136,12 +136,11 @@ on the left, what on the right, and from which side it went in:
 
 ## 13. A thread looks like a thread
 
-Use one cylindrical face at the nominal diameter for each threaded zone on a standard screw. Keep the same
-colour across the screw. A circular edge marks the transition to a plain shank. Keep `clean=False` when
-revolving or cutting the profile so OpenCascade preserves that edge.
-
-Tapped holes, nuts and the dedicated motion families can use cosmetic rings from `cadtools.screws._bands`.
-`screws.thread_faces` finds those rings for colouring.
+Every thread, external or internal, is one smooth cylinder face (nominal diameter / tap drill) marked with its pitch, only
+where the thread is; the viewer draws the helix. Never model grooves or split the face into rings. Library parts, the
+`tap` tools of `parts.cut`, `Joint.cut(.., "tap")`, `drill(.., P=pitch)` and `prim.hole_tools` mark it. Own thread about
+the Z axis: an edge at each end of the threaded length (`revolve(..., clean=False)`), then
+`screws.mark_thread(body, (r, z0, z1, P))`. Mark last: a later cut through the marked face loses the mark.
 
 ## 14. Tables, measurements, then "done"
 

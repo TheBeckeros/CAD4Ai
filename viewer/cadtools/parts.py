@@ -174,8 +174,10 @@ def extra_part(code):
         return ring.cut(gap.rotate((0, 0, 0), (0, 0, 1), 90))
     if d["std"] == "insert":
         # outer knurl simplified as a cylinder of the outer diameter; inner thread = tap drill
-        return (cq.Workplane("XY").circle(d["outer_d"] / 2).extrude(d["L"])
-                .faces(">Z").workplane().hole(d["thread_hole"]))
+        from .screws import thread_tool
+        from .threads import mark_like
+        t = thread_tool(d["thread_hole"] / 2, d["L"], std.THREAD[d["size"]][0])
+        return mark_like(cq.Workplane("XY").circle(d["outer_d"] / 2).extrude(d["L"]).cut(cq.Workplane("XY").add(t)), [t])
     raise ValueError(f"no geometry for {code}")
 
 
@@ -299,10 +301,17 @@ def place(code_or_wp, at=(0, 0, 0), up=(0, 0, 1), anchor=None, spin=0.0, code=No
     return wp.translate(tuple(at[i] - a[i] for i in range(3)))
 
 
-def drill(body, at, d, depth=None, up=(0, 0, 1)):
+def drill(body, at, d, depth=None, up=(0, 0, 1), P=None):
     """Cut a round hole of diameter d into `body` starting at point `at` and going against `up`
-    (depth None = through everything). Works in any orientation, no workplane gymnastics."""
+    (depth None = through everything). Works in any orientation, no workplane gymnastics.
+    P = thread pitch: a tapped hole, marked so that the viewer draws its thread."""
     import cadquery as cq
+    if P:
+        from .screws import thread_tool
+        h = depth if depth is not None else body.val().BoundingBox().DiagonalLength
+        from .threads import mark_like
+        t = place(cq.Workplane("XY").add(thread_tool(d / 2, h, P, dn=(0, 0, -1))), at=at, up=up)
+        return mark_like(body.cut(t), t.vals(), P)
     if depth is None:  # through: a long cylinder both ways from the point
         cyl = cq.Workplane("XY").circle(d / 2).extrude(-2e4).translate((0, 0, 1e4))
     else:
@@ -344,7 +353,8 @@ class Joint:
             return drill(body, at, self.holes["clearance"], depth, up)
         if kind == "tap":
             bottom = tuple(at[i] - up[i] * self.info["grip"] for i in range(3))
-            return drill(body, bottom, self.holes["tap_drill"], depth if depth is not None else self.info.get("tap_depth"), up)
+            return drill(body, bottom, self.holes["tap_drill"], depth if depth is not None else self.info.get("tap_depth"), up,
+                         P=self.info["pitch"])
         if kind == "cbore":
             b = drill(body, at, self.holes["cbore_d"], self.holes["cbore_depth"], up)
             return drill(b, at, self.holes["clearance"], depth, up)
@@ -445,7 +455,13 @@ def cut(body, code, kind, at=(0, 0, 0), up=(0, 0, 1), anchor=None, spin=0.0, **k
         shaft = cut(shaft, "DIN 6885 A 8x7x40", "shaft", at=(0, 0, 0), up=(1, 0, 0))
         shaft = cut(shaft, "DIN 471 20", "groove", at=(0, 0, 35))"""
     t = std.tool(code, kind, **kw)
-    return body.cut(place(t, at=at, up=up, anchor=anchor, spin=spin, code=code))
+    placed = place(t, at=at, up=up, anchor=anchor, spin=spin, code=code)
+    P = next((x._thread for x in t.vals() if hasattr(x, "_thread")), None)
+    res = body.cut(placed)
+    if P:   # tapped holes: marked, the viewer draws the thread
+        from .threads import mark_like
+        mark_like(res, placed.vals(), P)
+    return res
 
 
 def apply_colors(assy):

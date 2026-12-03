@@ -158,7 +158,7 @@ def test_b2(tmp):
         screws.thread_faces, famreg._sig = real_tf, real_sig
     assert calls["tf"] <= 1, calls                      # one shape, six nodes (0: remembered on disk by its hash)
     per = [len(ch._subshape_colors) for ch in a.children]
-    assert per[0] > 0 and len(set(per)) == 1, per        # every copy coloured the same
+    assert len(set(per)) == 1, per                       # every copy coloured the same (threads: no face colours)
     assert n == sum(per), (n, per)
     assert all(ch.color is not None for ch in a.children)
     sigs = calls["sig"]

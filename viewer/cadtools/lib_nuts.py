@@ -110,14 +110,14 @@ def _nyloc(low=False, metal=False):
         collar = F.revolve([(0, mh - 0.01), (rc, mh - 0.01), (rc, mh + (h - mh) * 0.45), ("arc", (rc - (h - mh) * 0.2, mh + (h - mh) * 0.85),
                                                                                     (rc - (h - mh) * 0.5, h)), (0, h)])
         body = body.union(collar, clean=True)
-        body = S.nut_bore(cq, body, d["d"], d["P"], d["tap"], 0, mh, csk=True)
-        if metal:  # all-metal: deformed top, bore continues
-            return S.nut_bore(cq, body, d["d"], d["P"], d["tap"], mh - 0.01, h, csk=False)
+        body = S.nut_bore(cq, body, d["d"], d["P"], d["tap"], 0, h if metal else mh, csk=True)
+        if metal:  # all-metal: deformed top, the bore goes through
+            return body
         # nylon insert ring in the collar (its own solid, blue), bore of the insert = tap drill
         r_in_ring = d["tap"] / 2
         r_out_ring = min(rc - (h - mh) * 0.5, d["d"] / 2 + 0.25 * d["d"])
         cavity = F.ring(r_out_ring, 0, h - mh - 0.3 * (h - mh) + 0.01, mh - 0.01)
-        body = body.cut(cavity, clean=True).cut(F.ring(d["d"] * 0.52, 0, h + 1, mh), clean=True)
+        body = body.cut(cavity, clean=False).cut(F.ring(d["d"] * 0.52, 0, h + 1, mh), clean=False)   # keeps the thread rings
         insert = F.ring(r_out_ring, r_in_ring, h - mh - 0.3 * (h - mh), mh)
         F.paint(insert, F.NYLON)
         return cq.Workplane("XY").add(cq.Compound.makeCompound([body.val(), insert.val()]))
@@ -152,9 +152,9 @@ def _cap(tab):
         body = body.union(dome, clean=True)
         # blind threaded bore depth t
         tool = S._revolve(cq, [(0, -0.5), (1.08 * d["d"] / 2 + 0.87, -0.5), (d["tap"] / 2, (1.08 * d["d"] / 2 - d["tap"] / 2) / 1.732)]
-                          + S._bands(d["tap"] / 2, (1.08 * d["d"] / 2 - d["tap"] / 2) / 1.732, t, d["P"] / 2)
+                          + S._bands(d["tap"] / 2, (1.08 * d["d"] / 2 - d["tap"] / 2) / 1.732, t, d["P"])
                           + [(0, t + d["tap"] / 2 * 0.6)])
-        return body.cut(tool, clean=False)
+        return S.mark_thread(body.cut(tool, clean=False), (d["tap"] / 2, 0, t, d["P"]))
     return b
 
 

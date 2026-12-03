@@ -51,14 +51,22 @@ def _cyl(r, h, p, d=(0, 0, 1)):
     return cq.Solid.makeCylinder(r, h, cq.Vector(*p), cq.Vector(*d))
 
 
+def _tapped(size, h, p, d=(0, 0, 1)):
+    """Tool of a tapped hole (tap drill, carries its pitch)."""
+    from .screws import thread_tool
+    from .std import THREAD
+    return thread_tool(TAPS[size] / 2, h, THREAD[size][0], p, d)
+
+
 def _cut(body, tools, clean=True):
-    """clean=False keeps cosmetic thread rings (clean would merge them into one face)."""
+    """clean=False keeps the edges at the ends of threaded faces."""
     tools = [t.val() if hasattr(t, "val") else t for t in tools]
     if not tools:
         return body
     import cadquery as cq
     res = body.val().cut(*tools)
-    return cq.Workplane("XY").add(res.clean() if clean else res)
+    from .threads import mark_like
+    return mark_like(cq.Workplane("XY").add(res.clean() if clean else res), tools)
 
 
 # ================================================================ HIWIN HG rails
@@ -99,11 +107,11 @@ def _hgr_build(d):
     t = []
     for x in d["holes_x"]:
         if d["bottom_mount"]:
-            t.append(_cyl(TAPS[d["thread"]] / 2, d["thread_depth"] + 0.5, (x, 0, -0.5)))
+            t.append(_tapped(d["thread"], d["thread_depth"], (x, 0, 0)))
         else:
             t.append(_cyl(d["d"] / 2, d["HR"] + 1, (x, 0, -0.5)))
             t.append(_cyl(d["D"] / 2, d["h"] + 0.5, (x, 0, d["HR"] - d["h"])))
-    return F.body_color(_cut(body, t), (0.70, 0.71, 0.74))
+    return F.body_color(_cut(body, t, clean=not d["bottom_mount"]), (0.70, 0.71, 0.74))
 
 
 def _hgr_anchors(d):
@@ -119,7 +127,7 @@ def _hgr_tools():
         depth = 2.0 * float(thr[1:])
         w = cq.Workplane("XY")
         for x in d["holes_x"]:
-            w = w.add(_cyl(r, depth + 0.5, (x, 0, -depth)))
+            w = w.add(_cyl(r, depth + 0.5, (x, 0, -depth)) if d["bottom_mount"] else _tapped(thr, depth, (x, 0, 0), (0, 0, -1)))
         return w
     return {"tap": tap}
 
@@ -202,10 +210,13 @@ def _blk_build(d):
         sec = [(-W / 2, H1), (-chan_w, H1), (-chan_w, chan_h), (chan_w, chan_h), (chan_w, H1), (W / 2, H1),
                (W / 2, H - 0.8), (W / 2 - 0.8, H), (-W / 2 + 0.8, H), (-W / 2, H - 0.8)]
     body = _prism(sec, (-L1 / 2, 0, 0), (0, 1, 0), (0, 0, 1), (1, 0, 0), L1)
-    hole_r = (TAPS[d["M"]] if d["mount"] != "B" else CB_HOLE[d["M"]]) / 2
     depth = d["M_depth"] if d["kind"] != "HGW" else d["T1"] + 0.5
-    t = [_cyl(hole_r, depth + 0.5, (sx * d["C"] / 2, sy * d["B"] / 2, H - depth), (0, 0, 1)) for sx in (-1, 1) for sy in (-1, 1)]
-    body = F.body_color(_cut(body, t), (0.62, 0.63, 0.66))
+    at = [(sx * d["C"] / 2, sy * d["B"] / 2, H) for sx in (-1, 1) for sy in (-1, 1)]
+    if d["mount"] == "B":
+        t = [_cyl(CB_HOLE[d["M"]] / 2, depth + 0.5, (x, y, H - depth)) for x, y, _ in at]
+    else:
+        t = [_tapped(d["M"], depth, p, (0, 0, -1)) for p in at]
+    body = F.body_color(_cut(body, t, clean=d["mount"] == "B"), (0.62, 0.63, 0.66))
     # end caps (red) + end seals (black): what is left of L at both ends
     e = (L - L1) / 2
     cap_t, seal_t = e * 0.72, e * 0.28
@@ -273,13 +284,14 @@ def _sfu_build(d):
     fl = fl.cut(_box(-d["A"], d["A"], d["H"] / 2, d["A"], -1, d["B"] + 1)).cut(_box(-d["A"], d["A"], -d["A"], -d["H"] / 2, -1, d["B"] + 1))
     body = fl.union(cq.Workplane("XY").workplane(offset=d["B"]).circle(d["D"] / 2).extrude(d["L"] - d["B"]))
     from .screws import _bands
-    rb = d["d"] / 2 + 0.2                                                          # bore = ball thread (cosmetic rings lead / 2)
-    t = [F.revolve([(0, -1), (rb, -1), (rb, 0)] + _bands(rb, 0, d["L"], d["lead"] / 2) + [(rb, d["L"] + 1), (0, d["L"] + 1)],
+    rb = d["d"] / 2 + 0.2                                                          # bore = ball thread (marked with the lead)
+    t = [F.revolve([(0, -1), (rb, -1), (rb, 0)] + _bands(rb, 0, d["L"], d["lead"]) + [(rb, d["L"] + 1), (0, d["L"] + 1)],
                    clean=False)]
     for a in (0, 60, 120, 180, 240, 300):
         c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
         t.append(_cyl(d["X"] / 2, d["B"] + 2, (c * d["W"] / 2, s * d["W"] / 2, -1)))
-    return F.body_color(_cut(body, t, clean=False), (0.42, 0.43, 0.45))
+    from .screws import mark_thread
+    return F.body_color(mark_thread(_cut(body, t, clean=False), (rb, 0, d["L"], d["lead"])), (0.42, 0.43, 0.45))
 
 
 register(Family("SFU", "Matice kuličkového šroubu SFU (DIN 69051 B)", "Pohony/Kuličkové šrouby", words=["SFU", "SFS"],
@@ -291,16 +303,16 @@ register(Family("SFU", "Matice kuličkového šroubu SFU (DIN 69051 B)", "Pohony
                 anchors=lambda d: {"bottom": (0, 0, 0), "flange": (0, 0, d["B"]), "end": (0, 0, d["L"]),
                                    "axis": "+Z = screw axis; flange Z 0..B"},
                 tools={"housing_bore": lambda d: F.ring(d["D"] / 2 + 0.05, 0, d["L"] - d["B"] + 1, d["B"] - 0.5),
-                       "flange_tap": lambda d: _taps_pcd(d["W"] / 2, TAPS[d["screw"]], 14, d["B"])},
+                       "flange_tap": lambda d: _taps_pcd(d["W"] / 2, d["screw"], 14, d["B"])},
                 note="6 holes on PCD W (flats at H). Nut flange bolts to a housing face; use tool 'flange_tap' for the "
                      "tapped holes in it (in the nut's frame)."))
 
 
-def _taps_pcd(r, dt, depth, z0):
+def _taps_pcd(r, size, depth, z0):
     import cadquery as cq
     w = cq.Workplane("XY")
     for a in (0, 60, 120, 180, 240, 300):
-        w = w.add(_cyl(dt / 2, depth, (r * math.cos(math.radians(a)), r * math.sin(math.radians(a)), z0)))
+        w = w.add(_tapped(size, depth, (r * math.cos(math.radians(a)), r * math.sin(math.radians(a)), z0)))
     return w
 
 
@@ -341,6 +353,11 @@ def _sup_parse(g, token, kw):
             "type": "purchased", "mat": "S45C black oxide", **extra}
 
 
+def _bk_pitch(d):
+    """Pitch of the lock-nut thread of a BK unit (M10x1 .. M20x1, M25x1.5 .. M40x1.5)."""
+    return 1.0 if d <= 20 else 1.5
+
+
 def _sup_build(d):
     """Housing (T-shaped: base B wide, upper part B1 wide), bore with the bearing(s), BK lock nut."""
     import cadquery as cq
@@ -360,7 +377,10 @@ def _sup_build(d):
     F.paint(brg, (0.70, 0.69, 0.67))
     out = [house.val(), brg.val()]
     if d["kind"] == "BK":   # lock nut on the drive side (Z < 0)
-        nut = F.ring(d["d1"] / 2 + 6, d["d1"] / 2, 8, -9)   # thread zone not modelled: bore = nominal, it only touches
+        from .screws import _bands, mark_thread
+        rn = d["d1"] / 2                                    # bore = nominal (it only touches)
+        nut = mark_thread(F.revolve([(rn, -9)] + _bands(rn, -9, -1, _bk_pitch(d["d1"])) + [(rn + 6, -1), (rn + 6, -9)], clean=False),
+                          (rn, -9, -1, _bk_pitch(d["d1"])))
         F.paint(nut, (0.30, 0.31, 0.33))
         out.append(nut.val())
     return cq.Workplane("XY").newObject(out)
@@ -376,7 +396,7 @@ def _sup_tools():
         import cadquery as cq
         w = cq.Workplane("XY")
         for sx in (-1, 1):
-            w = w.add(_cyl(TAPS[d["screw"]] / 2, 2 * float(d["screw"][1:]), (sx * d["P"] / 2, -d["h"], d["L"] / 2), (0, -1, 0)))
+            w = w.add(_tapped(d["screw"], 2 * float(d["screw"][1:]), (sx * d["P"] / 2, -d["h"], d["L"] / 2), (0, -1, 0)))
         return w
     return {"base_tap": base_tap}
 
@@ -400,9 +420,10 @@ def _bs_parse(g, token, kw):
 def _bs_build(d):
     r = d["d"] / 2
     if "fixed" not in d:
-        from .screws import mark_thread
-        return F.body_color(mark_thread(F.revolve([(0, 0), (r - 0.5, 0), (r, 0.5), (r, d["L"] - 0.5), (r - 0.5, d["L"]), (0, d["L"])]),
-                                        (r, 0.5, d["L"] - 0.5)), (0.70, 0.69, 0.67))
+        from .screws import _bands, mark_thread
+        return F.body_color(mark_thread(F.revolve([(0, 0), (r - 0.5, 0), (r, 0.5)] + _bands(r, 0.5, d["L"] - 0.5, d["lead"])
+                                                  + [(r - 0.5, d["L"]), (0, d["L"])], clean=False),
+                                        (r, 0.5, d["L"] - 0.5, d["lead"])), (0.70, 0.69, 0.67))
     from .strojtab import light as st
     L = d["L"]
     a = d["seat_flo"] / 2
@@ -413,12 +434,12 @@ def _bs_build(d):
            (r - 0.5, d["seat_flo_L"]), (r, d["seat_flo_L"] + 0.5)]
     zf = L - d["drive_L"] - d["thread_L"] - d["seat_fix_L"]
     b = d["seat_fix"] / 2
-    # One cylinder for the ball thread and one for the lock-nut thread.
-    pts += [(r, zf - 0.5), (r - 0.5, zf), (b, zf), (b, zf + d["seat_fix_L"]), (b, L - d["drive_L"])]
+    from .screws import _bands, mark_thread
+    pts += _bands(r, d["seat_flo_L"] + 0.5, zf - 0.5, d["lead"]) + [(r - 0.5, zf), (b, zf), (b, zf + d["seat_fix_L"])]
+    pts += _bands(b, zf + d["seat_fix_L"], L - d["drive_L"], _bk_pitch(d["seat_fix"]))
     pts += [(d["drive_d"] / 2, L - d["drive_L"]), (d["drive_d"] / 2, L - 0.5), (d["drive_d"] / 2 - 0.5, L), (0, L)]
-    from .screws import mark_thread
-    body = mark_thread(F.revolve(pts, clean=False), (r, d["seat_flo_L"] + 0.5, zf - 0.5),
-                       (b, zf + d["seat_fix_L"], L - d["drive_L"]))
+    body = mark_thread(F.revolve(pts, clean=False), (r, d["seat_flo_L"] + 0.5, zf - 0.5, d["lead"]),
+                       (b, zf + d["seat_fix_L"], L - d["drive_L"], _bk_pitch(d["seat_fix"])))
     return F.body_color(body, (0.70, 0.69, 0.67))   # preserve the edge at the lock-nut thread
 
 
@@ -545,8 +566,9 @@ def chain_end(pitch, inner_w, outer_h, plate_t, L, fixed, holes=(), flange_t=3.0
             side = _cut(side, [_cyl(r * 0.22 + 0.1, 10, (0, s * (ya - 1), 0), (0, s, 0))])
         body = side if body is None else body.union(side)
     body = body.union(_box(2.0, L, -yb, yb, -r - flange_t, -r))
-    t = [_cyl((4.2 if k == "tap" else 5.5) / 2, flange_t + 1, (x, y, -r - flange_t - 0.5)) for x, y, k in holes]
-    return _cut(body, t)
+    t = [_tapped("M5", flange_t, (x, y, -r - flange_t)) if k == "tap" else _cyl(5.5 / 2, flange_t + 1, (x, y, -r - flange_t - 0.5))
+         for x, y, k in holes]
+    return _cut(body, t, clean=False)
 
 
 def _ech_build(d):
@@ -589,8 +611,8 @@ def _sen_parse(g, token, kw):
 def _sen_build(d):
     import cadquery as cq
     r = d["d"] / 2
-    from .screws import mark_thread
-    body = mark_thread(F.revolve([(0, 1.0), (r, 1.0), (r, d["L"]), (0, d["L"])], clean=False), (r, 1.0, d["L"]))
+    from .screws import _bands, mark_thread
+    body = mark_thread(F.revolve([(0, 1.0), (r, 1.0)] + _bands(r, 1.0, d["L"], d["P"]) + [(0, d["L"])], clean=False), (r, 1.0, d["L"], d["P"]))
     face = F.ring(d["face_d"] / 2, 0, 1.0, 0.0)          # sensing cap: inside the thread, so the nuts run off the end
     tail = F.ring(d["d"] / 2 * 0.8, 0, 10.0, d["L"])
     F.paint(face, BLUE)
@@ -626,8 +648,9 @@ def _snut_build(d):
     nut = cq.Workplane("XY").polygon(6, s / math.cos(math.pi / 6)).extrude(m)
     nut = nut.intersect(cq.Workplane("XY").add(cq.Solid.makeCone(s / 2 + m, s / 2 - 0.1, m + 0.4,
                                                                  cq.Vector(0, 0, -0.2))))      # 30 deg chamfer
-    bore = F.revolve([(0, -0.1), (rt, -0.1)] + _bands(rt, -0.1, m + 0.1, d["P"] / 2) + [(0, m + 0.1)], clean=False)
-    return F.body_color(nut.cut(bore, clean=False), (0.70, 0.69, 0.67))
+    bore = F.revolve([(0, -0.1), (rt, -0.1)] + _bands(rt, -0.1, m + 0.1, d["P"]) + [(0, m + 0.1)], clean=False)
+    from .screws import mark_thread
+    return F.body_color(mark_thread(nut.cut(bore, clean=False), (rt, 0, m, d["P"])), (0.70, 0.69, 0.67))
 
 
 register(Family("SNUT", "Matice snímače (tenká, jemný závit)", "Elektro/Snímače", words=["SNUT"],

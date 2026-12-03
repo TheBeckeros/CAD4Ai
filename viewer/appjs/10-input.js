@@ -187,7 +187,7 @@ cvs.addEventListener('pointermove', ev => {
     const h = pk || faceHit(e);
     if (h?.world) lastHitDepth = viewDepth(h.world);
     if (h && tool === 'select' && jointOfPart(h.part)) cvs.style.cursor = 'grab';
-    if (pk) { const inf = entityInfo(pk); $('hover').textContent = `${inf.title}: ${inf.desc} · point ${fmtv(pk.local)}`; }
+    if (pk) { const inf = entityInfo(pk); $('hover').textContent = `${inf.title}: ${inf.desc} · point ${fmtv(pk.local)}${threadAt(model.parts[pk.part], pk.local)}`; }
     else if (h) $('hover').textContent = `point ${fmtv(h.local)} · ${model.parts.length > 1 ? model.parts[h.part].name + ' · ' : ''}face #${h.faceId}${anaReadout(h)}`;
     else $('hover').textContent = '';
   });
