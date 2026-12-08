@@ -335,9 +335,21 @@ export function analyzeMesh(positions, index, faceRanges) {
   for (const f of faces) f.edges = [];
   for (const e of edges) for (const fid of e.faces) if (faces[fid]) faces[fid].edges.push(e.id);
 
+  // open surface (a sheet, a trimmed face): mesh edges used by one triangle only. A solid's mesh is closed once the
+  // vertices are welded; a few stray ones (tolerance) are ignored. An open part has no volume and is drawn from both sides.
+  const eUse = new Map();
+  for (let t = 0; t < nTri; t++) for (let k = 0; k < 3; k++) {
+    const a = weld[idx[t * 3 + k]], b = weld[idx[t * 3 + (k + 1) % 3]];
+    if (a === b) continue;
+    const key = a < b ? a * 67108864 + b : b * 67108864 + a;
+    eUse.set(key, (eUse.get(key) || 0) + 1);
+  }
+  let single = 0; for (const n of eUse.values()) if (n === 1) single++;
+  const open = eUse.size > 0 && single > Math.max(2, 0.0015 * eUse.size);
+
   // volume
   let volume = 0;
-  for (let t = 0; t < nTri; t++) {
+  if (!open) for (let t = 0; t < nTri; t++) {
     const a = wpos[weld[idx[t * 3]]], b = wpos[weld[idx[t * 3 + 1]]], c = wpos[weld[idx[t * 3 + 2]]];
     volume += v3.dot(a, v3.cross(b, c)) / 6;
   }
@@ -345,7 +357,7 @@ export function analyzeMesh(positions, index, faceRanges) {
 
   return {
     triFace, faces, edges, verts, index: idx, nTri,
-    bbox: { min: lo, max: hi }, diag, volume: Math.abs(volume), area,
+    bbox: { min: lo, max: hi }, diag, volume: Math.abs(volume), area, open,
   };
 }
 

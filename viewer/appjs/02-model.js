@@ -100,7 +100,8 @@ function buildPart(src, i, count) {
     }
     geo.attributes.color.array.set(baseCol);
   }
-  const po = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 };
+  // an open surface (a sheet) has no inside to hide its back faces: draw both sides
+  const po = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...(an.open ? { side: THREE.DoubleSide } : {}) };
   const mats = {
     shaded: clipMat(new THREE.MeshStandardMaterial({ color, metalness: 0.15, roughness: 0.62, vertexColors: true, ...po })),
     matcap: clipMat(new THREE.MeshMatcapMaterial({ color, matcap: MATCAP.clay, vertexColors: true, ...po })),
@@ -109,7 +110,7 @@ function buildPart(src, i, count) {
   if (src.threads) setThreads(geo, an, src.threads, Object.values(mats));
   const mat = mats[display.look];
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.castShadow = mesh.receiveShadow = !an.open;   // a one-sided sheet shadowing itself gave dark blotches (acne)
   const cap = new THREE.Mesh(geo, clipMat(new THREE.MeshBasicMaterial({ color: $('secCapColor').value, side: THREE.BackSide })));
   cap.visible = false;
   // model edges

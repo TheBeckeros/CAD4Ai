@@ -200,7 +200,7 @@ function applyPartLook(p) {
   const mode = p.mode || (display.wire ? 'wire' : display.edges ? 'edges' : 'shaded');
   p.mat.wireframe = mode === 'wire';
   p.edgesObj.visible = mode === 'edges' || (!p.mode && display.edges);
-  p.mesh.castShadow = !xr;
+  p.mesh.castShadow = !xr && !p.an.open;
   p.mat.needsUpdate = true;
   p.group.visible = p.visible;
 }
@@ -323,7 +323,7 @@ function partRowHtml(p, q) {
       <button class="pico" data-a="disp" title="Display style: ${PI.dispLabel[p.mode || '']}">${PI.disp(p.mode)}</button>
       <button class="pico" data-a="col" title="Colour"><span class="swc" style="background:#${p.color.getHexString()}"></span></button>
       <button class="pico ${p.transp ? 'act' : ''}" data-a="tr" title="Transparent: ${p.transp ? 'yes' : 'no'}">${PI.trans(p.transp)}</button></span></div>
-      <div class="props"><div class="d"><span class="badge">${esc(PART_TYPES[inf.type])}${inf.guessed ? ' ?' : ''}</span>${extra ? ` ${extra}` : ''}<br>${fmtn(s.x)} × ${fmtn(s.y)} × ${fmtn(s.z)} mm · ${fmtn(p.an.volume, 1)} mm³ · ${p.an.faces.length} faces, ${p.an.edges.length} edges</div></div></div>`;
+      <div class="props"><div class="d"><span class="badge">${esc(PART_TYPES[inf.type])}${inf.guessed ? ' ?' : ''}</span>${extra ? ` ${extra}` : ''}<br>${fmtn(s.x)} × ${fmtn(s.y)} × ${fmtn(s.z)} mm · ${p.an.open ? `surface ${fmtn(p.an.area, 0)} mm²` : `${fmtn(p.an.volume, 1)} mm³`} · ${p.an.faces.length} faces, ${p.an.edges.length} edges</div></div></div>`;
 }
 function partMatches(p, q) {
   const inf = partInfo(p);

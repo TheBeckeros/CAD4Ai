@@ -468,13 +468,18 @@ def _info_for(info, name):
 
 
 def solids_of(shape):
+    """The solids of a shape; a part without any (a surface model: a sheet, a trimmed face) gives its shells, else
+    its faces, so the tools see surfaces too (volume 0)."""
     from OCP.TopExp import TopExp_Explorer
-    from OCP.TopAbs import TopAbs_SOLID
-    exp, out = TopExp_Explorer(shape, TopAbs_SOLID), []
-    while exp.More():
-        out.append(exp.Current())
-        exp.Next()
-    return out
+    from OCP.TopAbs import TopAbs_FACE, TopAbs_SHELL, TopAbs_SOLID
+    for kind in (TopAbs_SOLID, TopAbs_SHELL, TopAbs_FACE):
+        exp, out = TopExp_Explorer(shape, kind), []
+        while exp.More():
+            out.append(exp.Current())
+            exp.Next()
+        if out:
+            return out
+    return []
 
 
 def leaf_names(used, name, count):
@@ -661,11 +666,16 @@ def props(shape):
 def _props(shape):
     from OCP.GProp import GProp_GProps
     from OCP.BRepGProp import BRepGProp
+    from OCP.TopAbs import TopAbs_SOLID
+    from OCP.TopExp import TopExp_Explorer
+    a = GProp_GProps()
+    BRepGProp.SurfaceProperties_s(shape, a)
+    if not TopExp_Explorer(shape, TopAbs_SOLID).More():   # a sheet or a face (no solid in it): no volume
+        c = a.CentreOfMass()
+        return 0.0, a.Mass(), [c.X(), c.Y(), c.Z()]
     g = GProp_GProps()
     BRepGProp.VolumeProperties_s(shape, g)
     c = g.CentreOfMass()
-    a = GProp_GProps()
-    BRepGProp.SurfaceProperties_s(shape, a)
     return abs(g.Mass()), a.Mass(), [c.X(), c.Y(), c.Z()]
 
 

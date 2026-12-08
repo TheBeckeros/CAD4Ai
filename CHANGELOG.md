@@ -4,6 +4,20 @@ All notable changes to CAD4Ai are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/) (0.x: the plugin is still evolving, minor versions may change behaviour).
 
+## [1.11.1] - 2026-12-08
+
+Surface models (open sheets, trimmed faces).
+
+### Added
+- `F.sheet_loft` (an open surface through open section curves) and `F.trim_xy` (a surface cut to a plan outline);
+  example `examples/form_plochy` (a lid with a valley, a fender).
+
+### Fixed
+- The tools read a part without solids as its shells or faces (`summary` and the others failed on a surface model);
+  such a part has volume 0, its centre is the centre of its area.
+- Viewer: an open surface is drawn from both sides (it vanished when seen from behind), casts no shadow (dark
+  blotches from shadowing itself), has no volume or mass, and the parts list shows its area.
+
 ## [1.11.0] - 2026-12-08
 
 Model a product after a photo: learned on a computer mouse (`examples/form_mys`, every round in its context.md).

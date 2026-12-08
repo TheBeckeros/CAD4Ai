@@ -413,6 +413,26 @@ def hero_surface(fn, box, nx=12, ny=12, tol=0.01, smooth=None):
     return cq.Face.makeSplineApprox(grid, tol=tol, smoothing=smooth, minDeg=3, maxDeg=5)
 
 
+def sheet_loft(sections, ruled=False):
+    """An open surface (a sheet, not a solid) through open section curves, each a list of 3D points (a fair spline
+    through them): a fender, a hood, a seat shell. Same point count and direction on every section; chord-length
+    parametrisation. Returns a cq.Shell (thicken it with Face.thicken or keep it as a surface)."""
+    from OCP.Approx import Approx_ParametrizationType
+    from OCP.BRepOffsetAPI import BRepOffsetAPI_ThruSections
+    mk = BRepOffsetAPI_ThruSections(False, ruled, 1e-6)
+    mk.SetParType(Approx_ParametrizationType.Approx_ChordLength)
+    for pts in sections:
+        mk.AddWire(cq.Wire.assembleEdges([cq.Edge.makeSpline([cq.Vector(*p) for p in pts])]).wrapped)
+    mk.CheckCompatibility(False)
+    mk.Build()
+    return cq.Shape.cast(mk.Shape())
+
+
+def trim_xy(surface, outline, z0=-1e3, z1=1e3):
+    """The part of a surface (a hero_surface, a sheet) inside a plan outline (points or an outline_xy wire)."""
+    return surface.intersect(prism_xy(outline, z0, z1))
+
+
 def _thick(face, dz):
     from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism
     from OCP.gp import gp_Vec

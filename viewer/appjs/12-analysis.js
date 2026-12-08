@@ -35,7 +35,7 @@ function zebraTex(n, dir) {
 }
 function zebraMat(p) {
   const tex = zebraTex(+$('anaZebraN').value || 14, $('anaZebraDir').value);
-  if (!p.mats.zebra) p.mats.zebra = clipMat(new THREE.MeshMatcapMaterial({ color: 0xffffff, matcap: tex, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+  if (!p.mats.zebra) p.mats.zebra = clipMat(new THREE.MeshMatcapMaterial({ color: 0xffffff, matcap: tex, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, side: p.an.open ? THREE.DoubleSide : THREE.FrontSide }));
   else if (p.mats.zebra.matcap !== tex) { p.mats.zebra.matcap = tex; p.mats.zebra.needsUpdate = true; }
   return p.mats.zebra;
 }
@@ -270,7 +270,7 @@ const comMarker = (() => {
 function renderMass() {
   if (!model.parts.length) { $('massOut').innerHTML = ''; comMarker.visible = false; return; }
   const rho = Math.max(1e-6, +$('massRho').value || 1) / 1000;   // g/mm³
-  const items = model.parts.filter(p => p.visible).map(p => {
+  const items = model.parts.filter(p => p.visible && !p.an.open).map(p => {   // a sheet has no mass
     p.massProps ??= ana.massProps(p.geo);
     const mp = p.massProps, m = mp.volume * rho;
     return { p, mass: m, com: mp.com.clone().applyMatrix4(p.pose.matrix), inertia: ana.rotateInertia(mp.inertia.map(r => r.map(x => x * rho)), p.pose.matrix) };
