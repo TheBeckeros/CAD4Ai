@@ -130,4 +130,42 @@ cq.exporters.export(cq.Workplane().add(s), stl)
 sec = FS.sections(stl, "x", 5, True)
 assert sec["ok"] and len(sec["stations"]) == 5 and "F.Loft(" in sec["loft_code"]
 assert all(r["rms"] < 0.03 for r in sec["stations"]), sec["stations"]
+
+# --- photo workflow recipes: profile (clamped), superellipse2, capsule, band, outline_xy, a tight box of freeform
+pr = F.profile([(0, 10), (50, 20), (100, 12)])
+assert abs(pr(50) - 20) < 1e-9 and pr(-30) == pr(0) and pr(130) == pr(100)
+up2 = F.superellipse2(10, 6, 2.5, 3, 3.5, 64)
+assert max(y for _, y in up2) <= 6 + 1e-9 and min(y for _, y in up2) >= -3 - 1e-9
+cap = F.capsule(lambda x: F.St(x, 20, 12, 2.5, dz=6, b2=9, n2=3.0), 0, 80, 15, 15, n=12).solid
+assert cap.isValid() and cap.Volume() > 0
+cb = FC.core.bbox(cap.wrapped)
+assert abs(cb[0]) < 0.3 and abs(cb[3] - 80) < 0.3, cb
+flat, _ = F.split(cap, z=0.0)
+fb = FC.core.bbox(flat.wrapped)
+assert fb[2] > -0.3, fb   # the box of a trimmed B-spline body is the trimmed one (was 3 mm below 0)
+hi_, mid_, lo_ = F.band(flat, 5.0, lambda x, y: 9 + 0.05 * x)
+assert all(p.isValid() for p in (hi_, mid_, lo_))
+assert abs(vol(hi_) + vol(mid_) + vol(lo_) - vol(flat)) < 0.01 * vol(flat)
+wire = F.outline_xy([[(40, -30), (36, 0), (40, 30)], [(40, 30), (-10, 30)], [(-10, 30), (-10, -30)], [(-10, -30), (40, -30)]])
+keys = flat.intersect(F.prism_xy(wire, -5, 40))
+assert keys.isValid() and 0 < vol(keys) < vol(flat)
+assert FC.edge_continuity(keys.wrapped) is not None
+
+# --- compare against a picture of the model itself: the fitted camera reproduces the view
+import matplotlib  # noqa: E402
+matplotlib.use("Agg")
+a2 = cq.Assembly(name="cmp")
+a2.add(cq.Workplane().add(hi_), name="TOPC", color=cq.Color(0.8, 0.8, 0.82))
+a2.add(cq.Workplane().add(mid_), name="BANDC", color=cq.Color(0.85, 0.1, 0.1))
+a2.add(cq.Workplane().add(lo_), name="LOWC", color=cq.Color(0.15, 0.15, 0.16))
+nat = os.path.join(TMP, "cmp.cad4ai")
+a2.export(nat)
+Vc, Tc = FC._mesh_all(list(FC.core.load(nat)))
+mk2 = FC._sil_dir(Vc, Tc, FC._cam(230, 25), px=300, persp=3.0)
+ref2 = os.path.join(TMP, "ref2.png")
+Image.fromarray(np.where(np.pad(mk2, 20), 0, 255).astype(np.uint8)).save(ref2)
+cmp_ = FC.compare(nat, ref2, 230, 25, size=600, persp=3.0)
+assert cmp_["iou"] > 0.97 and os.path.isfile(cmp_["image"]) and len(cmp_["regions"]) == 3, cmp_
+m_, _ = FC.reference_mask(ref2)
+assert abs(m_.mean() - (np.pad(mk2, 20)).mean()) < 0.01
 print("test_form OK")

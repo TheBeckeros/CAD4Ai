@@ -4,6 +4,32 @@ All notable changes to CAD4Ai are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/) (0.x: the plugin is still evolving, minor versions may change behaviour).
 
+## [1.11.0] - 2026-12-08
+
+Model a product after a photo: learned on a computer mouse (`examples/form_mys`, every round in its context.md).
+
+### Added
+- `cad4ai form compare M --ref photo.png [--az --el --persp]`: fits the camera (azimuth, elevation, perspective) to
+  the product in a picture (light or transparent background), then draws reference | model in that view with its part
+  colours | silhouette diff | colour regions; returns silhouette IoU, IoU per part colour and where the outlines differ.
+  Colour regions also steer the camera fit (silhouettes alone cannot tell a taller model seen from lower).
+- Form recipes: `F.profile` (smooth clamped function of the length), `F.stations`, `F.capsule` (elongated body with
+  round ends, cosine-spaced stations, closed in points), `superellipse2` / `St(b2=, n2=)` (different upper and lower
+  half), `Loft(tips=)`, `F.band` (split by two surfaces z = f(x, y): colour bands), `F.outline_xy` + `F.prism_xy`
+  (plan regions of lines and fair splines: smooth seams), `soft_fillet(required=False)`.
+- Skill cad-form: "Model from a reference picture" loop, the traps it hit, critic advice as hypotheses checked by the
+  numbers.
+
+### Fixed
+- `core.bbox` of trimmed B-spline faces returned the untrimmed surface box (a body cut flat at z = 0 read 3 mm below
+  0): intersected with the box of a fine triangulation. Affects `summary`, sizes and box pre-checks of freeform parts.
+- Stale cached results after a code change: a long-running process (viewer server) hashed the files on disk, not the
+  code it had loaded; `module_version` now hashes the sources as loaded, and the digest's moved-part map is version
+  checked too.
+- The export check hung for over 10 minutes on freeform keys: the motion free-travel search has a time budget per
+  joint (`CAD4AI_MOTION_BUDGET`, 60 s) and keeps what it found.
+- Lofts no longer wave between unevenly spaced stations (chord-length parametrisation).
+
 ## [1.10.0] - 2026-12-08
 
 Form and design: products that have to look good, not only fit. Built from the research report

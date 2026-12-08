@@ -1,0 +1,37 @@
+{
+ "parts": {
+  "TOP_REAR": {
+   "type": "custom",
+   "material": "ABS",
+   "subassembly": "Housing"
+  },
+  "BTN_L": {
+   "type": "custom",
+   "material": "ABS",
+   "subassembly": "Keys",
+   "motion": "press"
+  },
+  "BTN_R": {
+   "type": "custom",
+   "material": "ABS",
+   "subassembly": "Keys",
+   "motion": "press"
+  },
+  "BAND": {
+   "type": "custom",
+   "material": "ABS",
+   "subassembly": "Housing"
+  },
+  "SKIRT": {
+   "type": "custom",
+   "material": "ABS",
+   "subassembly": "Housing"
+  },
+  "WHEEL": {
+   "type": "custom",
+   "material": "TPE",
+   "subassembly": "Keys",
+   "motion": "rotate"
+  }
+ }
+}

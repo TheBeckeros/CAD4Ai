@@ -1,0 +1,69 @@
+{
+ "generated": "cad4ai motion (from parts.json motion keys; regenerated on every rebuild)",
+ "source_key": "c:\\users\\alber\\documents\\cad4ai\\examples\\form_mys\\mys.cad4ai\\manifest.json|1796729648976482800|2180|1796729647611446400:647:1796729648:473503fdaab7f98f",
+ "joints": [
+  {
+   "name": "BTN_L",
+   "parts": [
+    "BTN_L"
+   ],
+   "type": "prismatic",
+   "origin": [
+    30.129,
+    13.506,
+    21.385
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "min": 0.0,
+   "max": 1.5,
+   "home": 0.0,
+   "note": "auto (press): no free stroke found, 1.5 mm assumed"
+  },
+  {
+   "name": "BTN_R",
+   "parts": [
+    "BTN_R"
+   ],
+   "type": "prismatic",
+   "origin": [
+    30.129,
+    -13.506,
+    21.385
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "min": 0.0,
+   "max": 1.5,
+   "home": 0.0,
+   "note": "auto (press): no free stroke found, 1.5 mm assumed"
+  },
+  {
+   "name": "WHEEL",
+   "parts": [
+    "WHEEL"
+   ],
+   "type": "revolute",
+   "origin": [
+    28.0,
+    0.0,
+    16.494
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "min": -180.0,
+   "max": 180.0,
+   "home": 0.0,
+   "note": "auto (rotate): axis from thinnest direction"
+  }
+ ]
+}

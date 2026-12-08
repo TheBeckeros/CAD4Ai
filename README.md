@@ -266,6 +266,7 @@ scripts, and it works on its own as well.
 | `views M.cad4ai` | One labelled 4-view image |
 | `form metrics\|continuity\|curvature\|fairness\|draft\|render M.cad4ai` | Form review (skill cad-form): "still a box?" numbers, G1 / G2 class of every edge, radii and dents, curve fairness, draft, a sheet with silhouettes and zebra |
 | `form silhouette M --ref outline.png`, `form sections concept.stl --fit` | Outline against a reference picture; loft stations from a concept mesh |
+| `form compare M --ref photo.png` | The model in the photo's camera (fitted), side by side, silhouette and colour-region match: model a product after a picture |
 | `find "bearing housing"` | Search your earlier CadQuery scripts |
 | `attach M.cad4ai` | What holds every part, and does it move with what holds it |
 | `access M.cad4ai` | Can every screw and nut come out along its axis (design fault or assembly order) |

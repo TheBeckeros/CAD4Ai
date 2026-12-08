@@ -354,7 +354,9 @@ def _incremental(step, model, detail):
         old = {}
     try:
         with open(pf, encoding="utf-8") as f:
-            rel = json.load(f).get("rel", {})   # digests by shape + orientation + name: a part that only moved
+            st = json.load(f)
+        # digests by shape + orientation + name (a part that only moved): only from the same code, like "parts"
+        rel = st.get("rel", {}) if st.get("v") == core.module_version(__name__) else {}
     except (OSError, ValueError):
         rel = {}
     new, parts, moved = {}, [], 0

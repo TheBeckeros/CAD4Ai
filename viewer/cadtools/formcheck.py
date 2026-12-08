@@ -598,6 +598,314 @@ def silhouette(step, ref, view="front", part=None, px=360):
                     "reference only (each scaled to its own box: compare the aspects separately)"}
 
 
+# ---------------------------------------------------------------- compare with a photo / rendering
+
+def _cam(az, el):
+    a, e = math.radians(az), math.radians(el)
+    return np.array([math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)])
+
+
+def _project(V, r, u, dd, persp=0.0):
+    """Screen coordinates of points: orthographic (persp 0) or a pinhole camera persp x the model size away from
+    the model's centre (2-4 is a typical product photo; a far telephoto shot tends to 0)."""
+    X, Y = V @ r, V @ u
+    if persp and persp > 0:
+        c = V.mean(0)
+        size = float(np.ptp(V, 0).max()) or 1.0
+        depth = (V - c) @ dd   # towards the camera
+        k = (persp * size) / np.maximum(persp * size - depth, 1e-6)
+        X, Y = (X - c @ r) * k, (Y - c @ u) * k
+    return X, Y
+
+
+def _sil_dir(V, T, d, up=(0, 0, 1), px=160, persp=0.0):
+    """Silhouette mask of a mesh seen from direction d, cropped to its bounding box."""
+    from PIL import Image, ImageDraw
+    r, u, dd = _frame(d, up if abs(np.dot(_frame(d, (0, 0, 1))[2], up)) < 0.99 else (0, 1, 0))
+    P = np.stack(_project(V, r, u, dd, persp), -1)
+    lo, hi = P.min(0), P.max(0)
+    sc = (px - 2) / max(hi - lo)
+    W, H = int((hi[0] - lo[0]) * sc) + 2, int((hi[1] - lo[1]) * sc) + 2
+    img = Image.new("L", (W, H), 0)
+    dr = ImageDraw.Draw(img)
+    Q = (P - lo) * sc + 1
+    Q[:, 1] = H - Q[:, 1]
+    for t in T:
+        dr.polygon([tuple(Q[t[0]]), tuple(Q[t[1]]), tuple(Q[t[2]])], fill=255)
+    return np.array(img) > 127
+
+
+def reference_mask(path):
+    """The product in a picture: transparent pixels, or the light background connected to the border, are
+    background; the biggest remaining blob with its holes filled is the product (toolbars and specks drop out)."""
+    from PIL import Image
+    from scipy import ndimage
+    im = Image.open(path)
+    a = np.array(im.convert("RGBA")).astype(float)
+    if (a[..., 3] < 128).mean() > 0.05:
+        fg = a[..., 3] >= 128
+    else:
+        rgb = a[..., :3]
+        light = (rgb.min(-1) > 225) & (rgb.max(-1) - rgb.min(-1) < 18)
+        lab, _ = ndimage.label(light)
+        border = set(np.unique(np.r_[lab[0], lab[-1], lab[:, 0], lab[:, -1]])) - {0}
+        fg = ~np.isin(lab, list(border))
+    lab, n = ndimage.label(fg)
+    if n == 0:
+        raise ValueError(f"no product found in {path}")
+    sizes = ndimage.sum(fg, lab, range(1, n + 1))
+    m = lab == (1 + int(np.argmax(sizes)))
+    return ndimage.binary_fill_holes(m), a[..., :3] / 255.0
+
+
+def _crop(m):
+    ys, xs = np.nonzero(m)
+    return m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+
+
+def _norm_pair(A, B, w=200):
+    """Both masks scaled to the same width w (each keeps its aspect), stacked on a common canvas, centred."""
+    from PIL import Image
+    out = []
+    for M in (A, B):
+        M = _crop(M)
+        h = max(1, int(round(M.shape[0] * w / M.shape[1])))
+        out.append(np.array(Image.fromarray((M * 255).astype(np.uint8)).resize((w, h))) > 127)
+    H = max(o.shape[0] for o in out)
+    res = []
+    for o in out:
+        c = np.zeros((H, w), bool)
+        y0 = (H - o.shape[0]) // 2
+        c[y0:y0 + o.shape[0]] = o
+        res.append(c)
+    return res
+
+
+def _iou(A, B):
+    a, b = _norm_pair(A, B)
+    return float((a & b).sum() / max(1, (a | b).sum())), a, b
+
+
+def _where(a, b):
+    """Words for where the model (a) and the reference (b) differ, on a 3 x 3 grid of the normalised frame."""
+    H, W = a.shape
+    rows, cols = ["top", "middle", "bottom"], ["left", "centre", "right"]
+    out = []
+    for i in range(3):
+        for j in range(3):
+            sa = a[i * H // 3:(i + 1) * H // 3, j * W // 3:(j + 1) * W // 3]
+            sb = b[i * H // 3:(i + 1) * H // 3, j * W // 3:(j + 1) * W // 3]
+            tot = max(1, (sa | sb).sum())
+            more, less = (sa & ~sb).sum() / tot, (~sa & sb).sum() / tot
+            if max(more, less) > 0.08:
+                out.append((max(more, less), f"{rows[i]}-{cols[j]}: model {'bigger' if more > less else 'smaller'} "
+                                             f"({int(100 * max(more, less))} % of the area there)"))
+    return [t for _, t in sorted(out, reverse=True)[:5]]
+
+
+def fit_camera(V, T, Rm, persp=None):
+    """(IoU, az, el, persp) of the camera whose silhouette of the mesh matches the mask best: a coarse grid, then
+    two refinements; persp None tries orthographic and 3 / 2 model sizes away. A mirror-symmetric product has two
+    equal answers (seen from the left or the right): check the picture."""
+    ps = [persp] if persp is not None else [0.0, 3.0, 2.0]
+    best = (-1, 0, 0, 0.0)
+    for p in ps:
+        for a_ in range(0, 360, 12):
+            for e_ in range(-10, 90, 10):
+                s, _, _ = _iou(_sil_dir(V, T, _cam(a_, e_), px=120, persp=p), Rm)
+                if s > best[0]:
+                    best = (s, a_, e_, p)
+    for step_ in (4, 1.5):
+        s0, a0, e0, p0 = best
+        for a_ in np.arange(a0 - 3 * step_, a0 + 3.01 * step_, step_):
+            for e_ in np.arange(e0 - 3 * step_, e0 + 3.01 * step_, step_):
+                s, _, _ = _iou(_sil_dir(V, T, _cam(a_, e_), px=200, persp=p0), Rm)
+                if s > best[0]:
+                    best = (s, float(a_) % 360, float(e_), p0)
+    return best
+
+
+def _label_dir(meshes, labels, d, persp=0.0, px=200):
+    """Part-label image of meshes seen from d (painter's order, coarse): for scoring colour regions while the
+    camera is searched. labels[i] = palette index of mesh i."""
+    from PIL import Image, ImageDraw
+    r, u, dd = _frame(d, (0, 0, 1))
+    V = np.vstack([m[0] for m in meshes])
+    X, Y = _project(V, r, u, dd, persp)
+    lo, hi = np.array([X.min(), Y.min()]), np.array([X.max(), Y.max()])
+    sc = (px - 2) / max(hi - lo)
+    W, H = int((hi[0] - lo[0]) * sc) + 2, int((hi[1] - lo[1]) * sc) + 2
+    img = Image.new("L", (W, H), 0)
+    dr = ImageDraw.Draw(img)
+    tris, off = [], 0
+    for (Vm, Tm), lab in zip(meshes, labels):
+        for t in Tm:
+            tris.append((t + off, lab))
+        off += len(Vm)
+    Z = V @ dd
+    Q = np.stack([(X - lo[0]) * sc + 1, H - ((Y - lo[1]) * sc + 1)], -1)
+    for t, lab in sorted(tris, key=lambda q: Z[q[0]].mean()):
+        dr.polygon([tuple(Q[t[0]]), tuple(Q[t[1]]), tuple(Q[t[2]])], fill=int(lab) + 1)
+    return np.array(img).astype(int) - 1
+
+
+def _region_score(lm, lr, k):
+    """Mean IoU of the k palette regions of two label images, each normalised to its own silhouette box."""
+    from PIL import Image
+
+    def norm(lab, w=160):
+        m = lab >= 0
+        ys, xs = np.nonzero(m)
+        c = lab[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        h = max(1, int(round(c.shape[0] * w / c.shape[1])))
+        return np.array(Image.fromarray((c + 1).astype(np.uint8)).resize((w, h), Image.NEAREST)).astype(int) - 1
+    A, B = norm(lm), norm(lr)
+    H = max(A.shape[0], B.shape[0])
+    A = np.pad(A, ((0, H - A.shape[0]), (0, 0)), constant_values=-1)
+    B = np.pad(B, ((0, H - B.shape[0]), (0, 0)), constant_values=-1)
+    return float(np.mean([((A == i) & (B == i)).sum() / max(1, ((A == i) | (B == i)).sum()) for i in range(k)]))
+
+
+def compare(step, ref, az=None, el=None, part=None, size=1200, persp=None):
+    """Find the view of the model that best matches a reference picture (a photo, a render, a screenshot of the
+    product on a light or transparent background), then draw reference | model in that view | silhouette overlay.
+    Returns the IoU of the silhouettes, the camera (azimuth from +X towards +Y, elevation, perspective distance in
+    model sizes, 0 = orthographic), the aspects and where the outlines differ.
+    Fit the camera once on a rough model, then pass az / el / persp so the camera stays put while the form changes:
+    a free camera hides form errors by turning the model."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    insts = _parts(step, part) if part else list(core.load(step))
+    Vc, Tc = _mesh_all(insts)   # coarse mesh for the search
+    Rm, rgb = reference_mask(ref)
+    # part colours (sRGB): the render shows the colour split, and the colour regions help to fix the camera
+    pal_of = {}
+    try:
+        from . import native
+        if native.is_native(step):
+            for nm, c in native.colors(step)["colors"].items():
+                pal_of[nm] = tuple(float(np.clip(x, 0, 1)) ** (1 / 2.2) for x in c)
+    except Exception:  # noqa: BLE001  a STEP without colours: one grey
+        pass
+    # colours of small parts (a wheel, a logo: < 5 % of the surface) stay out of the region comparison: their mid
+    # tone would take every shaded pixel of the photo; their parts count as the nearest big colour
+    true_of = dict(pal_of)   # the render keeps every part's own colour
+    area = {}
+    for i in insts:
+        if i.name in pal_of:
+            area[pal_of[i.name]] = area.get(pal_of[i.name], 0.0) + core.props(i.shape)[1]
+    tot = sum(area.values()) or 1.0
+    pal = sorted(c for c, s in area.items() if s / tot >= 0.05)
+    if pal:
+        near = lambda c: min(pal, key=lambda p: sum((x - y) ** 2 for x, y in zip(c, p)))  # noqa: E731
+        pal_of = {k: (v if v in pal else near(v)) for k, v in pal_of.items()}
+    fitted = az is None or el is None
+    if fitted:
+        sil_best, az, el, persp = fit_camera(Vc, Tc, Rm, persp)
+        if len(pal) >= 2:   # silhouettes cannot tell a taller model seen from lower: let the colour regions decide
+            pm = [core.mesh(i.shape) for i in insts]
+            labs = [pal.index(pal_of[i.name]) if i.name in pal_of else 0 for i in insts]
+            lr = _labels(rgb, Rm, pal)
+            best = (-1, az, el, persp)
+            for p_ in sorted({persp, 2.0, 3.0, 4.0}):
+                for a_ in np.arange(az - 12, az + 12.1, 4):
+                    for e_ in np.arange(max(-10, el - 8), min(85, el + 16.1), 4):
+                        dd_ = _cam(a_, e_)
+                        s1, _, _ = _iou(_sil_dir(Vc, Tc, dd_, px=160, persp=p_), Rm)
+                        s2 = _region_score(_label_dir(pm, labs, dd_, p_, 160), lr, len(pal))
+                        if 0.5 * s1 + 0.5 * s2 > best[0]:
+                            best = (0.5 * s1 + 0.5 * s2, float(a_) % 360, float(e_), p_)
+            _, az, el, persp = best
+    persp = persp or 0.0
+    d = _cam(az, el)
+    iou, a, b = _iou(_sil_dir(Vc, Tc, d, px=420, persp=persp), Rm)
+    meshes = [mesh_normals(i.shape) for i in insts]
+    V = np.vstack([m[0] for m in meshes])
+    offs = np.cumsum([0] + [len(m[0]) for m in meshes[:-1]])
+    T = np.vstack([m[1] + o for m, o in zip(meshes, offs)])
+    N = np.vstack([m[2] for m in meshes])
+    C = np.vstack([np.tile(true_of.get(i.name, (0.78, 0.8, 0.84)), (len(m[0]), 1)) for i, m in zip(insts, meshes)])
+    nimg, mask, _, (r, u, dd), cimg = raster(V, T, N, d, (0, 0, 1), px=size // 3, persp=persp, C=C)
+    l1 = np.array([0.3, -0.6, 0.75]) / np.linalg.norm([0.3, -0.6, 0.75])
+    l1 = l1 if np.dot(l1, dd) > -0.2 else dd   # light from the camera side
+    sh = 0.3 + 0.55 * np.clip(nimg @ l1, 0, 1) + 0.25 * np.clip(nimg @ dd, 0, 1)
+    spec = np.clip(nimg @ ((l1 + dd) / np.linalg.norm(l1 + dd)), 0, 1) ** 40
+    img = np.where(mask[..., None], np.clip(cimg * sh[..., None] + 0.5 * spec[..., None], 0, 1), 1.0)
+    ys, xs = np.nonzero(Rm)
+    rc = rgb[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    ov = np.ones(a.shape + (3,))
+    ov[a & b] = (0.6, 0.6, 0.6)
+    ov[a & ~b] = (0.25, 0.45, 0.85)
+    ov[~a & b] = (0.85, 0.3, 0.25)
+    regions, rov = _region_compare(cimg, mask, rgb, Rm, pal)
+    panels = [(rc, "reference"), (img, f"model az {az:.0f} el {el:.0f} persp {persp:g}"), (ov, f"silhouettes IoU {iou:.3f}")]
+    if rov is not None:
+        panels.append((rov, "colour regions: model | reference"))
+    fig, axs = plt.subplots(1, len(panels), figsize=(size / 100, size / (100 * len(panels))), dpi=100)
+    for ax, (im_, t) in zip(axs, panels):
+        ax.imshow(im_)
+        ax.set_title(t, fontsize=7)
+        ax.axis("off")
+    fig.tight_layout()
+    p = os.path.join(core.out_dir(step, "form"), f"compare_{abs(hash((core.file_key(step), ref, round(az, 1), round(el, 1)))) % 10 ** 8}.png")
+    for f in os.listdir(os.path.dirname(p)):
+        if f.startswith("compare_") and f != os.path.basename(p):
+            try:
+                os.remove(os.path.join(os.path.dirname(p), f))
+            except OSError:
+                pass
+    fig.savefig(p, dpi=100)
+    plt.close(fig)
+    return {"ok": True, "iou": _r(iou, 3), "camera": {"az": _r(az, 1), "el": _r(el, 1), "persp": persp},
+            "aspect_model": _r(a.shape[1] / max(1, _crop(a).shape[0]), 3) if a.any() else None,
+            "aspect_ref": _r(Rm.shape[1] and _crop(Rm).shape[1] / _crop(Rm).shape[0], 3),
+            "differences": _where(a, b), "regions": regions, "image": p,
+            "read": "Read the image: the reference, the model in the same view (part colours), the silhouettes (blue = "
+                    "model only, red = reference only) and the colour regions side by side. Silhouette IoU alone is "
+                    "ambiguous (a taller model seen from lower looks the same): fix the camera by features you can "
+                    "see in both (a seam, a key, a wheel, the colour split) and pass --az --el --persp; then compare "
+                    "the regions (iou per part colour) and the silhouette."}
+
+
+def _labels(img, mask, pal):
+    """Index of the nearest palette colour per pixel inside mask (-1 outside); brightness-normalised so a shaded
+    silver is not taken for a dark part when the palette has a chromatic colour (red) and greys."""
+    P = np.array(pal, float)
+    X = img[mask]
+    d = ((X[:, None, :] - P[None]) ** 2).sum(-1)
+    lab = np.full(mask.shape, -1, int)
+    lab[mask] = np.argmin(d, 1)
+    return lab
+
+
+def _region_compare(cimg, mask, rgb, Rm, pal):
+    """Per part colour: IoU of where the model shows it and where the reference shows the nearest colour, both
+    normalised to their own silhouette box. Returns (rows, side-by-side label image) or ([], None)."""
+    if len(pal) < 2:
+        return [], None
+    from PIL import Image
+    lm, lr = _labels(cimg, mask, pal), _labels(rgb, Rm, pal)
+
+    def norm(lab, m, w=200):
+        ys, xs = np.nonzero(m)
+        c = lab[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        h = max(1, int(round(c.shape[0] * w / c.shape[1])))
+        return np.array(Image.fromarray((c + 1).astype(np.uint8)).resize((w, h), Image.NEAREST)).astype(int) - 1
+    A, B = norm(lm, mask), norm(lr, Rm)
+    H = max(A.shape[0], B.shape[0])
+    pad = lambda X: np.pad(X, (((H - X.shape[0]) // 2, H - X.shape[0] - (H - X.shape[0]) // 2), (0, 0)), constant_values=-1)  # noqa: E731
+    A, B = pad(A), pad(B)
+    rows = []
+    for k, c in enumerate(pal):
+        ia, ib = A == k, B == k
+        rows.append({"color": "#%02x%02x%02x" % tuple(int(255 * x) for x in c), "iou": _r((ia & ib).sum() / max(1, (ia | ib).sum()), 3),
+                     "model_share": _r(ia.sum() / max(1, (A >= 0).sum()), 3), "ref_share": _r(ib.sum() / max(1, (B >= 0).sum()), 3)})
+    colour = np.vstack([np.array(pal), [[1, 1, 1]]])
+    img = np.concatenate([colour[A], np.ones((H, 6, 3)), colour[B]], 1)
+    return rows, img
+
+
 # ---------------------------------------------------------------- render
 
 def mesh_normals(shape, tol=None):
@@ -636,17 +944,22 @@ def mesh_normals(shape, tol=None):
     return np.array(V, float).reshape(-1, 3), np.array(T, int).reshape(-1, 3), np.array(N, float).reshape(-1, 3)
 
 
-def raster(V, T, N, d, up, px=420):
+def raster(V, T, N, d, up, px=420, persp=0.0, C=None):
     """Software z-buffer: per-pixel normals interpolated over each triangle (barycentric), so zebra stripes and
-    highlights show the surface and not the triangulation. Returns (normal image H x W x 3, mask H x W, extent)."""
+    highlights show the surface and not the triangulation. Returns (normal image H x W x 3, mask H x W, extent,
+    frame); with per-vertex colours C also the colour image (flat per triangle, from its first vertex) as a 5th."""
     r, u, dd = _frame(d, up)
-    X, Y, Z = V @ r, V @ u, V @ dd
+    X, Y = _project(V, r, u, dd, persp)
+    Z = V @ dd
+    cimg = None if C is None else np.ones((1, 1, 3))
     lo, hi = np.array([X.min(), Y.min()]), np.array([X.max(), Y.max()])
     sc = (px - 8) / max(hi - lo)
     W, H = int((hi[0] - lo[0]) * sc) + 8, int((hi[1] - lo[1]) * sc) + 8
     sx, sy = (X - lo[0]) * sc + 4, H - ((Y - lo[1]) * sc + 4)
     zbuf = np.full((H, W), -np.inf)
     nimg = np.zeros((H, W, 3))
+    if C is not None:
+        cimg = np.ones((H, W, 3))
     for t in T:
         a, b, c = t
         x0, x1 = int(max(0, np.floor(min(sx[a], sx[b], sx[c])))), int(min(W - 1, np.ceil(max(sx[a], sx[b], sx[c]))))
@@ -671,9 +984,13 @@ def raster(V, T, N, d, up, px=420):
         sub[upd] = z[upd]
         n = w0[..., None] * N[a] + w1[..., None] * N[b] + w2[..., None] * N[c]
         nimg[y0:y1 + 1, x0:x1 + 1][upd] = n[upd]
+        if C is not None:
+            cimg[y0:y1 + 1, x0:x1 + 1][upd] = C[a]
     mask = np.isfinite(zbuf)
     nn = np.linalg.norm(nimg, axis=2, keepdims=True)
     nimg = np.where(nn > 1e-12, nimg / np.maximum(nn, 1e-12), 0)
+    if C is not None:
+        return nimg, mask, (lo, hi, sc), (r, u, dd), cimg
     return nimg, mask, (lo, hi, sc), (r, u, dd)
 
 

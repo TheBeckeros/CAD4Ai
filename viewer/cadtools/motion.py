@@ -45,10 +45,20 @@ import json
 import math
 import os
 import re
+import time
 
 import numpy as np
 
 from . import core
+
+# seconds one joint's free-travel search may take: every step is an exact boolean, and on freeform parts (a mouse
+# key with a spline top, a ribbed wheel) one boolean takes seconds - the export hook hung for over 10 minutes.
+# Past the budget the search keeps what it found so far and says so.
+JOINT_BUDGET = float(os.environ.get("CAD4AI_MOTION_BUDGET", "60"))
+
+
+class _Timeout(Exception):
+    pass
 
 KINDS = {"press": "press", "button": "press", "push": "press",
          "rotate": "rotate", "knob": "rotate", "wheel": "rotate", "spin": "rotate", "dial": "rotate",
@@ -367,9 +377,12 @@ class _Group:
     """The solids that move together (joint part + carried parts), each with its own scene."""
 
     def __init__(self, geo, movers, exclude, reach):
+        self.deadline = time.monotonic() + JOINT_BUDGET
         self.sc = [(m, _Scene(geo, m, exclude, reach(m))) for m in movers]
 
     def hits(self, kind, origin, axis, v):
+        if time.monotonic() > self.deadline:
+            raise _Timeout()
         for m, sc in self.sc:
             h = sc.hits(_moved(m.shape, kind, origin, axis, v))
             if h:
@@ -382,20 +395,24 @@ def _free(grp, kind, origin, axis, limit, step0):
     if limit <= 0:
         return 0.0, None
     last, v = 0.0, min(step0, limit)
-    while True:
-        hit = grp.hits(kind, origin, axis, v)
-        if hit:
-            lo, hi = last, v
-            for _ in range(6):
-                mid = (lo + hi) / 2
-                if grp.hits(kind, origin, axis, mid):
-                    hi = mid
-                else:
-                    lo = mid
-            return lo, hit
-        if v >= limit - 1e-9:
-            return limit, None
-        last, v = v, min(v + step0, limit)
+    lo = 0.0
+    try:
+        while True:
+            hit = grp.hits(kind, origin, axis, v)
+            if hit:
+                lo, hi = last, v
+                for _ in range(6):
+                    mid = (lo + hi) / 2
+                    if grp.hits(kind, origin, axis, mid):
+                        hi = mid
+                    else:
+                        lo = mid
+                return lo, hit
+            if v >= limit - 1e-9:
+                return limit, None
+            last, v = v, min(v + step0, limit)
+    except _Timeout:   # keep what is known collision-free; the caller reports it as a capped stroke
+        return max(last, lo), f"time budget {JOINT_BUDGET:g} s (CAD4AI_MOTION_BUDGET)"
 
 
 def _closed_score(geo, main, fixed, exclude, origin, axis, home, size):

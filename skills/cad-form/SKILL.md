@@ -38,8 +38,35 @@ one fillet. Fillets come last, few, and in a hierarchy.
 7. **Review** ✋: `cad4ai form render` + `form metrics` + `form continuity`, then the critic (below), then the user.
    Compare versions side by side; the user decides taste, numbers decide geometry.
 
+## Model from a reference picture (photo, render, screenshot): the loop
+1. Copy the picture next to the script (`reference.png`), read it, write the form spec (sizes from the product's
+   datasheet if known, else proportions from the picture), list what you see: main volume, ends, waist, hump,
+   colour split, seams, keys, details.
+2. **Main volume as smooth functions of the length** - never hand-typed stations:
+   `F.profile` for half width, top line (3-5 control points each), `F.capsule` for rounded ends,
+   `superellipse2` sections (`St(..., b2=, n2=)`: domed top, fuller lower half) and a flat base by `F.split`.
+3. `cad4ai form compare M --ref reference.png` (fits az / el / perspective, then shows reference | model in that
+   view with part colours | silhouette diff | colour regions). **Fit the camera once on a rough model, then pass
+   `--az --el --persp` and keep it**: a free camera turns the model to hide form errors.
+4. Silhouette IoU is ambiguous (a taller model seen from lower looks the same): add the colour split / seams early
+   (`F.band`, `F.outline_xy` + `F.prism_xy`) and use the colour-region IoU; if the fitted camera keeps sinking while
+   the picture clearly shows the top, the model is too tall (or too short: too frontal an azimuth).
+5. Change one family of parameters per round (proportions, then ends, then sections, then split heights), keep the
+   numbers of each round in context.md (Decisions). Stop when IoU stops improving for two rounds; then
+   `form render` (zebra) + `form continuity` (no G0 on seams) + the critic, then the user.
+Worked example with every round documented: `examples/form_mys` (mouse after a photo).
+
 ## Recipes: `from cadtools import form as F` (all return cadquery shapes, mm)
 ```python
+# elongated product with round ends (mouse, remote, shaver, handle): smooth functions of the length -> capsule
+half_w = F.profile([(0, 20), (38, 26), (66, 30), (100, 27)])       # plan half width at x (natural cubic, clamped)
+top = F.profile([(0, 9), (35, 28), (66, 33), (100, 19)])          # top line
+st = lambda x: F.St(x, half_w(x), top(x) * 0.7, 2.5, dz=top(x) * 0.3, b2=top(x) * 0.3 + 3, n2=3.0)  # domed top, full lower half
+body = F.capsule(st, 0, 100, nose=22, tail=18, n=16).solid         # cosine-spaced stations, closed in points
+body, _ = F.split(body, z=0)                                       # flat base (keep the upper half)
+top_p, band_p, skirt = F.band(body, lambda x, y: lo(x), lambda x, y: hi(x))   # colour split by two surfaces z=f(x,y)
+seam = F.outline_xy([[(55, -40), (51, 0), (55, 40)], [(55, 40), (-20, 40)], [(-20, 40), (-20, -40)], [(-20, -40), (55, -40)]])
+keys = top_p.intersect(F.prism_xy(seam, -5, 50))                   # smooth seam: spline + lines, never a polygon
 # main volume: stations along X (s mm), half width a, half height b, exponent n (2 ellipse, 2.5-3 soft, 4+ technical)
 body = F.Loft([F.St(0, 15, 8, 2.5), F.St(45, 23, 11, 3.0, dz=0.6), F.St(85, 20.5, 10.5, 3.0),   # waist = grip
                F.St(125, 22, 11, 3.0), F.St(150, 16, 8, 2.5)], axis="x")
@@ -60,8 +87,14 @@ edge = F.fair_curve(pts, smooth=(0, 0.4, 0.6))            # a fair curve near ha
 F.patch(edges, continuity="G1")                           # N-sided fill where three surfaces meet
 F.stats(shape)                                            # freeform share, radii, faces
 ```
-A full example: `examples/form_ovladac/ovladac.py` (remote control: loft, soft ends, shell, parting line, buttons on
-the surface). `F.gordon(profiles, guides)` needs `pip install ocp-gordon`.
+Full examples: `examples/form_ovladac/ovladac.py` (remote control: loft, soft ends, shell, parting line, buttons on
+the surface) and `examples/form_mys/mys.py` (mouse after a photo: capsule, superellipse2, colour band, smooth key
+seam, wheel). `F.gordon(profiles, guides)` needs `pip install ocp-gordon`.
+
+Traps learned (each cost rounds): uneven hand-typed stations -> waves (use profiles + stations / capsule); a polygon
+seam -> G0 kinks (outline_xy); a profile used past its points ran away (now clamped); a fillet on the cut base of a
+capsule fails (`soft_fillet(..., required=False)`, or build the radius into the sections); parts are solid, so a
+wheel needs its own clearance cylinder, not a short slot.
 
 ## Numbers instead of looking blind: `cad4ai form ... M.cad4ai [--part P]`
 | command | answers | good result |
@@ -73,6 +106,7 @@ the surface). `F.gordon(profiles, guides)` needs `pip install ocp-gordon`.
 | `form draft --pull 0,0,1 --min 1` | faces under the draft angle | none on moulded parts (except shut-offs) |
 | `form render` | one PNG: 3 silhouettes with scale, iso, iso zebra, top zebra | Read the PNG: stripes flow, silhouettes match the spec |
 | `form silhouette --ref outline.png --view front` | IoU against a reference picture + diff PNG | > 0.9 close; check the aspects |
+| `form compare --ref photo.png [--az --el --persp]` | fitted camera, silhouette IoU, colour-region IoU per part colour, where the outlines differ, 4-panel PNG | silhouette > 0.92, regions rising round by round; Read the PNG |
 | `form sections concept.stl --fit` | stations of a mesh (generated / scanned concept) as `F.St(...)` code | rms < 0.03 per station; round the numbers |
 
 Zebra in the viewer (Analysis tab -> Zebra, Curvature) is for the user and for a final look; the edge table is the
@@ -84,6 +118,9 @@ PNG(s), the `form metrics` + `form continuity` JSON - not the script, not your i
 `reference.md` with yes/no and returns at most three priorities. A finding that repeats after two fixes means:
 change the construction (other stations, a hero surface, a different split), not the numbers. Variants: ask the
 critic and the user pairwise ("A or B: which reads calmer?"), not for a score.
+The critic's priorities are hypotheses: apply them one family at a time and keep a change only when the numbers
+(`form compare` regions / silhouette, `form continuity`) do not drop. On the mouse the critic's band heights (read by
+eye) halved the colour-region IoU and were reverted; its nose, rear and wheel-recess advice was kept.
 
 ## Form spec template (`<model>.context.md`, section **Form**)
 ```

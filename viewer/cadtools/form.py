@@ -10,8 +10,14 @@ tangent (G1) only and fail on freeform faces, so a shape built from soft section
 
 Recipes (each returns cadquery objects; units mm):
   superellipse(a, b, n)            closed 2D section, curvature continuous corners (n=2 ellipse .. 5 squarish)
-  St(s, a, b, n, dy, dz, rot)      one station of a loft: position along the axis / spine, half sizes, exponent
-  Loft(stations, axis|spine)       smooth loft of superellipse stations (.solid, .inner(t), .shell(t), .section(s))
+  superellipse2(a, b, n, b2, n2)   upper / lower half different (domed top, fuller or flatter bottom)
+  St(s, a, b, n, dy, dz, rot, b2, n2)  one station of a loft: position along the axis / spine, half sizes, exponent
+  Loft(stations, axis|spine, tips) smooth loft (chord-length) of stations (.solid, .inner(t), .shell(t), .section(s))
+  profile(points)                  smooth clamped function s -> value through control points (top line, width)
+  stations(fn, s0, s1, n)          evenly spaced stations from a function
+  capsule(fn, s0, s1, nose, tail)  elongated body closed round at both ends (mouse, remote, handle, bottle)
+  band(solid, z_lo, z_hi)          (above, between, below) by two surfaces z = f(x, y): colour split, grip zone
+  outline_xy(segments)             plan outline of lines and fair splines; prism_xy(outline, z0, z1) cuts regions
   fair_curve(pts, smooth)          a fair (few curvature extrema) spline through / near points
   profile_wire(pts2d, plane)       closed fair spline profile in a plane
   two_view(side, top)              intersection of a side-view and a top-view profile extrusion
@@ -49,6 +55,21 @@ def superellipse(a, b, n=2.5, pts=48, phase=0.0):
     return out
 
 
+def superellipse2(a, b, n, b2=None, n2=None, pts=48):
+    """A section whose upper half (y > 0) has half height b and exponent n and whose lower half has b2, n2: a domed
+    top over a fuller, flatter lower part (mice, shavers, handsets, car bodies). The halves meet at y = 0 with a
+    vertical tangent; for n, n2 > 2 the curvature there is 0 on both sides, so the joint is G2."""
+    b2 = b if b2 is None else b2
+    n2 = n if n2 is None else n2
+    out = []
+    for i in range(pts):
+        t = 2 * math.pi * i / pts
+        c, s = math.cos(t), math.sin(t)
+        bb, nn = (b, n) if s >= 0 else (b2, n2)
+        out.append((a * math.copysign(abs(c) ** (2 / nn), c), bb * math.copysign(abs(s) ** (2 / nn), s)))
+    return out
+
+
 def rounded_rect(a, b, r, pts=48):
     """A rounded rectangle as points (for comparison or a technical look); prefer superellipse for soft forms."""
     r = min(r, a, b)
@@ -82,7 +103,8 @@ def _closed_wire(pts3):
 class St:
     """One loft station: `s` position along the axis (mm) or along the spine (0..1 when a spine is given),
     `a`, `b` half sizes across (u) and up (v), `n` superellipse exponent, `dy`/`dz` offset of the section centre in
-    u / v (a rising top line, a belly), `rot` turn of the section about the axis in degrees."""
+    u / v (a rising top line, a belly), `rot` turn of the section about the axis in degrees. `b2`, `n2`: half
+    height and exponent of the lower half when it differs from the upper one (superellipse2)."""
     s: float
     a: float
     b: float
@@ -90,9 +112,69 @@ class St:
     dy: float = 0.0
     dz: float = 0.0
     rot: float = 0.0
+    b2: float = None
+    n2: float = None
 
     def offset(self, t):
-        return St(self.s, self.a - t, self.b - t, self.n, self.dy, self.dz, self.rot)
+        return St(self.s, self.a - t, self.b - t, self.n, self.dy, self.dz, self.rot,
+                  None if self.b2 is None else self.b2 - t, self.n2)
+
+
+def profile(points, kind="natural"):
+    """A smooth function s -> value through control points [(s, v), ...] (a C2 natural cubic spline): the top line,
+    the plan width, the centre height of a product as functions of the length. Few points (3-6); stations sampled
+    from such functions are fair by construction, hand-typed stations rarely are."""
+    from scipy.interpolate import CubicSpline
+    xs, ys = zip(*sorted(points))
+    cs = CubicSpline(xs, ys, bc_type=kind)
+    lo, hi = xs[0], xs[-1]
+    # outside the points the value stays at the end value: a cubic's extrapolation runs away (a band surface
+    # sampled 5 mm past the model's end climbed over the top)
+    return lambda s: float(cs(min(max(s, lo), hi)))
+
+
+def stations(fn, s0, s1, n=8):
+    """n evenly spaced stations from s0 to s1; fn(s) -> St (or a dict of St fields without s)."""
+    out = []
+    for i in range(n):
+        s = s0 + (s1 - s0) * i / (n - 1)
+        r = fn(s)
+        out.append(r if isinstance(r, St) else St(s, **r))
+    return out
+
+
+def capsule(fn, s0, s1, nose, tail, n=14, axis="x", pts=64):
+    """An elongated body closed round at both ends: the commonest product volume (mouse, remote, shaver, handle,
+    bottle, pebble). fn(s) -> St gives the section of the middle part; near the ends every half size (a, b, b2) is
+    multiplied by an ellipse quadrant sqrt(1 - t^2) over the lengths `nose` (at s0) and `tail` (at s1), so the ends
+    are round in plan and side view and blend into the middle without a shoulder. Stations are cosine spaced (dense
+    where the form turns fast) and the loft closes in a point at s0 and s1. Returns a Loft."""
+    out = []
+    for i in range(1, n - 1):
+        u = 0.5 - 0.5 * math.cos(math.pi * i / (n - 1))
+        s = s0 + (s1 - s0) * u
+        e = 1.0
+        if s < s0 + nose:
+            e = math.sqrt(max(0.0, 1 - ((s0 + nose - s) / nose) ** 2))
+        elif s > s1 - tail:
+            e = math.sqrt(max(0.0, 1 - ((s - (s1 - tail)) / tail) ** 2))
+        st = fn(s)
+        e = max(e, 1e-3)
+        out.append(St(s, st.a * e, st.b * e, st.n, st.dy, st.dz, st.rot, None if st.b2 is None else st.b2 * e, st.n2))
+    return Loft(out, axis=axis, pts=pts, tips=(s0, s1))
+
+
+def round_end(st, length, k=4, end=+1):
+    """Stations that close a loft with a rounded end (an ellipse quadrant in plan and side view) from station `st`
+    over `length` towards +s (end=+1) or -s (end=-1); use with Loft(..., tips=...) so the last section is a point.
+    Returns (stations, tip_s)."""
+    out = []
+    for i in range(1, k + 1):
+        th = math.radians(90 * i / (k + 1))
+        c = math.cos(th)
+        out.append(St(st.s + end * length * math.sin(th), st.a * c, st.b * c, st.n, st.dy, st.dz, st.rot,
+                      None if st.b2 is None else st.b2 * c, st.n2))
+    return out, st.s + end * length
 
 
 def _frame_at(spine_edge, s):
@@ -112,16 +194,26 @@ class Loft:
     pts: points per section (same on all, so the seams line up). caps: True gives a closed solid.
     """
 
-    def __init__(self, stations, axis="x", spine=None, pts=64, ruled=False):
+    def __init__(self, stations, axis="x", spine=None, pts=64, ruled=False, tips=None):
         if len(stations) < 2:
             raise ValueError("a loft needs at least two stations")
         self.stations = sorted(stations, key=lambda st: st.s)
         self.axis, self.pts, self.ruled = axis, pts, ruled
         self.spine = cq.Edge.makeSpline([cq.Vector(*p) for p in spine]) if spine else None
+        self.tips = tips   # (s_start or None, s_end or None): the loft closes in a point there (round_end)
         self._solid = None
 
+    def _tip_point(self, s, near):
+        if self.spine is not None:
+            o, _, u, v = _frame_at(self.spine, min(max(s, 0.0), 1.0))
+        else:
+            ax, u, v = (cq.Vector(*d) for d in AXES[self.axis])
+            o = ax * s
+        return o + u * near.dy + v * near.dz
+
     def _place(self, st):
-        pts2 = superellipse(st.a, st.b, st.n, self.pts)
+        pts2 = superellipse2(st.a, st.b, st.n, st.b2, st.n2, self.pts) if (st.b2 is not None or st.n2 is not None) \
+            else superellipse(st.a, st.b, st.n, self.pts)
         r = math.radians(st.rot)
         pts2 = [(x * math.cos(r) - y * math.sin(r) + st.dy, x * math.sin(r) + y * math.cos(r) + st.dz) for x, y in pts2]
         if self.spine is not None:
@@ -135,7 +227,26 @@ class Loft:
         return [_closed_wire(self._place(st)) for st in (stations or self.stations)]
 
     def _loft(self, stations):
-        return cq.Solid.makeLoft(self.wires(stations), self.ruled)
+        """ThruSections with chord-length parametrisation: with the default (iso-parametric) one, stations spaced
+        unevenly (a round end next to a long middle) make the surface overshoot into waves between them."""
+        from OCP.Approx import Approx_ParametrizationType
+        from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
+        from OCP.BRepOffsetAPI import BRepOffsetAPI_ThruSections
+        from OCP.gp import gp_Pnt
+        mk = BRepOffsetAPI_ThruSections(True, self.ruled, 1e-6)
+        mk.SetParType(Approx_ParametrizationType.Approx_ChordLength)
+        t0, t1 = self.tips or (None, None)
+        if t0 is not None:
+            p = self._tip_point(t0, stations[0])
+            mk.AddVertex(BRepBuilderAPI_MakeVertex(gp_Pnt(p.x, p.y, p.z)).Vertex())
+        for w in self.wires(stations):
+            mk.AddWire(w.wrapped)
+        if t1 is not None:
+            p = self._tip_point(t1, stations[-1])
+            mk.AddVertex(BRepBuilderAPI_MakeVertex(gp_Pnt(p.x, p.y, p.z)).Vertex())
+        mk.CheckCompatibility(False)
+        mk.Build()
+        return cq.Shape.cast(mk.Shape())
 
     @property
     def solid(self):
@@ -355,6 +466,46 @@ def gordon(profiles, guides, tol=3e-4):
     return cq.Face(BRepBuilderAPI_MakeFace(srf, 1e-6).Face())
 
 
+def outline_xy(segments, z=0.0):
+    """A closed plan outline from segments, each a list of (x, y) points: 2 points = a straight line, more = a fair
+    spline through them; each segment starts where the previous one ended (the last closes back to the first).
+    A button whose end is a smooth curve and whose other sides are straight lines: never a polygon for a visible
+    seam (every polygon corner is a kink in the seam, cad4ai form continuity flags it as G0)."""
+    edges = []
+    for seg in segments:
+        vs = [cq.Vector(x, y, z) for x, y in seg]
+        edges.append(cq.Edge.makeLine(vs[0], vs[1]) if len(vs) == 2 else cq.Edge.makeSpline(vs))
+    return cq.Wire.assembleEdges(edges)
+
+
+def prism_xy(pts2, z0, z1, smooth=True):
+    """A region of the plan extruded from z0 to z1: intersect with a shell to cut out a button, a lid, a window;
+    subtract a slightly bigger one for the gap. pts2: closed outline points (a fair periodic spline, or a polygon
+    with smooth=False), or a wire from outline_xy (then smooth is ignored)."""
+    if isinstance(pts2, cq.Wire):
+        w = pts2.translate(cq.Vector(0, 0, z0 - pts2.Center().z))
+    elif smooth:
+        w = profile_wire(pts2, "XY", (0, 0, z0))
+    else:
+        w = cq.Wire.makePolygon([cq.Vector(x, y, z0) for x, y in pts2], close=True)
+    return cq.Solid.extrudeLinear(cq.Face.makeFromWires(w), cq.Vector(0, 0, z1 - z0))
+
+
+def band(solid, z_lo, z_hi, box=None):
+    """Split a body into (above, between, below) by two surfaces z = z_lo(x, y) and z = z_hi(x, y) (callables or
+    numbers): a coloured band, a grip zone, a two-shot overmould. Where z_hi rises above the body the part above
+    ends; where the surfaces cross the band ends."""
+    bb = solid.BoundingBox()
+    box = box or (bb.xmin - 5, bb.xmax + 5, bb.ymin - 5, bb.ymax + 5)
+    f_lo = z_lo if callable(z_lo) else (lambda x, y, v=z_lo: v)
+    f_hi = z_hi if callable(z_hi) else (lambda x, y, v=z_hi: v)
+    s_lo, s_hi = hero_surface(f_lo, box, 14, 8), hero_surface(f_hi, box, 14, 8)
+    above = cut_by_surface(solid, s_hi, "above")
+    below = cut_by_surface(solid, s_lo, "below")
+    mid = cut_by_surface(cut_by_surface(solid, s_hi, "below"), s_lo, "above")
+    return above, mid, below
+
+
 def height_at(shape, x, y, direction=(0, 0, -1)):
     """Where a ray from far above (x, y) along `direction` first hits the shape: the height of a freeform top at a
     point, to seat a button, a logo or a boss on it. Returns (x, y, z) or None."""
@@ -375,10 +526,11 @@ def height_at(shape, x, y, direction=(0, 0, -1)):
 
 # ---------------------------------------------------------------- fillets that survive
 
-def soft_fillet(shape, edges, r, min_r=None, steps=6):
+def soft_fillet(shape, edges, r, min_r=None, steps=6, required=True):
     """Fillet `edges` (a list of cq.Edge or a selector string) with radius r; when OCCT refuses, try smaller radii
-    down to min_r (default r/3). Returns (shape, radius used); raises if none works. Fillet concave edges before
-    convex ones, and as late as possible (after the main form is fixed)."""
+    down to min_r (default r/3). Returns (shape, radius used); raises if none works, or with required=False returns
+    (shape unchanged, None) and prints why (a cosmetic edge such as a base edge must not stop the model). Fillet
+    concave edges before convex ones, and as late as possible (after the main form is fixed)."""
     min_r = min_r or r / 3
     if isinstance(edges, str):
         edges = cq.Workplane().add(shape).edges(edges).vals()
@@ -392,6 +544,10 @@ def soft_fillet(shape, edges, r, min_r=None, steps=6):
             last = "invalid result"
         except Exception as e:  # noqa: BLE001
             last = f"{type(e).__name__}"
+    if not required:
+        import sys
+        sys.stderr.write(f"[form] soft_fillet {r}..{min_r:.2f} skipped on {len(edges)} edges ({last})\n")
+        return shape, None
     raise ValueError(f"fillet {r}..{min_r} failed on {len(edges)} edges ({last}): build the softness into the "
                      "sections (Loft stations, superellipse n) instead of filleting")
 

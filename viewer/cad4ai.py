@@ -516,11 +516,15 @@ def cmd_form(a):
         if not a.ref:
             raise ValueError("form silhouette needs --ref IMAGE")
         core.emit(fc.silhouette(a.step, a.ref, a.view, a.part))
+    elif act == "compare":
+        if not a.ref:
+            raise ValueError("form compare needs --ref IMAGE (a photo / render of the product)")
+        core.emit(fc.compare(a.step, a.ref, a.az, a.el, a.part, a.size, a.persp))
     elif act == "sections":
         from cadtools import formscaffold
         core.emit(formscaffold.sections(a.step, a.axis, a.n, a.fit))
     else:
-        raise ValueError("form continuity|curvature|fairness|draft|metrics|render|silhouette|sections")
+        raise ValueError("form continuity|curvature|fairness|draft|metrics|render|silhouette|compare|sections")
 
 
 def cmd_export(a):
@@ -701,7 +705,10 @@ def main(argv=None):
     s.add_argument("--min", type=float, default=1.0, help="draft: minimum degrees")
     s.add_argument("--g1", type=float, default=1.0, help="continuity: G1 angle tolerance [deg]")
     s.add_argument("--g2", type=float, default=15.0, help="continuity: G2 curvature gap tolerance [%%]")
-    s.add_argument("--ref", help="silhouette: reference image")
+    s.add_argument("--ref", help="silhouette / compare: reference image")
+    s.add_argument("--az", type=float, help="compare: camera azimuth from +X towards +Y [deg] (default: fitted)")
+    s.add_argument("--el", type=float, help="compare: camera elevation [deg] (default: fitted)")
+    s.add_argument("--persp", type=float, help="compare: camera distance in model sizes, 0 = orthographic (default: fitted)")
     s.add_argument("--view", default="front", choices=["front", "top", "right"])
     s.add_argument("--size", type=int, default=1200)
     s.add_argument("--axis", default="x", choices=["x", "y", "z"], help="sections: slicing axis")

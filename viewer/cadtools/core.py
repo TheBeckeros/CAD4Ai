@@ -32,10 +32,43 @@ _IMPORTS = __import__("re").compile(r"^\s*from \.(\w*) import ([\w, ()]+)", __im
 _MV = {}
 
 
+def _snapshot():
+    """The sources of this package as this process loaded them (read once at import). A long-running process (the
+    viewer server, the warm check process) keeps running the code it imported; hashing the files on disk after
+    they were edited put results of the old code under the new code's cache key (a freeform part's stale box
+    survived every later fresh run)."""
+    out = {}
+    try:
+        for f in os.listdir(PKG):
+            if f.endswith(".py"):
+                with open(os.path.join(PKG, f), "rb") as fh:
+                    out[f[:-3]] = fh.read()
+    except OSError:
+        pass
+    return out
+
+
+_SNAP = _snapshot()
+
+
 def module_version(name, pkg=PKG):
     """Hash of one tool module's source and of the cadtools modules it imports itself (at the top or inside a
-    function), not of everything in the package."""
+    function), not of everything in the package. For this package the sources are the ones this process loaded."""
     name = name.rsplit(".", 1)[-1]
+    if os.path.normcase(os.path.abspath(pkg)) == os.path.normcase(PKG) and name in _SNAP:
+        k = ("snap", name)
+        if k not in _MV:
+            h = hashlib.sha1(_SNAP[name])
+            mods = [name]
+            for sub, names in _IMPORTS.findall(_SNAP[name].decode("utf-8", "replace")):
+                mods += [sub] if sub else [n.split()[0] for n in names.strip("()").split(",") if n.strip()]
+            if "core" in mods:
+                mods.append("native")
+            for m in sorted(set(mods) - {name}):
+                if m in _SNAP:
+                    h.update(m.encode() + b"\0" + _SNAP[m])
+            _MV[k] = (h.hexdigest()[:16],)
+        return _MV[k][0]
 
     def stamp(paths):
         out = []
@@ -583,6 +616,14 @@ def bbox(shape, tight=True):
     return _bbox(shape, tight)
 
 
+def _freeform(shape):
+    """Does the shape have a face that is not plane / cylinder / cone / sphere / torus (a trimmed B-spline...)."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_SurfaceType as S
+    simple = (S.GeomAbs_Plane, S.GeomAbs_Cylinder, S.GeomAbs_Cone, S.GeomAbs_Sphere, S.GeomAbs_Torus)
+    return any(BRepAdaptor_Surface(f).GetType() not in simple for f in faces(shape))
+
+
 def _bbox(shape, tight=True):
     from OCP.Bnd import Bnd_Box
     from OCP.BRepBndLib import BRepBndLib
@@ -591,7 +632,20 @@ def _bbox(shape, tight=True):
     if b.IsVoid():
         return None
     x0, y0, z0, x1, y1, z1 = b.Get()
-    return [x0, y0, z0, x1, y1, z1]
+    out = [x0, y0, z0, x1, y1, z1]
+    if tight and _freeform(shape):
+        # the exact box of a trimmed B-spline face is the box of the whole untrimmed surface (a mouse shell cut flat
+        # at z=0 still read 3 mm below 0): intersect with the box of a fine triangulation (nodes lie on the faces)
+        from OCP.BRepMesh import BRepMesh_IncrementalMesh
+        size = max(x1 - x0, y1 - y0, z1 - z0) or 1.0
+        BRepMesh_IncrementalMesh(shape, max(0.005, 0.001 * size), False, 0.3, True)
+        bm = Bnd_Box()
+        BRepBndLib.AddOptimal_s(shape, bm, True, False)
+        if not bm.IsVoid():
+            m = bm.Get()
+            out = [max(out[0], m[0]), max(out[1], m[1]), max(out[2], m[2]),
+                   min(out[3], m[3]), min(out[4], m[4]), min(out[5], m[5])]
+    return out
 
 
 def props(shape):
