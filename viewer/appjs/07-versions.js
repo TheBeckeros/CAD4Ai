@@ -10,8 +10,12 @@ async function loadVariants() {
   const items = variants.items || [];
   const cur = model.info?.path;
   $('variants').classList.toggle('on', items.length > 1);
-  $('varSeg').innerHTML = items.map((v, i) => `<button data-i="${i}" class="${v.path === cur ? 'on' : ''}" title="${esc(v.name)}">${v.path === variants.chosen ? '★ ' : ''}${esc(v.label)}</button>`).join('');
-  $('varSeg').querySelectorAll('button').forEach(b => b.onclick = () => openVariant(+b.dataset.i));
+  const html = items.map((v, i) => `<button data-i="${i}" class="${v.path === cur ? 'on' : ''}" title="${esc(v.name)}">${v.path === variants.chosen ? '★ ' : ''}${esc(v.label)}</button>`).join('');
+  // rebuild only on change: the 4 s poll used to replace the buttons under the cursor and swallow clicks
+  if ($('varSeg').dataset.html !== html) {
+    $('varSeg').innerHTML = html; $('varSeg').dataset.html = html;
+    $('varSeg').querySelectorAll('button').forEach(b => b.onclick = () => openVariant(+b.dataset.i));
+  }
   const chosen = !!cur && cur === variants.chosen;
   $('varChoose').textContent = chosen ? '★ Chosen' : 'Choose';
   $('varChoose').disabled = chosen;

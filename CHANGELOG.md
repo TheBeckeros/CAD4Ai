@@ -4,7 +4,46 @@ All notable changes to CAD4Ai are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/) (0.x: the plugin is still evolving, minor versions may change behaviour).
 
-## [Unreleased]
+## [1.10.0] - 2026-12-08
+
+Form and design: products that have to look good, not only fit. Built from the research report
+`docs/research/reports/AI a volnotvaré modelování.md` (stay on CadQuery/OCP, add a form layer).
+
+### Added
+- Skill **cad-form**: the designer's stages (brief -> form spec -> silhouettes with sign-off -> main volume ->
+  secondary surfaces -> shell and details -> fillets last -> review), the rule "softness in the main surfaces, never
+  from fillets", a form spec section for `<model>.context.md`, and `reference.md` (character pairs -> parameters,
+  surface layout rules, moulding / printing / milling limits, hand ergonomics, the critic rubric, what the evidence
+  does and does not support).
+- Form recipes `cadtools.form`: `Loft` of superellipse stations along an axis or a curved spine (`.solid`, `.inner`,
+  `.shell`, `.section`), `superellipse`, `shell` (OCCT offset, then a per-face offset sewn and converted to B-splines
+  when the join refuses a filleted loft, then an inner loft), `split` (parting line by a plane or a freeform face),
+  `two_view`, `hero_surface` + `cut_by_surface`, `fair_curve`, `profile_wire`, `height_at` (seat a part on a
+  freeform top), `soft_fillet` (falling radii), `patch` (N-sided G0-G2 fill), `gordon` (with `ocp-gordon`), `stats`.
+- `cad4ai form continuity|curvature|fairness|draft|metrics|render|silhouette|sections` (`cadtools.formcheck`,
+  `cadtools.formscaffold`): G1 angle / G2 curvature gap and class of every outside edge, tightest radius and mixed
+  Gaussian sign per face, curve fairness (ripples, curvature extrema, inflections, energy, log-aesthetic R²), draft
+  against a pull direction, "is it still a box" metrics (freeform share, radii, silhouette roundness per view,
+  proportions), one review PNG (silhouettes with scale, shaded iso, iso and top zebra from per-pixel normals), IoU of
+  the silhouette against a reference picture, superellipse stations fitted to the sections of a concept mesh.
+- Viewer, Analysis tab: **Zebra** (reflection stripes that follow the view, stripe count and direction) and
+  **Curvature** (tightest radius or convex / concave map from the exact normals, radius on hover).
+- Agent `form-critic`: an independent review of the render sheet and the numbers against the rubric, at most three
+  priorities, or a pairwise A / B choice.
+- Example `examples/form_ovladac` (remote control: loft, soft ends, shell, parting line, keys seated on the surface).
+- Live view (`cadtools.live`): while a model script runs, every part it adds to a `cq.Assembly` appears in the viewer;
+  the saved model stays untouched until the export. `live.show(shape, name)` shows a part that is still being built.
+  Off with `CAD4AI_LIVE=0`.
+
+### Removed
+- The sketch pad (*Skicák* tab, `/sketch`, `/api/sketch*`, command `/sketch-open`, skill `cad-sketch`, its Snap
+  requests in the prompt hook). The construction canvas (*Plátno*) stays and keeps `ink.js`.
+
+### Known limits
+- No Rhino SubD bridge (phase 4 of the report): it needs a Rhino licence and was not built; the mesh-scaffold route
+  (`form sections`) covers concepts from generated meshes.
+- OCCT's volume integration is a few % off on fillet and offset faces (also in `summary` masses); the geometry is right.
+- The press-button checks (`attach`) still expect a holder for keys that rest on the shell.
 
 ## [1.9.0] - 2026-12-03
 

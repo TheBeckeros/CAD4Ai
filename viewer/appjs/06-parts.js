@@ -189,7 +189,7 @@ function resetVertexColors(p) {
 }
 function applyPartLook(p) {
   invalidate();
-  p.mat = p.mats[display.look]; p.mesh.material = p.mat;
+  p.mat = anaState.kind === 'zebra' && p.mats.zebra ? p.mats.zebra : p.mats[display.look]; p.mesh.material = p.mat;
   // part colour or paint changed: rebuild the vertex colours (a part colour replaces the STEP face colours, paint stays on top)
   if (!anaState.kind && !ghost.geo && p.vSig !== paintSig(p)) resetVertexColors(p);
   // a colour map paints vertex colours, so the base colour goes white while it is shown; so do STEP face colours and paint

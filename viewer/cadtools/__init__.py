@@ -41,6 +41,11 @@ def _install():
         native.install_redirect()
     except Exception as e:  # noqa: BLE001 - never break an import of the tools
         print(f"CAD4Ai: export redirect not installed: {type(e).__name__}: {e}", file=sys.stderr)
+    try:
+        from . import live
+        live.install_watch()
+    except Exception as e:  # noqa: BLE001 - never break an import of the tools
+        print(f"CAD4Ai: live view not installed: {type(e).__name__}: {e}", file=sys.stderr)
 
 
 def _hook():

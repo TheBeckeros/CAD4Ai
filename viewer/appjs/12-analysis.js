@@ -11,10 +11,94 @@ function dirInPart(p, d) { return d.clone().transformDirection(partWorldMatrix(p
 const heightOfPart = (p, up) => toWorld(p.index, [0, 0, 0]).dot(up);   // the part's placement along a world direction
 function anaParams() { return { minWall: Math.max(0.001, +$('anaMinWall').value || 1), minDraft: Math.max(0, +$('anaMinDraft').value || 0), crit: Math.min(89, Math.max(0, +$('anaCrit').value || 45)) }; }
 
+// --- form: zebra stripes (a matcap of reflection bands, so it follows the view like a real zebra) and curvature
+const zebraCache = new Map();
+/** Matcap whose bands are the reflected view ray: at sphere point (x, y) the normal is (x, y, z) and the reflection
+ * of the view direction has the component 2·z·y (or 2·z·x for vertical stripes). */
+function zebraTex(n, dir) {
+  const key = `${n}:${dir}`;
+  if (zebraCache.has(key)) return zebraCache.get(key);
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d'), img = g.createImageData(S, S);
+  for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
+    const x = (px + 0.5) / S * 2 - 1, y = 1 - (py + 0.5) / S * 2, r2 = x * x + y * y;
+    const z = Math.sqrt(Math.max(0, 1 - r2)), rv = 2 * z * (dir === 'v' ? x : y);
+    const f = (rv + 1) * n / 2, frac = f - Math.floor(f);
+    const w = Math.min(1, Math.max(0, (Math.min(frac, 1 - frac) - 0.25) * 12 + 0.5));   // soft band edges
+    const v = Math.floor(f) % 2 ? 235 * w + 20 * (1 - w) : 20 * w + 235 * (1 - w);
+    const o = (py * S + px) * 4; img.data[o] = img.data[o + 1] = img.data[o + 2] = v; img.data[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  zebraCache.set(key, t);
+  return t;
+}
+function zebraMat(p) {
+  const tex = zebraTex(+$('anaZebraN').value || 14, $('anaZebraDir').value);
+  if (!p.mats.zebra) p.mats.zebra = clipMat(new THREE.MeshMatcapMaterial({ color: 0xffffff, matcap: tex, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+  else if (p.mats.zebra.matcap !== tex) { p.mats.zebra.matcap = tex; p.mats.zebra.needsUpdate = true; }
+  return p.mats.zebra;
+}
+/** Signed normal curvature along every mesh edge, k = (n_j − n_i)·(p_j − p_i) / |p_j − p_i|² (convex > 0 with outward
+ * normals): per vertex the mean (sign: dome or dent) and the largest magnitude (tightest radius). */
+function vertexCurvature(geo) {
+  const P = geo.attributes.position.array, N = geo.attributes.normal.array, I = geo.index.array, nV = P.length / 3;
+  const sum = new Float64Array(nV), cnt = new Uint16Array(nV), kmax = new Float32Array(nV);
+  const add = (i, j) => {
+    const a = i * 3, b = j * 3, dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], dz = P[b + 2] - P[a + 2], d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 < 1e-16) return;
+    const k = ((N[b] - N[a]) * dx + (N[b + 1] - N[a + 1]) * dy + (N[b + 2] - N[a + 2]) * dz) / d2;
+    sum[i] += k; sum[j] += k; cnt[i]++; cnt[j]++;
+    if (Math.abs(k) > Math.abs(kmax[i])) kmax[i] = k;
+    if (Math.abs(k) > Math.abs(kmax[j])) kmax[j] = k;
+  };
+  for (let t = 0; t < I.length; t += 3) { add(I[t], I[t + 1]); add(I[t + 1], I[t + 2]); add(I[t + 2], I[t]); }
+  const mean = new Float32Array(nV);
+  for (let i = 0; i < nV; i++) mean[i] = cnt[i] ? sum[i] / cnt[i] : 0;
+  return { mean, kmax };
+}
+const curvCache = new Map();
+
 function runAnalysis() {
   const kind = anaState.kind;
   if (!kind || kind === 'collide' || !model.parts.length) return;
   const P = anaParams();
+  const L0 = (c, t) => `<div class="k"><i style="background:rgb(${c.map(x => Math.round(x * 255)).join(',')})"></i>${t}</div>`;
+  if (kind === 'zebra') {
+    for (const p of model.parts) { zebraMat(p); applyPartLook(p); }
+    $('legend').innerHTML = `<div class="t">Zebra</div><div class="k">broken stripes: kink (G0)</div><div class="k">corner in the stripes: G1 (fillet)</div><div class="k">flowing stripes: G2</div>`;
+    $('legend').classList.add('on');
+    $('anaStats').textContent = 'Orbit the model; the stripes move with the view like a reflection. Exact numbers per edge: cad4ai form continuity.';
+    return;
+  }
+  if (kind === 'curv') {
+    const R = Math.max(0.01, +$('anaCurvR').value || 2), mode = $('anaCurvMode').value;
+    let tight = null;
+    for (const p of model.parts) {
+      let c = curvCache.get(p.geo);
+      if (!c) { c = vertexCurvature(p.geo); curvCache.set(p.geo, c); }
+      const vals = mode === 'sign' ? c.mean : c.kmax;
+      anaState.values.set(p.index, vals);
+      for (let i = 0; i < c.kmax.length; i++) { const r = 1 / Math.max(Math.abs(c.kmax[i]), 1e-9); if (!tight || r < tight.r) tight = { r, p }; }
+      ana.paint(p.geo, i => {
+        const k = vals[i];
+        if (mode === 'sign') {
+          const s = Math.min(1, Math.abs(k) * R * 4);
+          return Math.abs(k) * 50 * R < 0.05 ? ana.NEUTRAL : k > 0 ? [ana.NEUTRAL[0] + (ana.ORANGE[0] - ana.NEUTRAL[0]) * s, ana.NEUTRAL[1] + (ana.ORANGE[1] - ana.NEUTRAL[1]) * s, ana.NEUTRAL[2] + (ana.ORANGE[2] - ana.NEUTRAL[2]) * s]
+            : [ana.NEUTRAL[0] + (ana.BLUE[0] - ana.NEUTRAL[0]) * s, ana.NEUTRAL[1] + (ana.BLUE[1] - ana.NEUTRAL[1]) * s, ana.NEUTRAL[2] + (ana.BLUE[2] - ana.NEUTRAL[2]) * s];
+        }
+        const r = 1 / Math.max(Math.abs(k), 1e-9);
+        return r < R ? ana.RED : r < 2 * R ? ana.ORANGE : r < 5 * R ? ana.YELLOW : r < 25 * R ? ana.GREEN : ana.NEUTRAL;
+      });
+      applyPartLook(p);
+    }
+    $('legend').innerHTML = mode === 'sign'
+      ? `<div class="t">Curvature</div>${L0(ana.ORANGE, 'convex (dome)')}${L0(ana.BLUE, 'concave (dent, waist)')}${L0(ana.NEUTRAL, 'flat')}`
+      : `<div class="t">Tightest radius</div>${L0(ana.RED, `under ${fmtn(R)} mm`)}${L0(ana.ORANGE, `${fmtn(R)} – ${fmtn(2 * R)} mm`)}${L0(ana.YELLOW, `up to ${fmtn(5 * R)} mm`)}${L0(ana.GREEN, `up to ${fmtn(25 * R)} mm`)}${L0(ana.NEUTRAL, 'flatter')}`;
+    $('legend').classList.add('on');
+    $('anaStats').innerHTML = tight ? `Tightest bend <b>${fmtn(tight.r)} mm</b>${model.parts.length > 1 ? ` in ${esc(tight.p.name)}` : ''} (from the mesh normals; exact per face: cad4ai form curvature). Hover to read the radius.` : '';
+    return;
+  }
   if (kind === 'thick' && model.parts.some(p => !anaState.thick.has(p.index))) {
     $('loading').textContent = 'Measuring wall thickness…'; $('loading').classList.add('on');
     // let the overlay paint before the (synchronous) ray casting
@@ -71,10 +155,12 @@ function clearColours() {
   if (ghost.geo) computeDiff();
 }
 function setAnalysis(kind) {
+  const wasZebra = anaState.kind === 'zebra';
   anaState.kind = kind;
-  document.querySelectorAll('#anaSeg button').forEach(b => b.classList.toggle('on', b.dataset.k === (kind === 'collide' ? '' : kind)));
-  for (const [id, k] of [['anaThickCtl', 'thick'], ['anaDraftCtl', 'draft'], ['anaOverCtl', 'overhang']]) $(id).style.display = kind === k ? '' : 'none';
+  document.querySelectorAll('#anaSeg button, #anaSeg2 button').forEach(b => b.classList.toggle('on', b.dataset.k === (kind === 'collide' ? '' : kind)));
+  for (const [id, k] of [['anaThickCtl', 'thick'], ['anaDraftCtl', 'draft'], ['anaOverCtl', 'overhang'], ['anaZebraCtl', 'zebra'], ['anaCurvCtl', 'curv']]) $(id).style.display = kind === k ? '' : 'none';
   anaState.values.clear();
+  if (wasZebra && kind !== 'zebra') for (const p of model.parts) applyPartLook(p);   // back to the normal material
   if (!kind) { clearColours(); for (const p of model.parts) applyPartLook(p); $('legend').classList.remove('on'); $('anaStats').textContent = ''; return; }
   if (kind !== 'collide') runAnalysis();
 }
@@ -84,6 +170,7 @@ function anaReadout(h) {
   if (anaState.kind === 'thick') return isFinite(v) ? ` · wall ${fmtn(v)} mm` : '';
   if (anaState.kind === 'draft') return ` · draft ${fmtn(v, 1)}°`;
   if (anaState.kind === 'overhang') return v > 0 ? ` · overhang ${fmtn(v, 1)}° from vertical` : '';
+  if (anaState.kind === 'curv') return Math.abs(v) < 1e-6 ? ' · flat' : ` · radius ${fmtn(1 / Math.abs(v))} mm ${v > 0 ? 'convex' : 'concave'}`;
   return '';
 }
 
@@ -205,8 +292,8 @@ function renderMass() {
 }
 
 function initAnalysis() {
-  document.querySelectorAll('#anaSeg button').forEach(b => b.onclick = () => setAnalysis(b.dataset.k));
-  for (const id of ['anaMinWall', 'anaMinDraft', 'anaCrit', 'anaPull', 'anaBuild']) $(id).oninput = () => runAnalysis();
+  document.querySelectorAll('#anaSeg button, #anaSeg2 button').forEach(b => b.onclick = () => setAnalysis(b.dataset.k));
+  for (const id of ['anaMinWall', 'anaMinDraft', 'anaCrit', 'anaPull', 'anaBuild', 'anaZebraN', 'anaZebraDir', 'anaCurvR', 'anaCurvMode']) $(id).oninput = () => runAnalysis();
   $('colRun').onclick = runCollisions;
   $('colLive').onchange = e => {
     anaState.homeContacts = null;

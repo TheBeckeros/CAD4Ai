@@ -1,0 +1,111 @@
+{
+ "generated": "cad4ai motion (from parts.json motion keys; regenerated on every rebuild)",
+ "source_key": "c:\\users\\alber\\documents\\cad4ai\\examples\\form_ovladac\\ovladac.cad4ai\\manifest.json|1796724205486868100|2428|1796724205417726800:338:1796724205:b9c87766608afe38",
+ "joints": [
+  {
+   "name": "BTN_1",
+   "parts": [
+    "BTN_1"
+   ],
+   "type": "prismatic",
+   "origin": [
+    27.0,
+    0.0,
+    9.978
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "min": 0.0,
+   "max": 1.53,
+   "home": 0.0,
+   "note": "auto (press): stroke 1.53 mm (free, capped)"
+  },
+  {
+   "name": "BTN_2",
+   "parts": [
+    "BTN_2"
+   ],
+   "type": "prismatic",
+   "origin": [
+    45.0,
+    -11.04,
+    8.735
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "min": 0.0,
+   "max": 2.41,
+   "home": 0.0,
+   "note": "auto (press): stroke 2.41 mm (free, capped)"
+  },
+  {
+   "name": "BTN_3",
+   "parts": [
+    "BTN_3"
+   ],
+   "type": "prismatic",
+   "origin": [
+    45.0,
+    11.04,
+    8.735
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "min": 0.0,
+   "max": 2.41,
+   "home": 0.0,
+   "note": "auto (press): stroke 2.41 mm (free, capped)"
+  },
+  {
+   "name": "BTN_4",
+   "parts": [
+    "BTN_4"
+   ],
+   "type": "prismatic",
+   "origin": [
+    63.0,
+    0.0,
+    9.651
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "min": 0.0,
+   "max": 1.48,
+   "home": 0.0,
+   "note": "auto (press): stroke 1.48 mm (free, capped)"
+  },
+  {
+   "name": "BTN_5",
+   "parts": [
+    "BTN_5"
+   ],
+   "type": "prismatic",
+   "origin": [
+    45.0,
+    0.0,
+    9.952
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "min": 0.0,
+   "max": 1.49,
+   "home": 0.0,
+   "note": "auto (press): stroke 1.49 mm (free, capped)"
+  }
+ ]
+}

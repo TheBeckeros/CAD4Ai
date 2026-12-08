@@ -1,0 +1,20 @@
+{
+ "parts": {
+  "TOP_SHELL": {
+   "type": "custom",
+   "subassembly": "Housing",
+   "material": "PC/ABS"
+  },
+  "BOTTOM_SHELL": {
+   "type": "custom",
+   "subassembly": "Housing",
+   "material": "PC/ABS"
+  },
+  "BTN_": {
+   "type": "custom",
+   "subassembly": "Keys",
+   "material": "TPE",
+   "motion": "press"
+  }
+ }
+}

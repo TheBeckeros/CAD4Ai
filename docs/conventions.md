@@ -32,6 +32,8 @@ When a convention changes, change it here, in those texts and in the facts block
 
 - Build assemblies with `cq.Assembly`: a unique name for every part, sub-assemblies as nested assemblies, names stable
   between versions (motion and explode files refer to them).
+- Add each part to the assembly right after it is built, not all at the end: the viewer shows them live. In a long part
+  `from cadtools import live; live.show(body, "BODY")` shows its state after a step.
 - Next to the `.cad4ai` folder write `<name>.parts.json`:
   `{"parts": {"<part name>": {"type": "custom|fastener|bearing|seal|spring|purchased|electrical|other",
   "subassembly": "Frame/Cover", "standard": "ISO 4017 M5x16", "material": "S235"}}}` (only the keys you know).

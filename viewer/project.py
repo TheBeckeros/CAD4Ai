@@ -32,7 +32,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 CDN = "https://cdn.jsdelivr.net/npm/"
 VENDOR = os.path.join(HERE, "vendor")
-VIEWER_FILES = ["viewer.html", "app.js", "geom.js", "analysis.js", "lib.js", "sketch.html", "sketch.js", "ink.js",
+VIEWER_FILES = ["viewer.html", "app.js", "geom.js", "analysis.js", "lib.js", "ink.js",
                 "canvas.html", "canvas.js", "geo.js", "server.py", "canvas.py", "export.py", "runner.py", "project.py",
                 "assist.py", "stepcolors.py", "cad4ai.py", "related.py"] + sorted(  # server modules (srv_*.py): picked up by name, a new one needs no entry here
     f for f in os.listdir(HERE) if f.startswith("srv_") and f.endswith(".py"))

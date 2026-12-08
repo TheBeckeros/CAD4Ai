@@ -1,4 +1,4 @@
-// canvas.js / sketch.js poll(): what this device has changed and not had confirmed is not overwritten by another device;
+// canvas.js poll(): what this device has changed and not had confirmed is not overwritten by another device;
 // once confirmed, the server's state is shown (our own revision is no longer thrown away). Run: node tests/sync.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -14,7 +14,7 @@ function load(file, itemsName, field) {
   return (env) => new Function(...Object.keys(env), `${code}; return { poll };`)(...Object.values(env));
 }
 
-for (const [file, items, field] of [['canvas.js', 'objs', 'objs'], ['sketch.js', 'items', 'items']]) {
+for (const [file, items, field] of [['canvas.js', 'objs', 'objs']]) {
   const answers = [];
   const store = { X: { id: 'X', v: 'mine', by: 'me' } };
   const env = {

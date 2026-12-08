@@ -35,14 +35,6 @@ API:
   GET  /api/project-state           viewer-state.json of a saved project (dimensions, views, paint, markers)
   GET  /vendor/...                  viewer libraries saved with a project (offline)
   GET  /canvas                      AI construction canvas (canvas.html, canvas.js, geo.js); API /api/canvas* is in canvas.py
-  GET  /sketch                      infinite-canvas sketch pad (sketch.html, sketch.js, ink.js)
-  GET  /api/sketch?since=&wait=     items and snaps changed since rev since (wait: long-poll up to 25 s)
-  POST /api/sketch/ops {put, del, snaps, by}  one atomic batch of item changes, returns the new rev
-  POST /api/sketch/image {image}    stores a pasted image in <data>/sketch-images, returns its src
-  GET  /api/sketch/image?f=         serves it
-  POST /api/sketch/snap {rect, text, ids, image, scale, outside, direct?}  region redraw request for Claude (inbox)
-  POST /api/sketch/proposal {snap, items, space?, note?}  Claude's redraw of that region, shown in the pad for Accept / Reject
-  POST /api/sketch/send {image, text}  the whole canvas as a brief for Claude via <data>/inbox
 
 Run:  python server.py --port 8766 --data <folder> [--detach]
 Listens on 127.0.0.1 only (set CAD4AI_LAN=1 or create ~/.CAD4Ai-lan to listen on the network; other machines then
@@ -106,7 +98,7 @@ import canvas as CV
 import project as PROJ
 
 STATIC = {"/": "viewer.html", "/index.html": "viewer.html", "/app.js": "app.js", "/geom.js": "geom.js", "/analysis.js": "analysis.js",
-          "/sketch": "sketch.html", "/sketch.js": "sketch.js", "/ink.js": "ink.js",
+          "/ink.js": "ink.js",
           "/canvas": "canvas.html", "/canvas.js": "canvas.js", "/geo.js": "geo.js", "/lib.js": "lib.js"}
 
 
@@ -196,6 +188,7 @@ from srv_runner import (  # noqa: E402,F401
     Runner,
     _norm,
     active_preview,
+    show_live,
     copy_preview_file,
     drop_preview,
     make_preview,
@@ -207,34 +200,6 @@ from srv_runner import (  # noqa: E402,F401
     run_script_cold,
     save_preview,
     trace_build,
-)
-from srv_sketch import (  # noqa: E402,F401
-    COLOR_RE,
-    ID_RE,
-    IMG_RE,
-    IMG_TYPES,
-    SKETCH_COND,
-    SKETCH_V,
-    SNAP_MODEL,
-    SNAP_SCHEMA,
-    SNAP_STATUS,
-    SNAP_SYSTEM,
-    _color,
-    _num,
-    _shape_pts,
-    api_available,
-    clean_item,
-    clean_proposal,
-    load_sketch,
-    save_data_url,
-    save_sketch_doc,
-    sketch_changes,
-    sketch_ops,
-    sketch_path,
-    sketch_proposal,
-    sketch_send,
-    sketch_snap,
-    snap_direct,
 )
 
 
@@ -345,6 +310,7 @@ class Handler(BaseHTTPRequestHandler):
                             cur.update(motion=pv["motion"], motionMtimeMs=os.path.getmtime(pv["motion"]) * 1000)
                         if preview_path.lower().endswith(".cad4ai"):
                             cur["format"] = "cad4ai"
+                    show_live(cur)
                 return self._send(200, cur)
             if url.path == "/api/file":
                 path = (q.get("path") or [""])[0]
@@ -494,15 +460,6 @@ class Handler(BaseHTTPRequestHandler):
                 cq = export.have_cadquery()
                 return self._send(200, [{"id": k, "ext": v[0], "label": v[1], "available": cq or not v[2]}
                                         for k, v in export.FORMATS.items()])
-            if url.path == "/api/sketch":
-                since = int(float((q.get("since") or ["0"])[0]))
-                return self._send(200, sketch_changes(since, float((q.get("wait") or ["0"])[0])))
-            if url.path == "/api/sketch/image":
-                name = (q.get("f") or [""])[0]
-                p = os.path.join(data_dir(), "sketch-images", name)
-                if not IMG_RE.match(name) or not os.path.isfile(p):
-                    return self._send(404, {"error": "not found"})
-                return self._file(p, IMG_TYPES[name.rsplit(".", 1)[1]])
             if url.path == "/api/annotations":
                 cur = current()
                 notes = annotations_for(cur.get("path"))
@@ -784,26 +741,6 @@ class Handler(BaseHTTPRequestHandler):
                 if res:
                     return self._send(*res)
 
-            if url.path.startswith("/api/sketch"):
-                if not STATE["data"]:
-                    return self._send(500, {"error": "no data dir"})
-                try:
-                    if url.path == "/api/sketch/ops":
-                        return self._send(200, {"ok": True, "rev": sketch_ops(body.get("put"), body.get("del"), body.get("snaps"), body.get("by", ""))})
-                    if url.path == "/api/sketch/image":
-                        return self._send(200, {"ok": True, "src": "/api/sketch/image?f=" + save_data_url(body.get("image"), "sketch-images")})
-                    if url.path == "/api/sketch/snap":
-                        return self._send(200, {"ok": True, "id": sketch_snap(body)})
-                    if url.path == "/api/sketch/proposal":
-                        n = sketch_proposal(str(body.get("snap", "")), body.get("items"), body.get("space", "world"), body.get("note", ""))
-                        return self._send(200, {"ok": True, "items": n})
-                    if url.path == "/api/sketch/send":
-                        return self._send(200, {"ok": True, "id": sketch_send(body)})
-                except KeyError as exc:
-                    return self._send(404, {"error": str(exc.args[0] if exc.args else exc)})
-                except (ValueError, TypeError, IndexError) as exc:
-                    return self._send(400, {"error": str(exc)})
-
             if url.path == "/api/screenshot":
                 image = body.get("image", "") or ""
                 if not image.startswith("data:image/png;base64,"):
@@ -1041,8 +978,8 @@ def lan_info(port):
     if not lan_on() or not STATE["data"]:
         return {"lan": False, "hint": f"create {LAN_FLAG} (or set CAD4AI_LAN=1) and restart the server"}
     t = lan_token()
-    return {"lan": True, "token": t, "urls": [{"ip": ip, "viewer": f"http://{ip}:{port}/?t={t}", "canvas": f"http://{ip}:{port}/canvas?t={t}",
-                                               "sketch": f"http://{ip}:{port}/sketch?t={t}"} for ip in lan_ips()]}
+    return {"lan": True, "token": t, "urls": [{"ip": ip, "viewer": f"http://{ip}:{port}/?t={t}", "canvas": f"http://{ip}:{port}/canvas?t={t}"}
+                                              for ip in lan_ips()]}
 
 
 def lan_token():

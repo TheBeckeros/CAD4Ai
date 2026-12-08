@@ -1,5 +1,5 @@
-// Geometry for the sketch pad (infinite canvas): ink smoothing and outlines, hit tests, lasso, region clipping
-// for the snap tool, and the one-step accept of a proposal. Pure functions; loaded by sketch.js (global Ink)
+// Ink geometry for the construction canvas (infinite canvas): ink smoothing and outlines, hit tests, lasso, region
+// clipping and the one-step accept of a proposal. Pure functions; loaded by canvas.js (global Ink)
 // and by node for ink.test.js. Items: stroke {pts: [[x, y, pressure]], w, tool}, text {x, y, s, size}, image {x, y, w, h}.
 (function (root) {
   const hyp = (dx, dy) => Math.sqrt(dx * dx + dy * dy);

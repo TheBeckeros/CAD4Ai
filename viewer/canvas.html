@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Konstrukční plátno</title>
 <style>
-/* same palette and controls as viewer.html / sketch.html (Claude dark + light) */
+/* same palette and controls as viewer.html (Claude dark + light) */
 :root{
   --bg:#1f1e1d;--bg2:#262624;--panel:#2a2927;--panel2:#33322f;--hov:#3a3936;--line:#3d3c38;--line2:#4d4b46;
   --text:#faf9f5;--dim:#c2c0b6;--faint:#8e8c84;--accent:#d97757;--accent-h:#c6613f;--accent-bg:rgba(217,119,87,.16);--on:#f3c2ae;
@@ -162,7 +162,7 @@ textarea.in{width:100%;min-height:76px;resize:vertical;padding:8px}
 <body>
 <div id="app">
   <div id="bar">
-    <div class="grp"><span class="cap">Okno</span><div class="tb"><nav class="pages" aria-label="Okno"><a href="/" title="3D model a jeho úpravy"><svg viewBox="0 0 16 16"><path d="M8 1.5l6 3.2v6.6L8 14.5l-6-3.2V4.7z"/><path d="M2 4.7l6 3.3 6-3.3M8 8v6.5"/></svg>3D model</a><a href="/canvas" class="on" title="Konstrukční plátno: náčrty, geometrie, mechanismy"><svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M4 11l3-5 2 3 3-4"/></svg>Plátno</a><a href="/sketch" title="Skicák: volné kreslení perem, obrázky a Snap"><svg viewBox="0 0 16 16"><path d="M2 14l1-3.5L11 2.5l2.5 2.5-8 8z"/><path d="M9.5 4l2.5 2.5"/></svg>Skicák</a></nav></div></div>
+    <div class="grp"><span class="cap">Okno</span><div class="tb"><nav class="pages" aria-label="Okno"><a href="/" title="3D model a jeho úpravy"><svg viewBox="0 0 16 16"><path d="M8 1.5l6 3.2v6.6L8 14.5l-6-3.2V4.7z"/><path d="M2 4.7l6 3.3 6-3.3M8 8v6.5"/></svg>3D model</a><a href="/canvas" class="on" title="Konstrukční plátno: náčrty, geometrie, mechanismy"><svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M4 11l3-5 2 3 3-4"/></svg>Plátno</a></nav></div></div>
     <div class="grp"><span class="cap">Kreslení</span><div class="tb">
       <button data-tool="pen" title="Pero (P): podrž konec tahu = přesný tvar"><svg viewBox="0 0 16 16"><path d="M2 14l1-4 8-8 3 3-8 8z"/><path d="M9.5 3.5l3 3"/></svg></button>
       <div class="dd"><button id="bPen" class="caret" title="Nastavení pera, rozpoznávání tvarů a gest">▾</button>

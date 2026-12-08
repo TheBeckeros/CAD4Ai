@@ -200,6 +200,27 @@ def active_preview(cur):
     return None
 
 
+def show_live(cur):
+    """While the model's script runs (or a new script beside it), /api/latest shows the parts it has added so far
+    (cadtools.live). The saved model and its version history stay as they are."""
+    from cadtools import live
+    try:
+        lv = live.active(cur.get("script"), os.path.dirname(cur["path"]))
+        if not lv:
+            return
+        t = model_stat(lv["model"]).st_mtime * 1000
+    except (OSError, KeyError):   # the run has just ended
+        return
+    for k in ("motion", "motionMtimeMs", "explode", "explodeMtimeMs"):   # they name parts that are not there yet
+        cur.pop(k, None)
+    cur.update(step=lv["model"], stepMtimeMs=t, format="cad4ai", live={"part": lv["part"], "n": lv["n"]})
+    if lv["new"]:   # a model that has not been saved yet
+        for k in ("parts", "partsMtimeMs", "version"):
+            cur.pop(k, None)
+        cur.update(path=lv["model"], mtimeMs=t, script=lv["script"],
+                   name=os.path.splitext(os.path.basename(lv["script"]))[0] + ".cad4ai")
+
+
 def copy_preview_file(source, target):
     from cadtools import native
 

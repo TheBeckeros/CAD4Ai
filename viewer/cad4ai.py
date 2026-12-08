@@ -31,6 +31,8 @@
   cad4ai dfm      M.cad4ai PART [--process print|mill|mould] [--min-wall 1.2] [--up 0,0,1]
   cad4ai optimize S.py --vary W=1..6 --minimize mass [--subject "fem.max_disp_mm<0.2"] [--fem "..."]
   cad4ai views    M.cad4ai [--highlight A B] [--size 900]   one labelled 2x2 PNG
+  cad4ai form     continuity|curvature|fairness|draft|metrics|render M.cad4ai [--part P]   surface quality and
+                  form numbers (skill cad-form); form silhouette M --ref IMG [--view front]; form sections MESH.stl
   cad4ai export   M.cad4ai [--format step|step-merged|glb|stl|..] [--out P]   STEP etc. from a native model folder
   cad4ai convert  X.step [--out X.cad4ai] [--force]   a STEP as a native model folder
   cad4ai index    [folders..]  /  cad4ai find "text"      search your own CadQuery scripts
@@ -494,6 +496,33 @@ def cmd_views(a):
     core.emit(views.render(a.step, a.size, a.highlight))
 
 
+def cmd_form(a):
+    """Form review numbers (cadtools/formcheck.py) and mesh sections for a scaffold (cadtools/formscaffold.py)."""
+    from cadtools import formcheck as fc
+    act = a.action
+    if act == "continuity":
+        core.emit(fc.continuity(a.step, a.part, g1_tol=a.g1, g2_tol=a.g2 / 100))
+    elif act == "curvature":
+        core.emit(fc.curvature(a.step, a.part))
+    elif act == "fairness":
+        core.emit(fc.fairness(a.step, a.part, a.plane))
+    elif act == "draft":
+        core.emit(fc.draft(a.step, a.part, tuple(map(float, a.pull.split(","))), a.min))
+    elif act == "metrics":
+        core.emit(fc.metrics(a.step, a.part))
+    elif act == "render":
+        core.emit(fc.render(a.step, a.part, a.size))
+    elif act == "silhouette":
+        if not a.ref:
+            raise ValueError("form silhouette needs --ref IMAGE")
+        core.emit(fc.silhouette(a.step, a.ref, a.view, a.part))
+    elif act == "sections":
+        from cadtools import formscaffold
+        core.emit(formscaffold.sections(a.step, a.axis, a.n, a.fit))
+    else:
+        raise ValueError("form continuity|curvature|fairness|draft|metrics|render|silhouette|sections")
+
+
 def cmd_export(a):
     import export
     from cadtools import native
@@ -665,6 +694,19 @@ def main(argv=None):
     s = add("views", cmd_views, "step")
     s.add_argument("--highlight", nargs="*")
     s.add_argument("--size", type=int, default=900)
+    s = add("form", cmd_form, "action", "step")
+    s.add_argument("--part")
+    s.add_argument("--plane", help='fairness of the section in a plane, e.g. "Z=10"')
+    s.add_argument("--pull", default="0,0,1", help="draft: mould pull direction")
+    s.add_argument("--min", type=float, default=1.0, help="draft: minimum degrees")
+    s.add_argument("--g1", type=float, default=1.0, help="continuity: G1 angle tolerance [deg]")
+    s.add_argument("--g2", type=float, default=15.0, help="continuity: G2 curvature gap tolerance [%%]")
+    s.add_argument("--ref", help="silhouette: reference image")
+    s.add_argument("--view", default="front", choices=["front", "top", "right"])
+    s.add_argument("--size", type=int, default=1200)
+    s.add_argument("--axis", default="x", choices=["x", "y", "z"], help="sections: slicing axis")
+    s.add_argument("--n", type=int, default=9, help="sections: number of stations")
+    s.add_argument("--fit", action="store_true", help="sections: fit a superellipse St(...) to each section")
     s = add("export", cmd_export, "model")
     s.add_argument("--format", default="step", choices=sorted(__import__("export").FORMATS))
     s.add_argument("--quality", default="normal", choices=("coarse", "normal", "fine"))

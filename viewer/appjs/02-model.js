@@ -174,12 +174,19 @@ async function loadModel(info, keepCamera) {
     }
   }
   const keepVis = new Map(model.parts.map(p => [p.name, { visible: p.visible, color: p.color, transp: p.transp, mode: p.mode }]));
+  // a live build starts with few parts: the look of those not built yet waits for them
+  // (a part first seen in it has no final colour yet: that comes with the saved model)
+  if (keepCamera && model.keepLook) {
+    for (const [n, k] of keepVis) if (!model.keepLook.get(n)?.color) k.color = null;
+    for (const [n, k] of model.keepLook) if (!keepVis.has(n)) keepVis.set(n, k);
+  }
+  model.keepLook = info.live ? keepVis : null;
   disposeModel();
   clearSelection(); clearStrokes(true); clearMeasurements(true);
   model.parts = srcs.map((s, i) => buildPart(s, i, srcs.length));
   for (const p of model.parts) {
     const k = keepVis.get(p.name);
-    if (k && keepCamera) { p.visible = k.visible; p.color.copy(k.color); p.transp = k.transp; p.mode = k.mode; applyPartLook(p); }
+    if (k && keepCamera) { p.visible = k.visible; if (k.color) p.color.copy(k.color); p.transp = k.transp; p.mode = k.mode; applyPartLook(p); }
     scene.add(p.pose);
   }
   const box = new THREE.Box3();
@@ -201,7 +208,7 @@ async function loadModel(info, keepCamera) {
   $('overlay').style.display = 'none';
   const vol = model.parts.reduce((s, p) => s + p.an.volume, 0);
   $('title').innerHTML = `<b>${esc(info.name)}</b><div class="d">${fmtn(size.x)} × ${fmtn(size.y)} × ${fmtn(size.z)} mm · volume ${fmtn(vol, 1)} mm³${model.parts.length > 1 ? ` · ${model.parts.length} parts` : ''}</div>`;
-  $('src').textContent = (info.preview ? 'PREVIEW, not saved · ' : '') + source;
+  $('src').textContent = (info.live ? `LIVE, ${info.live.n} parts, not saved · ` : info.preview ? 'PREVIEW, not saved · ' : '') + source;
   $('loading').classList.remove('on');
   renderParts(); renderSelection(); loadParams(); loadVersions(); loadNotes(true); loadMotion(); loadVariants(); loadExplode(); loadMarkers(); loadPartsMeta();
   if (ghost.id) loadGhost(ghost.id);
@@ -289,7 +296,8 @@ async function checkLatestOnce() {
       try {
         await loadModel(info, same);
         model.failed = null;
-        if (same && info.path === cur.path) toast('Model updated');
+        if (info.live) toast(`LIVE: ${info.live.part ?? ''} (${info.live.n})`);
+        else if (same && info.path === cur.path) toast('Model updated');
       } catch (err) {
         // model.info stays what is drawn: the scene still shows the previous model, so its identity (tabs, markers,
         // save, version history) must not jump to the one that failed. The failed state is tried again later.

@@ -506,7 +506,9 @@ const openHint = (): string =>
   `screenshot it yourself unless asked: every export reloads it by itself. Design variants of one part: export each as ` +
   `<name>@<label>.cad4ai in one folder (e.g. bracket@A-light.cad4ai, bracket@B-ribbed.cad4ai); the viewer shows a switcher and the user ` +
   `picks one. Assemblies: build them with cq.Assembly, a unique name for every part, sub-assemblies as nested ` +
-  `assemblies, and keep the names stable between versions (motion and explode files refer to them). Next to the .cad4ai folder write ` +
+  `assemblies, and keep the names stable between versions (motion and explode files refer to them). Add each part right after it is ` +
+  `built, not all at the end: the viewer shows them live while the script runs (in a long part: from cadtools import live; ` +
+  `live.show(body, "BODY") after a step). Next to the .cad4ai folder write ` +
   `<name>.parts.json: {"parts": {"<part name>": {"type": "custom|fastener|bearing|seal|spring|purchased|electrical|other", ` +
   `"subassembly": "Frame/Cover", "standard": "ISO 4017 M5x16", "material": "S235"}}} (only the keys you know); the viewer ` +
   `groups its parts tree by it. A part that moves against the rest of the product in use (button, knob/wheel, ` +
@@ -621,25 +623,6 @@ function annotationPrompt(a: Annotation, dataPath?: string): string {
     return [`Create a new CAD model "${a.model}" and save it as a native .cad4ai model (the CAD4Ai viewer shows it).`, `Description: ${a.comment || '(none, ask me what I need)'}`, a.id ? `Note ID: ${a.id}` : ''].filter(Boolean).join('\n')
   if (a.kind === 'variant')
     return [`I choose design variant "${a.comment}" (${a.model}) out of ${(a.variants ?? []).join(', ')}. Continue with this one as the final design.`, a.id ? `Note ID: ${a.id}` : ''].filter(Boolean).join('\n')
-  if (a.kind === 'sketch')
-    return [
-      'Design brief from the CAD4Ai sketch pad (skill cad-sketch):',
-      a.comment || '(no text, look at the canvas)',
-      `Canvas image: ${a.screenshot} (view it with the Read tool)`,
-      `On the canvas: ${a.summary || '(empty)'}`,
-      `Canvas data, only if needed: ${a.sketch}`,
-      a.model ? `Current model: ${a.model}` : '',
-      a.id ? `Note ID: ${a.id}` : '',
-    ].filter(Boolean).join('\n')
-  if (a.kind === 'snap')
-    return [
-      'Snap request from the CAD4Ai sketch pad (skill cad-sketch): redraw only the boxed region.',
-      `Instruction: ${a.comment}`,
-      `Region image: ${a.screenshot} (view it with the Read tool; ${a.scale} px per canvas unit, top-left = region corner)`,
-      `Region [x, y, w, h]: ${vec(a.rect ?? [])}`,
-      `Request data (region items, outside only as bounds): ${a.sketch}`,
-      `Answer with a proposal for snap ${a.id} (skill cad-sketch, script proposal.py); the user accepts or rejects it in the pad.`,
-    ].join('\n')
   if (a.kind === 'canvas')
     return [
       'Request from the CAD4Ai construction canvas (skill cad-canvas):',

@@ -82,6 +82,10 @@ before the script. Sections:
   thread engagement, not a collision. Clearance holes: `cad4ai std hole M4` (4.5). Name screws with their size
   (`SROUB_M4x12`, `ISO 4762 M4x12`) so the check knows the thread.
 - `part("ISO 4762 M5x16")`, `tap_drill`, `nominal` from cadtools.std instead of typed numbers.
+- A part that has to look good (consumer product, housing people hold or see, soft / organic / freeform form):
+  skill **cad-form** first. Proportions before radii, softness in the main surfaces (`from cadtools import form as F`:
+  `F.Loft` of superellipse stations, `F.shell`, `F.split`, `F.hero_surface`, `F.height_at`), fillets last; check with
+  `cad4ai form metrics|continuity|curvature|fairness|draft|render M`. Never a box with fillets for such a part.
 - Bent sheet metal (brackets, angles, channels, Z, covers bent from a strip): `from cadtools import sheet`;
   `p = sheet.Sheet([(x, y), ...], t=3, width=30, material="S235", side=+1)` (one face through the virtual sharps),
   `p.hole(seg, u, d, v)`, `.slot`, `.rect`, `.corners(R)`, `.relief(bend, v0, v1)`; `p.shape(frame=(o, x, y))` = the

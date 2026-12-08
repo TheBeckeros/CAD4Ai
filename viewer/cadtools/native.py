@@ -89,6 +89,9 @@ def save(obj, path):
         folder = os.path.join(out, os.path.basename(folder))
     stem = os.path.splitext(os.path.basename(folder))[0]
     _write(folder, stem, _leaves(obj, stem), source=source)
+    lv = sys.modules.get(__package__ + ".live")
+    if lv is not None:
+        lv.finish()
     ex = sys.modules.get(__package__ + ".expect")
     if ex is not None:
         ex.record_export(folder)
@@ -507,8 +510,9 @@ def _shape_mesh(folder, h, quality, cached_only, shapes_dir):
 def _pack(folder, cached_only, shapes_dir):
     """Pack v2: every solid's mesh once (in its shape's frame) + the parts placing it (3x4 matrix, colours). The
     browser places the copies itself (app.js unpackMesh): a model of many equal parts sends each mesh once."""
-    instances = list(_named_instances(_model_manifest(folder)))
-    quality = _mesh_quality(instances)
+    man = _model_manifest(folder)
+    instances = list(_named_instances(man))
+    quality = man["mesh_q"] if "mesh_q" in man else _mesh_quality(instances)   # mesh_q: a live view (live.py)
     meshes = {}
     heads, arrays, parts = [], [], []
     for ins, shape, names in instances:

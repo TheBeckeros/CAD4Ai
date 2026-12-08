@@ -28,7 +28,7 @@ next to the chat, and your notes go straight back to Claude with the exact geome
   - [Assemblies, motion and exploded views](#assemblies-motion-and-exploded-views)
   - [Checks and computations on your PC](#checks-and-computations-on-your-pc)
   - [Standard-part library](#standard-part-library)
-  - [Sketch pad and construction canvas](#sketch-pad-and-construction-canvas)
+  - [Construction canvas](#construction-canvas)
 - [Installation](#installation)
 - [Quick start](#quick-start)
 - [How Claude models with CAD4Ai](#how-claude-models-with-cad4ai)
@@ -134,6 +134,10 @@ The **Checks** and **Compute** windows (tabs at the top) show what the hooks han
   their parameters did not.
 - **Voxel FEM** with the stress drawn on the model, **DFM** (thin walls, overhangs, draft, radii),
   **parameter optimisation** and **variant comparison**.
+- **Form and design** (skill `cad-form`): products that have to look good are built from superellipse lofts,
+  parting lines and big surfaces (`cadtools.form`), checked by numbers (`cad4ai form`: G1 / G2 edges, curvature,
+  fairness, silhouettes) and by eye (Analysis tab → **Zebra** and **Curvature**), and reviewed by an independent
+  `form-critic` agent.
 
 <table>
 <tr>
@@ -169,11 +173,8 @@ ring grooves, bearing seats). Parts you keep modelling by hand are offered as ne
 The table values are typed from the standards and marked *unverified*: they are fine for design, but check
 them against a catalogue for production.
 
-### Sketch pad and construction canvas
+### Construction canvas
 
-- **Sketch pad** (the *Skicák* tab, address `/sketch`, command `/sketch-open`, skill `cad-sketch`): an infinite canvas with a pressure-sensitive pen
-  (Apple Pencil on an iPad over the LAN), marker, lasso, text and images. **Snap ✦** boxes a region; you
-  describe the change and Claude redraws only that region for you to accept.
 - **Construction canvas** (the *Plátno* tab, address `/canvas`, command `/canvas-open`, skill `cad-canvas`): an engineering whiteboard with
   QuickShape+ (held strokes turn into exact lines, circles and arcs), trim, snapping, dimensions and 9 layers.
   You send a lasso selection to Claude, answer its briefing bubbles pinned to the drawing, and accept or
@@ -263,6 +264,8 @@ scripts, and it works on its own as well.
 | `std "ISO 4762 M5x16"`, `std hole M5` | Standard parts, holes and tap drills |
 | `fem`, `dfm`, `optimize` | Voxel FEM, manufacturability, parameter optimisation |
 | `views M.cad4ai` | One labelled 4-view image |
+| `form metrics\|continuity\|curvature\|fairness\|draft\|render M.cad4ai` | Form review (skill cad-form): "still a box?" numbers, G1 / G2 class of every edge, radii and dents, curve fairness, draft, a sheet with silhouettes and zebra |
+| `form silhouette M --ref outline.png`, `form sections concept.stl --fit` | Outline against a reference picture; loft stations from a concept mesh |
 | `find "bearing housing"` | Search your earlier CadQuery scripts |
 | `attach M.cad4ai` | What holds every part, and does it move with what holds it |
 | `access M.cad4ai` | Can every screw and nut come out along its axis (design fault or assembly order) |
@@ -298,9 +301,10 @@ session data aimed here is redirected to `~/.CAD4Ai/sessions`, leftovers are mov
 ```
 .claude-plugin/   plugin and marketplace manifests
 hooks/            Claude Code hooks and the viewer pane mod (register.tsx)
-skills/           cad-annotate, cad-tools, cad-motion, cad-explode, cad-sketch, cad-canvas
-commands/         /cad-open, /canvas-open and /sketch-open: open the viewer, canvas or sketch pad in the browser pane, with the tablet address
-viewer/           viewer server (server.py), web app (viewer.html, app.js), sketch pad and canvas,
+skills/           cad-annotate, cad-tools, cad-form, cad-motion, cad-explode, cad-canvas
+agents/           form-critic: independent review of a product form (skill cad-form)
+commands/         /cad-open and /canvas-open: open the viewer or the canvas in the browser pane, with the tablet address
+viewer/           viewer server (server.py), web app (viewer.html, app.js), construction canvas,
                   cad4ai.py CLI, the warm check process (checkd.py) and the cadtools package
                   (checks, FEM, library, motion…)
 viewer/tests/     the Python and JavaScript tests (run from CI)
