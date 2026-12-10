@@ -146,6 +146,18 @@ The **Checks** and **Compute** windows (tabs at the top) show what the hooks han
 </tr>
 </table>
 
+### Senior review: the design as a whole
+
+Zero collisions does not mean a design holds, works, can be used and makes sense. `cad4ai inspect` reads the model as
+a graph of solids and reports faults grouped by cause, with the script line to fix: groups with no path to the anchor,
+cuts that split or notch parts, holes with nothing through them, pipes and cables ending in the air, duplicates,
+exceptions in repeated parts, tipping over. The skill `cad-review` goes further: an explainer agent says what every
+unit is and why each part exists (what it cannot explain is a fault), its expectations and the life scenarios of the
+intent (walk, reach, open, take apart) are measured by the PC, a visual critic looks at a full scan, a devil's
+advocate argues why it will fail, a verifier keeps only what the numbers confirm - round after round, until two are
+clean. Nothing in the code knows a trade; the Insight tab of the viewer shows the findings and what Claude understood.
+See `docs/senior/README.md`.
+
 ### Standard-part library
 
 More than 135 families placed with one call. Screws use smooth thread cylinders in the body colour. A circular edge marks
@@ -302,8 +314,9 @@ session data aimed here is redirected to `~/.CAD4Ai/sessions`, leftovers are mov
 ```
 .claude-plugin/   plugin and marketplace manifests
 hooks/            Claude Code hooks and the viewer pane mod (register.tsx)
-skills/           cad-annotate, cad-tools, cad-form, cad-motion, cad-explode, cad-canvas
-agents/           form-critic: independent review of a product form (skill cad-form)
+skills/           cad-annotate, cad-tools, cad-form, cad-motion, cad-explode, cad-canvas, cad-review
+agents/           form-critic (skill cad-form); design-explainer, life-simulator, visual-critic, devils-advocate,
+                  verifier, teacher (skill cad-review)
 commands/         /cad-open and /canvas-open: open the viewer or the canvas in the browser pane, with the tablet address
 viewer/           viewer server (server.py), web app (viewer.html, app.js), construction canvas,
                   cad4ai.py CLI, the warm check process (checkd.py) and the cadtools package

@@ -129,6 +129,15 @@ def attach(step):
             return any((re.search(x, ka, re.I) and re.search(y, kb, re.I)) or (re.search(x, kb, re.I) and re.search(y, ka, re.I))
                        for x, y in MOVING)
 
+        def joint_held(a, b):
+            """A joint that really moves (its range was measured free of collisions) is held by the fixed parts it
+            touches: hinge leaves, frame stops, rails. Generic, no names; a fastener across the groups still counts.
+            Only this direction: a FIXED part riding on a moving one stays a fault (misgroup)."""
+            if "fastener" in ((info.get(a) or {}).get("type"), (info.get(b) or {}).get("type")):
+                return False
+            return any(g[x] in moving and g[y] == "FIXED" for x, y in ((a, b), (b, a)))
+
+        moving = _ranged(step)
         floating = [o for o in owners if not edges[o] and o not in free and o not in flex]
         if _layout(step) == "catalog":   # parts laid out side by side on purpose (a library / catalogue sheet)
             floating = []
@@ -138,15 +147,27 @@ def attach(step):
                 continue
             nb = [n for n in edges[o] if n not in flex and n not in free]
             gs = {g[n] for n in nb}
-            if nb and g[o] not in gs and len(gs) == 1 and not all(moving_if(o, n) for n in nb):
+            if (nb and g[o] not in gs and len(gs) == 1 and not all(moving_if(o, n) for n in nb)
+                    and not (g[o] in moving and gs == {"FIXED"})):
                 misgroup.append({"part": o, "moves_with": g[o], "held_by": sorted(gs)[0], "contacts": sorted(nb)[:4]})
             for n in nb:
-                if o < n and g[o] != g[n] and not moving_if(o, n):
+                if o < n and g[o] != g[n] and not moving_if(o, n) and not joint_held(o, n):
                     k = f"{g[o]} x {g[n]}"
                     cross.setdefault(k, []).append(f"{o} | {n}")
         return {"ok": True, "parts": len(owners), "motion": bool(group), "floating": floating, "misgroup": misgroup,
                 "cross": {k: {"n": len(v), "pairs": v[:6]} for k, v in cross.items()}, "gaps": _gaps(step, floating)}
-    return core.cached(step, "attach", "v3", go)
+    return core.cached(step, "attach", "v4", go)
+
+
+def _ranged(step):
+    """Names of the joints (revolute / prismatic) of motion.json whose measured range is not zero."""
+    try:
+        with open(core.side_base(step) + ".motion.json", encoding="utf-8") as fh:
+            js = json.load(fh).get("joints", [])
+    except (OSError, ValueError):
+        return set()
+    return {j["name"] for j in js if j.get("type") in ("revolute", "prismatic")
+            and float(j.get("max", 0) or 0) - float(j.get("min", 0) or 0) > 1e-6}
 
 
 def _layout(step):

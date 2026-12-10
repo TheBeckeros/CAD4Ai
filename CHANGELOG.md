@@ -4,6 +4,38 @@ All notable changes to CAD4Ai are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/) (0.x: the plugin is still evolving, minor versions may change behaviour).
 
+## [2.0.0] - 2026-12-11
+
+The senior engineer: the design is understood and checked as a whole, not only for collisions
+(`docs/senior/README.md`). Zero collisions does not mean it holds, works, can be used and makes sense. Nothing in the
+new checks knows a trade: geometry and physics in the code, the trade's knowledge only through the model's intent and
+an explainer agent.
+
+### Added
+- `cadtools.insight`: a facts graph per solid (contacts, gaps, gravity side, anchor), `<model>.intent.md` (purpose,
+  up, anchor, scenarios), build records (`safe_cut` with the carrier of every hole, the script line of every part).
+- `cad4ai inspect M [--level 0|1|2] [--images] [--waive Fn --reason]`: faults grouped by cause with the place to fix
+  (script file:line) - groups with no path to the anchor, split parts, cuts that split or notch parts, holes with
+  nothing through them, lines ending in the air, duplicates, parts inside parts, exceptions in repeated patterns,
+  almost flush faces, tipping over, parts held only sideways, joints without hinges; level 2 adds the understanding's
+  expectations and unexplained parts. Waivers keep a geometry fingerprint and come back when the parts change.
+  Level 0 runs after every export (one line).
+- `cad4ai understand M [--prepare|--ingest|--library]`: units and systems, a description by levels, packets for the
+  `design-explainer` agent (only changed units), what each unit is, why each part exists, expectations as measurable
+  predicates, a library of unit types; `cad4ai ask M "holds X" | "without X" | "why X" | "where X" | "line X"`.
+- Life simulation predicates `walk`, `reach`, `opens`, `disassemble`; agent `life-simulator`.
+- Eyes: offscreen VTK renderer (colour and ID picture from one camera), a picture per finding, `cad4ai scan M`
+  (gestalt views, peeling by occlusion, tiles, coverage, grid cells mapped to parts); agent `visual-critic`.
+- The loop: skill `cad-review` (intent, gates, rounds with agents, verifier, fix causes, stop after two clean rounds),
+  `cad4ai review M`, agents `devils-advocate`, `verifier`, `teacher`.
+- Viewer: Insight tab (findings by cause - a click shows their parts -, the understanding, the intent).
+- `benchmark/faults`: 12 insight cases, each kind in two trades (29 of 29 caught).
+- Docs: `docs/senior/README.md`, design rule 20.
+
+### Changed
+- `attach`: a joint with a measured range is held by the fixed parts it touches (hinged doors and windows were
+  reported as cross / misgroup).
+
 ## [1.11.1] - 2026-12-08
 
 Surface models (open sheets, trimmed faces).

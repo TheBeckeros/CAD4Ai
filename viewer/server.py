@@ -378,6 +378,25 @@ class Handler(BaseHTTPRequestHandler):
                 if not path.lower().endswith((".step", ".stp")) or not os.path.isfile(path):
                     return self._send(404, {"error": "not found"})
                 return self._send(200, native_mesh_pack(path, convert=True), "application/octet-stream")  # STEP: once
+            if url.path == "/api/insight":   # the inspector's report, the understanding and the intent of the model
+                from cadtools import core as _core
+                cur = current()
+                if not cur.get("step"):
+                    return self._send(404, {"error": "no model"})
+                base = _core.side_base(cur["step"])
+                out = {}
+                for key, ext in (("inspect", ".inspect.json"), ("understanding", ".understanding.md"),
+                                 ("intent", ".intent.md")):
+                    for cand in (base, _core.variant_base(base)):
+                        if os.path.isfile(cand + ext):
+                            with open(cand + ext, encoding="utf-8") as f:
+                                txt = f.read()
+                            try:
+                                out[key] = json.loads(txt) if ext.endswith(".json") else txt
+                            except ValueError:
+                                out[key] = None
+                            break
+                return self._send(200, out)
             if url.path in ("/api/motion", "/api/explode", "/api/parts"):
                 key = url.path.rsplit("/", 1)[1]
                 cur = current()

@@ -236,3 +236,6 @@ def _wall_build(good):
 add("thin_wall_print", "dfm: 0.5 mm wall on a printed part", "dfm", _wall_build,
     lambda R, good: f"thin spots, min wall {R['dfm']['wall']['min']}" if R["dfm"]["wall"]["thin_spots"] else "",
     tools=("dfm",))
+
+# insight inspector (docs/senior): every kind in two trades
+import cases_insight  # noqa: E402,F401

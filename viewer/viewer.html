@@ -516,6 +516,7 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--accent);outline-
         <button data-tab="vers"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg>Versions</button>
         <button data-tab="params"><svg viewBox="0 0 16 16"><path d="M2 4.5h12M2 11.5h12"/><circle cx="6" cy="4.5" r="1.6"/><circle cx="10.5" cy="11.5" r="1.6"/></svg>Params</button>
         <button data-tab="motion" id="motionTabBtn" style="display:none"><svg viewBox="0 0 16 16"><path d="M5 3l8 5-8 5z"/></svg>Motion <span class="n" id="nJoints">0</span></button>
+        <button data-tab="insight" title="Insight: what the inspector found and what Claude understood"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.3 10.3L14 14"/></svg>Insight <span class="n" id="nInsight">0</span></button>
       </div>
       <div id="tabbody">
         <!-- SELECTION -->
@@ -616,6 +617,16 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--accent);outline-
           <div id="diffStats" class="d muted"></div>
           <h4>History</h4>
           <div id="versList" class="muted">Loading…</div>
+        </div>
+        <!-- INSIGHT: inspector findings, understanding, intent (cad4ai inspect / understand) -->
+        <div class="tab" id="tab-insight">
+          <div class="row"><span id="insHead" class="muted">No inspection yet: Claude runs cad4ai inspect.</span><span class="grow"></span>
+            <button id="insAll" class="ghost" title="Show every part again">Show all</button><button id="insReload" class="ghost">Reload</button></div>
+          <div id="insList"></div>
+          <h4>Understanding</h4>
+          <pre id="insUnd" class="muted" style="white-space:pre-wrap;font-size:11px;max-height:40vh;overflow:auto">No understanding yet.</pre>
+          <h4>Intent</h4>
+          <pre id="insIntent" class="muted" style="white-space:pre-wrap;font-size:11px">No intent file (&lt;model&gt;.intent.md).</pre>
         </div>
         <!-- PARAMETERS -->
         <div class="tab" id="tab-params">

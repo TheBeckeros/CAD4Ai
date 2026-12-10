@@ -198,6 +198,12 @@ def cmd_after(a):
             L += ["  " + x for x in attach.text(a.step, attach.attach(a.step), attach.access(a.step))]
         except Exception as e:  # noqa: BLE001
             L.append(f"  (attach / access skipped: {type(e).__name__}: {e})")
+        try:   # insight level 0: islands without an anchor, split parts, cuts (one line, report beside the model)
+            from cadtools.insight import inspector
+            r = inspector.inspect_model(a.step, level=0)
+            L += ["  " + x for x in inspector.text(r, os.path.basename(r["report"]))]
+        except Exception as e:  # noqa: BLE001
+            L.append(f"  (inspect skipped: {type(e).__name__}: {e})")
     if 1 < d["parts_n"] <= a.max_parts:
         try:   # functional checks of shaft parts (few parts, cheap): held both ways, fittable, pairs, set screws
             from cadtools import retain
@@ -446,6 +452,58 @@ def cmd_access(a):
     core.emit(attach.access(a.step))
 
 
+def cmd_inspect(a):
+    """Insight inspector: faults grouped by cause (docs/senior). Full report in <model>.inspect.md / .json."""
+    from cadtools.insight import inspector
+    if a.waive:
+        core.emit(inspector.waive(a.step, a.waive, a.reason or ""))
+        return
+    r = inspector.inspect_model(a.step, level=a.level)
+    if a.images:   # one picture per open fault, parts red (renderer, VTK)
+        from cadtools.insight import render
+        render.finding_crops(a.step, r, core.side_base(a.step) + ".insight/crops", top=a.top)
+        inspector.report(a.step, r)
+    core.emit({"ok": True, "level": r["level"], "counts": r["counts"], "seconds": r["seconds"],
+               "intent": r.get("intent"), "report": r["report"],
+               "top": [{k: x.get(k) for k in ("id", "kind", "severity", "cause", "parts", "fix", "origin", "image")}
+                       | {"parts": x["parts"][:6]} for x in r["findings"][:a.top]]})
+
+
+def cmd_scan(a):
+    """The full visual scan for the visual-critic agent: pictures with a lettered grid + scan.json (cell -> parts)."""
+    from cadtools.insight import render
+    r = render.scan(a.step, core.side_base(a.step) + ".insight/scan", max_images=a.max_images)
+    core.emit({"ok": True, "images": len(r["images"]), "coverage": r["coverage"], "n_unseen": r["n_unseen"],
+               "folder": core.side_base(a.step) + ".insight/scan"})
+
+
+def cmd_understand(a):
+    """Understanding core: --prepare writes packets for the design-explainer agent (changed units only),
+    --ingest merges its JSON answers, --library stores unit types, default: the description by levels."""
+    from cadtools.insight import understand, expectations
+    if a.prepare:
+        core.emit(understand.prepare(a.step, force=a.force))
+    elif a.ingest:
+        core.emit(understand.ingest(a.step))
+    elif a.library:
+        core.emit(expectations.library_save(a.step))
+    else:
+        txt = understand.describe(a.step)
+        core.emit({"ok": True, "file": understand._path(a.step, ".understanding.md"), "lines": txt.count("\n"),
+                   "head": txt[:1500]})
+
+
+def cmd_review(a):
+    """One round of the cad-review loop: inspection + verified claims -> continue / done / handover."""
+    from cadtools.insight import review
+    core.emit(review.reset(a.step) if a.reset else review.round_(a.step, level=a.level, images=not a.no_images))
+
+
+def cmd_ask(a):
+    from cadtools.insight import understand
+    core.emit(understand.ask(a.step, " ".join(a.question)))
+
+
 def cmd_joints(a):
     from cadtools import joints
     r = joints.check(a.step)
@@ -670,6 +728,24 @@ def main(argv=None):
     add("vendor", cmd_vendor, "step")
     add("attach", cmd_attach, "step")
     add("access", cmd_access, "step")
+    s = add("inspect", cmd_inspect, "step")
+    s.add_argument("--level", type=int, default=1, help="0 contacts only (hook), 1 + gaps up to 20 mm and the "
+                   "check families, 2 + expectations and unexplained parts of the understanding")
+    s.add_argument("--top", type=int, default=8)
+    s.add_argument("--waive", help="accept finding Fn of the last report as intended (needs --reason)")
+    s.add_argument("--reason")
+    s.add_argument("--images", action="store_true", help="a picture of every open fault (parts red)")
+    s = add("review", cmd_review, "step")
+    s.add_argument("--level", type=int, default=2)
+    s.add_argument("--reset", action="store_true")
+    s.add_argument("--no-images", action="store_true")
+    s = add("scan", cmd_scan, "step")
+    s.add_argument("--max-images", type=int, default=150)
+    s = add("understand", cmd_understand, "step")
+    for fl in ("--prepare", "--ingest", "--library", "--force"):
+        s.add_argument(fl, action="store_true")
+    s = add("ask", cmd_ask, "step")
+    s.add_argument("question", nargs="+", help='"holds X" | "without X" | "why X" | "where X" | "line X"')
     add("retain", cmd_retain, "step")
     add("joints", cmd_joints, "step")
     add("function", cmd_function, "step")

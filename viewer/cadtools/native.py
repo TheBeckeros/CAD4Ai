@@ -95,6 +95,9 @@ def save(obj, path):
     ex = sys.modules.get(__package__ + ".expect")
     if ex is not None:
         ex.record_export(folder)
+    rc = sys.modules.get(__package__ + ".insight.record")
+    if rc is not None:   # safe_cut log and part origins of this build -> <model>.build.json
+        rc.flush(folder)
     return folder
 
 

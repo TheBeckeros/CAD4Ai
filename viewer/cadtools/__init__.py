@@ -37,6 +37,11 @@ def _ordered_selectors():
 def _install():
     _ordered_selectors()
     try:
+        from .insight import record
+        record.install()   # notes the script line that adds each part (findings point at the place to fix)
+    except Exception as e:  # noqa: BLE001 - never break an import of the tools
+        print(f"CAD4Ai: part origin not recorded: {type(e).__name__}: {e}", file=sys.stderr)
+    try:
         from . import native
         native.install_redirect()
     except Exception as e:  # noqa: BLE001 - never break an import of the tools

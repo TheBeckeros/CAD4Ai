@@ -237,6 +237,8 @@ Reach for these at the moment they fit (they were never called in 38 CAD session
 | Stress / deflection | `fem M.cad4ai PART --fix hole:6.6 --load "zmax=0,0,-200" [--material al]` |
 | Manufacturability | `dfm M.cad4ai PART --process print|mill|mould` |
 | What holds every part, does it move with its holder | `attach M.cad4ai` (floating / misgroup / cross); after every export, any size. A catalogue / layout sheet: `"layout": "catalog"` in parts.json |
+| Does the design hold, work and make sense as a whole | `inspect M.cad4ai --level 1 [--images]` (faults by cause with the script line to fix; level 0 runs after every export); `ask M "holds X"`; the whole loop with agents: skill `cad-review` |
+| Cut a hole for a pipe / cable / shaft | `from cadtools.insight.record import safe_cut; safe_cut(part, tools, target="NAME", carriers=["PIPE_1", ...])` - warns when the part falls apart or a load-bearing part is notched; the inspector checks every carrier passes its hole |
 | Can every screw / nut come out along its axis | `access M.cad4ai` ("design" = never, blocked by what it holds; "order" = another part first); after every export, only the fasteners near a change are pulled again |
 | Is every shaft part held both ways, fittable; pairs opposed; set screws on the shaft | `retain M.cad4ai` (loose / groove / mount / tandem / setscrew) |
 | Does it work, not just fit: motion path + end stops, size bounds per machine type, adjustments one hand / no tool, boxes instead of a mechanism | `function M.cad4ai` (also in `verify` and after export; parts.json `"machine"`, `"adjust"`) |

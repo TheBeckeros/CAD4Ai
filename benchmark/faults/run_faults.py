@@ -62,6 +62,9 @@ def run_tools(case, model, expects):
                 R[t] = retain.retain(model)
             elif t == "dfm":
                 R[t] = dfm.analyse(model, case["dfm_part"] if "dfm_part" in case else "CASE", "print")
+            elif t == "inspect":
+                from cadtools.insight import inspector
+                R[t] = inspector.run(model, level=1)
             elif t == "expect":
                 rules = []
                 for fn in expects:

@@ -266,3 +266,18 @@ when the solid is built (`[sheet] ...` lines in the script output). Data and sou
 - **A bent part lies in the bend of another** (trough in a bracket, lid in a tray): the wrapped part's outer radius
   (r + t) must be <= the wrapper's inner radius, else the corners collide (`sheet.nest_check`). *Why:* a 6 mm bracket
   (DIN r 8) around a 2 mm trough corner (outer r 5) did not fit; found by hand on the mill.
+
+## 20. Everything is explained: the design as a whole (`cad4ai inspect`, skill `cad-review`)
+
+- **Every part has a path of contacts to what holds the design** (the anchor of `<model>.intent.md`): a group that
+  touches only itself floats, however many parts it has. A joint (motion.json) counts as a holder.
+- **A cut never splits a part, never notches a load-bearing one, and every hole has what it was cut for**: cut with
+  `safe_cut(..., carriers=[...])`; move the part off the route or the route off it.
+- **Every line arrives somewhere**: a pipe, cable, duct or shaft ends at what it connects, not in the air.
+- **Every part, contact, gap and hole has a reason**: what cannot be explained (by the explainer agent, by the person)
+  is a fault, even when no check names it.
+- **Repeated parts are alike**: a member of a row that lacks the support its siblings have is a mistake.
+- **Intent first**: purpose, up, anchor, users and scenarios in `<model>.intent.md`; the life scenarios (walk, reach,
+  open, take apart) are checked against the geometry.
+  *Why:* a large building model with 0 collisions still had floating railings, a drain trap far too high above the
+  floor, unconnected drains, a pipe 1 mm short of its manifold and cables drawn as one solid - found by these checks.
