@@ -302,7 +302,9 @@ def _parse(path):
                     f["errors"][f"{name}: {_norm_err(body)}"] += 1
     end_turn()
     f["project"] = _project(path, cwd)
-    in_plugin = bool(cwd) and (os.path.normcase(os.path.abspath(cwd)).startswith(os.path.normcase(PLUGIN))
+    # a cwd that is not absolute here (a Windows path read on Linux) is not this plugin: abspath would glue it onto
+    # the current directory, which may be inside the plugin
+    in_plugin = bool(cwd) and ((os.path.isabs(cwd) and os.path.normcase(os.path.normpath(cwd)).startswith(os.path.normcase(PLUGIN)))
                                or bool(re.search(r"claude-plugins|[\\/]plugins?[\\/]", cwd, re.I)))
     # plugin development = working in the plugin AND editing its code more than model scripts (the benchmark models
     # are built inside the plugin repo: those sessions are CAD work)

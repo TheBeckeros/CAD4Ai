@@ -2,20 +2,22 @@
 camera, crops of findings, the full scan with coverage. Skipped when VTK is missing. Run: python tests/test_insight_s6.py"""
 import json
 import os
+import subprocess
 import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
+# a machine without an offscreen context (a bare CI runner) cannot render: skip, not fail. The probe runs in its own
+# process, because there VTK does not raise but crashes the interpreter (segmentation fault)
+_PROBE = "import vtk; w = vtk.vtkRenderWindow(); w.SetOffScreenRendering(1); w.Render(); w.Finalize()"
 try:
-    import vtk  # noqa: F401
-    _rw = vtk.vtkRenderWindow()
-    _rw.SetOffScreenRendering(1)
-    _rw.Render()   # a machine without an offscreen context (a bare CI runner) cannot render: skip, not fail
-    _rw.Finalize()
-except Exception as _e:  # noqa: BLE001
-    print(f"SKIP: no offscreen VTK ({type(_e).__name__})")
+    _ok = subprocess.run([sys.executable, "-c", _PROBE], capture_output=True, timeout=120).returncode == 0
+except Exception:  # noqa: BLE001
+    _ok = False
+if not _ok:
+    print("SKIP: no offscreen VTK")
     sys.exit(0)
 import numpy as np  # noqa: E402
 from cadtools.insight import inspector, render  # noqa: E402

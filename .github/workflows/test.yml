@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: "22"
       - name: Install Python packages
-        run: python -m pip install --upgrade pip cadquery numpy
+        run: python -m pip install --upgrade pip cadquery numpy trimesh
       - name: three.js for the viewer tests (collision and part-matrix tests load it)
         shell: bash
         run: |
