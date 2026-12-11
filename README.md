@@ -336,12 +336,13 @@ viewer/tests/     the Python and JavaScript tests (run from CI)
 types/            TypeScript types for the mod
 docs/             conventions.md (the conventions for model scripts and files, in full), design-rules.md (rules for
                   detailed models), images/ (screenshots used in this README),
-                  specs/ and plans/ (design notes of bigger changes)
+                  specs/ and plans/ (design notes and plans of bigger changes; the current plan with its results
+                  and what is left: plans/2026-12-11-part-contracts.md)
 examples/         knihovna (one part of every library family), katalog (library parts and ČSN profiles)
 benchmark/        frezka-project: a 1:1 portal router (~1100 parts) with bench.py for timing the tools,
                   legpress-project: a leg press (575 solids, real mechanisms), cycle/ (the edit-cycle measurement),
-                  faults/ (17 built-in design faults and whether the checks catch them; baseline.json for the CI check)
-PLAN.md           the one plan: findings, architecture, phases and the diary
+                  faults/ (51 built-in design faults incl. the classes T1-T9 and whether the checks catch them;
+                  baseline.json for the CI check; test_models.py: 3 clean models + the mutation test)
 start-viewer.bat  starts the viewer without Claude
 ```
 
