@@ -1,6 +1,6 @@
 # Part contracts: a check layer that keeps the author from making mistakes (plan)
 
-Status: proposal, 2026-12-11. To be confirmed before building.
+Status: built 2026-12-11 as 2.1.0 (K0-K7; results in section 8, what is left in section 9).
 Goal: a general system that keeps the author of a model (Claude) from making mistakes in **any** CAD model - machine
 assembly, product, furniture, electronics, vehicle, building - and finds them before a person does.
 
@@ -158,13 +158,53 @@ Every stage is verified on the benchmark and on all three test models, never on 
 - AI steps in fresh agents on a cheaper model, only at risk spots; the PC does the heavy work.
 - After each stage, write the numbers (catch rate, false alarms, time) into this document.
 
-## 6. Open questions
-1. Numbering: K1-K5 as 2.1 and the router as 3.0?
-2. Contracts: written by the author in the script, or derived mainly by the understanding core and only corrected?
-3. Router: start general (a path in space with obstacles and zones) or with one trade first?
-4. Which three test models (proposal: a machine assembly with hoses / cables, a product or a piece of furniture,
-   a building)?
+## 6. Open questions - decided 2026-12-11 (the user said: build it all, decide yourself)
+1. Numbering: K0-K5 and the first router (K6-K7) together as **2.1.0**; 3.0 stays for the router's next steps
+   (exact obstacles, bundles, slopes, named ports) once it routes the real test models.
+2. Contracts: **derived first, corrected by the author** - the PC derives what it can (fastener, moving part,
+   flexible line), the type library gives the defaults of a `kind`, parts.json declares the rest and wins. Writing
+   them by hand in the script would repeat cause 3 (the author writes what they think, not what is there).
+3. Router: **general** (a round section through space with obstacles, keep-outs and zones); trades differ by data.
+4. Test models: three synthetic clean models in the repository (`benchmark/faults/test_models.py`: a linear axis with
+   a motor, cable and hose; a cabinet with drawer, door, shelf and back boards; a wall with a window, penetrations, a
+   deck with a railing and cladding). Users' private projects stay outside the repository.
+
+## 8. Results (filled after each stage)
+
+| Stage | Built | Measured |
+|---|---|---|
+| K0 | `benchmark/faults/cases_contracts.py` (22 cases, 9 classes, 7 trades), `test_models.py` (3 clean models), per-class table in `run_faults.py` | starting blindness of 2.0.0: **0 of 22** |
+| K1 | `insight/honest.py` (material classes + penetration budget, accidental gaps, hole registry, passages, samples); `empty_holes` reads the registry | T3, T4, T6 and T2-openings caught |
+| K2 | `cadtools/layout.py` (layout, even, check_pieces), `insight/craft.py` | T5 caught; layout / even used in the furniture and building test models |
+| K3 | `insight/contract.py`, `insight/library.py` (type library, rule sets as data), `cad4ai contract` | T1, T7, T2-zones caught |
+| K4 | `insight/hotspots.py`, `cad4ai hotspots --images`, visual-critic narrow mode | risk spots with yes/no questions and close-ups |
+| K5 | `insight/use.py` (motion range as a fault, lines in a travel, service space), `insight/rules.py`, `insight/mutate.py` + `cad4ai mutate`, skills | T8, T9 caught |
+| K6-K7 | `docs/specs/2026-12-11-path-router-design.md`, `cadtools/routing` | 2 routes with reservation and wall passages in ~2 s |
+| all | benchmark T1-T9 | **22 of 22, false alarms on the controls 0 of 22**; whole fault benchmark 51 of 51, no regression; clean test models: 0 contract-layer findings |
+| mutation | `test_models.py --mutate` (T1, T5, T6, E, T7, T8 seeded into the 3 clean models) | first 24 of 31 (77 %): the misses showed a real blind spot (an edge of a board along a row of narrow boards covers < 25 % of either face - the gap rule now also takes faces that span one part's full width) and two badly made mutations; after the real-model tuning the planner seeds only real faults (no slivers of bought parts, gaps only between joined parts): **28 of 28**, 0 false alarms |
+| real model | leg press (575 parts, `benchmark/legpress-project`) | first run of the layer: **204 findings, nearly all false** - sleeves in tube bores, caps in tube ends, weight plates on a horn, nuts of several solids, sub-assembly prefixes taken for systems, designed motion ranges. Fixed by rules, not exemptions: a part held by form (inside the other in two directions, reaching into it in the third) is held; standard parts are never slivers; only lines form systems (medium or name family); a gap is a fault only between parts that are joined; a range the designer gave is the range. After: **6 findings**, all fair questions (how a knob is held on its pin, a foam grip on its handle). The layer costs ~17 s of the 4 min level-1 inspection (the facts graph is the rest) |
 
 ## 7. Where to start
 K0 (benchmark of classes T1-T9, choice of test models), then K1. Related: `docs/senior/README.md` (2.0 senior review),
 `docs/design-rules.md`, the self-enhance log.
+
+## 9. What is left (where to continue)
+1. **False alarms on more real models.** Tuned on the leg press (204 -> 6) and the milling machine (frezka, 1130
+   parts: 166 -> 0 unfastened once bought units and type `other` are held the way their maker made them; 7 cables
+   of the energy chains reported in the gantry's travel - the chains are modelled static: next, a line carried by a
+   chain should move with it, e.g. a contract `"carried_by": "CHZ_*"` or the chain's links in the joint's `with`).
+   Measure the user's own projects (outside the repository) the same way and fix by rules. The level-1 facts graph
+   (not this layer) takes minutes on such models: a candidate for its own speed-up. `across` has a time budget
+   (`CAD4AI_ACROSS_BUDGET`, 90 s; frezka 12 s) and reports when it did not finish.
+2. **Mutation catch rate** on the 3 test models (`python benchmark/faults/test_models.py --mutate`): every miss is a
+   blind spot of the checks; T8 mutations (an obstacle in a slide's travel) and T1 in a model where fasteners are
+   removed completely were the first misses.
+3. **Eyes on real pictures:** run `hotspots --images` + visual-critic narrow mode on a real model and measure how many
+   faults a person finds by eye it catches (K4 acceptance >= 80 %, not measured yet - needs agent runs).
+4. **Router 3.0:** exact obstacles (B-rep distance) for dense machines, bundles / tray fill, a minimum fall for
+   gravity runs, named ports from the type library, drag chains for moving ports; route the real test models.
+5. **Contracts from the understanding core:** the roles `understand --ingest` writes into parts.json are read as
+   contract roles (structure -> load-bearing, line -> path, consumer / control -> device, connector -> fastener,
+   infill -> filler). Next: let the explainer propose relations too (`held_by`, `connects`, `needs`), not only roles.
+6. More rule sets as data (stairs rise / going, escape widths, clearances of electrical devices) - each with its
+   source; never hard-coded.

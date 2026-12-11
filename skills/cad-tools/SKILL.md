@@ -238,6 +238,11 @@ Reach for these at the moment they fit (they were never called in 38 CAD session
 | Manufacturability | `dfm M.cad4ai PART --process print|mill|mould` |
 | What holds every part, does it move with its holder | `attach M.cad4ai` (floating / misgroup / cross); after every export, any size. A catalogue / layout sheet: `"layout": "catalog"` in parts.json |
 | Does the design hold, work and make sense as a whole | `inspect M.cad4ai --level 1 [--images]` (faults by cause with the script line to fix; level 0 runs after every export); `ask M "holds X"`; the whole loop with agents: skill `cad-review` |
+| What each part is for and whether geometry proves it | `contract M [--faults]` (parts.json `kind`, `held_by`, `through`, `connects`, `within`, `needs`, `medium`, `gap`, `service`; type library `cadtools/insight/library.py`); checked by `inspect --level 1` (classes T1-T9) |
+| Risk spots with a yes/no question each | `hotspots M [--images] [--top 12]` -> `<model>.insight/hotspots.md` for the visual-critic (narrow mode) |
+| Do the checks catch faults in THIS model | `mutate M [--classes T1,T5,T6,E,T7,T8]` (seeded faults on copies, catch rate per class) |
+| A row of boards / tiles / battens / balusters | `from cadtools.layout import layout, even, check_pieces` - from the anchors, no sliver (`layout(span, module, anchors, min_piece)`), equal gaps (`even(span, member, max_gap=...)`), post-condition after a cut |
+| Route a cable / hose / pipe / duct | `from cadtools.routing import Router` - obstacles, keep-outs, zones, passable walls (holes as cutters), clearance, bend radius, space reserved per route, fixings; `r.parts_json()` gives the contracts |
 | Cut a hole for a pipe / cable / shaft | `from cadtools.insight.record import safe_cut; safe_cut(part, tools, target="NAME", carriers=["PIPE_1", ...])` - warns when the part falls apart or a load-bearing part is notched; the inspector checks every carrier passes its hole |
 | Can every screw / nut come out along its axis | `access M.cad4ai` ("design" = never, blocked by what it holds; "order" = another part first); after every export, only the fasteners near a change are pulled again |
 | Is every shaft part held both ways, fittable; pairs opposed; set screws on the shaft | `retain M.cad4ai` (loose / groove / mount / tandem / setscrew) |

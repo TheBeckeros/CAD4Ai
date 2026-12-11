@@ -369,7 +369,7 @@ def access(step):
         res = [(o, [tuple(h) for h in old[keys[o]]] if old[keys[o]] else None) for o in fasteners if keys[o] in old]
         todo = [o for o in fasteners if keys[o] not in old]
         fails_before = len(core.FAILS)
-        if len(todo) > 16:
+        if len(todo) > 16 and core.spawn_safe():
             from concurrent.futures import ProcessPoolExecutor
             n = max(1, min(len(todo) // 8, (os.cpu_count() or 2) - 1))
             chunks = [todo[i::n] for i in range(n)]

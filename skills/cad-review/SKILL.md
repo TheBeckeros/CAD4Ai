@@ -17,9 +17,24 @@ CLI: `python "<plugin>/viewer/cad4ai.py" <cmd> M` with M the `.cad4ai` model.
 patterns), scenarios and what must never happen. If it is missing, write a proposal (`cadtools.insight.intent.write`)
 from the conversation and ask the person to confirm it in one question. Without it the checks still run, weaker.
 
+## 0b. Contracts first, then geometry (part contracts, docs/plans/2026-12-11-part-contracts.md)
+Before the geometry of a part, write what it is for in `<model>.parts.json` - most comes by itself (a fastener, a
+moving part, a flexible line), the rest you declare: `"kind"` (type library `cadtools/insight/library.py`: needs,
+opens, stroke, service), `"held_by": [{"part": "FRAME", "using": "screw|weld|glue|rests|..."}]`, `"through": ["WALL"]`,
+`"connects": ["TANK", "PUMP"]`, `"within": ["TRAY"]`, `"needs": ["power"]`, `"medium": "water"`,
+`"gap": {"FRAME": "expansion"}`, `"service": {"side": "-Y", "depth": 600}`, `"class": "flexible|soft"`; top level
+`"rules"` / `"rulesets": ["railing"]`. `cad4ai contract M [--faults]` shows each part's contract and what geometry did
+not prove. Inspect level 1 checks every class T1-T9: unfastened parts, paths through openings, across motion or out of
+their zone, flexible parts through rigid ones, shared passages, slivers, accidental 0.5-4 mm gaps, missing connections,
+blocked motion and service space, broken trade rules. Every exemption has a measurable rule and the worst cases
+are always listed (`samples` in `<model>.inspect.json`); a waiver needs a reason, a note is a fault at the detail gate.
+Rows of boards / tiles / battens: `cadtools.layout.layout()` / `even()`, after a cut `check_pieces()`. Paths:
+`cadtools.routing.Router` (ports, zones, keep-outs, clearances, bend radius, holes and fixings generated).
+
 ## 1. Gates (top down; a gate is passed only when its round is clean)
 concept -> load-bearing structure -> systems and flows (pipes, cables, drives) -> detail. Review after each gate,
-not after every edit: the hook already runs level 0 after every export (one line `inspect L0: ...`).
+not after every edit: the hook already runs level 0 after every export (one line `inspect L0: ...`). After every
+edit, check the changed region and its surroundings (`hotspots M` lists the parts changed since the last run).
 
 ## 2. One round
 1. `inspect M --level 1 --images` - numeric families, findings grouped by cause, a picture per fault.
@@ -29,7 +44,10 @@ not after every edit: the hook already runs level 0 after every export (one line
 3. Life: once per gate, start **life-simulator** with the intent and `<model>.understanding.md`; it writes
    `<model>.insight/answers/_life.json`; `understand M --ingest`.
 4. `inspect M --level 2` - expectations and life scenarios measured, unexplained parts as faults.
-5. Eyes (before showing the person, and at the detail gate): `scan M`, then **visual-critic** with batches of 6-8
+5. Eyes on risk spots first: `hotspots M --images` (holes, line ends, crossings, thin pieces, unfastened contacts,
+   moving parts, changed parts - each with a narrow yes/no question and a close-up), then **visual-critic** in narrow
+   mode with `<model>.insight/hotspots.md`; every answer that differs from the fine one is a claim. The general scan
+   (before showing the person, and at the detail gate): `scan M`, then **visual-critic** with batches of 6-8
    pictures from `<model>.insight/scan/`; map its claims to parts with `cadtools.insight.review.map_cells` and save
    them to `<model>.insight/claims/critic_<n>.json`.
 6. **devils-advocate** with the understanding, the intent and the open findings; save to `claims/devil_<n>.json`.
@@ -50,6 +68,8 @@ the reasons and pictures (`<model>.inspect.md`, `<model>.insight/crops/`). Unver
 ## 5. Learn
 A fault the person finds after `done` (or one the agents found but no check did): start **teacher** with the fault;
 add its two cases to `benchmark/faults/cases_<family>.py`, log it with `cad4ai self-enhance add`.
+`mutate M` seeds faults of known classes into copies of a clean model and reports the catch rate per class: a miss
+is a blind spot of the checks (a proposal for the self-enhance), not of the model.
 
 ## Cost
 Level 0/1 and the scan: PC only. Understanding: ~2-3 k tokens per unit once, then only changed units. Critic: ~260

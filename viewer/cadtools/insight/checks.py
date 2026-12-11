@@ -73,17 +73,23 @@ def patterns(f):
             side[(e["a"], e["b"])] = "below" if e["kind"] == "touch" and e["side_a"] == "below" else ""
             side[(e["b"], e["a"])] = "below" if e["kind"] == "touch" and e["side_b"] == "below" else ""
     out = []
+
+    def kind_of(m):
+        # a numbered family (BOARD_1..BOARD_12) is one kind even when its end members are cut to fit the row
+        o = S[m]["owner"]
+        return "name:" + _stem(o) if re.search(r"\d", o) else S[m]["sig"]
     for sig, mem in fam.items():
         if len(mem) < PATTERN_MIN:
             continue
-        feats = {n: {S[m]["sig"] for m in adj[n] if S[m]["sig"] != sig} for n in mem}
+        own = {kind_of(n) for n in mem}
+        feats = {n: {kind_of(m) for m in adj[n] if S[m]["sig"] != sig and kind_of(m) not in own} for n in mem}
         cnt = Counter(x for v in feats.values() for x in v)
         for feat, c in cnt.items():
             if c < len(mem) and c / len(mem) >= PATTERN_SHARE:
                 odd = [n for n in mem if feat not in feats[n]]
-                example = next(m for n in mem for m in adj[n] if S[m]["sig"] == feat)
+                example = next(m for n in mem for m in adj[n] if kind_of(m) == feat)
                 # the siblings rest on that part: the odd one lacks its support (a fault); else a note
-                rests = sum(1 for n in mem for m in adj[n] if S[m]["sig"] == feat and side.get((n, m)) == "below")
+                rests = sum(1 for n in mem for m in adj[n] if kind_of(m) == feat and side.get((n, m)) == "below")
                 sev = 2 if rests >= 0.5 * c else 1
                 owners = sorted({S[n]["owner"] for n in odd})
                 out.append(_f("pattern_exception", "C", sev,
@@ -160,7 +166,8 @@ def open_ends(f):
     """Lines of rods / tubes: a member that continues another line member at one end and touches nothing at the
     other end ends in the air (a pipe, cable, duct or shaft must arrive somewhere)."""
     S = f["solids"]
-    line = {n for n, s in S.items() if _slender(s)}
+    # a screw or a pin is slender too, but it is not a line that must arrive somewhere
+    line = {n for n, s in S.items() if _slender(s) and (s.get("info") or {}).get("type") != "fastener"}
     touch = defaultdict(list)
     for e in f["edges"]:
         if e["kind"] in ("touch", "overlap"):
@@ -293,71 +300,16 @@ def _box(b):
 
 
 def empty_holes(step, f, model=None):
-    """Holes through plates (inner loops of their big flat faces) that no other solid passes through."""
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-    from OCP.BRepTools import BRepTools
-    from OCP.GeomAbs import GeomAbs_Plane
-    from OCP.TopAbs import TopAbs_FACE, TopAbs_WIRE
-    from OCP.TopExp import TopExp_Explorer
-    from OCP.TopoDS import TopoDS
-    S = f["solids"]
-    model = model or {i.name: i for i in core.load(step)}
-    boxes = {n: (s["bbox"][0] + s["bbox"][1]) for n, s in S.items()}
+    """Holes through plates (inner loops of their big flat faces) that no other solid passes through. The holes and
+    what passes through them come from the one hole registry (honest.registry), shared with the passage checks;
+    an opening that frames the plate (window, door, hatch) is not a passage for a line."""
+    from .honest import registry
     out = []
-    for n, s in S.items():
-        if s["class"] != "plate" or n not in model:
+    for h in registry(step, f, model):
+        if h["carriers"] or h["opening"]:
             continue
-        sh = model[n].shape
-        k, size = _axis(s)
-        thin = min(range(3), key=lambda i: size[i])
-        faces, exp = [], TopExp_Explorer(sh, TopAbs_FACE)
-        while exp.More():
-            faces.append(TopoDS.Face_s(exp.Current()))
-            exp.Next()
-        if len(faces) <= 6:
-            continue
-        holes = []
-        for fc in faces:
-            if BRepAdaptor_Surface(fc).GetType() != GeomAbs_Plane:
-                continue
-            outer = BRepTools.OuterWire_s(fc)
-            w = TopExp_Explorer(fc, TopAbs_WIRE)
-            while w.More():
-                wire = w.Current()
-                if not wire.IsSame(outer):
-                    b = core.bbox(wire, False)
-                    if b:
-                        holes.append(list(b))
-                w.Next()
-        seen = []
-        inplane = [i for i in range(3) if i != thin]
-        face_area = size[inplane[0]] * size[inplane[1]]
-        for b in holes:
-            span_ = [b[i + 3] - b[i] for i in range(3)]
-            if min(span_[i] for i in inplane) < 2:
-                continue
-            if span_[inplane[0]] * span_[inplane[1]] > 0.25 * face_area:
-                continue   # an opening that frames the plate (window, door, hatch), not a passage for a line
-            # the whole hole inside the plate: what passes through it or sits in it (touching its walls) uses it
-            reg = list(b)
-            reg[thin], reg[thin + 3] = s["bbox"][0][thin] + 0.2, s["bbox"][1][thin] - 0.2
-            if reg[thin + 3] <= reg[thin] or any(all(abs(reg[j] - q[j]) < 0.5 for j in range(6)) for q in seen):
-                continue
-            seen.append(reg)
-            box, hit = None, False
-            for m, mb in boxes.items():
-                if m == n or S[m]["owner"] == s["owner"]:
-                    continue
-                if all(mb[j] <= reg[j + 3] and reg[j] <= mb[j + 3] for j in range(3)):
-                    box = box or _box(reg)
-                    d = BRepExtrema_DistShapeShape(model[m].shape, box)
-                    if d.IsDone() and (d.Value() <= 1e-3 or d.InnerSolution()):
-                        hit = True
-                        break
-            if not hit:
-                at = core.r([(reg[j] + reg[j + 3]) / 2 for j in range(3)], 1)
-                out.append(_f("empty_hole", "E", 2, f"hole in {s['owner']} with nothing passing through it",
-                              [s["owner"]], "a hole is cut for something: a pipe, cable, shaft or fastener",
-                              "remove the hole, or route what it was cut for through it", at, 0.7))
+        at = core.r([(h["box"][j] + h["box"][j + 3]) / 2 for j in range(3)], 1)
+        out.append(_f("empty_hole", "E", 2, f"hole in {h['owner']} with nothing passing through it",
+                      [h["owner"]], "a hole is cut for something: a pipe, cable, shaft or fastener",
+                      "remove the hole, or route what it was cut for through it", at, 0.7))
     return out

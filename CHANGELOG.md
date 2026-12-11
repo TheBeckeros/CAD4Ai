@@ -4,6 +4,53 @@ All notable changes to CAD4Ai are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/) (0.x: the plugin is still evolving, minor versions may change behaviour).
 
+## [2.1.0] - 2026-12-11
+
+Part contracts: a general check layer that keeps the author from making the trivial mistakes a person sees in
+seconds, in any trade (plan `docs/plans/2026-12-11-part-contracts.md`). The rules live in the tool, not in the
+author's memory; the trade's knowledge only as data.
+
+### Added
+- Fault-class benchmark T1-T9 (`benchmark/faults/cases_contracts.py`): 22 cases in 7 trades, each with its correct
+  twin; `run_faults.py` prints the catch rate per class and the false alarms on the controls. Starting blindness of
+  2.0.0: 0 of 22. Now: 22 of 22, 0 false alarms.
+- Three clean test models (`benchmark/faults/test_models.py`: machine, furniture, building) for false alarms and the
+  mutation test.
+- `cadtools.insight.honest`: material classes rigid / flexible / soft with a penetration budget (a flexible part may
+  sink 1/4 of its section into a rigid one, its own end into what it connects; deeper = through it, T3); accidental
+  0.5-4 mm gaps over a shared face (T6); the hole registry with every hole's carriers: two systems through one hole
+  (T4), a line through an opening far larger than itself (T2); the worst cases of every exemption are always listed
+  (`samples` in the inspection).
+- `cadtools.insight.craft`: senseless pieces - a strip left by a cut, a sliver at the end of a row (T5).
+- `cadtools.insight.contract` + type library `cadtools.insight.library` (data): per part `role`, `kind`, `held_by`
+  (screw / weld / glue / rests ...), `through`, `connects`, `within`, `needs`, `medium`, `gap`, `service`, `class`,
+  proved by geometry; the default "held by a fastener" in a design that uses fasteners (T1), side-only parts in one
+  that has none; `"strict": true` makes every undeclared contact a note. `cad4ai contract M [--faults]`.
+- `cadtools.insight.use`: blocked motion as a FAULT (a hinged part opens >= 90 deg, a slide travels >= 2/3 of its
+  length, or the contract's `opens` / `stroke`), lines in the travel of a moving part, blocked service space (T8, T2).
+- `cadtools.insight.rules`: trade rules as data (`max_gap`, `min_gap`, `min_dist`, `max_dist`, `height`; rule sets
+  `railing`, `kitchen`, `ventilation`) (T9).
+- `cadtools.insight.hotspots` / `cad4ai hotspots M [--images]`: risk spots with a narrow yes/no question and a
+  close-up each; the `visual-critic` agent has a narrow mode for them.
+- `cadtools.insight.mutate` / `cad4ai mutate M`: seeds faults of known classes into copies of a clean model and
+  reports the catch rate per class.
+- `cadtools.layout`: `layout()` lays a row out from its anchors with no sliver, `even()` spaces members to a maximum
+  gap, `check_pieces()` is the post-condition after a boolean.
+- `cadtools.routing.Router`: the path router (spec `docs/specs/2026-12-11-path-router-design.md`) - obstacles,
+  keep-outs, zones, passable parts with generated hole cutters, clearances, bend radius, priorities and space
+  reservation, fixing points, contracts for parts.json.
+
+### Changed
+- Inspector level 1 runs the contract layer; a check that cannot run is reported (`check_failed`), never a silent pass.
+- `open_end` no longer treats fasteners as lines; the pattern check sees a numbered family (BOARD_1..12) as one
+  kind even when its end members are cut to fit the row; `empty_hole` reads the shared hole registry.
+- Tuned on the leg press (575 parts): 204 first findings of the new layer -> 6, by rules (parts held by form, standard
+  parts never slivers, only lines form systems, gaps only between joined parts, designed motion ranges respected).
+- Tools called from a helper script without `if __name__ == "__main__":` run serially with a warning instead of
+  hanging the process pool on Windows (`core.spawn_safe`).
+- The roles the understanding core writes into parts.json are read as contract roles.
+- Skills `cad-review` (contracts first, risk spots, mutation test) and `cad-tools` (new commands).
+
 ## [2.0.0] - 2026-12-11
 
 The senior engineer: the design is understood and checked as a whole, not only for collisions

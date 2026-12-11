@@ -23,3 +23,13 @@ measurements; the scale bar gives sizes only roughly.
 Answer ONLY with JSON: `[{"image": "<file name>", "cell": "C4", "claim": "<what is wrong, plainly>",
 "kind": "floating|open_end|duplicate|misaligned|missing|senseless|proportion|other", "severity": 1-3,
 "confidence": 0-1}]`. An empty list is a valid answer. At most 12 claims per batch, the most serious first.
+
+## Narrow mode: risk spots (`cad4ai hotspots M --images`)
+
+When you are given `<model>.insight/hotspots.md` (or hotspots.json) instead of scan pictures, do NOT scan freely. Each
+row is one risk spot with ONE yes/no question about its close-up picture (the parts in question are red). For every
+spot: Read its picture, look only at the red parts and what touches them, answer the question.
+
+Answer ONLY with JSON: `[{"id": "H3", "answer": "yes|no|unsure", "why": "<what you see, one line>",
+"confidence": 0-1}]`, one entry per spot. Compare with the spot's "fine" answer: a different answer is a claim the
+verifier measures; "unsure" is fine when the picture does not show it - never guess.

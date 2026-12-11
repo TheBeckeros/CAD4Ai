@@ -158,6 +158,17 @@ advocate argues why it will fail, a verifier keeps only what the numbers confirm
 clean. Nothing in the code knows a trade; the Insight tab of the viewer shows the findings and what Claude understood.
 See `docs/senior/README.md`.
 
+**Part contracts (2.1).** Every part says what it is for - held by what and how, what it passes through, what it
+connects, which zone it stays in, what it needs (power, water, drain) - mostly derived by the PC and from a type
+library, the rest in `parts.json` - and geometry has to prove it (`cad4ai contract M`). The inspection catches the
+faults a person sees in seconds, in any trade: unfastened parts, cables through window openings or across a
+carriage's travel, hoses through beams, two systems in one hole, slivers at the end of a row, accidental 2 mm gaps,
+appliances without power, drawers that hit a chair, trade rules broken (rule sets as data). No silent exemptions:
+the worst cases of each are always listed. `cad4ai hotspots M` asks narrow yes/no questions on close-ups of the risk
+spots, `cad4ai mutate M` seeds faults into a clean model to measure what the checks catch, `cadtools.layout` lays
+rows out from their anchors and `cadtools.routing.Router` plans cables, hoses and pipes with clearances, bend radius,
+zones and generated wall passages. Plan and results: `docs/plans/2026-12-11-part-contracts.md`.
+
 ### Standard-part library
 
 More than 135 families placed with one call. Screws use smooth thread cylinders in the body colour. A circular edge marks

@@ -719,6 +719,46 @@ def mesh(shape, tol=None):
     return np.array(V, float).reshape(-1, 3), np.array(T, int).reshape(-1, 3)
 
 
+_SPAWN_SAFE = None
+
+
+def spawn_safe():
+    """Can worker processes be spawned? On Windows a worker re-imports the main script: a helper script without
+    `if __name__ == "__main__":` would run again in every worker and the pool hangs (self-enhance 54, 73). Such a
+    script gets serial work and one warning instead of a hang. No script file (-c, REPL, embedded) is safe."""
+    global _SPAWN_SAFE
+    if _SPAWN_SAFE is None:
+        m = sys.modules.get("__main__")
+        f = getattr(m, "__file__", None)
+        ok = True
+        if f and os.path.isfile(f) and f.endswith(".py"):
+            try:
+                with open(f, encoding="utf-8", errors="replace") as fh:
+                    ok = "__main__" in fh.read()
+            except OSError:
+                ok = True
+        if not ok:
+            print(f"cad4ai: {os.path.basename(f)} has no `if __name__ == \"__main__\":` guard - checks run serially "
+                  "(a worker process would re-run the script)", file=sys.stderr)
+        _SPAWN_SAFE = ok
+    return _SPAWN_SAFE
+
+
+class _Serial:
+    """The part of an executor the tools use (map, context manager), in this process."""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def map(self, fn, *its):
+        return map(fn, *its)
+
+
 def pool(n=None):
+    if not spawn_safe():
+        return _Serial()
     from concurrent.futures import ProcessPoolExecutor
     return ProcessPoolExecutor(max_workers=n or max(1, (os.cpu_count() or 2) - 1))

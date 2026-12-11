@@ -76,7 +76,8 @@ def support_side(bb, at, up):
 
 def _info(i):
     d = i.info or {}
-    return {k: d[k] for k in ("type", "material", "motion", "role", "pieces", "subassembly") if k in d}
+    return {k: d[k] for k in ("type", "material", "motion", "role", "pieces", "subassembly", "class", "medium",
+                              "system", "kind") if k in d}
 
 
 def facts(step, near=TOUCH, up=(0, 0, 1)):

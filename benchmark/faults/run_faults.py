@@ -36,8 +36,9 @@ def build(case, good, tmp):
     apply_colors(a)
     name = f"{case['group']}_{'good' if good else 'bad'}"
     folder = native.save(a, os.path.join(tmp, name + ".cad4ai"))
+    top = dict(r[3]) if len(r) > 3 and r[3] else {}   # top-level parts.json keys (rules, rulesets, zones)
     with open(os.path.join(tmp, name + ".parts.json"), "w", encoding="utf-8") as f:
-        json.dump({"parts": parts}, f)
+        json.dump({**top, "parts": parts}, f)
     if any("motion" in v for v in parts.values()):
         from cadtools import motion
         motion.generate(folder, force=True)
@@ -152,6 +153,17 @@ def main():
     for r in res:
         print(f"{r['id']:<28}{r['tool']:<14}{r['status']:<8} {r['evidence'][:90]}")
     print(f"\nCAUGHT {len(caught)} of {n}  ({time.time() - t0:.0f} s)")
+    by_cls = {}
+    for c, r in zip(sel, res):
+        if c.get("cls"):
+            by_cls.setdefault(c["cls"], []).append(r["status"])
+    if by_cls:
+        print("per fault class (plan part contracts): " + ", ".join(
+            f"{k} {v.count('caught')}/{len(v)}" for k, v in sorted(by_cls.items())))
+        allc = [s for v in by_cls.values() for s in v]
+        noisy = allc.count("noisy")
+        print(f"  classes T1-T9: catch rate {allc.count('caught') / len(allc):.0%}, "
+              f"false alarms on controls {noisy}/{len(allc)}")
     missed = [r for r in res if r["status"] != "caught"]
     if missed:
         print("\nNot caught (proposals for new checks):")
@@ -162,6 +174,7 @@ def main():
         with open(RESULTS, "a", encoding="utf-8") as f:
             f.write(json.dumps({"date": datetime.datetime.now().isoformat(timespec="seconds"), "plugin": v, "commit": h,
                                 "caught": len(caught), "total": n, "missed": [r["id"] for r in missed],
+                                "classes": {k: f"{v.count('caught')}/{len(v)}" for k, v in sorted(by_cls.items())},
                                 "status": {r["id"]: r["status"] for r in res}}) + "\n")
     if a.check:
         try:

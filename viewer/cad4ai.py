@@ -504,6 +504,29 @@ def cmd_ask(a):
     core.emit(understand.ask(a.step, " ".join(a.question)))
 
 
+def cmd_contract(a):
+    """Part contracts: every part's role and relations (parts.json + type library + derived) and what geometry
+    proved; faults of the contracts (docs/plans/2026-12-11-part-contracts.md)."""
+    from cadtools.insight import contract
+    r = contract.describe(a.step)
+    if a.faults:
+        r["contracts"] = [x for x in r["contracts"] if x["faults"]]
+    core.emit(r)
+
+
+def cmd_hotspots(a):
+    """Risk spots with a narrow yes/no question each (holes, line ends, crossings, thin pieces, unfastened contacts,
+    moving parts, parts changed since the last run); --images renders a close-up per spot for the visual-critic."""
+    from cadtools.insight import hotspots
+    core.emit(hotspots.run(a.step, top=a.top, images=a.images))
+
+
+def cmd_mutate(a):
+    """Mutation test: seed faults of known classes into copies of a clean model and count what the checks catch."""
+    from cadtools.insight import mutate
+    core.emit(mutate.run(a.step, classes=tuple(a.classes.split(",")), per=a.max))
+
+
 def cmd_joints(a):
     from cadtools import joints
     r = joints.check(a.step)
@@ -746,6 +769,14 @@ def main(argv=None):
         s.add_argument(fl, action="store_true")
     s = add("ask", cmd_ask, "step")
     s.add_argument("question", nargs="+", help='"holds X" | "without X" | "why X" | "where X" | "line X"')
+    s = add("contract", cmd_contract, "step")
+    s.add_argument("--faults", action="store_true", help="only the parts whose contract geometry does not prove")
+    s = add("hotspots", cmd_hotspots, "step")
+    s.add_argument("--top", type=int, default=12)
+    s.add_argument("--images", action="store_true", help="a close-up per spot (parts red) for the visual-critic")
+    s = add("mutate", cmd_mutate, "step")
+    s.add_argument("--classes", default="T1,T5,T6,E,T7,T8", help="fault classes to seed (T1,T5,T6,E,T7,T8)")
+    s.add_argument("--max", type=int, default=3, help="mutations per class")
     add("retain", cmd_retain, "step")
     add("joints", cmd_joints, "step")
     add("function", cmd_function, "step")

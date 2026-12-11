@@ -251,6 +251,7 @@ def run(step, level=0):
     from .. import attach
     from . import checks
     found = []
+    samples = {}
     catalog = attach._layout(step) == "catalog"
     anchors = graph.anchors(f, it, info)
     joints, free = _motion(step)
@@ -267,6 +268,8 @@ def run(step, level=0):
         holes = checks.empty_holes(step, f)
         carried = {x["parts"][0] for x in cuts if x["kind"] == "hole_no_carrier"}
         found += [x for x in holes if x["parts"][0] not in carried]
+        if not catalog:   # a catalog of library parts laid out in a grid is no design: nothing is held or connected
+            found += contract_checks(step, f, anchors, joints, free, samples)
     if level >= 2:   # the understanding: expectations of each unit measured, parts nobody could explain
         from . import expectations
         found += expectations.evaluate(step, f, anchors)
@@ -276,7 +279,45 @@ def run(step, level=0):
     res, waived = apply_waivers(step, f, group(found))
     return {"ok": True, "level": level, "findings": res, "counts": dict(Counter(x["kind"] for x in res)),
             "waived": waived, "intent": "missing" if it.get("missing") else it.get("path"), "solids": f["n_solids"],
-            "seconds": round(time.time() - t0, 1)}
+            "samples": samples, "seconds": round(time.time() - t0, 1)}
+
+
+def contract_checks(step, f, anchors, joints=None, free=None, samples=None):
+    """The part-contract layer (docs/plans/2026-12-11-part-contracts.md): honest exemptions (T3, T6), the hole
+    registry (T2, T4), senseless pieces (T5), contracts proved by geometry (T1, T2, T7), use and service (T2, T8),
+    trade rules as data (T9). A check that fails to run is a finding (never a silent pass)."""
+    from . import contract, craft, honest, rules, use
+    samples = {} if samples is None else samples
+    out = []
+    model = {i.name: i for i in core.load(step)}
+    C = contract.effective(step, f)
+    top = contract.top_level(step)
+    moving = set().union(*joints.values()) if joints else set()
+    holes = None
+
+    def run(name, fn):
+        try:
+            return fn() or []
+        except Exception as e:  # noqa: BLE001
+            return [_finding("check_failed", "Z", 1, f"check {name} did not run: {type(e).__name__}: {e}", [],
+                             "a check that cannot run proves nothing", "report it (cad4ai self-enhance add)",
+                             None, 1.0)]
+    out += run("penetration", lambda: honest.penetration(f, model, samples))
+    out += run("gaps", lambda: honest.gaps(f, samples, contract.gap_pairs(step, f, C), moving | (free or set()),
+                                           honest.fastened_pairs(f) | contract.held_pairs(C)))
+    try:
+        holes = honest.registry(step, f, model)
+    except Exception as e:  # noqa: BLE001
+        out += run("holes", lambda: (_ for _ in ()).throw(e))
+    if holes is not None:
+        out += run("passages", lambda: honest.passages(f, holes, samples))
+    out += run("pieces", lambda: craft.pieces(f, core.parts_info(step), samples))
+    out += run("contracts", lambda: contract.verify(step, f, anchors, holes, C, top))
+    out += run("motion", lambda: use.blocked(step, f, C))
+    out += run("across", lambda: use.across(step, f, model, C))
+    out += run("service", lambda: use.service(step, f, C, model))
+    out += run("rules", lambda: rules.check(step, f, C, top, model))
+    return out
 
 
 # ---------------------------------------------------------------- waivers: a finding accepted as intended

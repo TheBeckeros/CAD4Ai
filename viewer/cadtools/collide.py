@@ -246,7 +246,7 @@ def check(step, limit=0.5, names=None, parallel=True):
             else:
                 todo.append((a, b))
         results = []
-        if parallel and len(todo) > 8:
+        if parallel and len(todo) > 8 and core.spawn_safe():
             n = max(1, min(len(todo) // 4, (os.cpu_count() or 2) - 1))
             chunks = [todo[i::n] for i in range(n)]
             from concurrent.futures import ProcessPoolExecutor
