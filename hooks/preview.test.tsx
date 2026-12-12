@@ -173,12 +173,18 @@ test('a broken inbox file is skipped, the batch after it is appended exactly onc
   expect(draft).toContain('   note: (no note)')
 })
 
-test('the session the user writes in takes over the shared viewer, a started one does not', async ($, on) => {
+test('a chat that never uses CAD starts no server and makes no .CAD4Ai folder; once used, prompts keep it served', async ($, on) => {
+  mock.clock(on)
   const posts: string[] = []
+  let runs = 0
   on('command.register', () => ({ value: { command: 'CAD4Ai' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.cwd', () => ({ value: '/w' }))
-  on('process.run', () => ({ value: { exitCode: 0, stdout: 'started', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  on('process.run', () => {
+    runs += 1
+    return { value: { exitCode: 0, stdout: 'started', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  on('fs.read', () => ({ value: '{}' }))
   on('store.get', () => ({ value: undefined }))
   on('store.set', () => ({ value: undefined }))
   on('fs.list', () => ({ value: [] }))
@@ -190,10 +196,16 @@ test('the session the user writes in takes over the shared viewer, a started one
   on('prompt.submit', (_, e) => e)
 
   await $.session.start({ cwd: '/w', surface: 'desktop', isInteractive: true })
+  await $.prompt.submit({ text: 'recept na bábovku', wait: false })
+  await new Promise(r => setTimeout(r, 0))
   expect(posts.length).toBe(0)
+  expect(runs).toBe(0)
+
+  await $.command.run({ command: 'CAD4Ai', args: '' })
+  expect(posts.length).toBe(1)
   await $.prompt.submit({ text: 'hi', wait: false })
   await new Promise(r => setTimeout(r, 0))
-  expect(posts.length).toBe(1)
+  expect(posts.length).toBe(2)
   expect(JSON.parse(posts[0]!).data).toContain('.CAD4Ai')
 })
 

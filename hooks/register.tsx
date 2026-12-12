@@ -401,8 +401,9 @@ async function newestModel($: any, extra?: string, extraDirs: string[] = []): Pr
 // ---------------------------------------------- interactive viewer ----
 
 // Every chat gets its own viewer server (free random port) and its own data folder, so a model opened in one
-// chat never shows up in another. The server starts with the chat's first prompt and stops by itself when
-// nothing has used it for a while (server.py IDLE_LIMIT); the next prompt starts it again on the same port.
+// chat never shows up in another. The server starts only when the chat first uses CAD (a model export, /CAD4Ai, a
+// call to the viewer), so other projects get no .CAD4Ai folder. It stops by itself when nothing has used it for a
+// while (server.py IDLE_LIMIT); the next prompt of that chat starts it again on the same port.
 // Versions are kept per model for the whole app; notes per chat, and in the project when it is saved.
 let PORT = 8766
 let VIEWER_URL = `http://127.0.0.1:${PORT}/`
@@ -410,6 +411,7 @@ const MODEL_RE = /\.(step|stp|stl)$/i
 const NATIVE_RE = /\.cad4ai$/i
 let dataDir: string | undefined
 let serverUp = false
+let inUse = false // this chat has used CAD: only then does a prompt start the server (which creates the data folder)
 let inboxBusy = false
 const inboxSent = new Set<string>() // filled in this run even if storing 'done' failed: never appended twice
 const inboxFails = new Map<string, number>()
@@ -444,9 +446,10 @@ async function getDataDir($: any): Promise<string> {
 
 const PYTHONS: string[][] = [['python'], ['py', '-3'], ['python3']]
 
-// On each prompt and model export the chat makes sure its server runs and serves its data folder (notes go
-// there). A session merely started in the background (a pre-warmed spare) does nothing until it is used.
+// On each model export, and on each prompt after that, the chat makes sure its server runs and serves its data
+// folder (notes go there). A chat that never uses CAD calls none of this.
 async function claimViewer($: any): Promise<void> {
+  inUse = true
   const dir = await getDataDir($)
   const r = await $.http
     .fetch(`${VIEWER_URL}api/data`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: dir }) })
@@ -813,8 +816,8 @@ export const register: Register = on => {
       argumentHint: '[path.cad4ai]',
     })
     try {
-      // no server yet: it starts with the first prompt, /CAD4Ai or model export (claimViewer). A session started
-      // ahead of time and never used (a pre-warmed spare) then costs no Python process.
+      // no server yet: it starts with the first /CAD4Ai or model export (claimViewer). A chat without CAD then
+      // costs no Python process and leaves no folder behind.
       await getDataDir($)
     } catch (err) {
       note($, 'server', err)
@@ -824,7 +827,7 @@ export const register: Register = on => {
   })
 
   on('prompt.submit', async ($, e, next) => {
-    void claimViewer($).catch(err => note($, 'server', err))
+    if (inUse) void claimViewer($).catch(err => note($, 'server', err))
     // a slash command or a notification is not the user's request: the opening waits for one
     const opened = e.command || e.isMeta ? undefined : await openedNote($)
     if (!opened) return next(e)
@@ -862,6 +865,9 @@ export const register: Register = on => {
   })
 
   on('tool.call', async ($, e, next) => {
+    // opening the viewer or POSTing to it (the URL is in the system prompt) is use too: the server must be up first
+    const { command, url } = e as { command?: unknown; url?: unknown }
+    if (`${command ?? ''} ${url ?? ''}`.includes(VIEWER_URL)) await claimViewer($).catch(err => note($, 'server', err))
     const isWatched = WATCHED.test(e.tool) || (e.tool.startsWith('mcp__') && !/^mcp__(ccd_|Claude_Browser)/.test(e.tool))
     if (!isWatched) return next(e)
 

@@ -4,6 +4,13 @@ All notable changes to CAD4Ai are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/) (0.x: the plugin is still evolving, minor versions may change behaviour).
 
+## [2.1.1] - 2026-12-12
+
+### Fixed
+- A `.CAD4Ai` folder appeared in every project a chat was opened in, CAD or not: each prompt started the viewer
+  server, which created it. The server now starts only when the chat first uses CAD (a model export, `/CAD4Ai`,
+  opening or calling the viewer). After returning to a finished CAD project, open the viewer with `/CAD4Ai`.
+
 ## [2.1.0] - 2026-12-11
 
 Part contracts: a general check layer that keeps the author from making the trivial mistakes a person sees in
