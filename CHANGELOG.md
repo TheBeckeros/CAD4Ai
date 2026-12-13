@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.15.0] - 2026-12-14
+
+### Added
+- **Nut pockets from the library**: `cut(body, "ISO 4032 M5", "pocket" | "pocket_open", at=.., up=..)` for every hex
+  nut family, in the nut's own frame (0.2 mm play; the open one reaches +Z). A hand-made `polygon(6)` pocket was 30 deg
+  off from the nut `place()` puts there.
+
+### Fixed
+- An own library family wins over the built-in code matching: "OKNO 1250x1450" was read as a 12xx bearing and
+  "OKNO 912x600" crashed on the "912" of ISO 4762. The own-family folders are checked at most every 2 s, so a library
+  lookup costs 0.12 ms instead of 0.56 ms.
+- The viewer server starts no successor after a code change in tests and demos (`CAD4AI_NO_RESPAWN=1`, set by
+  `run_all.py`): a test's successor once answered instead of the real dashboard.
+- Solution memory: a traceback with its head cut off (`| tail`) is still a failure; a failure in a pipeline is blamed
+  on the script its traceback names (an inline `python -c` after a cad4ai command is not cad4ai).
+
 ## [3.14.0] - 2026-12-14
 
 ### Changed
