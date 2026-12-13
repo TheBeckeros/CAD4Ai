@@ -718,6 +718,13 @@ def test_closed():
         res = bridge.sync(m, serve=False)
         assert res["closed_updated"] and res["joints"] == 1 and not res["problems"], res
         assert not bridge.sync(m, serve=False)["closed_updated"], "nothing new"
+        # a design an older version linked is brought up to date when the panel's process starts, without an export
+        key = bridge.key_of(r["folder"])
+        serve.register(key, m)
+        assert not bridge.stale(m) and serve.catch_up() == []
+        s = writer.read_state(r["folder"])
+        writer.write_state(r["folder"], {**s, "linked": "3.6.0"})
+        assert bridge.stale(m) and serve.catch_up() == [key] and not bridge.stale(m)
     finally:
         bridge._connect = home
     with client.Client(headless=True, allow=[r["folder"]]) as c:

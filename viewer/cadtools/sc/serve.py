@@ -203,6 +203,22 @@ def retry(now=None):
         refresh(key, model)
 
 
+def catch_up():
+    """Bring the design of every model once shown up to what this version links, open or not. Once, when the process
+    starts: a new version of the plugin starts a new process. Returns the keys of the designs changed."""
+    from . import bridge
+    done = []
+    for key in list((_read(MODELS, {}) or {})):
+        model = model_of(key)
+        try:
+            if model and native.is_native(model) and bridge.stale(model):
+                publish(key, model, status=_said(update(key, model)))
+                done.append(key)
+        except Exception:  # noqa: BLE001 - one broken model must not stop the others
+            pass
+    return done
+
+
 def set_params(key, model, values, undo=False):
     """Build the parameter edit privately, commit it, then update the open SolidCraft design."""
     from .. import motion
@@ -448,6 +464,7 @@ def main():
             _write(os.path.join(ROOT, "alive.json"), {"t": time.time(), "pid": os.getpid()})
     _write(os.path.join(ROOT, "alive.json"), {"t": time.time(), "pid": os.getpid()})
     threading.Thread(target=beat, daemon=True).start()
+    catch_up()
     last = time.time()
     try:
         while time.time() - last < IDLE:

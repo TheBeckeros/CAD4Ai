@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.6.2] - 2026-12-13
+
+### Fixed
+- **A design saved before 3.6.1 kept dragging slowly** until its model was exported again: the milling machine in
+  SolidCraft still drew 2 frames a second days later. The panel's process now brings the design of every model once shown
+  up to date when it starts (a new version starts a new process), open or closed. Measured on the milling machine changed
+  over this way: 13 ms a frame for the gantry.
+- What a click selects decides the speed of a drag: with SolidCraft's selection mode **Faces** a click on the part picks
+  a face or a vertex and the drag takes 465 ms a frame; **Parts** 14 ms, **Components** 15, **Bodies** 37. The skill
+  says so.
+
 ## [3.6.1] - 2026-12-13
 
 ### Fixed

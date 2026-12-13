@@ -352,6 +352,17 @@ def _opened(path):
         return False
 
 
+def stale(model):
+    """The design links its files or joints otherwise than this version would. Until the model's next export it stays
+    so: a milling machine saved before 3.6.1 kept dragging at 440 ms a frame, in place of 13, for days."""
+    path = design_path(model)
+    if not os.path.isfile(path):
+        return False
+    with fsutil.locked(path):
+        r = writer.write_parts(model)
+    return writer.read_state(r["folder"]).get("linked") != _structure(r)
+
+
 def _closed(r, path):
     """Bring a design that is not open up to date, without a window: SolidCraft reads changed files by itself when it
     opens the design, but not new files or joints. None when there is nothing of that, or the design is open after all."""
