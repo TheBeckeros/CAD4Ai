@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.7.1] - 2026-12-13
+
+### Changed
+- **Fewer exact booleans in the motion search.** A pose of a moving part needs no boolean against a part whose box meets
+  the moved box by no more than the collision tolerance (the common volume is at most the box intersection); the moved
+  box comes from the 8 corners of the home box, so most poses also need no moved copy and no measured box, and a home
+  overlap is measured only when a pose needs that part. A freeform press cap 3.8 -> 1.3 s, 100 doors in one model
+  18.6 -> 14.0 s, the milling machine 7.8 -> 5.8 s; every joint the same, number for number.
+- `benchmark/motion_speed`: 25 assemblies with a known answer (doors in 4 orientations and exported open, lids without
+  a pin, slides up to 3 m and tilted, buttons, knobs, a knob driving a slide, a knob on a door, a crank, freeform parts,
+  a 1 mm rod, 100 doors, 3046 fixed solids) and a runner for speed and correctness. It found, not fixed yet: a 5 deg
+  hinge step can swing a door through a thin rod; a knob on a door is not carried in the door's own search; a slide or
+  lid turned in the model gets a world axis.
+
 ## [3.7.0] - 2026-12-13
 
 ### Changed

@@ -2,7 +2,7 @@
 
     python benchmark/motion_speed/scenarios.py [names] [--force]   # models with a KNOWN answer -> %TEMP%/cad4ai_motion_speed
     python benchmark/motion_speed/run.py --label R1 [names]        # results/<label>.md + .csv
-    python benchmark/motion_speed/recheck_real.py dump out.json    # real models (house, frezka, klikovka, ovladac), build() only
+    python benchmark/motion_speed/recheck_real.py dump out.json    # real models (frezka, klikovka, ovladac + CAD4AI_MOTION_RECHECK), build() only
     python benchmark/motion_speed/recheck_real.py cmp a.json b.json
 
 The models live outside the repository (`CAD4AI_MOTION_BENCH` to move them): the export hook checks every model it
