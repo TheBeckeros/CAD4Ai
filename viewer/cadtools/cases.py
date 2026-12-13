@@ -1,0 +1,276 @@
+"""Solution memory: what was solved once is known the next time (docs/design/2026-12-13-solution-memory-design.md).
+
+A case is a failure of a script, a test or a cad4ai command, with the cause, the fix that worked, what was tried and did
+not help, and the regression test. A measure keeps the outcome of an optimisation or a test run. A recipe keeps a
+procedure a session worked out (when it applies, the steps, the pitfalls). The hooks capture failures and passes and
+bring known cases and recipes back by themselves; `cad4ai self-enhance solved | cases | recipe` write and search.
+The store is private: ~/.CAD4Ai/self-enhance/cases.jsonl (never the plugin repository)."""
+import json
+import os
+import re
+import time
+
+from . import fsutil
+
+APP_HOME = os.environ.get("CAD4AI_HOME") or os.path.join(os.path.expanduser("~"), ".CAD4Ai")
+STORE = os.path.join(APP_HOME, "self-enhance", "cases.jsonl")
+PLUGIN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SIMILAR = 0.6
+SYMPTOM = 300
+TEST_TODO = "add a regression test (viewer/tests or benchmark/faults) and pass --test"
+
+ERR = re.compile(r"^\s*((?:[\w.]+\.)?[A-Za-z_]\w*(?:Error|Exception|Failure|Interrupt|NotDone|Fail)\b.*)$")
+RUNNER = re.compile(r"^(ok|FAIL)\s+(\S+\.(?:py|mjs|js))\b")
+CAD4AI = re.compile(r"cad4ai(?:\.py)?[\"']?\s+([a-z][a-z-]+)")
+PYFILE = re.compile(r"python[0-9.]*(?:\.exe)?[\"']?\s+(?:-\w+\s+)*[\"']?([^\s\"']+\.py)\b", re.I)
+
+
+# ---------------------------------------------------------------- signatures
+
+def normalize(line):
+    """A failure line without what differs between runs: paths, numbers, hex ids, long quoted text."""
+    s = str(line).strip()
+    s = re.sub(r"[A-Za-z]:[\\/][^\s\"',;)]*", "<p>", s)
+    s = re.sub(r"(?<![\w<])(?:\.{0,2}/)?(?:[\w.\-]+/)+[\w.\-]+", "<p>", s)
+    s = re.sub(r"0x[0-9a-fA-F]+", "<h>", s)
+    s = re.sub(r"([\"'])(?:(?!\1).){31,}?\1|([\"'])[^\"']*\s[^\"']*\2", "<s>", s)   # keep short keys like 'axis'
+    s = re.sub(r"(?<![\w<])[-+]?\d+(?:\.\d+)?(?:e[-+]?\d+)?", "<n>", s)
+    return re.sub(r"\s+", " ", s).lower()
+
+
+def tokens(text):
+    return {w for w in re.findall(r"[a-z_][a-z0-9_]{2,}", normalize(text)) if w not in ("<p>", "<n>")}
+
+
+def _jaccard(a, b):
+    a, b = tokens(a), tokens(b)
+    return len(a & b) / len(a | b) if a and b else 0.0
+
+
+# ---------------------------------------------------------------- parsing a command's output
+
+def _subject(command):
+    m = CAD4AI.search(command or "")
+    if m:
+        return "cad4ai:" + m.group(1)
+    for m in PYFILE.finditer(command or ""):
+        name = os.path.basename(m.group(1))
+        if name not in ("run_all.py",):
+            return "script:" + name
+    return None
+
+
+def _symptom(lines, i):
+    return "\n".join(x.rstrip() for x in lines[max(0, i - 2):i + 1])[-SYMPTOM:]
+
+
+def _last_error(lines):
+    for i in range(len(lines) - 1, -1, -1):
+        m = ERR.match(lines[i])
+        if m:
+            return m.group(1).strip(), i
+    return None, -1
+
+
+def parse(output, command="", cwd=""):
+    """Failures and passes in the output of one command -> {"failures": [{sig, subject, kind, symptom}], "passes": [..]}.
+    Only a test runner's FAIL lines, a Python traceback or a cad4ai {"ok": false} count as failures."""
+    text = str(output or "")
+    lines = text.splitlines()
+    fails, passes = [], []
+    marks = [(i, m.group(1), m.group(2)) for i, ln in enumerate(lines) for m in [RUNNER.match(ln)] if m]
+    if marks:
+        for k, (i, state, name) in enumerate(marks):
+            subject = "test:" + os.path.basename(name)
+            if state == "ok":
+                passes.append(subject)
+                continue
+            end = marks[k + 1][0] if k + 1 < len(marks) else len(lines)
+            err, j = _last_error(lines[i + 1:end])
+            line = err or "failed"
+            fails.append({"sig": subject + "|" + normalize(line), "subject": subject, "kind": "test",
+                          "symptom": _symptom(lines[i + 1:end], j) if err else lines[i][:SYMPTOM]})
+        return {"failures": fails, "passes": passes}
+    subject = _subject(command)
+    if subject and subject.startswith("cad4ai:"):
+        m = re.search(r'"ok"\s*:\s*false.*?"error"\s*:\s*"((?:[^"\\]|\\.)*)"', text, re.S)
+        if m:
+            line = m.group(1)
+            fails.append({"sig": subject + "|" + normalize(line), "subject": subject, "kind": "error",
+                          "symptom": line[:SYMPTOM]})
+            return {"failures": fails, "passes": passes}
+    if "Traceback" in text:
+        err, i = _last_error(lines)
+        if err:
+            fails.append({"sig": normalize(err), "subject": subject or "command", "kind": "error",
+                          "symptom": _symptom(lines, i)})
+            return {"failures": fails, "passes": passes}
+    if subject:
+        passes.append(subject)
+    return {"failures": fails, "passes": passes}
+
+
+# ---------------------------------------------------------------- the store
+
+def _read():
+    out = []
+    try:
+        with open(STORE, encoding="utf-8") as f:
+            for ln in f:
+                try:
+                    r = json.loads(ln)
+                except ValueError:
+                    continue
+                if isinstance(r, dict) and "id" in r:
+                    out.append(r)
+    except OSError:
+        pass
+    return out
+
+
+def _write(rows):
+    fsutil.atomic_write(STORE, "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+
+
+def _scope(cwd):
+    try:
+        return "plugin" if os.path.normcase(os.path.abspath(cwd or "")).startswith(os.path.normcase(PLUGIN)) else "model"
+    except (TypeError, ValueError):
+        return "model"
+
+
+def _next_id(rows):
+    return max((r["id"] for r in rows), default=0) + 1
+
+
+@fsutil.locking(lambda *a, **k: STORE)
+def observe(fail, cwd):
+    """Open the case of this failure, or count it again (same signature = same case)."""
+    rows, now = _read(), time.time()
+    c = next((r for r in rows if r.get("kind") in ("error", "test") and r.get("sig") == fail["sig"]), None)
+    if c is None:
+        c = {"id": _next_id(rows), "sig": fail["sig"], "kind": fail.get("kind", "error"), "subjects": [],
+             "scope": _scope(cwd), "project": os.path.basename(os.path.normpath(cwd or "")) or "?", "first": now,
+             "seen": 0, "status": "open", "symptom": fail.get("symptom", "")[:SYMPTOM], "cause": "", "fix": "",
+             "tried": [], "test": "", "solved_n": 0}
+        rows.append(c)
+    c["seen"] = c.get("seen", 0) + 1
+    c["last"] = now
+    if fail.get("subject") and fail["subject"] not in c["subjects"]:
+        c["subjects"] = (c["subjects"] + [fail["subject"]])[-8:]
+    _write(rows)
+    return c
+
+
+def get(cid):
+    return next((r for r in _read() if r["id"] == int(cid)), None)
+
+
+def recall(sig, limit=2):
+    """Solved cases for a failure: the same signature first, then similar ones (word overlap >= SIMILAR)."""
+    rows = [r for r in _read() if r.get("status") == "solved" and r.get("kind") in ("error", "test")]
+    exact = [r for r in rows if r.get("sig") == sig]
+    near = sorted(((r, _jaccard(sig, r.get("sig", ""))) for r in rows if r.get("sig") != sig), key=lambda x: -x[1])
+    return (exact + [r for r, s in near if s >= SIMILAR])[:limit]
+
+
+def open_for(subject, cwd, days=7):
+    """Open cases of this subject seen within `days` in this folder (or anywhere in the plugin)."""
+    since, scope, proj = time.time() - days * 86400, _scope(cwd), os.path.basename(os.path.normpath(cwd or ""))
+    return [r for r in _read() if r.get("status") == "open" and subject in r.get("subjects", [])
+            and r.get("last", 0) >= since and (r.get("project") == proj or (scope == "plugin" == r.get("scope")))]
+
+
+@fsutil.locking(lambda *a, **k: STORE)
+def solve(cid, cause="", fix="", tried=None, test="", failed=False):
+    """Record how a case was solved; failed=True: the fix did not hold, the case opens again with the fix in `tried`."""
+    rows = _read()
+    c = next((r for r in rows if r["id"] == int(cid)), None)
+    if c is None:
+        return {"ok": False, "error": f"no case {cid} (cad4ai self-enhance cases)"}
+    if failed:
+        if c.get("fix"):
+            c["tried"] = c.get("tried", []) + [c["fix"]]
+        c["fix"], c["status"] = "", "open"
+    else:
+        c["cause"] = cause or c.get("cause", "")
+        c["fix"] = fix or c.get("fix", "")
+        c["status"], c["solved_t"] = "solved", time.time()
+        c["solved_n"] = c.get("solved_n", 0) + 1
+    c["tried"] = list(dict.fromkeys(c.get("tried", []) + [t for t in (tried or []) if t]))
+    if test:
+        c["test"] = test
+    _write(rows)
+    todo = [TEST_TODO] if (c["status"] == "solved" and c.get("scope") == "plugin" and c.get("kind") != "measure"
+                           and not c.get("test")) else []
+    return {"ok": True, "case": c, "todo": todo}
+
+
+@fsutil.locking(lambda *a, **k: STORE)
+def measure(subject, summary, evidence=None):
+    """The outcome of an optimisation or a test run, one record per subject (the newest), with a run count."""
+    rows, now = _read(), time.time()
+    c = next((r for r in rows if r.get("kind") == "measure" and r.get("subjects") == [subject]), None)
+    if c is None:
+        c = {"id": _next_id(rows), "kind": "measure", "subjects": [subject], "first": now, "seen": 0,
+             "status": "solved", "sig": "measure|" + subject}
+        rows.append(c)
+    c.update(last=now, seen=c.get("seen", 0) + 1, symptom=str(summary)[:SYMPTOM], evidence=evidence or {})
+    _write(rows)
+    return c
+
+
+def _text(r):
+    return " ".join(str(r.get(k, "")) for k in ("sig", "symptom", "cause", "fix", "title", "when", "tool")) + " " + \
+        " ".join(r.get("tried", []) + r.get("steps", []) + r.get("pitfalls", []) + r.get("subjects", []))
+
+
+def _stems(words):
+    from . import orient
+    return orient._stems(words)
+
+
+def search(words, limit=8, kinds=None):
+    """Cases, measures and recipes that mention the words (accents folded, stems), best first."""
+    from . import orient
+    ws = _stems(words)
+    if not ws:
+        return []
+    scored = []
+    for r in _read():
+        if kinds and r.get("kind") not in kinds:
+            continue
+        hay = orient.fold(_text(r))
+        n = sum(1 for w in ws if w in hay)
+        if n:
+            scored.append((n + (0.5 if r.get("status") == "solved" else 0), r))
+    scored.sort(key=lambda x: (-x[0], -x[1].get("last", 0)))
+    return [r for _, r in scored[:limit]]
+
+
+def _date(t):
+    return time.strftime("%Y-%m-%d", time.localtime(t)) if t else "?"
+
+
+def hint(c):
+    """One line for Claude: how often, when, the cause, what worked, what did not, the test."""
+    parts = [f"case {c['id']} seen {c.get('seen', 1)}x (last {_date(c.get('last'))})"]
+    if c.get("cause"):
+        parts.append("cause: " + c["cause"])
+    if c.get("fix"):
+        parts.append("worked: " + c["fix"])
+    if c.get("tried"):
+        parts.append("did not help: " + "; ".join(c["tried"]))
+    if c.get("test"):
+        parts.append("test: " + c["test"])
+    return " | ".join(parts)
+
+
+def review_items():
+    rows = _read()
+    return {"plugin_without_test": [{"id": r["id"], "sig": r.get("sig", "")[:100]} for r in rows
+                                    if r.get("status") == "solved" and r.get("scope") == "plugin"
+                                    and r.get("kind") in ("error", "test") and not r.get("test")],
+            "make_permanent": [{"id": r["id"], "seen": r.get("seen"), "sig": r.get("sig", "")[:100]} for r in rows
+                               if r.get("status") == "solved" and r.get("kind") in ("error", "test")
+                               and (r.get("seen", 0) >= 3 or r.get("solved_n", 0) >= 2)]}
