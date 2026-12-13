@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-13
+
+### Changed
+- **The joints follow an export in seconds, also into SolidCraft.** `motion.json` is derived after every export (in the
+  hook, before the joints go to SolidCraft); on the container house (4600 solids, 42 doors, windows and drawers) that took
+  78 s each time. A joint whose geometry within its reach did not change now comes from a cache (its key: the spec, the
+  moving parts and every part the sweep can touch, by shape and placement), so a house exported after a change in its
+  kitchen searches only the kitchen: 3 s. A cold build (a change that moves the whole house, a new version) is shared by
+  worker processes and starts with the slow joints: 22 s instead of 78 on the house, 44 s instead of 167 on the freeform
+  controller, 7 instead of 12 on the milling machine; a small model is done before a worker is ready. The boxes the
+  search needs come from the manifest instead of being measured (16 s of the 78). Every joint of the house, the milling
+  machine, the crank and the controller is the same as before, number for number.
+- Two builds of one model (the export hook and SolidCraft's own rebuild) no longer run side by side: the second one
+  waits and finds the joints done.
+
+### Fixed
+- **A knob or wheel (`"motion": "rotate"`) stopped at half a turn**, in the viewer and in SolidCraft (limits -180..180
+  deg). It turns round and round now, like a crank; one that drives another joint by a ratio (a screw and its carriage)
+  keeps its limits, so the driven part does not jump back by a turn.
+
 ## [3.6.2] - 2026-12-13
 
 ### Fixed

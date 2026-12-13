@@ -79,7 +79,9 @@ exportu by měly platit hned (ověřit prvním exportem, kopie v `~/.claude/plug
 - Plynulé tažení (3.6.1): pohyblivé soubory jsou propojené bez struktury (`bridge._whole`), jinak SC počítá celý návrh
   v každém snímku. Měří se jen v okně: `--new-instance --control 19555`, `SOLIDCRAFT_PROFILE_FRAMES=1`, po kanálu `ui.drag`
   a `control.joint_pose` (čas mezi `generation`). Čas `joint.drive` bez okna o plynulosti nic neříká.
-- `cadtools.motion.build` trvá u domu 50–120 s při každém exportu (běží v hooku): nová osa kloubu přijde do SC až po něm.
+- `cadtools.motion.build` (3.7.0): kloub, kolem kterého se v dosahu nic nezměnilo, jde z cache (`~/.CAD4Ai/cache/motion`),
+  studený běh dělí klouby mezi procesy. Dům: export 3 s, studený 22 s (dřív 78 s pokaždé). Nejpomalejší zbývá posuvné HS
+  křídlo (15 s: 40 kroků po 35 mm, každý boolean proti rámu).
 - „Message“ najde chat podle složky `.CAD4Ai/s-*` nad modelem; ověřeno testem, ne skutečným chatem.
 - Klíč v `document.metadata` vzniká při založení; kopie `_sc` složky by sdílela klíč s originálem.
 

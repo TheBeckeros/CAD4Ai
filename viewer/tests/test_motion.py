@@ -22,7 +22,7 @@ from cadtools import core, motion as M  # noqa: E402
 PANEL = os.path.join(os.path.expanduser("~"), "Desktop", "LAĎA PANEL", "panel.step")
 
 
-def door_model(open_deg=0.0):
+def door_model(open_deg=0.0, stop_x=-40):
     """Hinge line = Z axis through the origin. Closed door lies along +X at y 2..4, the body behind it (y > 6)."""
     a = cq.Assembly(name="M")
     # fixed: pin, frame-side leaf (two knuckles), body, a stop the door hits when it swings round
@@ -32,7 +32,7 @@ def door_model(open_deg=0.0):
           .union(cq.Workplane().box(17, 2, 60, centered=False).translate((-20, 2, 20))))
     a.add(fl, name="FRAME_LEAF")
     a.add(cq.Workplane().box(200, 94, 100, centered=False).translate((0, 6, 0)), name="BODY")
-    a.add(cq.Workplane().box(10, 20, 100, centered=False).translate((-40, -120, 0)), name="STOP")
+    a.add(cq.Workplane().box(10, 20, 100, centered=False).translate((stop_x, -120, 0)), name="STOP")
     # moving: door plate with a lock hole (its only and largest cylinder), carried leaf + lock
     lock_bore = cq.Workplane("XZ", origin=(0, 10, 0)).center(180, 50).circle(6).extrude(20)
     door = cq.Workplane().box(180, 2, 100, centered=False).translate((20, 2, 0)).cut(lock_bore)
@@ -117,9 +117,14 @@ with tempfile.TemporaryDirectory() as d:
     assert set(js) == {"KNOB", "BTN_CAP"}, list(js)
     k = js["KNOB"]
     assert sorted(k["parts"]) == ["KNOB#1", "KNOB#2"], k["parts"]
+    assert k.get("wrap") and k["max"] - k["min"] == 360, k   # a knob turns round and round, in the viewer and in SC
     assert parallel(k["axis"], (0, 0, 1)) and on_line(k["origin"], (-50, 0, 0), (0, 0, 1)), k
     b = js["BTN_CAP"]
     assert parallel(b["axis"], (0, 0, -1), sign=1), b["axis"]
+    # a knob that drives another joint by a ratio keeps its limits (a wrapped value would make the driven one jump)
+    geared, _, _ = run(d, "kb_geared", knob_button_model(),
+                       {"KNOB": {"motion": "knob"}, "BTN_CAP": {"motion": {"type": "press", "drive": {"part": "KNOB", "ratio": 0.01}}}})
+    assert geared["BTN_CAP"]["drive"]["joint"] == "KNOB" and "wrap" not in geared["KNOB"], geared
     assert b["max"] >= 1.0 and "BTN_SHANK" in b["note"], b
 
     # generated file: home kept, door animation goes home -> both ends -> home
@@ -187,6 +192,21 @@ with tempfile.TemporaryDirectory() as d:
     js, notes, _ = run(d, "engine_with", engine(80), {"CRANK": {"motion": {"type": "crank", "rod": "ROD", "slider": "PISTON"}},
                                                       "PISTON": {"with": ["FRAME_A"]}})
     assert "FRAME_A" in js["PISTON"]["parts"], js["PISTON"]
+
+    # the joint cache: the same geometry again is not searched again and gives the same joint; a fixed part moved
+    # within the sweep is searched again (a stale stop would be wrong); a model of its own: no earlier run's cache
+    spec = {"DOOR": {"motion": {"type": "door", "with": ["DOOR_"]}}}
+    first, _, step = run(d, "door_cache", door_model(0), spec)
+    searched = []
+    orig_free = M._free
+    M._free = lambda *a, **k: searched.append(1) or orig_free(*a, **k)
+    try:
+        again, _, _ = run(d, "door_cache", door_model(0), spec)
+        assert again == first and not searched, (again, first, len(searched))
+        moved, _, _ = run(d, "door_cache", door_model(0, stop_x=-80), spec)
+        assert searched and moved["DOOR"]["max"] != first["DOOR"]["max"], (moved, first)
+    finally:
+        M._free = orig_free
 
 print("synthetic: ok")
 

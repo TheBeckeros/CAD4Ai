@@ -37,10 +37,14 @@ Everything else is computed from the geometry on this PC:
 - press: the moving part should be the cap (the bit the finger pushes), not the whole switch. A fixed coaxial
   shank or plunger the cap sits on is left out of the collision search; the rest (bezel, housing) stops it.
 - limits: the group is stepped from home in both directions until it collides with the rest (exact boolean,
-  home overlaps such as a shaft fit are subtracted).
+  home overlaps such as a shaft fit are subtracted). A rotate (knob, wheel) turns round and round ("wrap") unless it
+  drives another joint by a ratio.
+- speed: a joint whose geometry within reach did not change since the last build comes from a cache; a cold build
+  shares its joints with worker processes (CAD4AI_MOTION_WORKERS).
 The result is keyed to the STEP version, so a rebuild (Claude's export or the user's Parameters tab)
 regenerates it without any AI step. A hand-written motion.json (without "generated") is never overwritten.
 """
+import hashlib
 import json
 import math
 import os
@@ -225,15 +229,31 @@ def _line_dist(f, origin, axis):
 class _Geo:
     """Per-build caches: tight bounding boxes and cylinder features of solids."""
 
-    def __init__(self, insts):
+    def __init__(self, insts, boxes=None):
         self.insts = insts
         self.by = {i.name: i for i in insts}
         self._bb, self._cy = {}, {}
+        # native.boxes: a box the manifest knows is exact for most solids, and holds the others - a house of 4600
+        # solids measured its every box (16 s) only to find the few near a moving part
+        self._known = boxes or {}
 
     def bb(self, i):
         if i.name not in self._bb:
-            self._bb[i.name] = core.bbox(i.shape)
+            k = self._known.get(i.name)
+            self._bb[i.name] = list(k[0]) if k and k[1] else core.bbox(i.shape)
         return self._bb[i.name]
+
+    def near(self, i):
+        """A box that holds the solid, without measuring when the manifest knows one (for near / far tests only)."""
+        if i.name in self._bb:
+            return self._bb[i.name]
+        k = self._known.get(i.name)
+        return k[0] if k else self.bb(i)
+
+    def held(self, i):
+        """Like near, but the same box whatever was measured before (a cache key must not depend on the order)."""
+        k = self._known.get(i.name)
+        return k[0] if k else self.bb(i)
 
     def cyl(self, i):
         if i.name not in self._cy:
@@ -246,7 +266,8 @@ class _Geo:
     def touching(self, movers, cands, pad=0.5):
         """Candidates whose box touches the box of any mover (cheap near-contact test)."""
         mbs = [self.bb(m) for m in movers]
-        return [o for o in cands if self.bb(o) and any(_overlap(mb, self.bb(o), pad) for mb in mbs if mb)]
+        return [o for o in cands if self.near(o) and any(_overlap(mb, self.near(o), pad) for mb in mbs if mb)
+                and self.bb(o) and any(_overlap(mb, self.bb(o), pad) for mb in mbs if mb)]
 
 
 def _own_axis(main, hinge=False):
@@ -359,7 +380,10 @@ class _Scene:
         bb = geo.bb(mover)
         self.near = []
         for o in geo.insts:
-            if o is mover or o.name in exclude or o.owner == mover.owner or o.flexible:
+            if o is mover or o.name in exclude or o.owner == mover.owner:
+                continue
+            nb = geo.near(o)
+            if not nb or not _overlap(bb, nb, reach) or o.flexible:
                 continue
             ob = geo.bb(o)
             if ob and _overlap(bb, ob, reach):
@@ -425,7 +449,7 @@ def _closed_score(geo, main, fixed, exclude, origin, axis, home, size):
     tol = max(3.0, 0.02 * size)
     n = 0
     for o in fixed:
-        if o.name in exclude or not geo.bb(o) or not _overlap(bb, geo.bb(o), tol):
+        if o.name in exclude or not geo.near(o) or not _overlap(bb, geo.near(o), tol) or not _overlap(bb, geo.bb(o), tol):
             continue
         try:
             d = BRepExtrema_DistShapeShape(shp, o.shape)
@@ -433,7 +457,7 @@ def _closed_score(geo, main, fixed, exclude, origin, axis, home, size):
                 n += 1
         except Exception:  # noqa: BLE001
             pass
-    cs = [_center(geo.bb(o)) for o in fixed if geo.bb(o)]
+    cs = [_center(geo.near(o)) for o in fixed if geo.near(o)]
     rest = np.median(cs, axis=0) if cs else _center(bb)
     return n, -float(np.linalg.norm(_center(bb) - rest))
 
@@ -541,9 +565,192 @@ def _crank(geo, solids, sp, taken):
 
 
 # ---------------------------------------------------------------- joints
-def build(step):
+class _JointCache:
+    """One joint's result over exports: its key is everything the search reads - the spec, the moving solids and
+    every solid that the sweep can reach (name, placed shape `fp`, left out or not), the code version. A house
+    exported again after a change in its kitchen searches the kitchen's doors only (it searched all 42 each time,
+    50-120 s in the export hook). A result cut short by the time budget is not kept."""
+
+    def __init__(self, step, geo):
+        self.geo, self.new, self.everything = geo, {}, None
+        self.path = os.path.join(core.CACHE, "motion",
+                                 hashlib.sha1(os.path.abspath(core.side_base(step)).lower().encode()).hexdigest()[:20] + ".json")
+        try:
+            with open(self.path, encoding="utf-8") as fh:
+                self.old = json.load(fh)
+        except (OSError, ValueError):
+            self.old = {}
+        self.ok = all(i.fp for i in geo.insts)
+
+    def _all(self):
+        if self.everything is None:
+            h = hashlib.sha1()
+            for i in self.geo.insts:
+                h.update(f"{i.name}|{i.fp}|{i.flexible}|{i.type}\n".encode())
+            self.everything = h.hexdigest()
+        return self.everything
+
+    def key(self, sp, group, gbb, exclude, why, home):
+        if not self.ok:
+            return None
+        box = list(gbb)
+        if "origin" in sp:   # a given axis may lie away from the part: the sweep is around it
+            o = [float(x) for x in sp["origin"]]
+            box = [min(box[k], o[k]) for k in range(3)] + [max(box[k + 3], o[k]) for k in range(3)]
+        pad = 3 * float(np.linalg.norm(np.array(box[3:]) - box[:3])) + 6
+        names = {i.name for i in group}
+        h = hashlib.sha1(json.dumps([core.module_version(__name__), sp, why, sorted(f"{i.name}|{i.fp}" for i in group)],
+                                    sort_keys=True, default=str).encode())
+        for i in self.geo.insts:
+            nb = self.geo.held(i)
+            if i.name not in names and nb and _overlap(box, nb, pad):
+                h.update(f"{i.name}|{i.fp}|{i.name in exclude}|{i.flexible}|{i.type}\n".encode())
+        if sp.get("pin"):
+            h.update(("pin " + "|".join(f"{i.name}{i.fp}" for i in self.geo.insts if _hit(i.name, [sp["pin"]]))).encode())
+        if home or (sp["type"] == "press" and "axis" not in sp):   # these read the whole model (where it closes / presses to)
+            h.update(self._all().encode())
+        return h.hexdigest()
+
+    def get(self, k):
+        e = self.old.get(k) if k else None
+        if not e:
+            return None
+        self.new[k] = e
+        return json.loads(e[0]), e[1]
+
+    def put(self, k, j, note):
+        if k and "time budget" not in note:
+            self.new[k] = [json.dumps(j, default=float), note]
+
+    def save(self):
+        if not self.ok or self.new == self.old:
+            return
+        try:
+            from . import fsutil
+            d = os.path.dirname(self.path)
+            os.makedirs(d, exist_ok=True)
+            fsutil.atomic_write(self.path, json.dumps(self.new))
+            old = time.time() - 60 * 86400   # models not built for two months (a test's temporary ones) go
+            for f in os.listdir(d):
+                p = os.path.join(d, f)
+                if f.endswith(".json") and os.path.getmtime(p) < old:
+                    os.remove(p)
+        except OSError:
+            pass
+
+
+_WORKER = {}   # step -> the plan entry solver of a worker process (it serves one model)
+
+
+def _pack(j, note):
+    return [json.dumps(j, default=float), note]
+
+
+WORKERS = int(os.environ.get("CAD4AI_MOTION_WORKERS", "0")) or max(1, min(6, (os.cpu_count() or 2) // 2))
+
+
+def _parallel(step, todo, local):
+    """{plan index: (joint, note)} of the joints `todo`. This process searches them one after another (`local`) from a
+    queue; worker processes (python -c, no multiprocessing: the hook's and the viewer's main modules are not
+    import-safe) start beside it and take from the same queue once they have read the model. A small model is done
+    before a worker is ready (the workers then go without a joint), a house or a few slow freeform parts are shared.
+    A worker that fails leaves its joint to the caller: a failure costs time, never a joint."""
+    import subprocess
+    import sys
+    n = min(WORKERS, len(todo) - 1)
+    if n < 1 or os.environ.get("CAD4AI_MOTION_WORKER"):
+        return {k: local(k) for k in todo}
+    import queue
+    import threading
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    # a worker reads the model once, then takes one plan index a line and answers it on one line: the joints are
+    # handed out as workers free up (one door of a house takes 0.1 s, another 15 s)
+    code = ("import sys,json;sys.path.insert(0,sys.argv[1]);from cadtools import motion;motion.build(sys.argv[2],only=[])\n"
+            "print('@@ready',flush=True)\n"
+            "for line in sys.stdin:\n"
+            " print('@@'+json.dumps(motion.build(sys.argv[2],only=[int(line)])[0]),flush=True)")
+    env = dict(os.environ, CAD4AI_MOTION_WORKER="1", PYTHONIOENCODING="utf-8")
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    jobs, out = queue.Queue(), {}
+    for k in todo:
+        jobs.put(k)
+    deadline = time.monotonic() + JOINT_BUDGET * len(todo) + 300
+
+    idle = []   # workers that have not taken a joint yet: ended as soon as this process has emptied the queue
+    lock = threading.Lock()
+
+    def run():
+        try:
+            p = subprocess.Popen([sys.executable, "-c", code, here, os.path.abspath(step)], stdin=subprocess.PIPE,
+                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, creationflags=flags,
+                                 text=True, encoding="utf-8")
+        except OSError:
+            return
+        with lock:
+            idle.append(p)
+        took = False
+        try:
+            line = p.stdout.readline()   # the model read: only now does it take a joint from this process
+            while line and not line.startswith("@@ready"):
+                line = p.stdout.readline()
+            while line and time.monotonic() < deadline:
+                with lock:
+                    try:
+                        k = jobs.get_nowait()
+                    except queue.Empty:
+                        break
+                    if p in idle:
+                        idle.remove(p)
+                took = True
+                p.stdin.write(f"{k}\n")
+                p.stdin.flush()
+                line = p.stdout.readline()
+                while line and not line.startswith("@@"):
+                    line = p.stdout.readline()
+                if not line:
+                    jobs.put(k)   # the worker died: another one (or the caller) takes it
+                    return
+                i, j, note = json.loads(line[2:])
+                out[int(i)] = (json.loads(j), note)
+        except Exception:  # noqa: BLE001 - the caller searches what is missing
+            pass
+        finally:
+            try:
+                p.stdin.close()
+                p.wait(timeout=5 if took else 0)
+            except Exception:  # noqa: BLE001
+                p.kill()
+
+    threads = [threading.Thread(target=run, daemon=True) for _ in range(n)]
+    for t in threads:
+        t.start()
+    while True:   # this process works the queue too
+        try:
+            k = jobs.get_nowait()
+        except queue.Empty:
+            break
+        out[k] = local(k)
+    with lock:   # a worker still reading the model has nothing left to do
+        for p in idle:
+            try:
+                p.kill()
+            except OSError:
+                pass
+        idle.clear()
+    for t in threads:
+        t.join()
+    return out
+
+
+def build(step, only=None):
+    """(joints, notes) of the model's motion keys. A joint the last builds searched with the same geometry around it
+    comes from the cache; a cold build of many joints is shared by worker processes. `only`: plan indices for a worker."""
+    if only is not None and step in _WORKER:   # a worker's next joint: the plan made for its first one
+        return [[k, *_pack(*_WORKER[step](k))] for k in only]
     insts = core.load(step)
-    geo = _Geo(insts)
+    from . import native
+    geo = _Geo(insts, native.boxes(step) if native.is_native(step) else None)
+    cache = _JointCache(step, geo)
     items = specs(step)
     linked, linked_notes, taken = [], [], set()
     for solids, sp, _ in [it for it in items if it[1]["type"] == "crank"]:
@@ -583,15 +790,19 @@ def build(step):
     for k, keys in _LOOSE.get(step, {}).items():
         notes.append(f"parts.json {k}: {', '.join(keys)} next to \"motion\" read as part of it; write them inside "
                      f"\"motion\": {{\"type\": ..., {', '.join(repr(x) for x in keys)}}}")
-    for solids, sp, main, carried, why in plan:
+    def excluded(sp):
+        ignore = [sp["ignore"]] if isinstance(sp.get("ignore"), str) else list(sp.get("ignore") or [])
+        return ignore, set(all_moving) | {o.name for o in insts if _hit(o.name, ignore)}
+
+    def one(solids, sp, main, carried, why):
+        """The joint of one plan entry and its note: the collision searches (the slow part)."""
         kind = sp["type"]
         home = float(sp.get("home", 0) or 0)
         group = solids + carried
         movers = [i for i in group if not i.flexible]
-        ignore = [sp["ignore"]] if isinstance(sp.get("ignore"), str) else list(sp.get("ignore") or [])
+        ignore, exclude = excluded(sp)
         fixed = [o for o in insts if o.name not in all_moving and not o.flexible and not _hit(o.name, ignore)]
         fixed_pins = [o for o in fixed if o.type != "fastener"]
-        exclude = set(all_moving) | {o.name for o in insts if _hit(o.name, ignore)}
         gbb = _union_bb([geo.bb(i) for i in group])
         size = float(max(np.array(gbb[3:]) - gbb[:3]))
         center = _center(gbb)
@@ -606,9 +817,7 @@ def build(step):
                      note="auto (free): drag to move, right-drag to turn", _group="Free")
             if sp.get("on"):
                 j["parent"] = sp["on"]
-            joints.append(j)
-            notes.append(f"{j['name']}: free" + (f" ({'; '.join(how)})" if how else ""))
-            continue
+            return j, f"{j['name']}: free" + (f" ({'; '.join(how)})" if how else "")
         if kind in ("rotate", "hinge"):
             j["type"] = "revolute"
             src = None
@@ -647,8 +856,9 @@ def build(step):
             how.append(f"axis from {src}")
             if "range" in sp:
                 lo, hi = sp["range"]
-            elif kind == "rotate":
+            elif kind == "rotate":   # a knob or wheel turns round and round (it stopped at half a turn in the viewer and SC)
                 lo, hi = home - 180, home + 180
+                j["wrap"] = True
             else:
                 hw = _on_axis(geo, movers, fixed, origin, axis)
                 if hw:
@@ -743,8 +953,36 @@ def build(step):
         j["note"] = f"auto ({kind}): " + ", ".join(how)
         j["_group"] = sp.get("group") or {"press": "Buttons", "rotate": "Knobs", "hinge": "Doors",
                                           "slide": "Slides"}[kind]
+        return j, f"{j['name']}: {j['type']} {lo}..{hi} ({', '.join(how)})"
+
+    if only is not None:   # a worker of _parallel: these entries only, as JSON
+        _WORKER[step] = lambda k: one(*plan[k])
+        return [[k, *_pack(*one(*plan[k]))] for k in only]
+    keys, done = [], {}
+    for k, (solids, sp, main, carried, why) in enumerate(plan):
+        group = solids + carried
+        ck = None if sp["type"] == "free" else \
+            cache.key(sp, group, _union_bb([geo.bb(i) for i in group]), excluded(sp)[1], why, float(sp.get("home", 0) or 0))
+        keys.append(ck)
+        hit = cache.get(ck)
+        if hit:
+            done[k] = hit
+    todo = [k for k in range(len(plan)) if k not in done]
+
+    def cost(k):   # the long searches first, so the last worker does not start one at the end (a sliding house door: 15 s)
+        b = _union_bb([geo.bb(i) for i in plan[k][0] + plan[k][3]])
+        return (plan[k][1]["type"] == "slide", float(np.linalg.norm(np.array(b[3:]) - b[:3])))
+    done.update(_parallel(step, sorted((k for k in todo if plan[k][1]["type"] != "free"), key=cost, reverse=True),
+                          lambda k: one(*plan[k])))
+    for k in todo:
+        if k not in done:
+            done[k] = one(*plan[k])
+    for k in range(len(plan)):
+        j, note = done[k]
         joints.append(j)
-        notes.append(f"{j['name']}: {j['type']} {lo}..{hi} ({', '.join(how)})")
+        notes.append(note)
+        cache.put(keys[k], j, note)
+    cache.save()
 
     # parents / drives refer to a part name or prefix: map it to the joint that moves that part
     def joint_of(ref):
@@ -770,6 +1008,12 @@ def build(step):
                 j["drive"]["joint"] = d
             else:
                 j.pop("drive")
+    # a screw that drives a carriage by a ratio keeps its limits: turned round and round its value would jump back
+    # by 360 deg and the carriage with it (a crank's loop is solved, not driven by a ratio, and keeps turning)
+    geared = {j["drive"]["joint"] for j in joints if j.get("drive") and "crank" not in j["drive"]}
+    for j in joints:
+        if j["name"] in geared:
+            j.pop("wrap", None)
     _carry_inferred(geo, insts, joints, notes)
     _check_keys(insts, joints, notes)
     return joints, notes
@@ -818,19 +1062,25 @@ def _carry_inferred(geo, insts, joints, notes):
             return False
         return any(_same_line(f, g) for f in geo.cyl(i) for g in geo.cyl(m))
 
-    fixed = [i for i in insts if i.name not in owner_joint and not i.flexible]
     moving = [i for i in insts if i.name in owner_joint]
+    fixed = [i for i in insts if i.name not in owner_joint and not i.flexible]
+    # only a part whose (held) box reaches into a moving part's box can lie inside it: the rest is not measured
+    # (a house of 4600 solids: 355 000 box pairs before)
     for i in fixed:
+        near = [m for m in moving if geo.near(i) and _overlap(geo.near(i), geo.bb(m), tol)]
+        if not near:
+            continue
         if not geo.cyl(i):
             # no bore to go by: a fixed part wholly inside a moving one would be left behind; say so
-            hosts = sorted({owner_joint[m.name]["name"] for m in moving
+            hosts = sorted({owner_joint[m.name]["name"] for m in near
                             if inside(geo.bb(i), geo.bb(m)) and _vol(i.shape) < 0.5 * _vol(m.shape)})
             if hosts:
                 notes.append(f"WARNING {i.name}: lies inside moving {', '.join(hosts)} but stays fixed; add it to "
                              f"that part's \"with\" if it belongs to it")
             continue
-        js = {owner_joint[m.name]["name"]: owner_joint[m.name] for m in moving if holds(m, i)}
-        if len(js) != 1 or any(holds(o, i) for o in fixed if o is not i):
+        js = {owner_joint[m.name]["name"]: owner_joint[m.name] for m in near if holds(m, i)}
+        if len(js) != 1 or any(holds(o, i) for o in fixed
+                               if o is not i and geo.near(o) and _overlap(geo.near(o), geo.bb(i), tol)):
             continue
         j = next(iter(js.values()))
         j["parts"].append(i.name)
@@ -947,8 +1197,19 @@ def generate(step, force=False):
 def ensure(step):
     """Regenerate when stale; quiet no-op otherwise. Used by the hook and the viewer server."""
     try:
-        if needed(step):
-            return generate(step)
+        if not needed(step):
+            return None
+        # one build at a time per model (the export hook and SolidCraft's own rebuild both ask): the second one waits
+        # and finds the file up to date, instead of searching every joint again beside it with its own workers
+        lk = os.path.join(core.CACHE, "motion", hashlib.sha1(os.path.abspath(motion_file(step)).lower().encode())
+                          .hexdigest()[:20] + ".lock")   # not beside the model: nothing in the person's folder
+        os.makedirs(os.path.dirname(lk), exist_ok=True)
+        fd, res = core.lock(lk, lambda: None if needed(step) else {"ok": True, "same": True, "waited": True}, stale=600)
+        if res is not None:
+            return res
+        try:
+            return generate(step) if needed(step) else None
+        finally:
+            core.unlock(fd, lk)
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}
-    return None

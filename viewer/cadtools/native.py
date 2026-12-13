@@ -433,6 +433,28 @@ def parts_list(path):
     return out
 
 
+def boxes(path):
+    """{solid name: (box in the assembly, exact)} from the manifest alone, the names `load` gives. exact: the box is the
+    one core.bbox measures (one solid, placed by a matrix that only swaps or flips axes); else it holds the solid
+    (the box of the whole part, turned), good for a near / far test without measuring. {} when there is no manifest."""
+    try:
+        man = _model_manifest(folder_of(path))
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for ins, shape, names in _named_instances(man):
+        bb, m = shape.get("bbox"), ins["m"]
+        if not bb:
+            continue
+        c = [sum(r[k] * (bb[k] + bb[k + 3]) / 2 for k in range(3)) + r[3] for r in m]
+        h = [sum(abs(r[k]) * (bb[k + 3] - bb[k]) / 2 for k in range(3)) for r in m]
+        box = [c[k] - h[k] for k in range(3)] + [c[k] + h[k] for k in range(3)]
+        exact = len(names) == 1 and all(min(abs(r[k]), abs(abs(r[k]) - 1)) < 1e-9 for r in m for k in range(3))
+        for n in names:
+            out[n] = (box, exact)
+    return out
+
+
 def _mesh_quality(instances):
     """Quarter-octave bins of model deflection in micrometres; local meshes use the binned value."""
     import numpy as np
