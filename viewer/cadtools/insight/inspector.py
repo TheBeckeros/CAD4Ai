@@ -108,16 +108,26 @@ def islands(f, anchors, joints=None, free=None, origin=None):
     return out
 
 
+def pieces_declared(decl, n):
+    """Does a parts.json "pieces" declare n solids? An int, a list of allowed counts, or {variant label: count}
+    (variants share one parts.json, so one part may have 2 solids in one variant and 3 in another)."""
+    if isinstance(decl, dict):
+        return n in decl.values()
+    if isinstance(decl, (list, tuple)):
+        return n in decl
+    return decl == n
+
+
 def fragments(f, info, found):
-    """Parts made of several solids. Declared ("pieces": n in parts.json) = fine; else a note; a piece that is an
-    island turns the island into split_island (a part cut in two, one piece left hanging)."""
+    """Parts made of several solids. Declared ("pieces": n | [n, m] | {variant: n} in parts.json) = fine; else a note;
+    a piece that is an island turns the island into split_island (a part cut in two, one piece left hanging)."""
     by_owner = {}
     for n, s in f["solids"].items():
         by_owner.setdefault(s["owner"], []).append(n)
     isl = {p: x for x in found if x["kind"] == "island" for p in x["parts"]}
     out = []
     for o, sols in by_owner.items():
-        if len(sols) < 2 or (info.get(o) or {}).get("pieces") == len(sols):
+        if len(sols) < 2 or pieces_declared((info.get(o) or {}).get("pieces"), len(sols)):
             continue
         if o in isl:
             x = isl[o]
@@ -132,7 +142,8 @@ def fragments(f, info, found):
                             f"{o} consists of {len(sols)} separate solids" + (" (a rod / tube: its load path is cut)"
                                                                                if slender else ""), [o],
                             "one part should be one solid unless it is made of pieces on purpose",
-                            f'if on purpose, set "pieces": {len(sols)} in parts.json; else find what cut it apart',
+                            f'if on purpose, set "pieces": {len(sols)} in parts.json (variants with other counts: '
+                            f'a list [{len(sols)}, ..] or {{"<variant>": {len(sols)}}}); else find what cut it apart',
                             _centre(f, sols), 0.7 if slender else 0.6))
     return out
 
