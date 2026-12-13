@@ -371,14 +371,26 @@ def _parse_axis(a):
     return v / np.linalg.norm(v)
 
 
-class _Scene:
-    """Fixed parts near a moving solid, with their home overlaps (so press fits are not collisions)."""
+def _box_common(a, b):
+    """Volume of the intersection of two boxes: an upper bound of the common volume of what they hold."""
+    v = 1.0
+    for k in range(3):
+        e = min(a[k + 3], b[k + 3]) - max(a[k], b[k])
+        if e <= 0:
+            return 0.0
+        v *= e
+    return v
 
-    def __init__(self, geo, mover, exclude, reach):
+
+class _Scene:
+    """Fixed parts near a moving solid, with their home overlaps (so press fits are not collisions). lazy: a home
+    overlap is measured the first time a pose needs that part's boolean (most parts in reach never do)."""
+
+    def __init__(self, geo, mover, exclude, reach, lazy=False):
         if not isinstance(geo, _Geo):  # older scripts pass the instance list (panel_motion.py)
             geo = _Geo(geo)
         bb = geo.bb(mover)
-        self.near = []
+        self.mover, self.bb, self.near = mover, bb, []
         for o in geo.insts:
             if o is mover or o.name in exclude or o.owner == mover.owner:
                 continue
@@ -387,13 +399,54 @@ class _Scene:
                 continue
             ob = geo.bb(o)
             if ob and _overlap(bb, ob, reach):
-                self.near.append((o, ob, _common(mover.shape, o.shape) if _overlap(bb, ob, 0.01) else 0.0))
+                self.near.append([o, ob, None if lazy else self._home(o, ob)])
+        if bb:   # the moved box comes from the 8 corners of the home box, padded (a freeform box is read off a mesh)
+            self.corners = np.array([[bb[i], bb[j + 1], bb[k + 2]] for i in (0, 3) for j in (0, 3) for k in (0, 3)], float)
+            self.pad = 0.01 + 1e-4 * float(max(np.array(bb[3:]) - bb[:3]))
+
+    def _home(self, o, ob):
+        return _common(self.mover.shape, o.shape) if _overlap(self.bb, ob, 0.01) else 0.0
 
     def hits(self, shape):
         b = core.bbox(shape)
-        for o, ob, home in self.near:
-            if _overlap(b, ob) and _common(shape, o.shape) > home + TOL:
-                return o.name
+        for e in self.near:
+            o, ob = e[0], e[1]
+            if _overlap(b, ob):
+                if e[2] is None:
+                    e[2] = self._home(o, ob)
+                if _common(shape, o.shape) > e[2] + TOL:
+                    return o.name
+        return None
+
+    def moved_box(self, kind, origin, axis, v):
+        """A box that holds the mover at joint value v, without moving or measuring the shape."""
+        if kind in ("hinge", "rotate"):
+            a = math.radians(v)
+            o, ax = np.asarray(origin, float), np.asarray(axis, float)
+            p = self.corners - o
+            r = o + p * math.cos(a) + np.cross(ax, p) * math.sin(a) + np.outer(p @ ax, ax) * (1 - math.cos(a))
+            lo, hi = r.min(0), r.max(0)
+        else:
+            d = np.asarray(axis, float) * v
+            lo, hi = self.corners[0] + d, self.corners[-1] + d
+        return [float(x) - self.pad for x in lo] + [float(x) + self.pad for x in hi]
+
+    def hits_at(self, kind, origin, axis, v):
+        """hits() of the mover at joint value v. A part whose box meets the moved box by no more than TOL cannot
+        overlap it by more (the common volume is at most the box intersection), so most poses need no boolean and
+        no moved copy of the shape: a long slide past parts it never reaches, a door whose frame it only touches."""
+        if not self.bb:
+            return self.hits(_moved(self.mover.shape, kind, origin, axis, v))
+        mb = self.moved_box(kind, origin, axis, v)
+        cand = [e for e in self.near if _box_common(mb, e[1]) > TOL]
+        if not cand:
+            return None
+        shape = _moved(self.mover.shape, kind, origin, axis, v)
+        for e in cand:
+            if e[2] is None:
+                e[2] = self._home(e[0], e[1])
+            if _common(shape, e[0].shape) > e[2] + TOL:
+                return e[0].name
         return None
 
 
@@ -402,13 +455,13 @@ class _Group:
 
     def __init__(self, geo, movers, exclude, reach):
         self.deadline = time.monotonic() + JOINT_BUDGET
-        self.sc = [(m, _Scene(geo, m, exclude, reach(m))) for m in movers]
+        self.sc = [(m, _Scene(geo, m, exclude, reach(m), lazy=True)) for m in movers]
 
     def hits(self, kind, origin, axis, v):
         if time.monotonic() > self.deadline:
             raise _Timeout()
         for m, sc in self.sc:
-            h = sc.hits(_moved(m.shape, kind, origin, axis, v))
+            h = sc.hits_at(kind, origin, axis, v)
             if h:
                 return h
         return None
