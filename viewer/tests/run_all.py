@@ -37,7 +37,7 @@ def main():
     files = sorted(glob.glob(os.path.join(HERE, "test_*.py")) + glob.glob(os.path.join(HERE, "*.test.*js")))
     if args:
         files = [f for f in files if any(a in os.path.basename(f) for a in args)]
-    bad = 0
+    bad, failed, t0 = 0, [], time.time()
     with ThreadPoolExecutor(jobs) as ex:
         for path, rc, dt, out in ex.map(run, files):
             name = os.path.basename(path)
@@ -47,8 +47,17 @@ def main():
                 print(f"ok   {name} ({dt:.0f} s)")
             else:
                 bad += 1
+                failed.append(name)
                 print(f"FAIL {name} ({dt:.0f} s)\n{out}")
     print("ALL OK" if not bad else f"{bad} file(s) failed")
+    try:   # the run is kept in the solution memory (cadtools/cases.py): which files failed, how long it took
+        sys.path.insert(0, ROOT)
+        from cadtools import cases
+        cases.measure("run_all" + (":" + ",".join(args) if args else ""),
+                      f"{len(files) - bad} ok, {bad} failed" + (": " + ", ".join(failed) if failed else ""),
+                      {"failed": failed, "seconds": round(time.time() - t0), "files": len(files)})
+    except Exception:  # noqa: BLE001
+        pass
     return 1 if bad else 0
 
 

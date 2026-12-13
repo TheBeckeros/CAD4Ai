@@ -560,7 +560,16 @@ def cmd_optimize(a):
     vary = optimize.parse_vary(a.vary)
     obj, sense = (a.minimize, 1) if a.minimize else (a.maximize, -1)
     fs = optimize.parse_fem(a.fem) if a.fem else None
-    core.emit(optimize.optimise(a.script, vary, obj, sense, a.subject or [], fs, a.budget, a.workers, a.apply))
+    res = optimize.optimise(a.script, vary, obj, sense, a.subject or [], fs, a.budget, a.workers, a.apply)
+    try:   # the outcome is kept: a later session finds what was tried and the numbers (solution memory)
+        from cadtools import cases
+        best = res.get("best") or {}
+        cases.measure("optimize:" + os.path.basename(a.script),
+                      f"{'min' if sense == 1 else 'max'} {obj} over {a.vary}: best {best.get('params')} -> "
+                      f"{best.get('metrics')}", {"vary": a.vary, "subject": a.subject, "best": best})
+    except Exception:  # noqa: BLE001
+        pass
+    core.emit(res)
 
 
 def cmd_views(a):
@@ -739,9 +748,22 @@ def cmd_self_enhance(a):
         core.emit(selfenhance.learn(a.what, a.area, a.into, a.tool, a.evidence, a.when, a.project or None))
     elif a.action == "lessons":
         core.emit(selfenhance.lessons(a.area, a.open))
+    elif a.action == "solved":
+        from cadtools import cases
+        if not a.id or not (a.failed or a.cause or a.fix):
+            core.emit({"ok": False, "error": "self-enhance solved ID --cause .. --fix .. [--tried ..] [--test PATH] "
+                                             "(or --failed when the fix did not hold)"})
+            sys.exit(1)
+        core.emit(cases.solve(int(a.id), a.cause, a.fix, a.tried, a.test, a.failed))
+    elif a.action == "cases":
+        from cadtools import cases
+        words = ([a.id] if a.id else []) + (a.words or [])
+        rows = cases.search(words, limit=a.limit) if words else sorted(
+            cases._read(), key=lambda r: -r.get("last", 0))[:15]
+        core.emit({"ok": True, "cases": rows, "store": cases.STORE})
     else:
-        core.emit({"ok": False, "error": "self-enhance action: add|learn|lessons|set|list|done|review|analyze|ideas|"
-                                         "roadmap|refine|accept|reject"})
+        core.emit({"ok": False, "error": "self-enhance action: add|learn|lessons|solved|cases|recipe|set|list|done|"
+                                         "review|analyze|ideas|roadmap|refine|accept|reject"})
         sys.exit(1)
 
 
@@ -926,6 +948,10 @@ def main(argv=None):
     s.add_argument("--tool", default="", help="learn: the plugin path of the script or function that measured it")
     s.add_argument("--evidence", default="", help="learn: the numbers and how they were measured")
     s.add_argument("--when", default="", help="learn: the situation in which a session must know it")
+    s.add_argument("words", nargs="*", help="cases: search words")
+    s.add_argument("--tried", action="append", default=[], help="solved: what was tried and did not help (repeat)")
+    s.add_argument("--test", default="", help="solved: the regression test that guards the fix")
+    s.add_argument("--failed", action="store_true", help="solved: the recorded fix did not hold, reopen the case")
     a = p.parse_args(argv)
     try:
         from cadtools import install

@@ -65,6 +65,30 @@ with open(cases.STORE, "a", encoding="utf-8") as fh:
 check(len(cases.search(["radius"])) >= 1, "a corrupt line breaks the reader")
 check(cases.open_for("script:part.py", MODEL_DIR) == [], "a solved case is not open")
 
+# --- Task 2: the commands
+CLI = os.path.join(HERE, "cad4ai.py")
+
+
+def cli(*args):
+    p = subprocess.run([sys.executable, "-B", CLI, *args], capture_output=True, text=True, encoding="utf-8",
+                       env=dict(os.environ, CAD4AI_HOME=HOME))
+    try:
+        return json.loads(p.stdout)
+    except ValueError:
+        return {"raw": p.stdout[-300:] + p.stderr[-300:]}
+
+
+nc = cases.observe(cases.parse("Traceback\nRuntimeError: fillet radius too big for edge", "python box.py",
+                               MODEL_DIR)["failures"][0], MODEL_DIR)
+out = cli("self-enhance", "solved", str(nc["id"]), "--cause", "radius over half the wall", "--fix", "radius 1.5",
+          "--tried", "radius 2.9")
+check(out.get("ok") and out["case"]["fix"] == "radius 1.5" and "radius 2.9" in out["case"]["tried"], f"solved CLI: {out}")
+out = cli("self-enhance", "cases", "fillet")
+check(any(c["id"] == nc["id"] for c in out.get("cases", [])), f"cases CLI search: {out}")
+m = cases.measure("run_all", "57 ok, 0 failed", {"seconds": 400})
+m = cases.measure("run_all", "56 ok, 1 failed: test_x.py", {"failed": ["test_x.py"]})
+check(m["seen"] == 2 and "test_x.py" in m["symptom"], f"measure is not one record per subject: {m}")
+
 if bad:
     print("FAIL\n  " + "\n  ".join(bad))
     sys.exit(1)
