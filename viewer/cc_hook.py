@@ -147,6 +147,40 @@ def _working_style():
         return ""
 
 
+def _orientation():
+    """What CAD4Ai is and everything it has (cadtools/orient.py, block "brief" of docs/CAPABILITIES.md + live counts)."""
+    try:
+        sys.path.insert(0, HERE)
+        from cadtools import orient
+        return orient.brief() + "\n\n"
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _is_plugin_repo(cwd):
+    """A session in the plugin's own repository (or a checkout of it) also gets the orientation."""
+    try:
+        with open(os.path.join(cwd, ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
+            return json.load(f).get("name") == "CAD4Ai"
+    except (OSError, ValueError):
+        return False
+
+
+def _web_hint(ev):
+    """Before WebSearch / WebFetch in a CAD folder: what the plugin already has for the query (no block, a hint)."""
+    ti = ev.get("tool_input") or {}
+    q = " ".join(str(ti.get(k, "")) for k in ("query", "prompt"))
+    cwd = ev.get("cwd") or os.getcwd()
+    if not q.strip() or not (_is_cad_folder(cwd) or _is_plugin_repo(cwd)):
+        return None
+    try:
+        sys.path.insert(0, HERE)
+        from cadtools import orient
+        return orient.web_hint(q) or None
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def start(ev):
     try:
         sys.path.insert(0, HERE)
@@ -155,12 +189,13 @@ def start(ev):
     except Exception:  # noqa: BLE001
         pass
     _daily()
-    if not _is_cad_folder(ev.get("cwd") or os.getcwd()):
+    cwd = ev.get("cwd") or os.getcwd()
+    if not (_is_cad_folder(cwd) or _is_plugin_repo(cwd)):
         return  # no CAD work here: no tokens spent on the hint
     out({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext":
+         _orientation() +
          f'CAD4Ai local tools (heavy work on this PC, short JSON back): python "{CLI}" <summary|diff|query|collide|holes|'
-         'dist|section|mass|set|verify|doctor|lint|new|std|vendor|fem|dfm|optimize|views|find> ... (skill cad-tools). '
-         'Measure geometry with `cad4ai query M "bbox P" "dist A B" "overlap A B" "faces P >Z" "at x,y,z"` (many '
+         'dist|section|mass|set|verify|doctor|lint|new|std|vendor|fem|dfm|optimize|views|find> ... (skill cad-tools). '         'Measure geometry with `cad4ai query M "bbox P" "dist A B" "overlap A B" "faces P >Z" "at x,y,z"` (many '
          'questions, one call), never with importStep in a throwaway script; edit parts.json / motion.json with '
          '`cad4ai set`, not a json script. '
          'Hooks already report: doctor on a failing script, diff/validity/collisions/expect()/attach/access after a .cad4ai export, '
@@ -226,6 +261,11 @@ def _model_of(p):
 
 
 def pre(ev):
+    if ev.get("tool_name") in ("WebSearch", "WebFetch"):
+        hint = _web_hint(ev)
+        if hint:
+            out({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": hint}})
+        return
     if ev.get("tool_name") in ("Bash", "PowerShell") or "command" in (ev.get("tool_input") or {}):
         _cmd_started(ev)
         hint = _quote_trap(str((ev.get("tool_input") or {}).get("command", "")))
@@ -777,6 +817,7 @@ def main():
 if __name__ == "__main__":
     try:
         sys.stdout.reconfigure(encoding="utf-8")
+        sys.stdin.reconfigure(encoding="utf-8", errors="replace")   # Claude Code sends UTF-8; Windows reads cp1250
     except Exception:  # noqa: BLE001
         pass
     try:

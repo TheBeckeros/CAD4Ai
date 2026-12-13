@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.10.0] - 2026-12-13
+
+### Added
+- **Claude knows the whole plugin from the first message.** The SessionStart hook now opens every CAD session (and
+  sessions in the plugin repository) with an orientation: what CAD4Ai is, how the PC, the hooks and the viewer share
+  the work, what never to model by hand, the workflow, the skills, and live counts (49 commands, 137 part families,
+  62 engineering-table functions, skills, agents), built by the new `cadtools/orient.py` from the plugin's own sources,
+  so it cannot go stale.
+- `cad4ai can` prints that orientation; `cad4ai can --full` the whole inventory (every command with its help, skill,
+  agent, part family with an example code, table function, cadtools module, hook); `cad4ai can <words>` (Czech or
+  English, word forms folded) finds the matching signpost rows, commands, table functions, modules and part families.
+- Before a WebSearch / WebFetch in a CAD folder the PreToolUse hook adds what the plugin already has for the query
+  (a "pojistný kroužek na hřídeli" search gets `st.circlip` and DIN 471); a query with nothing in the plugin gets nothing.
+- `docs/CAPABILITIES.md`: the signpost "need -> command / library / table / skill" with the orientation block; skill
+  cad-tools points to it. `tests/test_capabilities.py` fails when a command, skill, agent or module is missing from it.
+
+### Fixed
+- Hooks read their JSON input as UTF-8: on Windows it was read as cp1250, so Czech text in a command, a path or a
+  query reached the hooks garbled.
+
 ## [3.9.0] - 2026-12-13
 
 ### Added

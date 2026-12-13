@@ -16,7 +16,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Read|Bash|PowerShell",
+        "matcher": "Read|Bash|PowerShell|WebSearch|WebFetch",
         "hooks": [
           {
             "type": "command",

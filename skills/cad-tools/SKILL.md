@@ -7,6 +7,11 @@ description: Use whenever you work on a CAD model (STEP, CadQuery script) and wo
 
 Keep modelling natively: a Python CadQuery script that saves the native model `<name>.cad4ai` (a folder; `assy.export("<name>.cad4ai")` with `cadtools` imported; an old `.export("x.step")` in such a script writes `x.cad4ai` too, `CAD4AI_STEP=1` turns that off). STEP only on request: the viewer's Export menu or `cad4ai export M.cad4ai [--format step] [--out P]`; a foreign STEP is still accepted everywhere (`cad4ai convert X.step` makes a native copy). Every `cad4ai` command takes a `.cad4ai` folder or a STEP. Never read files inside a `.cad4ai` folder as text (the hook denies it): use `cad4ai summary`. Design variants: `<name>@<label>.cad4ai` in one folder. These tools only check and help.
 
+## Signpost: ask the plugin before the web (always)
+`docs/CAPABILITIES.md` is one page of what the plugin already does (CLI, library, tables, sheet metal, form, routing,
+skills, agents, researched notes). `cad4ai can <words>` (Czech or English) greps it and the part library in one call.
+Search the web or write a script only when it finds nothing, and then keep the answer in the plugin.
+
 ## Self-enhance log (always, silently)
 Log every friction (failed op, fired check, user correction, wrong assumption) with `cad4ai self-enhance add` and run
 `cad4ai self-enhance review` at the end of a larger task; propose systemic fixes. See skill `cad-self-enhance`.

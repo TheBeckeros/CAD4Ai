@@ -39,6 +39,7 @@
   cad4ai sc       check M.cad4ai              did every part, volume, place and joint arrive there
   cad4ai sc       notes|selection M.cad4ai    what the person noted / selected there;  resolve M ID --reason "..."
   cad4ai index    [folders..]  /  cad4ai find "text"      search your own CadQuery scripts
+  cad4ai can      [WORDS..] [--full]          does the plugin already do this? no words: orientation; --full: everything
 Results are cached (~/.CAD4Ai/cache); a second call on an unchanged file is instant.
 """
 import argparse
@@ -693,6 +694,18 @@ def cmd_find(a):
     core.emit(index.find(" ".join(a.query), a.k))
 
 
+def cmd_can(a):
+    """Does the plugin already do this? No words: the orientation; --full: the whole live inventory; words: every
+    signpost row, command, table function, module, skill and part family that mentions them (cadtools/orient.py)."""
+    from cadtools import orient
+    if a.full or not a.words:
+        print(orient.full_text() if a.full else orient.brief())   # text command: main() passes it to stdout
+        return
+    r = orient.search(a.words)
+    core.emit({"ok": True, **r} if r else
+              {"ok": True, "hint": f"nothing in the plugin mentions this: read {orient.PAGE} sections 1-6, then search"})
+
+
 def cmd_self_enhance(a):
     from cadtools import selfenhance
     if a.action == "add":
@@ -878,6 +891,9 @@ def main(argv=None):
     s.add_argument("--force", action="store_true", help="replace an existing target folder")
     s = add("index", cmd_index)
     s.add_argument("folders", nargs="*")
+    s = add("can", cmd_can)
+    s.add_argument("words", nargs="*")
+    s.add_argument("--full", action="store_true", help="the whole live inventory as one page")
     s = add("find", cmd_find)
     s.add_argument("query", nargs="+")
     s.add_argument("-k", type=int, default=6)
