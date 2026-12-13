@@ -142,6 +142,66 @@ def _saved(model):
     return os.stat(os.path.join(native.folder_of(model), native.MANIFEST)).st_mtime_ns
 
 
+# ---------------------------------------------------------------- a SolidCraft without a free connection
+
+waiting = {}                  # key -> "sync" | "show": not in SolidCraft yet, it had no free connection
+retry_at = 0.0                # when to try them again
+PAUSE, PAUSE_MAX = 5, 60      # [s]
+_pause = PAUSE
+
+
+def request(key, do):
+    """Leave work to the panel's process: `sync` or `show` of the key's own model."""
+    _write(os.path.join(ROOT, key, f"request-{do}.json"), {"do": do})
+
+
+def update(key, model, do="sync"):
+    """Bring the design up to date; when SolidCraft is full, `retry` does it later. Returns the bridge's result."""
+    global retry_at, _pause
+    from . import bridge
+    res = bridge.show(model, start=False) if do == "show" else bridge.sync(model, serve=False)
+    if not res.get("busy"):
+        waiting.pop(key, None)
+        threading.Thread(target=bridge.settle, args=(model,), daemon=True).start()
+    elif key not in waiting:
+        if not waiting:
+            retry_at, _pause = time.time() + PAUSE, PAUSE
+        waiting[key] = do
+    elif do == "show":
+        waiting[key] = do         # it updates the design as well
+    return res
+
+
+def _said(res):
+    return ("waiting: SolidCraft has no free connection, close chats you do not use" if res.get("busy") else
+            "updated in SolidCraft" if res.get("open") or res.get("shown") else "the design is not open in SolidCraft")
+
+
+def retry(now=None):
+    """Try again what waits for a connection, less and less often."""
+    global retry_at, _pause
+    now = time.time() if now is None else now
+    if not waiting or now < retry_at:
+        return
+    for key, do in list(waiting.items()):
+        model = model_of(key)
+        if not model or not native.is_native(model):
+            waiting.pop(key, None)
+            continue
+        try:
+            res = update(key, model, do)
+        except Exception as e:  # noqa: BLE001 - one broken model must not stop the others
+            waiting.pop(key, None)
+            publish(key, model, status=f"failed: {type(e).__name__}: {str(e)[:200]}")
+            continue
+        if res.get("busy"):
+            _pause = min(PAUSE_MAX, _pause * 2)
+            retry_at = now + _pause
+            return
+        publish(key, model, status=_said(res))
+        refresh(key, model)
+
+
 def set_params(key, model, values, undo=False):
     """Write the values into the model's script, run it and update the design; a script that fails gets its old
     values back. Returns the status line."""
@@ -174,15 +234,15 @@ def set_params(key, model, values, undo=False):
         params.write_params(script, before)
         last = [x for x in (r.get("stderr") or "").strip().splitlines() if x.strip()][-1:] or ["no message"]
         raise ValueError(f"the script failed, the old value is back: {last[0].strip()[:200]}")
-    res = bridge.sync(model, serve=False)
-    threading.Thread(target=bridge.settle, args=(model,), daemon=True).start()
+    res = update(key, model)
     from . import panel
     try:
         panel.snapshot(model)   # the Versions tab, also when no viewer runs
     except Exception:  # noqa: BLE001
         pass
     _set_undo(key, None if undo else before)
-    tail = "" if res["open"] else " (open the design to see it)"
+    tail = (" (not shown yet: SolidCraft has no free connection, close chats you do not use)" if res.get("busy") else
+            "" if res["open"] else " (open the design to see it)")
     return f"{', '.join(changes)} in {time.time() - t:.1f} s{tail}"
 
 
@@ -247,6 +307,8 @@ def handle(key, req):
             status = set_params(key, model, old, undo=True) if old else "nothing to undo"
         elif do == "ask":
             status = ask(model, str(req.get("text") or "")[:4000])
+        elif do in ("sync", "show"):   # from another process of ours that found SolidCraft full
+            status = _said(update(key, model, do))
         elif do == "variant":
             status = _variant(model, str(req.get("name")))
         elif do in panel.ACTIONS:
@@ -291,7 +353,9 @@ def _variant(model, label):
     hit = next((i for i in srv_history.variants_of(native.folder_of(model))["items"] if i["label"] == label), None)
     if not hit:
         raise ValueError(f"no variant {label}")
-    bridge.show(hit["path"], start=False)
+    res = bridge.show(hit["path"], start=False)
+    if res.get("busy"):
+        raise ValueError(res["note"])
     return f"variant {label} opened in its own tab"
 
 
@@ -360,6 +424,8 @@ def _code():
 def main():
     if running():
         return
+    from . import bridge, client
+    bridge.pool = client.Shared()
     code, looked, renewed = _code(), time.time(), False
     os.makedirs(os.path.join(ROOT, ANY), exist_ok=True)
     stop = threading.Event()
@@ -372,8 +438,9 @@ def main():
     last = time.time()
     try:
         while time.time() - last < IDLE:
-            if step():
+            if step() or waiting:
                 last = time.time()
+            retry()
             if time.time() - looked > BEAT:
                 looked = time.time()
                 if _code() != code:
@@ -382,6 +449,9 @@ def main():
             time.sleep(0.2)
     finally:
         stop.set()
+        for key, do in waiting.items():
+            request(key, do)      # for the process that comes next
+        bridge.pool.close()
         _write(os.path.join(ROOT, "alive.json"), {"t": 0})
         if renewed:
             ensure()

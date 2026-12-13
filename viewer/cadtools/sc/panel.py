@@ -135,7 +135,7 @@ def open_model(key, model, req):
 def save(key, model, req):
     """The SolidCraft design (hidden parts, notes, views), the project the model is in, and a version."""
     from . import bridge
-    done = []
+    done, missed = [], ""
     path = bridge.design_path(model)
     try:
         with bridge._connect(os.path.dirname(path)) as c:
@@ -143,6 +143,8 @@ def save(key, model, req):
             if tab:
                 c.call("file.save", {"path": path}, tab["document_id"])
                 done.append("design")
+    except client.Busy as e:
+        missed = f"; the design is not saved: {e}"
     except client.Unavailable:
         pass
     _viewer()
@@ -153,7 +155,7 @@ def save(key, model, req):
         done.append("project")
     snapshot(model)
     done.append("version")
-    return "saved: " + ", ".join(done)
+    return "saved: " + ", ".join(done) + missed
 
 
 def pack(key, model, req):

@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.2.1] - 2026-12-13
+
+### Fixed
+- **SolidCraft without a free connection** (every open chat with SolidCraft's MCP server holds one) was reported as "not
+  running" and the change never reached the design. The message now names the real cause, and CAD4Ai keeps trying and
+  updates the design by itself once a connection is free. Save in the panel says when the design was not saved.
+- The panel's process keeps one connection to SolidCraft instead of opening one for every action, and opens it again after
+  SolidCraft was closed.
+
+### Added
+- Design and plan of the dashboard beside SolidCraft (`docs/specs/2026-12-13-dashboard-solidcraft-design.md`); not built yet.
+
 ## [3.2.0] - 2026-12-13
 
 Claude works on a design the same way on every computer the plugin is installed on.

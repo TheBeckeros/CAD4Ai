@@ -5,6 +5,8 @@ panel     a panel request changes the script's parameter, rebuilds and writes th
           nothing
 state     state.json: parameters with group, unit and range, variants, status
 ask       the message lands in the inbox of the chat that works on the model, with the open notes
+connection  one kept connection serves many uses; a new folder or a restarted SolidCraft opens it again
+busy      SolidCraft has no free connection: said so, and the panel's process catches up later
 hook      only a model once shown is synced after an export
 settle    (with SolidCraft) a change is shown at once and saved later, never together with the person's unsaved work
 save      the save of a shown model starts the update
@@ -188,6 +190,91 @@ def test_ask():
     assert len(files) == 1 and d["kind"] == "ask" and "kulatější" in d["comment"]
     assert "note 1 on LID at 1.00, 2.00, 3.00: tady díru" in d["comment"] and "KNOB" not in d["comment"]
     assert [n["id"] for n in bridge.notes(m)] == [1] and len(bridge.notes(m, None)) == 2
+
+
+def test_connection():
+    """One kept connection: opened once, opened again for a new folder or after SolidCraft went away."""
+    made = []
+
+    class Fake:
+        def __init__(self, allow=()):
+            self.allow, self.up, self.closed = list(allow), True, False
+            made.append(self)
+
+        def alive(self):
+            return self.up
+
+        def close(self):
+            self.closed = True
+    a, b = os.path.join(TMP, "a"), os.path.join(TMP, "b")
+    s = client.Shared(Fake)
+    with s.use([a]) as c:
+        with s.use([a]) as again:
+            assert again is c
+        with s.use([b]) as other:      # the outer one is in use: not closed under its user's hands
+            assert other is not c and not c.closed
+        assert other.closed
+    with s.use([a]) as c2:
+        assert c2 is c and not c.closed
+    with s.use([b]) as c3:
+        assert c.closed and c3.allow == [a, b], c3.allow
+    c3.up = False                      # SolidCraft was closed and started again
+    with s.use([a]) as c4:
+        assert c4 is not c3 and c3.closed and c4.allow == [a, b]
+    s.close()
+    assert c4.closed
+
+    real = client.Client.__new__(client.Client)      # what SolidCraft 0.62 answers when all its connections are taken
+    real.call = lambda *_: (_ for _ in ()).throw(client.ScError(
+        "the SolidCraft app at 127.0.0.1:27878 refused this call without running it: it is serving as many connections "
+        "as it takes (each MCP server, CLI run or script connected to it holds one)."))
+    why = real._no_window()
+    assert isinstance(why, client.Busy) and "close" in str(why), why
+    real.call = lambda *_: {"documents": []}         # its own hidden session
+    assert type(real._no_window()) is client.Unavailable
+
+
+def test_busy():
+    """SolidCraft has no free connection: the change is not lost, the panel's process catches up."""
+    s, m, key = _box()
+    path = bridge.design_path(m)
+    open(path, "w").close()
+
+    def full(_folder):
+        raise client.Busy(client.BUSY)
+    bridge._connect = full
+    res = bridge.sync(m)
+    assert res["busy"] and not res["open"] and client.BUSY in res["note"], res
+    assert [(k, os.path.basename(p)) for k, p in serve.pending()] == [(key, "request-sync.json")]
+    res = bridge.show(m)               # must not start a second SolidCraft
+    assert not res["shown"] and not res.get("started") and len(serve.pending()) == 2, res
+    assert "design" in panel.save(key, m, {}) and client.BUSY in panel.save(key, m, {})
+    try:
+        bridge.resolve(m, 1, "done")
+        raise AssertionError("the notes of an open design were written behind its back")
+    except client.Busy:
+        pass
+
+    bridge.pool = object()             # from here on as the panel's process
+    sync, show, done = bridge.sync, bridge.show, []
+    try:
+        assert serve.step() == 2 and serve.waiting == {key: "show"}, serve.waiting
+        assert "no free connection" in _state(key)["status"] and not serve.pending()
+        pauses = []
+        for _ in range(6):
+            now = serve.retry_at + 0.01
+            serve.retry(now)
+            pauses.append(round(serve.retry_at - now))
+        assert pauses == [10, 20, 40, 60, 60, 60], pauses
+        bridge.show = lambda model, start=True: done.append(model) or {"shown": True}
+        serve.retry(serve.retry_at - 1)
+        assert not done, "not before its time"
+        serve.retry(serve.retry_at + 1)
+        assert done == [m] and not serve.waiting and _state(key)["status"] == "updated in SolidCraft"
+        assert "not shown yet" in _ask(key, do="set", name="LID_T", value=6) and serve.waiting == {key: "sync"}
+    finally:
+        bridge.sync, bridge.show, bridge.pool = sync, show, None
+        serve.waiting.clear()
 
 
 def test_hook():

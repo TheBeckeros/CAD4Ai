@@ -26,6 +26,14 @@ class Unavailable(ScError):
     """SolidCraft is not installed, not running or does not let agents connect."""
 
 
+# its documentation says 16 connections; measured with 0.62: full with 8 clients like this one
+BUSY = "SolidCraft has no free connection (every open chat with its MCP server holds one): close chats you do not use"
+
+
+class Busy(Unavailable):
+    """SolidCraft runs, but all its connections are taken."""
+
+
 def find_cli():
     """Path of solidcraft-cli, or None. CAD4AI_SOLIDCRAFT overrides ("0" switches the bridge off)."""
     own = os.environ.get("CAD4AI_SOLIDCRAFT")
@@ -57,13 +65,30 @@ class Client:
                                          "clientInfo": {"name": "CAD4Ai", "version": "1"}})
             self.version = (r.get("serverInfo") or {}).get("version", "")
             self._send({"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}})
-            if not headless:
-                tools = {t["name"] for t in self._rpc("tools/list", {}).get("tools", [])}
-                if "assistant_list" not in tools:
-                    raise Unavailable("SolidCraft is not running, or Preferences > AI > 'Let AI agents connect' is off")
+            if not headless and not self._window():
+                raise self._no_window()
         except BaseException:
             self.close()
             raise
+
+    def _window(self):
+        return any(t["name"] == "assistant_list" for t in self._rpc("tools/list", {}).get("tools", []))
+
+    def _no_window(self):
+        """Why this is not the window: a full SolidCraft lists its tools without the window's own and refuses every call."""
+        try:
+            self.call("document.list")
+        except ScError as e:
+            if "as many connections as it takes" in str(e):
+                return Busy(BUSY)
+        return Unavailable("SolidCraft is not running, or Preferences > AI > 'Let AI agents connect' is off")
+
+    def alive(self):
+        """The window still answers on this connection."""
+        try:
+            return self._window()
+        except ScError:
+            return False
 
     def _read(self):
         for line in self._p.stdout:
@@ -136,3 +161,38 @@ class Client:
 
     def __exit__(self, *_):
         self.close()
+
+
+class Shared:
+    """One connection to the window, kept by a process that lives long (SolidCraft has few of them). `with use(folders)`
+    gives it to one thread at a time. The folders a connection may touch are fixed when it starts, so a new folder opens
+    it again with all of them so far; so does a SolidCraft that was closed meanwhile."""
+
+    def __init__(self, opener=Client):
+        self._open, self._lock = opener, threading.RLock()
+        self._c, self._allow, self._depth = None, [], 0
+
+    @contextlib.contextmanager
+    def use(self, folders):
+        folders = [os.path.abspath(f) for f in folders]
+        with self._lock:
+            new = [f for f in folders if f not in self._allow]
+            if self._depth and new:    # the kept one is in use right now, further up in this thread
+                with contextlib.closing(self._open(allow=folders)) as c:
+                    yield c
+                return
+            if not self._depth and (new or not self._c or not self._c.alive()):
+                self.close()           # first: its place may be the only free one
+                self._c = self._open(allow=self._allow + new)
+                self._allow += new
+            self._depth += 1
+            try:
+                yield self._c
+            finally:
+                self._depth -= 1
+
+    def close(self):
+        with self._lock:
+            if self._c:
+                self._c.close()
+                self._c = None

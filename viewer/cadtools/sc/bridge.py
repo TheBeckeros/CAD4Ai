@@ -136,9 +136,23 @@ def _create(r, path):
     return done
 
 
+pool = None   # client.Shared in the panel's process (serve.main), which keeps one connection for everything
+
+
 def _connect(folder):
     os.makedirs(serve.ROOT, exist_ok=True)
-    return client.Client(allow=[folder, serve.ROOT])   # (the panel's own folder: refresh_panel)
+    allow = [folder, serve.ROOT]   # (the panel's own folder: refresh_panel)
+    return pool.use(allow) if pool else client.Client(allow=allow)
+
+
+def _hand_over(folder, do, e):
+    """What to report when there is no window; a full SolidCraft is left to the panel's process, which tries again."""
+    if not isinstance(e, client.Busy):
+        return {"note": str(e)}
+    if pool is not None:
+        return {"busy": True, "note": str(e)}
+    serve.request(key_of(folder), do)
+    return {"busy": True, "note": f"{e}. CAD4Ai keeps trying and then updates the design by itself."}
 
 
 def refresh_panel(c, tab):
@@ -196,6 +210,8 @@ def settle(model, wait=None):
                 if tab and tab.get("dirty") and _revision(c, tab["document_id"]) == rev:
                     c.call("file.save", {}, tab["document_id"])
                     saved = True
+        except client.Busy:
+            return False   # still ours and unsaved: the next change saves it
         except client.ScError:
             pass   # closed meanwhile: opening it reads the changed parts again
         _set_pending(folder, None)
@@ -233,7 +249,7 @@ def sync(model, serve=True):
                             _publish(model, r["folder"])
                             refresh_panel(c, tab)
             except client.Unavailable as e:
-                res["note"] = str(e)
+                res.update(_hand_over(r["folder"], "sync", e))
     if serve and not res["open"]:
         _publish(model, r["folder"])
     if not res["open"] and (r["removed"] or any(n for n in r["changed"])) and os.path.isfile(path):
@@ -269,7 +285,9 @@ def show(model, start=True):
                 _drop_files(r)
         except client.Unavailable as e:
             exe = app()
-            if start and exe:
+            if isinstance(e, client.Busy):
+                res.update(shown=False, **_hand_over(r["folder"], "show", e))
+            elif start and exe:
                 subprocess.Popen([exe, path], close_fds=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 res.update(shown=True, started=True)
             else:
@@ -321,6 +339,8 @@ def resolve(model, note, reason):
             tab = _tab(c, path)
             if tab:
                 return c.call("markup.resolve", params, tab["document_id"])
+    except client.Busy:
+        raise   # the design may be open there: its notes are not written behind its back
     except client.Unavailable:
         pass
     with client.Client(headless=True, allow=[os.path.dirname(path)]) as c:

@@ -39,6 +39,8 @@ overwrite it.
 
 ## When it does not show
 - "not running, or ... 'Let AI agents connect' is off": the user turns it on in SolidCraft, Preferences > AI.
+- "no free connection": too many open chats hold SolidCraft's MCP server. The user closes some or turns that server off
+  where it is not needed (CAD4Ai has its own client); the change then appears by itself, do not retry.
 - A freeform shell takes its time once (tens of seconds) while SolidCraft's reader converts it; unchanged shapes are
   cached. Say so instead of retrying.
 - The panel is empty: the plugin is not installed. The user installs `solidcraft-plugin/cad4ai.zip` in Preferences >
