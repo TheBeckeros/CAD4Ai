@@ -1130,12 +1130,21 @@ def main():
             if code_stamp() != code0:   # the plugin was edited or updated: serve the new code, not the old one
                 srv.server_close()
                 RUNNER.stop()
-                flags = 0x00000008 | 0x00000200 | 0x08000000 if os.name == "nt" else 0
-                subprocess.Popen([sys.executable, os.path.abspath(__file__), "--port", str(a.port), "--data", STATE["data"]],
-                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                 creationflags=flags, close_fds=True, start_new_session=(os.name != "nt"))
+                restart_after_code_change(a.port, STATE["data"])
                 return
     RUNNER.stop()
+
+
+def restart_after_code_change(port, data):
+    """Start a successor with the new code on the same port (detached). Not in a test or a demo
+    (CAD4AI_NO_RESPAWN=1): the successor of a test's server once outlived the test. -> True when one was started."""
+    if os.environ.get("CAD4AI_NO_RESPAWN") == "1":
+        return False
+    flags = 0x00000008 | 0x00000200 | 0x08000000 if os.name == "nt" else 0
+    subprocess.Popen([sys.executable, os.path.abspath(__file__), "--port", str(port), "--data", data],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     creationflags=flags, close_fds=True, start_new_session=(os.name != "nt"))
+    return True
 
 
 def code_stamp():

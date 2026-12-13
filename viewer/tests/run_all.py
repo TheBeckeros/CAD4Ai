@@ -22,7 +22,9 @@ def run(path):
             return path, None, 0.0, "node not installed"
         cmd = [node, path]
     t = time.time()
-    p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
+    env = dict(os.environ, CAD4AI_NO_RESPAWN="1")   # a server a test starts never leaves a successor behind
+    p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900,
+                       env=env)
     return path, p.returncode, time.time() - t, (p.stdout + p.stderr)[-1500:]
 
 
