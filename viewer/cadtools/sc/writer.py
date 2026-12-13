@@ -445,8 +445,9 @@ def _write_parts(src, folder):
         exact = ensure([k for k in keys if not jobs[k][3]])   # coloured faces stay a STEP: records do not carry them
         # refused: once more with split faces and edges merged (the same geometry); the cut-up insulation of a house
         # needs it
-        again = [k for k, v in exact.items() if v is None and _merge(jobs[k])]
-        if again and records.version():
+        # (without SolidCraft nothing was refused: the STEP stays as it is)
+        again = [k for k, v in exact.items() if v is None and _merge(jobs[k])] if records.version() else []
+        if again:
             records.forget(again)
             exact.update(ensure(again))
         for k in keys:

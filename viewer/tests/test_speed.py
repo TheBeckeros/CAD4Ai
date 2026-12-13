@@ -210,3 +210,7 @@ def test_installed_once():
     f = cq.Shape.BoundingBox
     speed.install()
     assert cq.Shape.BoundingBox is f
+
+
+if __name__ == "__main__":     # run_all.py and CI run every file as a script
+    sys.exit(pytest.main([__file__, "-q", "-p", "no:cacheprovider"]))

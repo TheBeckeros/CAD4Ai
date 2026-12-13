@@ -418,6 +418,7 @@ from cadtools import params  # noqa: E402
 sp = os.path.join(d, "s.py")
 open(sp, "wb").write(b"W = 10.0  # width [mm] 1..50\r\nprint(W)\r\n")
 assert params.write_params(sp, {"W": 10.0}) == []
+os.utime(sp, (1e9, 1e9))     # an old file: two writes within one clock tick would carry the same time
 t0 = os.stat(sp).st_mtime_ns
 assert params.write_params(sp, {"W": 12.5}) == ["W 10.0→12.5"]
 assert open(sp, "rb").read() == b"W = 12.5  # width [mm] 1..50\r\nprint(W)\r\n", open(sp, "rb").read()
