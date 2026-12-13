@@ -20,6 +20,15 @@ into a scratch folder, a chat or memory, and log it with `cad4ai self-enhance le
 + `benchmark/sc_chains/`.
 
 ## Before calling a change done
-- `python viewer/tests/run_all.py` (every `viewer/tests/test_*.py`; CI runs the same on Windows and Ubuntu).
+- The tests of the area you touched: `python viewer/tests/run_all.py <name-filter ...>` (e.g. `capabilities guards`).
+  The whole suite (`run_all.py` with no filter, minutes) only before a push to GitHub or when the change touches the
+  shared core (`cadtools/core.py`, `native.py`, `cc_hook.py`, the server); run it in the background.
 - A viewer change: also load the viewer page (headless smoke test `tests/test_viewer_smoke.py` covers the windows).
 - Friction while working: `python viewer/cad4ai.py self-enhance add ...` (skill `cad-self-enhance`).
+
+## Releasing: local first, GitHub now and then
+- After a finished change: bump the version in `.claude-plugin/plugin.json` + CHANGELOG, commit only your own files
+  (other sessions work in this folder too: check `git status`), then `claude plugin update CAD4Ai@CAD4Ai`. The
+  marketplace is this local folder, so the update takes seconds and needs no GitHub.
+- GitHub (push, tag, release with `cad4ai.zip` taken from the tag, private backup `backup.ps1`) only when the person
+  asks, or at most once a day after larger work. Do not wait for CI: a red run is fixed in the next change.
