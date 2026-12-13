@@ -11,6 +11,13 @@ CLI command, skill, agent or `cadtools` module is missing here, so the page cann
 ## 0. Orientation (the SessionStart hook gives Claude exactly this block, with live counts)
 <!-- brief: start -->
 CAD4Ai ORIENTATION - what this plugin is and how to work with it (know this before the first step):
+- WHY IT EXISTS: so that Claude designs real products the way a senior design engineer does - parts that can be
+  made, bought, assembled, serviced and that work - instead of guessing. Four principles follow from it and decide
+  every doubt: (1) the PC computes, Claude decides - geometry, checks, tables and search run locally and come back as
+  a few lines, so tokens go to thinking, not to measuring scripts and screenshots; (2) nothing from memory - sizes come
+  from the standard-part library and the engineering tables, mechanisms from how real makers build them; (3) measured,
+  then done - every claim is backed by a check (collisions, what holds each part, access, function, review); (4) what a
+  session learns stays in the plugin (self-enhance), so the next one starts smarter.
 - WHAT: Claude as a CAD engineer. A model is a Python CadQuery script (sizes as UPPER_CASE parameters with a comment)
   that saves a native `<name>.cad4ai` folder; the 3D viewer (/CAD4Ai, http://127.0.0.1:9770) shows it live and lets the
   person measure, cut sections, edit parameters, drag moving parts and pin notes; SolidCraft can show it too.

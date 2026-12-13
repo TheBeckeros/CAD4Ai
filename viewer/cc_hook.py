@@ -157,6 +157,47 @@ def _orientation():
         return ""
 
 
+ORIENTED = os.path.join(APP_HOME, "cache", "hook", "oriented")
+CAD_WORDS = re.compile(
+    r"cad4ai|cadquery|solidcraft|\.step\b|\.stp\b|\.stl\b|\bcad\b|namodel|modelova|model\w* (dílu|dil|sestav|stroj|držák|krytu)|"
+    r"sestav[auyě]|součást|dílec|\bdíl[uůy]?\b|šroub|matic|ložisk|hřídel|plech|ozubení|převod|výkres|konstrukc|stroj[eů]?\b|"
+    r"mechanism|držák|kryt\b|pouzdr|příru|3d tisk|frézk|soustruh|\bassembly\b|\bpart\b|bracket|housing|enclosure|gear|"
+    r"bearing|shaft|sheet metal|fixture|jig", re.I)
+
+
+def _oriented_flag(ev):
+    sid = str(ev.get("session_id") or "")
+    return os.path.join(ORIENTED, hashlib.sha1(sid.encode()).hexdigest()[:16]) if sid else None
+
+
+def _mark_oriented(ev):
+    p = _oriented_flag(ev)
+    if p:
+        try:
+            os.makedirs(ORIENTED, exist_ok=True)
+            with open(p, "w") as f:
+                f.write(str(time.time()))
+            old = time.time() - 14 * 86400
+            for e in os.scandir(ORIENTED):   # flags of sessions long gone
+                if e.stat().st_mtime < old:
+                    os.remove(e.path)
+        except OSError:
+            pass
+
+
+def prompt(ev):
+    """UserPromptSubmit: a session that started outside a CAD folder (a new, empty one) and now asks for CAD work gets
+    the orientation once, with the first such prompt. Sessions oriented at their start are skipped (a flag per session)."""
+    p = _oriented_flag(ev)
+    if not p or os.path.exists(p) or not CAD_WORDS.search(str(ev.get("prompt") or "")):
+        return
+    text = _orientation()
+    if text:
+        _mark_oriented(ev)
+        out({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext":
+             text + f'CAD4Ai CLI: python "{CLI}" <command>; skill cad-tools before the first model.'}})
+
+
 def _is_plugin_repo(cwd):
     """A session in the plugin's own repository (or a checkout of it) also gets the orientation."""
     try:
@@ -191,7 +232,8 @@ def start(ev):
     _daily()
     cwd = ev.get("cwd") or os.getcwd()
     if not (_is_cad_folder(cwd) or _is_plugin_repo(cwd)):
-        return  # no CAD work here: no tokens spent on the hint
+        return  # no CAD work here: no tokens spent on the hint (a CAD prompt later gets it: prompt())
+    _mark_oriented(ev)   # SessionStart runs again after /clear and compaction, so the brief comes back with them
     out({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext":
          _orientation() +
          f'CAD4Ai local tools (heavy work on this PC, short JSON back): python "{CLI}" <summary|diff|query|collide|holes|'
@@ -811,7 +853,7 @@ def main():
     except ValueError:
         ev = {}
     CTX.update(mode=mode, cwd=ev.get("cwd") or os.getcwd())
-    {"start": start, "pre": pre, "post": post, "edit": edit, "job": job}.get(mode, lambda e: None)(ev)
+    {"start": start, "prompt": prompt, "pre": pre, "post": post, "edit": edit, "job": job}.get(mode, lambda e: None)(ev)
 
 
 if __name__ == "__main__":

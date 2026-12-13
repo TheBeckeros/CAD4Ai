@@ -140,7 +140,9 @@ def hooks():
         d = json.loads(_read(os.path.join(ROOT, "hooks", "hooks.json")))
     except ValueError:
         return []
-    what = {"start": "orientation (this brief), CLI path, self-enhance state, working style",
+    what = {"start": "orientation (this brief), CLI path, self-enhance state, working style; again after /clear and "
+                     "compaction",
+            "prompt": "a session started outside a CAD folder gets the orientation with its first CAD prompt",
             "pre": "blocks reading CAD files as text; python -c quote trap; before a web search: what the plugin has",
             "post": "after a script run: doctor on failure; after an export: diff, validity, expect(), collisions, "
                     "attach, access, motion, library candidates",

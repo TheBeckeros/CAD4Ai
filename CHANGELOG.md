@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.11.0] - 2026-12-13
+
+### Added
+- The orientation says why the plugin exists and the four principles every doubt is decided by (the PC computes,
+  Claude decides; nothing from memory; measured, then done; what a session learns stays in the plugin).
+- The orientation cannot be missed: SessionStart gives it again after /clear and compaction, and a session that started
+  outside a CAD folder (a new, empty one) gets it with its first CAD prompt (new UserPromptSubmit hook, once per
+  session, Czech and English CAD words). Tested in `tests/test_capabilities.py`.
+
+### Changed
+- Releasing: local first (version, commit, `claude plugin update` from this folder), GitHub now and then without
+  waiting for CI; tests of the touched area before a local release, the whole suite before a push (CLAUDE.md).
+
 ## [3.10.0] - 2026-12-13
 
 ### Added

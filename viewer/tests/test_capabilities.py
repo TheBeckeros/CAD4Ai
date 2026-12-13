@@ -73,6 +73,27 @@ if "CAD4Ai ORIENTATION" not in hook("start", {"cwd": ROOT, "hook_event_name": "S
 h = hook("pre", {"cwd": ROOT, "tool_name": "WebSearch", "tool_input": {"query": "zápich pro pojistný kroužek na hřídeli"}})
 if "st.circlip" not in h:
     bad.append("PreToolUse before a Czech WebSearch gives no plugin hint: " + h[:200])
+if "WHY IT EXISTS" not in b:
+    bad.append("the orientation does not say why the plugin exists")
+
+# a session in an empty folder gets the orientation with its first CAD prompt, once; a non-CAD prompt gets nothing
+import tempfile  # noqa: E402
+import uuid  # noqa: E402
+empty = tempfile.mkdtemp()
+sid = "test-" + uuid.uuid4().hex
+if hook("start", {"cwd": empty, "session_id": sid, "hook_event_name": "SessionStart"}):
+    bad.append("SessionStart in an empty folder should stay silent")
+if hook("prompt", {"cwd": empty, "session_id": sid, "prompt": "what is the capital of France?"}):
+    bad.append("a non-CAD prompt got the orientation")
+if "CAD4Ai ORIENTATION" not in hook("prompt", {"cwd": empty, "session_id": sid, "prompt": "namodeluj držák na zeď s plechu"}):
+    bad.append("the first CAD prompt in an empty folder did not get the orientation")
+if hook("prompt", {"cwd": empty, "session_id": sid, "prompt": "přidej šroub M6"}):
+    bad.append("the orientation came twice in one session")
+sid2 = "test-" + uuid.uuid4().hex
+hook("start", {"cwd": ROOT, "session_id": sid2, "hook_event_name": "SessionStart"})
+if hook("prompt", {"cwd": ROOT, "session_id": sid2, "prompt": "namodeluj hřídel"}):
+    bad.append("a session oriented at its start got the orientation again with a prompt")
+
 hooks_json = json.load(open(os.path.join(ROOT, "hooks", "hooks.json"), encoding="utf-8"))
 if not any("WebSearch" in (it.get("matcher") or "") for it in hooks_json["hooks"]["PreToolUse"]):
     bad.append("hooks.json PreToolUse does not match WebSearch")

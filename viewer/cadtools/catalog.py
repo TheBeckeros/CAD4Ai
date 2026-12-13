@@ -165,8 +165,9 @@ def skills():
 
 
 HOOK_TEXT = {
-    "start": "Session start: syncs ~/.CAD4Ai/lib, daily index/cache jobs; in CAD folders one line telling Claude where the tools are.",
-    "pre": "Before Read: blocks reading .step/.stl/... as text (huge, useless tokens).",
+    "start": "Session start (and after /clear, compaction): syncs ~/.CAD4Ai/lib, daily index/cache jobs; in CAD folders the orientation - what the plugin is, why, everything it has (cadtools/orient.py).",
+    "prompt": "A prompt asking for CAD work in a session started outside a CAD folder: the orientation, once.",
+    "pre": "Before Read: blocks reading .step/.stl/... as text (huge, useless tokens). Before a web search: what the plugin already has for it.",
     "post": "After a command: failing CadQuery script → doctor result; changed .step → diff, validity, expect, collisions, unexpected changes, parts.json, library candidates.",
     "edit": "After writing a CadQuery script: lint warnings only.",
 }
