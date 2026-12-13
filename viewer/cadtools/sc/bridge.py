@@ -7,6 +7,7 @@
 
 The design file belongs to the person: looks, hidden parts, notes, views, sections and joints live there and are kept.
 Only the linked parts are ours. Every command names the design's own tab, so no other open design can be touched."""
+import hashlib
 import json
 import os
 import subprocess
@@ -15,7 +16,7 @@ import time
 import uuid
 
 from .. import fsutil, native
-from . import client, motion, serve, writer
+from . import carry, client, motion, serve, writer
 
 
 def design_path(model):
@@ -40,6 +41,9 @@ def _tab(c, path):
 def _reconcile(c, r, doc=None):
     """Make the design link exactly the chunks of `r` and read the changed ones. Returns what happened."""
     out = {"inserted": [], "deleted": [], "updated": [], "problems": []}
+    joints = _release(c, r, doc)
+    moved = writer.read_state(r["folder"]).get("moved")
+    kept = carry.take(c, moved, doc) if moved else None
     want = {os.path.normcase(os.path.abspath(os.path.join(r["folder"], v["file"]))): n for n, v in r["chunks"].items()}
     have = {}
     for link in c.call("component.links", {}, doc)["links"]:
@@ -55,13 +59,159 @@ def _reconcile(c, r, doc=None):
         out["updated"] = u.get("updated", [])
         out["problems"] += [f"{x.get('name')}: {x.get('error')}" for x in u.get("failed", [])]
     for f, name in want.items():
-        jointed = bool(r["chunks"][name].get("joints"))
         if f not in have:
-            c.call("component.insert_design", {"path": f, "name": name, "structure": True, "flexible": jointed}, doc)
+            c.call("component.insert_design", {"path": f, "name": name, "structure": True, "flexible": False}, doc)
             out["inserted"].append(name)
-        elif jointed != bool(have[f].get("flexible")):   # the model got (or lost) its moving parts since
-            c.call("component.link_mode", {"component": have[f]["component"], "flexible": jointed}, doc)
+        elif have[f].get("flexible"):   # up to 3.2.0 the joints of a small model were inside its one parts file
+            c.call("component.link_mode", {"component": have[f]["component"], "flexible": False}, doc)
+    if joints:
+        done = _join(c, r, joints, doc)
+        out["problems"] += done.pop("problems")
+        out.update(done)
+    if kept:
+        out["problems"] += carry.give(c, kept, doc)
     _explode(c, r["folder"], doc)
+    with fsutil.locked(r["folder"]):
+        state = writer.read_state(r["folder"])
+        if moved or state.get("linked") != _structure(r):
+            for b in moved or ():
+                state.get("moved", {}).pop(b, None)
+            state["linked"] = _structure(r)
+            writer.write_state(r["folder"], state)
+    return out
+
+
+def _structure(r):
+    """Which files the design links and how they are joined. While this stays, a design that is not open needs nothing:
+    it reads the changed files when it is opened."""
+    return hashlib.sha1(json.dumps([sorted(v["file"] for v in r["chunks"].values()), _mark(r)]).encode()).hexdigest()
+
+
+def _mark(r):
+    """What the model's motion says, or None: the joints and the files they join."""
+    if not r["joints"]:
+        return None
+    files = [[n, v["group"]] for n, v in r["chunks"].items() if v["group"]]
+    return hashlib.sha1(json.dumps([r["joints"], files], sort_keys=True).encode()).hexdigest()
+
+
+# ---------------------------------------------------------------- joints
+
+MOTION = "io.github.cad4ai.motion"   # document.metadata key: which joints in the design are ours and what they say.
+# It is kept in the design, not beside it: a design closed without saving goes back to its old joints and its old mark
+
+
+def _release(c, r, doc=None):
+    """Take our joints out of the design when the model's motion says something else now, before any file is read again.
+    None: the joints in the design are right (nothing is asked or changed then). Else what `_join` needs: the pose."""
+    mark = _mark(r)
+    had = c.call("document.metadata", {}, doc)["metadata"].get(MOTION) or {}
+    if had.get("mark") == mark and not had.get("open"):
+        return None
+    pose = had.get("pose") or {}   # left by an update that did not get to its end
+    if had.get("ids"):
+        at = c.call("joint.list", {"quiet": True}, doc)
+        ours = [j for j in at["joints"] if j["id"] in had["ids"]]
+        follow = {x["b"] for x in at["links"]}
+        for j in ours:
+            v = [x["value"] for x in j["values"]]
+            if any(abs(x) > 1e-9 for x in v) and j["id"] not in follow:
+                pose[j["name"]] = v
+        for n, t in _placed(c, r, doc).items():   # a loose part stays where the person put it
+            if t["matrix"] and n in had.get("free", []):
+                pose["free " + n] = t["matrix"]
+        c.call("document.metadata.set", {"key": MOTION, "value": {**had, "open": True, "pose": pose}}, doc)
+        gone = {j["id"] for j in ours}
+        steps = [{"command": "joint.delete", "params": {"link": k, "quiet": True}} for k, x in
+                 reversed(list(enumerate(at["links"]))) if x["a"] in gone or x["b"] in gone]
+        steps += [{"command": "joint.delete", "params": {"joint": j["id"], "quiet": True}} for j in ours]
+        _batch(c, steps, doc)
+    return {"mark": mark, "pose": pose}
+
+
+def _batch(c, steps, doc=None):
+    """All of the steps or none; their results."""
+    if not steps:
+        return []
+    return c.tool("batch", {"commands": steps, "verbose": False, **({"document": doc} if doc is not None else {})})["results"]
+
+
+def _placed(c, r, doc=None):
+    """{chunk: {"occurrence": id, "matrix": its 3x4 placement by rows, None where it was made}}."""
+    parts = os.path.normcase(os.path.abspath(r["folder"]))
+    files = {os.path.normcase(os.path.join(parts, os.path.normpath(v["file"]))): n for n, v in r["chunks"].items()}
+    comp = {x["component"]: files.get(os.path.normcase(os.path.abspath(x.get("file") or ""))) for x in
+            c.call("component.links", {}, doc)["links"]}
+    out = {}
+    for k in c.call("component.list", {"compact": True}, doc)["components"]:
+        n = comp.get(k["id"])
+        if n and k["occurrences"]:
+            o = k["occurrences"][0]
+            t = o.get("transform")
+            out[n] = {"occurrence": o["id"], "grounded": o.get("grounded"),
+                      "matrix": [t[col][row] for row in range(3) for col in range(4)] if t else None}
+    return out
+
+
+UNMOVED = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]
+
+
+def _join(c, r, was, doc=None):
+    """Make the joints of `r` between the files of the design, then put it back into the pose it was in. What stands
+    still is grounded, so no part of a frame comes loose under the mouse either."""
+    at = _placed(c, r, doc)
+    files = {}
+    for n, v in r["chunks"].items():
+        files.setdefault(v["group"], []).append(at[n]["occurrence"])
+    place = {v["occurrence"]: v for v in at.values()}
+    still = files.get(None, [])
+    moving = [o for g, v in files.items() if g for o in v]
+    steps = [{"command": "occurrence.ground", "params": {"occurrence": o, "grounded": False}} for o in moving
+             if place[o]["grounded"]]
+    # every file is made in model coordinates: a joint's zero is all of them unmoved
+    steps += [{"command": "occurrence.move", "params": {"occurrence": o, "to_matrix": UNMOVED, "move_grounded": True}}
+              for o in moving + still[:1] if place[o]["matrix"]]
+    if r["joints"]:
+        steps += [{"command": "occurrence.ground", "params": {"occurrence": o, "grounded": True}} for o in still
+                  if not place[o]["grounded"]]
+
+    def joint(name, kind, a, b, frame, limits=None):
+        return {"command": "joint.as_built", "params": {"type": kind, "a": a, "b": b, "name": name, "quiet": True,
+                                                        "at": {"occurrence": a, "frame": frame},
+                                                        **({"limits": [limits]} if limits else {})}}
+    made = []
+    for j in r["joints"]:
+        own = files[j["group"]]
+        zero = motion.frame([0.0, 0.0, 0.0], [0.0, 0.0, 1.0])
+        if j["kind"] != "pin":   # the files of one group hold together; a loose part has nothing but this
+            made += [joint(f"{j['name']}: {k}", "rigid", own[0], o, zero) for k, o in enumerate(own[1:], 2)]
+        if j["kind"] != "free":
+            a = files[j["parent"]][0] if j["parent"] else still[0]
+            made.append(joint(j["name"], "revolute" if j["kind"] == "pin" else j["kind"], a, own[0], j["at"], j["limits"]))
+    links = [{"command": "joint.motion_link", "params": {"a": j["link"][0], "b": j["name"], "ratio": j["link"][1],
+                                                         "offset": j["link"][2], "quiet": True}}
+             for j in r["joints"] if j.get("link")]
+    ids = [x["joint"] for x in _batch(c, steps + made, doc)[len(steps):]]
+    if links:   # by id: the person may have a joint of the same name
+        by = {s["params"]["name"]: i for s, i in zip(made, ids)}
+        for s in links:
+            s["params"].update(a=by[s["params"]["a"]], b=by[s["params"]["b"]])
+        _batch(c, links, doc)
+    out = {"joints": sum(j["kind"] != "pin" for j in r["joints"]), "problems": []}
+    free = [n for n, v in r["chunks"].items() if v["group"] in {j["name"] for j in r["joints"] if j["kind"] == "free"}]
+    own = {j["name"] for j in r["joints"] if j["kind"] not in ("pin", "free") and not j.get("loop") and not j.get("link")}
+    back = [{"command": "joint.drive", "params": {"joint": i, "values": was["pose"][s["params"]["name"]], "quiet": True}}
+            for s, i in zip(made, ids) if s["params"]["name"] in own & set(was["pose"])]
+    back += [{"command": "occurrence.move", "params": {"occurrence": at[n]["occurrence"], "to_matrix": was["pose"]["free " + n]}}
+             for n in free if "free " + n in was["pose"]]
+    try:
+        _batch(c, back, doc)
+    except client.ScError as e:   # the motion is another one now: the model stands in its saved pose
+        out["problems"] = [f"pose not restored: {str(e)[:200]}"]
+    c.call("document.metadata.set", {"key": MOTION, "value": {"mark": was["mark"], "ids": ids, "free": free}}, doc)
+    bad = c.call("joint.list", {"quiet": True, "moving_only": True}, doc)
+    if bad.get("conflicts") or bad.get("errors"):
+        out["problems"] += [f"joints: {json.dumps((bad['conflicts'] + bad['errors'])[:3])[:400]}"]
     return out
 
 
@@ -136,6 +286,27 @@ def _create(r, path):
     return done
 
 
+def _opened(path):
+    """Some SolidCraft has the design open now: its lock file is renewed every minute and left behind by a crash."""
+    try:
+        with open(os.path.join(os.path.dirname(path), f".~{os.path.basename(path)}.lock"), encoding="utf-8") as f:
+            return time.time() - json.load(f).get("refreshed", 0) < 180
+    except (OSError, ValueError, AttributeError, TypeError):
+        return False
+
+
+def _closed(r, path):
+    """Bring a design that is not open up to date, without a window: SolidCraft reads changed files by itself when it
+    opens the design, but not new files or joints. None when there is nothing of that, or the design is open after all."""
+    if not os.path.isfile(path) or writer.read_state(r["folder"]).get("linked") == _structure(r) or _opened(path):
+        return None
+    with client.Client(headless=True, allow=[r["folder"]]) as c:
+        c.tool("open", {"path": path})
+        done = _reconcile(c, r)
+        c.call("file.save", {"path": path})
+    return done
+
+
 pool = None   # client.Shared in the panel's process (serve.main), which keeps one connection for everything
 
 
@@ -183,7 +354,7 @@ def _update_tab(c, r, tab):
     doc = tab["document_id"]
     ours = not tab.get("dirty") or writer.read_state(r["folder"]).get("unsaved") == _revision(c, doc)
     done = _reconcile(c, r, doc)
-    if any(done[k] for k in ("inserted", "deleted", "updated")):
+    if any(done[k] for k in ("inserted", "deleted", "updated")) or "joints" in done:
         # unsaved work of the person's in it: saving is theirs
         _set_pending(r["folder"], _revision(c, doc) if ours else None)
     return done
@@ -207,6 +378,11 @@ def settle(model, wait=None):
         try:
             with _connect(folder) as c:
                 tab = _tab(c, path)
+                if not tab:   # closed without our change: the next one looks into the file itself (_closed)
+                    with fsutil.locked(folder):
+                        s = writer.read_state(folder)
+                        s.pop("linked", None)
+                        writer.write_state(folder, s)
                 if tab and tab.get("dirty") and _revision(c, tab["document_id"]) == rev:
                     c.call("file.save", {}, tab["document_id"])
                     saved = True
@@ -218,12 +394,13 @@ def settle(model, wait=None):
         return saved
 
 
-def start_sync(model):
-    """`sync` and `settle` in a process of their own; nothing is waited for."""
+def start_sync(model, motion=False):
+    """`sync` and `settle` in a process of their own; nothing is waited for. `motion`: derive the joints of the new
+    geometry first (up to a minute on a house) and do the rest only when they are other ones."""
     flags = (0x00000008 | 0x08000000) if os.name == "nt" else 0   # DETACHED_PROCESS | CREATE_NO_WINDOW
     try:
         subprocess.Popen([sys.executable, "-B", os.path.join(serve.VIEWER, "cad4ai.py"), "sc", "sync",
-                          os.path.abspath(native.folder_of(model))], creationflags=flags, close_fds=True,
+                          os.path.abspath(native.folder_of(model))] + ["--motion"] * motion, creationflags=flags, close_fds=True,
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError:
         pass
@@ -250,12 +427,19 @@ def sync(model, serve=True):
                             refresh_panel(c, tab)
             except client.Unavailable as e:
                 res.update(_hand_over(r["folder"], "sync", e))
+            if not res["open"] and not res.get("busy") and client.find_cli():
+                done = _closed(r, path)
+                res.update(done or {}, closed_updated=done is not None)
+        if r["removed"] and writer.read_state(r["folder"]).get("linked") == _structure(r):
+            _drop_files(r)   # no design links them any more
+    if r["joints"]:
+        res["joints"] = sum(j["kind"] != "pin" for j in r["joints"])
+    if r["still"]:
+        res["not_moving"] = r["still"]
     if serve and not res["open"]:
         _publish(model, r["folder"])
-    if not res["open"] and (r["removed"] or any(n for n in r["changed"])) and os.path.isfile(path):
+    if not res["open"] and r["changed"] and os.path.isfile(path):
         res.setdefault("note", "the design is not open; it reads the new parts when it is opened")
-    if not r["removed"] or res["open"]:
-        _drop_files(r)
     res["s"] = round(time.time() - t, 2)
     return res
 
@@ -288,6 +472,7 @@ def show(model, start=True):
             if isinstance(e, client.Busy):
                 res.update(shown=False, **_hand_over(r["folder"], "show", e))
             elif start and exe:
+                _closed(r, path)
                 subprocess.Popen([exe, path], close_fds=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 res.update(shown=True, started=True)
             else:

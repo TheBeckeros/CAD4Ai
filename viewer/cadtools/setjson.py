@@ -159,6 +159,10 @@ def _set_fields(step, scope, name=None, items=()):
         try:
             from . import motion
             r = motion.ensure(step)
+            if not (r or {}).get("same"):
+                from .sc import bridge
+                if bridge.enabled(step):
+                    bridge.start_sync(step)   # no export follows: the joints in SolidCraft change now
             if r:
                 out["motion"] = {k: r.get(k) for k in ("ok", "joints", "notes", "error", "skipped") if r.get(k) is not None}
         except Exception as ex:  # noqa: BLE001 - the parts.json change stands; motion follows on the next rebuild

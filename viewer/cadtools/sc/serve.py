@@ -235,6 +235,9 @@ def set_params(key, model, values, undo=False):
         last = [x for x in (r.get("stderr") or "").strip().splitlines() if x.strip()][-1:] or ["no message"]
         raise ValueError(f"the script failed, the old value is back: {last[0].strip()[:200]}")
     res = update(key, model)
+    from .. import motion
+    if motion.needed(model):   # no hook follows this build: the joints come after the shape
+        bridge.start_sync(model, motion=True)
     from . import panel
     try:
         panel.snapshot(model)   # the Versions tab, also when no viewer runs

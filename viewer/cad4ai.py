@@ -184,13 +184,15 @@ def cmd_after(a):
     try:
         from cadtools import motion  # parts.json "motion" keys -> motion.json, follows every rebuild
         r = motion.ensure(a.step)
-        if r and r.get("ok"):
+        if r and r.get("removed"):
+            L.append("  motion: no part moves any more, motion.json removed")
+        elif r and r.get("ok"):
             L.append(f"  motion: {r['joints']} joints regenerated (motion.json rewritten: read it again before "
                      "editing) -> " + "; ".join(r["notes"][:8]))
         elif r and r.get("error"):
             L.append(f"  motion: not generated ({r['error']})")
         from cadtools.sc import bridge
-        if r and r.get("ok") and bridge.enabled(a.step):
+        if r and r.get("ok") and not r.get("same") and bridge.enabled(a.step):
             bridge.start_sync(a.step)   # the save's own sync ran before these joints were derived
     except Exception:  # noqa: BLE001
         pass
@@ -639,6 +641,11 @@ def cmd_sc(a):
         if a.action == "show":
             res = bridge.show(a.model)
         elif a.action == "sync":
+            if a.motion:
+                from cadtools import motion
+                r = motion.ensure(a.model)
+                if not r or not r.get("ok") or r.get("same"):
+                    return core.emit({"ok": True, "motion": "the same joints"})
             core.emit({"ok": True, **bridge.sync(a.model)})
             bridge.settle(a.model)
             return
@@ -759,6 +766,7 @@ def main(argv=None):
     s.add_argument("note", nargs="?")
     s.add_argument("--reason", default="done")
     s.add_argument("--all", action="store_true", help="notes: closed ones too")
+    s.add_argument("--motion", action="store_true", help="sync: derive motion.json first, go on only when it changed")
     s = add("pdf", cmd_pdf, "path")
     s.add_argument("--pages", default="1-5", help="e.g. 1-3 or 2,4")
     s.add_argument("--dpi", type=int, default=110)

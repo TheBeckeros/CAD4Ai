@@ -38,7 +38,7 @@ Geometrie: tři stavby po sobě 0 rozdílů; proti původním skriptům stejný 
 - `native.save`: nezměněný díl se nevypisuje; `expect` kontroluje tvary z paměti; model jednou ukázaný v SC se tam
   posílá hned po uložení (`_to_solidcraft`), převod tvarů dělá proces, který má jádro už načtené (`writer.prepare`).
 - `sc/writer.py`: soubory po nejvýš 40 dílech; díl svůj soubor nikdy nemění (`bridge.json` → `place`), nový jde tam, kde je
-  místo. Model do 200 dílů zůstává v jednom souboru, protože klouby nesmí přes hranici souboru.
+  místo. Model do 200 dílů, ve kterém se nic nehýbe, zůstává v jednom souboru.
 - `sc/bridge.py`: změna se ukáže hned, návrh se uloží po 15 s klidu (`settle`) a jen když na něj člověk mezitím nesáhl.
 - `sc/records.py`: převod po 40 tvarech v 8 skrytých relacích (400 tvarů 2,6 s místo 8,5 s).
 - `live.py`: u přestavby hotového modelu se živý náhled ukáže až po 60 s a smí zabrat nejvýš 8 % běhu.

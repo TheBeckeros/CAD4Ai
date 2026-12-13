@@ -205,6 +205,12 @@ def test_colours():
         step = z.read(next(n for n in names if n.startswith("blobs/"))).decode("latin-1")
     assert "STYLED_ITEM" in step
     assert writer.write_parts(save((0, 1, 0)))["steps_made"] == 1
+    man = native._model_manifest(os.path.join(TMP, "col.cad4ai"))
+    i = man["instances"][0]
+    key = writer._step_key(i["shape"], [man["shapes"][i["shape"]]["face_colors"], i["color"]])
+    back = cq.Assembly.importStep(os.path.join(writer.STEP_CACHE, key + ".step"))
+    tops = [s.Center().z for o in back.objects.values() for s, c in (getattr(o, "_subshape_colors", None) or {}).items()]
+    assert tops == [5.0], f"the top face is the coloured one, not its neighbour: {tops}"
 
 
 def test_shell():

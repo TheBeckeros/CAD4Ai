@@ -24,8 +24,13 @@ overwrite it.
   (`inspect_design`), say so, and offer to put it into the script.
 - Parts are recognised by **name and sub-assembly path**. Keep names stable: a renamed part is a new part there and loses
   its notes and looks.
-- `motion.json` arrives as joints (revolute, prismatic, parent, limits), `explode.json` as the exploded view "CAD4Ai
-  disassembly". Gear ratios, crank linkages and `free` parts do not arrive yet.
+- `motion.json` arrives as joints on a model of any size: revolute, prismatic, limits, parent, `drive` ratios, crank
+  linkages, `free` parts. The person drags a part, or uses Drive Joints for an exact value. What stands still is grounded.
+  An energy chain rides on its carrier without bending. After editing a motion.json or explode.json by hand run
+  `cad4ai sc sync M.cad4ai`; its `not_moving` names joints that could not be made. `explode.json` is the exploded view
+  "CAD4Ai disassembly".
+- A lead screw turns with its slide only when parts.json says so: on the screw `"motion": {"type": "rotate",
+  "drive": {"part": "<slide>", "ratio": -360 / lead}}` [deg per mm; minus for a right-hand thread with both axes pointing the same way].
 - The **CAD4Ai panel** also has the viewer's Open / Save / Pack and Go / Export, versions, exploded views, Checks,
   Compute and the self-enhance log (`cadtools/sc/panel.py`).
 - The **CAD4Ai panel** (plugin in `solidcraft-plugin/`) changes script parameters itself: read the script again before

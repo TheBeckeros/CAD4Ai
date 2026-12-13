@@ -14,10 +14,12 @@ keep      (with SolidCraft) colours, hidden parts, notes and an exploded view ou
           and a model that splits into several parts files
 """
 import json
+import math
 import os
 import shutil
 import sys
 import tempfile
+import time
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -28,7 +30,7 @@ os.environ["CAD4AI_SC_SYNC"] = "0"
 
 import cadquery as cq  # noqa: E402
 from cadtools import native  # noqa: E402
-from cadtools.sc import bridge, client, panel, serve, writer  # noqa: E402
+from cadtools.sc import bridge, client, motion, panel, serve, writer  # noqa: E402
 
 RUN = panel._run
 
@@ -444,9 +446,14 @@ def test_motion():
     with open(m.replace(".cad4ai", ".explode.json"), "w") as f:
         json.dump({"steps": [{"name": "cap", "parts": ["BTN_CAP"], "direction": [0, 0, 2], "distance": 30},
                              {"name": "both", "parts": ["BTN", "BTN_CAP"], "direction": [0, 0, 1], "distance": 10}]}, f)
-    r = writer.write_parts(m)
-    assert r["chunks"]["pohyb"]["joints"] == 4   # three, and a rigid one that holds BTN_CAP on BTN
-    bridge._create(r, bridge.design_path(m))
+    keep, writer.ROOM = writer.ROOM, 1   # BTN and BTN_CAP in two files: a rigid joint holds them together
+    try:
+        r = writer.write_parts(m)
+    finally:
+        writer.ROOM = keep
+    assert {n: v["group"] for n, v in r["chunks"].items()} == {"pohyb": None, "arm": "arm", "tip": "tip", "btn": "btn",
+                                                               "btn (2)": "btn", "gear": "gear"}, r["chunks"]
+    assert bridge._create(r, bridge.design_path(m))["joints"] == 4
     with client.Client(headless=True, allow=[r["folder"]]) as c:
         c.tool("open", {"path": bridge.design_path(m)})
 
@@ -478,11 +485,148 @@ def test_motion():
         assert {occ[o]: t for o, t in v[0]["moves"]} == {"BTN_CAP": [0, 0, 40], "BTN": [0, 0, 10]}, v
         drive("btn", 2)
         save(h=12)
-        assert bridge._reconcile(c, writer.write_parts(m))["updated"] == ["pohyb"]
-        assert len(c.call("joint.list")["joints"]) == 4 and len(c.call("explode.list")["views"]) == 1
+        done = bridge._reconcile(c, writer.write_parts(m))
+        assert done["updated"] == ["pohyb"] and "joints" not in done, "a new shape leaves the joints alone"
+        joints = lambda: c.call("joint.list", {"quiet": True})  # noqa: E731
+        assert len(joints()["joints"]) == 5 and len(c.call("explode.list")["views"]) == 1
         assert mid("BTN") == [-30, 0, 18], "the pose the person left it in"
         drive("btn", 0)
         check()
+        drive("arm", 20)
+        g = next(j for j in joints()["joints"] if j["name"] == "gear")
+        assert abs(g["values"][0]["value"] - 100) < 1e-6, g   # 2 * (home 30 + 20)
+
+        # the motion changes: the person's pose and their own joint stay, what is gone goes
+        occ = {k: v["occurrence"] for k, v in bridge._placed(c, r).items()}
+        c.call("joint.as_built", {"type": "ball", "a": occ["arm"], "b": occ["tip"], "name": "theirs"})
+        c.call("joint.edit", {"joint": "theirs", "suppressed": True})
+        f = m.replace(".cad4ai", ".motion.json")
+        with open(f) as fh:
+            d = json.load(fh)
+        d["joints"][0]["max"] = 60
+        d["joints"][3] = {"name": "gear", "type": "free", "parts": ["GEAR"], "origin": [0, 40, 20]}
+        with open(f, "w") as fh:
+            json.dump(d, fh)
+        done = bridge._reconcile(c, writer.write_parts(m))
+        assert done["joints"] == 4 and not done["problems"], done
+        now = {j["name"]: j for j in joints()["joints"]}
+        assert set(now) == {"arm", "tip", "btn", "btn: 2", "theirs"} and not joints()["links"], set(now)
+        assert now["arm"]["values"][0]["limits"] == [-30, 30] and abs(now["arm"]["values"][0]["value"] - 20) < 1e-6, now["arm"]
+        assert mid("GEAR") == [0, 40, 20]
+        c.call("occurrence.move", {"occurrence": occ["gear"], "translate": [7, 0, 0]})   # loose: the person moves it
+        d["joints"][0]["max"] = 70
+        with open(f, "w") as fh:
+            json.dump(d, fh)
+        assert not bridge._reconcile(c, writer.write_parts(m))["problems"]
+        assert mid("GEAR") == [7, 40, 20] and abs({j["name"]: j for j in joints()["joints"]}["arm"]["values"][0]["value"] - 20) < 1e-6
+
+        os.remove(f)   # nothing moves any more
+        done = bridge._reconcile(c, writer.write_parts(m))
+        assert not done["problems"] and [j["name"] for j in joints()["joints"]] in ([], ["theirs"]), (done, joints())
+        names = sorted(b["name"] for b in c.call("inspect.measure")["bodies"])
+        assert names == ["ARM", "BASE", "BTN", "BTN_CAP", "GEAR", "TIP"], names
+        assert mid("ARM") == [20, 0, 20], "back where the model has it"
+
+
+def test_plan():
+    """Groups and joints from motion.json alone (no SolidCraft)."""
+    m = os.path.join(TMP, "plan.cad4ai")
+
+    def plan(joints, parts, **more):
+        with open(m.replace(".cad4ai", ".motion.json"), "w") as f:
+            json.dump({"joints": joints, **more}, f)
+        return motion.plan(m, [(p, [p]) if isinstance(p, str) else p for p in parts])
+    J = lambda n, *parts, **k: {"name": n, "type": "revolute", "parts": list(parts), "origin": [0, 0, 0],  # noqa: E731
+                                "axis": [0, 0, 2], "min": 0, "max": 90, **k}
+    assert motion.plan(m, [("A", ["A"])]) == ({}, [], [])
+    g, js, no = plan([J("b", "B", parent="a"), J("a", "A", "SHARED"), J("c", "SHARED", "M#2")], ["F", "A", "B", "SHARED", ("M", ["M#1", "M#2"])])
+    assert g == {"B": "b", "A": "a", "SHARED": "c", "M": "c"} and not no, "the last joint takes a shared part"
+    assert [(j["name"], j["parent"]) for j in js] == [("a", None), ("c", None), ("b", "a")] and js[0]["at"]["z"] == [0, 0, 1]
+    g, js, no = plan([J("a", "A", parent="b"), J("b", "B", parent="a"), J("c", "C", parent="nobody"), J("d", "D", axis=[0, 0, 0]),
+                      J("e", "E")], "FABCDE")
+    assert list(g) == ["E"] and set(no) == {"a", "b", "c", "d"}, (g, no)
+    g, js, no = plan([J("x", "GONE"), J("y", "Y", parent="x")], ["F", "Y"])   # a carrier without parts is passed over
+    assert js[0]["parent"] is None and no == ["x"]
+    g, js, no = plan([J("a", "A", min=10, max=20), J("b", "B", drive={"joint": "c"}), J("c", "C", drive={"joint": "b"}),
+                      J("d", "D", drive={"joint": "a", "ratio": -2, "offset": 5}, home=1)], "FABCD")
+    by = {j["name"]: j for j in js}
+    assert by["a"]["limits"] == [0, 20], "the saved pose is inside the limits"
+    assert "link" not in by["b"] and "link" not in by["c"] and by["d"]["link"] == ["a", -2.0, 4.0] and by["d"]["limits"] is None
+    g, js, no = plan([J("a", "A")], ["F", "A", "L1", "K"], chains=[{"drive": "a", "carrier": "a", "links": [["L1"]], "cables": ["K"]}])
+    assert g == {"A": "a", "L1": "a", "K": "a"}, "an energy chain rides on its carrier"
+    assert plan([J("a", "A")], ["A"])[:2] == ({}, []), "nothing stands still"
+
+
+def test_crank():
+    """A crank linkage closes as a loop: piston and rod go where the crank puts them, over the dead centres too."""
+    if not client.find_cli():
+        print("  crank: skipped (SolidCraft is not installed)")
+        return
+    m = os.path.join(TMP, "klika.cad4ai")
+    a = cq.Assembly(name="K")
+    for n, z in (("BLOCK", -60), ("CRANK", 0), ("ROD", 60), ("PISTON", 125)):
+        a.add(cq.Workplane("XY").box(8, 8, 8), name=n, loc=cq.Location(cq.Vector(0, 0, z)))
+    native.save(a, m)
+    link = {"center": [0, 0, 0], "axis": [1, 0, 0], "pin": [0, 0, 25], "wrist": [0, 0, 125], "slide": [0, 0, 1]}
+    with open(m.replace(".cad4ai", ".motion.json"), "w") as f:
+        json.dump({"joints": [
+            {"name": "C", "type": "revolute", "parts": ["CRANK"], "origin": [0, 0, 0], "axis": [1, 0, 0], "min": 0, "max": 360, "wrap": True},
+            {"name": "P", "type": "prismatic", "parts": ["PISTON"], "origin": [0, 0, 125], "axis": [0, 0, 1], "min": -50, "max": 0,
+             "drive": {"joint": "C", "crank": link, "out": "slider"}},
+            {"name": "R", "type": "revolute", "parts": ["ROD"], "origin": [0, 0, 125], "axis": [1, 0, 0], "min": -29, "max": 29, "parent": "P",
+             "drive": {"joint": "C", "crank": link, "out": "rod"}}]}, f)
+    r = writer.write_parts(m)
+    bridge._create(r, bridge.design_path(m))
+    with client.Client(headless=True, allow=[r["folder"]]) as c:
+        c.tool("open", {"path": bridge.design_path(m)})
+        for deg in (30, 90, 179, 181, 300, 360, 400):
+            c.call("joint.drive", {"joint": "C", "value": deg, "quiet": True})
+            v = {j["name"]: j["values"][0]["value"] for j in c.call("joint.list", {"quiet": True})["joints"]}
+            t = math.radians(deg)
+            z = 25 * math.cos(t) + math.sqrt(100 ** 2 - (25 * math.sin(t)) ** 2) - 125
+            assert abs(v["P"] - z) < 1e-4 and abs(v["C"] - deg) < 1e-6, (deg, z, v)
+
+
+def test_closed():
+    """New files and joints get into a design that is not open; never into one some SolidCraft has open."""
+    if not client.find_cli():
+        print("  closed: skipped (SolidCraft is not installed)")
+        return
+    m, home = os.path.join(TMP, "zavreny.cad4ai"), bridge._connect
+
+    def nobody(_folder):
+        raise client.Unavailable("no window in a test")
+    a = cq.Assembly(name="T")
+    for k, n in enumerate(("BASE", "ARM")):
+        a.add(cq.Workplane("XY").box(8, 8, 8 + k), name=n, loc=cq.Location(cq.Vector(20 * k, 0, 0)), color=cq.Color(0.2, 0.3, 0.4))
+    native.save(a, m)
+    r, path = writer.write_parts(m), bridge.design_path(m)
+    bridge._create(r, path)
+    with client.Client(headless=True, allow=[r["folder"]]) as c:
+        c.tool("open", {"path": path})
+        c.call("appearance.assign", {"bodies": ["ARM"], "color": "#ff0000"})
+        c.call("markup.add", {"text": "tady", "body": "ARM", "face": c.call("model.faces", {"body": "ARM"})["faces"][0]["name"]})
+        c.call("file.save", {"path": path})
+    with open(m.replace(".cad4ai", ".motion.json"), "w") as f:
+        json.dump({"joints": [{"name": "arm", "type": "revolute", "parts": ["ARM"], "origin": [0, 0, 0], "axis": [0, 0, 1], "min": 0, "max": 90}]}, f)
+    lock = os.path.join(r["folder"], ".~zavreny.sc.lock")
+    bridge._connect = nobody
+    try:
+        with open(lock, "w") as f:
+            json.dump({"refreshed": time.time()}, f)
+        assert not bridge.sync(m, serve=False)["closed_updated"], "open somewhere: hands off"
+        os.remove(lock)
+        res = bridge.sync(m, serve=False)
+        assert res["closed_updated"] and res["joints"] == 1 and not res["problems"], res
+        assert not bridge.sync(m, serve=False)["closed_updated"], "nothing new"
+    finally:
+        bridge._connect = home
+    with client.Client(headless=True, allow=[r["folder"]]) as c:
+        c.tool("open", {"path": path})
+        assert [j["name"] for j in c.call("joint.list")["joints"]] == ["arm"]
+        # the part went over into another file with everything the person gave it
+        assert c.call("appearance.list")["bodies"]["ARM"]["color"] == "#ff0000"
+        assert c.call("markup.list")["markups"][0]["found"]["state"] == "anchored"
 
 
 if __name__ == "__main__":

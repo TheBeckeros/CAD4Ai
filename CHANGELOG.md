@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-13
+
+### Added
+- **Motion in SolidCraft on models of any size** (until now only up to 200 parts): what moves together gets parts files of
+  its own and `motion.json` becomes joints between them, with limits and carried joints. New are gear ratios (motion
+  links), crank linkages (a closed loop, the piston can be dragged too) and loose (`free`) parts; an energy chain rides on
+  its carrier but does not bend. Checked against the viewer's kinematics on a milling machine (1,130 parts) and a house
+  (3,646 parts, 42 doors and drawers). Opening takes as long as before, a change shows about 0.2 s later.
+- The pose, the person's own joints and the place of loose parts stay when the motion changes. What stands still is
+  grounded. A part that goes over into another parts file keeps its colour, notes and place in exploded views.
+- A design that is not open gets new parts files and joints as well (before: only when it was shown again).
+- `cad4ai set M motion ...` and a parameter changed in the SolidCraft panel update the joints too.
+
+### Changed
+- An existing design is rearranged once, at the first update: about 15 s for the milling machine, 20..50 s for the house.
+
+### Fixed
+- **Face colours in SolidCraft** were on the neighbouring face, and a model with its first face coloured did not open.
+- Joints of a model whose last `motion` key was taken out stayed in SolidCraft.
+
 ## [3.3.0] - 2026-12-13
 
 ### Added

@@ -74,8 +74,9 @@ exportu by měly platit hned (ověřit prvním exportem, kopie v `~/.claude/plug
 - Posuvníky: až SC dovolí panely verze 2 pluginům s vlastním kódem.
 - Ruční úpravy na telefonu / tabletu a konstrukční plátno zůstávají v našem vieweru.
 - Barvy jednotlivých ploch jdou přes STEP (pomalejší čtečka), vzhled v okně neověřen.
-- Převody (`drive`) jako `joint.motion_link`, kliky, `free` díly.
-- Pohyb se přenáší, jen když je model v jednom souboru (do 200 dílů).
+- Pohyb (od 3.4.0 u modelu libovolné velikosti): co se hýbe společně, má vlastní soubory (`writer.chunks(group)`), klouby
+  jsou v návrhu mezi soubory (`bridge._release` / `_join`), značka v `document.metadata`. Řetězy se neohýbají.
+- `cadtools.motion.build` trvá u domu 50–120 s při každém exportu (běží v hooku): nová osa kloubu přijde do SC až po něm.
 - „Message“ najde chat podle složky `.CAD4Ai/s-*` nad modelem; ověřeno testem, ne skutečným chatem.
 - Klíč v `document.metadata` vzniká při založení; kopie `_sc` složky by sdílela klíč s originálem.
 

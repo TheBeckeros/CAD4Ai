@@ -60,7 +60,8 @@ def _step_key(h, colours):
     """Cache name of a shape's STEP: face colours are written into the file, so they are a part of it."""
     if not colours:
         return h
-    return h + "-" + hashlib.sha1(json.dumps(colours, sort_keys=True).encode()).hexdigest()[:8]
+    # ("f1": up to 3.2.0 the colour was on the face before the right one, and such files are still in the cache)
+    return h + "-f1" + hashlib.sha1(json.dumps(colours, sort_keys=True).encode()).hexdigest()[:8]
 
 
 def _without_offsets(raw):
@@ -106,7 +107,7 @@ def _make_step(job):
             a = cq.Assembly(name=h)
             a.add(cq.Workplane("XY").newObject([shape]), name="part", color=cq.Color(*rgb) if rgb else None)
             for i, c in colours.items():
-                a.children[-1].addSubshape(cq.Face(fmap.FindKey(int(i))), color=cq.Color(*c))
+                a.children[-1].addSubshape(cq.Face(fmap.FindKey(int(i) + 1)), color=cq.Color(*c))
             native.write_step(a, tmp)
         else:
             native.write_step(cq.Workplane("XY").newObject([shape]), tmp)
@@ -195,8 +196,18 @@ def _room():
 
 
 def _single(rows):
-    """A small model stays one file: joints may cross it."""
+    """A small model that does not move stays one file."""
     return len(rows) <= CHUNK_PARTS and 0 < sum(not _heavy(r) for r in rows) and sum(map(_heavy, rows)) <= 3
+
+
+def _split_groups(rows, name, group):
+    """`_split` of what stands still and of every group that moves together: [(chunk name, path, group or None, rows)]."""
+    by = {}
+    for r in rows:
+        by.setdefault(group.get(_label(r[2])), []).append(r)
+    for g in sorted(by, key=lambda g: g is not None):   # (stable: what stands still first)
+        for title, top, rs in _split(by[g], g or name):
+            yield (title if g in (None, title) or _heavy(rs[0]) else f"{g} - {title}"), top, g, rs
 
 
 def _split(rows, name):
@@ -236,43 +247,50 @@ def _split(rows, name):
     return out + [(r[2][0], _path(r), [r]) for r in rows if _heavy(r)]
 
 
-def chunks(manifest, state=None):
+def chunks(manifest, state=None, group=None):
     """[(chunk name, path it stands for, [(instance, shape entry, solid names)])]: which parts file holds which part.
 
-    A part stays in the file it was put into first (state["place"]): its notes, looks and joints in SolidCraft hang on
-    the numbers inside that file. Only a new part is placed: into a file of its sub-assembly that has room, else into
-    a new one. So nothing else is written or read again when a part comes or goes."""
-    rows = list(native._named_instances(manifest))
+    A part stays in the file it was put into first (state["place"]): its notes and looks in SolidCraft hang on the
+    numbers inside that file. Only a new part is placed: into a file of its sub-assembly that has room, else into
+    a new one. So nothing else is written or read again when a part comes or goes.
+    `group` {part: what it moves with} (motion.plan): a file never mixes two groups, so a joint can take whole files; a
+    part that moves with something else than before counts as new."""
+    rows, group = list(native._named_instances(manifest)), group or {}
     if not rows:
         raise ValueError("the model has no solids")
     state = {} if state is None else state
     name, place = manifest.get("name") or "model", state.get("place") or {}
     one = next((p for p in place.values() if p.get("single")), None)
-    if _single(rows) and (one or not place):
+    if not group and _single(rows) and (one or not place):
         top = tuple(os.path.commonprefix([_path(r) for r in rows]))
         if one:
             top = tuple(os.path.commonprefix([tuple(one["top"]), top]))
         state["place"] = {name: {"top": list(top), "single": True}}
         return [(name, top, rows)]
     if one:
-        place = {}   # grown over one file
+        place = {}   # grown over one file, or it moves now
     home = {k: n for n, p in place.items() for k in p["parts"]}
     got = {n: [] for n in place}
     new = []
     for r in rows:
-        n = home.get(_key(r))
+        k = _key(r)
+        n, g = home.get(k), group.get(_label(r[2]))
+        if n is not None and place[n].get("group") != g:
+            place[n]["parts"].remove(k)
+            n = None
         (new if n is None else got[n]).append(r)
     used = {n.lower() for n in got}
     fresh = {id(r) for r in new}
-    for title, top, rs in _split(rows, name) if new else []:   # of the whole model: the same sub-assembly, the same name
-        for r in (r for r in rs if id(r) in fresh):
+    for title, top, g, rs in _split_groups(rows, name, group) if new else []:   # of the whole model: the same
+        for r in (r for r in rs if id(r) in fresh):                             # sub-assembly, the same name
             n, k = title, 2
             while n.lower() in used and not (n in got and place[n]["top"] == list(top) and len(got[n]) < _room()
+                                             and place[n].get("group") == g
                                              and not _heavy(r) and not any(map(_heavy, got[n]))):
                 n, k = f"{title} ({k})", k + 1
             if n not in got:
                 used.add(n.lower())
-                got[n], place[n] = [], {"top": list(top), "parts": []}
+                got[n], place[n] = [], {"top": list(top), "parts": [], **({"group": g} if g else {})}
             got[n].append(r)
             place[n]["parts"].append(_key(r))
     state["place"] = place
@@ -311,11 +329,10 @@ def _look(rgb):
     return {"color": [max(0, min(255, round(255 * v))) for v in rgb[:3]], "name": "Custom", "opacity": 1.0}
 
 
-def document(name, top, rows, ids, blobs_of, model=None):
+def document(name, top, rows, ids, blobs_of):
     """document.json of one chunk, which stands for the assembly levels `top`. `blobs_of(instance, its names)` ->
-    ([(blob path in the ZIP, the names of its bodies)], colours are in the STEP).
-    `model`: its motion.json becomes joints (only when the whole model is in this one chunk)."""
-    comps, occs, feats, owner, looks, nodes, placed = [], [], [], {}, {}, {}, {}
+    ([(blob path in the ZIP, the names of its bodies)], colours are in the STEP)."""
+    comps, occs, feats, owner, looks, nodes = [], [], [], {}, {}, {}
 
     def component(key, label, parent, transform, grounded=False):
         c, o = ids("C:" + key), ids("O:" + key)
@@ -338,8 +355,6 @@ def document(name, top, rows, ids, blobs_of, model=None):
         key = "/".join(path + (label,))
         c = component(key, label, node(path), _transform(ins["m"]), grounded=not path)
         pieces, coloured = blobs_of(ins, names)
-        for n in {label, *names}:   # motion.json names a solid or the whole instance
-            placed[n] = (key, ins["m"], entry["vol"])
         for n in names:
             owner[n] = c
             if ins.get("color") and not coloured:
@@ -351,13 +366,7 @@ def document(name, top, rows, ids, blobs_of, model=None):
                           "step": "", "suppressed": False, "type": "import",
                           **({"records": None, "records_blob": blob, "step_blob": NO_STEP}
                              if blob.endswith(".records") else {"step_blob": blob})})
-    asm = None
-    if model:
-        asm, moving, _ = motion.joints(model, {n: p[:2] for n, p in placed.items()}, ids, lambda n: placed[n][2])
-        if asm:   # the joints move what they name, nothing else
-            for o in occs:
-                o["grounded"] = o["id"] not in moving
-    doc = {**({"assembly": asm} if asm else {}), "body_components": owner, "components": comps, "features": feats, "format": FORMAT, "name": name,
+    doc = {"body_components": owner, "components": comps, "features": feats, "format": FORMAT, "name": name,
            "next_component_color_index": len(comps), "next_id": ids.next, "occurrences": occs, "params": [],
            "units": "mm"}
     if looks:
@@ -426,12 +435,39 @@ def prepare(src):
             _make_step(j)
 
 
+def _moved(folder, old, before, plan):
+    """{body: the look its old file gave it, or None} of the parts that go over into another parts file now. `before`:
+    {part: the file it was in}."""
+    out, docs = {}, {}
+    for name, _, rows in plan:
+        for r in rows:
+            n = before.get(_key(r), before.get(None))
+            if n in (None, name) or n not in old:
+                continue
+            if n not in docs:
+                try:
+                    with zipfile.ZipFile(os.path.join(folder, old[n]["file"])) as z:
+                        docs[n] = json.loads(z.read("document.json"))
+                except (OSError, ValueError, KeyError, zipfile.BadZipFile):
+                    docs[n] = {}
+            for b in r[2]:
+                if b in docs[n].get("body_components", {}):
+                    out[b] = docs[n].get("appearances", {}).get("bodies", {}).get(b)
+    return out
+
+
 def _write_parts(src, folder):
     manifest = native._model_manifest(src)
     state = read_state(folder)
     all_ids, old = state.setdefault("ids", {}), state.get("chunks", {})
     tops = {n: p["top"] for n, p in (state.get("place") or {}).items()}
-    plan = chunks(manifest, state)
+    group, joints, skipped = motion.plan(src, [(_label(n), n) for _, _, n in native._named_instances(manifest)])
+    before = {k: n for n, p in (state.get("place") or {}).items() for k in p.get("parts", [None])}   # (None: one file)
+    plan = chunks(manifest, state, group)
+    place = state["place"]
+    moved = {k: v for k, v in _moved(folder, old, before, plan).items() if k not in state.get("moved", {})}
+    if moved:   # until the design has them (bridge._reconcile)
+        state["moved"] = {**state.get("moved", {}), **moved}
     steps, jobs = _jobs(src, manifest, plan)
     blobs = {k: v for k, v in _known(state).items() if k in jobs}   # key -> blob name
     raws, made = {}, 0   # key -> its bytes: read only for a parts file that is written
@@ -473,7 +509,7 @@ def _write_parts(src, folder):
     for name, top, rows in plan:
         ids = _Ids(all_ids.get(name))
         ids.lift(tops.get(name, top), top)
-        make = lambda: document(name, top, rows, ids, blobs_of, src if len(plan) == 1 else None)  # noqa: E731, B023
+        make = lambda: document(name, top, rows, ids, blobs_of)  # noqa: E731, B023
         doc = make()
         all_ids[name] = ids.map
         stem = _safe(name)
@@ -483,7 +519,7 @@ def _write_parts(src, folder):
         file = "parts/" + stem + ".sc"
         mark = hashlib.sha1(json.dumps(doc, sort_keys=True).encode()).hexdigest()
         path = os.path.join(folder, file)
-        now[name] = {"file": file, "mark": mark, "parts": len(rows), "joints": len((doc.get("assembly") or {}).get("joints", []))}
+        now[name] = {"file": file, "mark": mark, "parts": len(rows), "group": place[name].get("group")}
         if old.get(name, {}).get("mark") == mark and os.path.isfile(path):
             continue
         mine = list(dict.fromkeys(k for i, _, _ in rows for k in steps[id(i)][0]))
@@ -504,4 +540,4 @@ def _write_parts(src, folder):
                  blobs={"version": records.version(), "names": blobs})
     write_state(folder, state)
     return {"folder": folder, "chunks": now, "changed": changed, "removed": removed, "steps_made": made,
-            "parts": sum(len(r) for _, _, r in plan)}
+            "parts": sum(len(r) for _, _, r in plan), "joints": joints, "still": skipped}

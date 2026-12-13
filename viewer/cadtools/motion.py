@@ -933,8 +933,15 @@ def generate(step, force=False):
     if chains:
         data["chains"] = chains
     from . import fsutil
-    fsutil.atomic_write(f, json.dumps(data, indent=1))
-    return {"ok": True, "file": f, "joints": len(joints), "notes": notes}
+    text = json.dumps(data, indent=1)
+    try:
+        with open(f, encoding="utf-8") as fh:
+            was = json.load(fh)
+        same = {**was, "source_key": ""} == {**json.loads(text), "source_key": ""}
+    except (OSError, ValueError, TypeError):
+        same = False
+    fsutil.atomic_write(f, text)
+    return {"ok": True, "file": f, "joints": len(joints), "notes": notes, "same": same}   # same: nothing moves otherwise
 
 
 def ensure(step):
