@@ -775,6 +775,53 @@ def deliver_text(reports, session, now, limit):
     return txt
 
 
+MEMORY = os.path.join(APP_HOME, "cache", "hook", "memory")
+
+
+def _memory(ev, cwd):
+    """Solution memory (cadtools/cases.py): a failure is stored and, when it was solved before, its cause, fix and what
+    did not help come back; a subject that failed and now passes asks once to record how it was solved."""
+    try:
+        sys.path.insert(0, HERE)
+        from cadtools import cases
+        cmd = str((ev.get("tool_input") or {}).get("command", ""))
+        r = cases.parse(_output_text(ev), cmd, cwd)
+        if not r["failures"] and not r["passes"]:
+            return None
+        sid = str(ev.get("session_id") or "")
+        sf = os.path.join(MEMORY, hashlib.sha1(sid.encode()).hexdigest()[:16] + ".json")
+        try:
+            with open(sf, encoding="utf-8") as f:
+                st = json.load(f)
+        except (OSError, ValueError):
+            st = {}
+        hinted, asked = set(st.get("hinted", [])), set(st.get("asked", []))
+        lines = []
+        for fl in r["failures"][:4]:
+            c = cases.observe(fl, cwd)
+            for k in cases.recall(fl["sig"]):
+                if k["id"] not in hinted:
+                    hinted.add(k["id"])
+                    lines.append(f"[CAD4Ai memory] {fl['subject']}: solved before ({cases.hint(k)}). A lead to check, "
+                                 f"not an order; if it does not hold: cad4ai self-enhance solved {k['id']} --failed")
+            if c.get("status") == "solved":
+                hinted.add(c["id"])
+        for subject in r["passes"][:20]:
+            for c in cases.open_for(subject, cwd):
+                if c["id"] not in asked:
+                    asked.add(c["id"])
+                    sig = c["sig"].split("|")[-1][:120]
+                    test = " --test <path of the regression test>" if c.get("scope") == "plugin" else ""
+                    lines.append(f'[CAD4Ai memory] {subject} failed with "{sig}" and now passes: record it - '
+                                 f'cad4ai self-enhance solved {c["id"]} --cause ".." --fix ".." [--tried ".."]{test}')
+        os.makedirs(MEMORY, exist_ok=True)
+        with open(sf, "w", encoding="utf-8") as f:
+            json.dump({"hinted": sorted(hinted), "asked": sorted(asked), "t": time.time()}, f)
+        return "\n".join(lines) or None
+    except Exception:  # noqa: BLE001 - the memory never breaks a tool call
+        return None
+
+
 def post(ev):
     cwd = ev.get("cwd") or os.getcwd()
     event = ev.get("hook_event_name") or "PostToolUse"
@@ -782,6 +829,9 @@ def post(ev):
     if os.path.abspath(cwd).lower() in (home.lower(), os.path.abspath(os.sep).lower()):
         return
     reports = []
+    mem = _memory(ev, cwd)
+    if mem:
+        reports.append(mem)
     bad = _failed_script(ev, cwd)
     if bad:
         t = _doctor_text(*bad)

@@ -89,6 +89,48 @@ m = cases.measure("run_all", "57 ok, 0 failed", {"seconds": 400})
 m = cases.measure("run_all", "56 ok, 1 failed: test_x.py", {"failed": ["test_x.py"]})
 check(m["seen"] == 2 and "test_x.py" in m["symptom"], f"measure is not one record per subject: {m}")
 
+# --- Task 3: the hook captures and recalls
+HOOK = os.path.join(HERE, "cc_hook.py")
+
+
+def hook(mode, ev):
+    p = subprocess.run([sys.executable, "-B", HOOK, mode], input=json.dumps(ev).encode("utf-8"), capture_output=True,
+                       env=dict(os.environ, CAD4AI_HOME=HOME, CAD4AI_HOOK_WAIT="0"))
+    s = p.stdout.decode("utf-8", "replace").strip()
+    try:
+        return p.returncode, (json.loads(s)["hookSpecificOutput"].get("additionalContext", "") if s else "")
+    except ValueError:
+        return p.returncode, "RAW:" + s[-300:]
+
+
+def run_ev(session, cmd, output, event="PostToolUse"):
+    return {"session_id": session, "cwd": MODEL_DIR, "hook_event_name": event, "tool_name": "Bash",
+            "tool_input": {"command": cmd}, "tool_response": {"stdout": output, "stderr": ""}}
+
+
+TB3 = "Traceback (most recent call last):\nStdFail_NotDone: BRep_API: command not done"
+rc, t = hook("post", run_ev("s1", "python wheel.py", TB3, "PostToolUseFailure"))
+check(rc == 0 and "[CAD4Ai memory]" not in t, f"a new failure gave a memory hint: {t}")
+wc = next((c for c in cases._read() if "brep_api" in c.get("sig", "")), None)
+check(wc is not None, "the hook did not store the failure")
+if wc:
+    cases.solve(wc["id"], "fillet over a seam edge", "fillet before the cut", ["smaller radius"])
+    rc, t = hook("post", run_ev("s2", "python wheel.py", TB3, "PostToolUseFailure"))
+    check("[CAD4Ai memory]" in t and "fillet before the cut" in t and "smaller radius" in t, f"no recall: {t}")
+    rc, t = hook("post", run_ev("s2", "python wheel.py", TB3, "PostToolUseFailure"))
+    check("[CAD4Ai memory]" not in t, f"the same hint came twice in one session: {t}")
+TB4 = "Traceback (most recent call last):\nZeroDivisionError: division by zero in gear pitch"
+hook("post", run_ev("s3", "python gear.py", TB4, "PostToolUseFailure"))
+gc = next((c for c in cases._read() if "zerodivisionerror" in c.get("sig", "")), {"id": -1})
+rc, t = hook("post", run_ev("s3", "python gear.py", "done, exported gear.cad4ai"))
+check(f"self-enhance solved {gc['id']}" in t, f"a pass after a failure did not ask to record it: {t}")
+rc, t = hook("post", run_ev("s3", "python gear.py", "done"))
+check("self-enhance solved" not in t, f"the record prompt came twice: {t}")
+with open(cases.STORE, "a", encoding="utf-8") as fh:
+    fh.write("garbage\n")
+rc, t = hook("post", run_ev("s4", "python gear.py", TB4, "PostToolUseFailure"))
+check(rc == 0, "a corrupt store broke the hook")
+
 if bad:
     print("FAIL\n  " + "\n  ".join(bad))
     sys.exit(1)
