@@ -128,6 +128,21 @@ def _self_enhance_hint():
     return s + '.'
 
 
+def _working_style():
+    """How to work with the person (the short block of docs/working-style.md); '' when switched off (setting work.style)."""
+    try:
+        sys.path.insert(0, HERE)
+        import assist
+        if not assist.load_settings()["work.style"]:
+            return ""
+        doc = os.path.join(os.path.dirname(HERE), "docs", "working-style.md")
+        with open(doc, encoding="utf-8") as f:
+            m = re.search(r"<!-- short: start -->\s*(.*?)\s*<!-- short: end -->", f.read(), re.S)
+        return "\n" + m.group(1).replace("docs/working-style.md", doc) if m else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def start(ev):
     try:
         sys.path.insert(0, HERE)
@@ -150,7 +165,7 @@ def start(ev):
          '(the Export menu of the viewer or: cad4ai export M.cad4ai --format step). Never read files inside a .cad4ai '
          'folder as text, use cad4ai summary. Model scripts import helpers via '
          'sys.path.insert(0, os.path.expanduser("~/.CAD4Ai/lib")) (never the versioned plugin path).'
-         + _self_enhance_hint()
+         + _self_enhance_hint() + _working_style()
 }})
 
 

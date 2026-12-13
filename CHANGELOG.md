@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-13
+
+Claude works on a design the same way on every computer the plugin is installed on.
+
+### Added
+- **Working style** (`docs/working-style.md`): research real machines before modelling one, question proposals and bring own
+  measured ideas, match the checks to the size of the change, ask before deleting, turn a fault into a general rule. Claude
+  gets the five rules at the start of a session in a CAD folder; in a new folder the skill `cad-tools` points to them. Other
+  projects are not affected and the user's own instructions win. Switch: viewer Settings > Working style (`work.style`).
+
 ## [3.1.0] - 2026-12-13
 
 The viewer's tools inside SolidCraft.
@@ -872,6 +882,7 @@ Own model format `<name>.cad4ai/` (PLAN.md phase F1) and a faster edit cycle of 
   navigation, measurement and a marketplace manifest.
 
 [Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.9.0...HEAD
+[3.2.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v2.1.1...v3.0.0
 [2.1.1]: https://github.com/TheBeckeros/CAD4Ai/compare/v2.1.0...v2.1.1

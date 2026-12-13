@@ -6,7 +6,7 @@
 Claude writes parametric CadQuery models; you inspect, measure, cut, tweak and annotate them in a real B-rep viewer
 next to the chat, and your notes go straight back to Claude with the exact geometry attached.
 
-[![Version](https://img.shields.io/badge/version-3.1.0-d97757)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-3.2.0-d97757)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-8a63d2)
 ![CadQuery](https://img.shields.io/badge/CadQuery-.cad4ai-4c8bf5)
@@ -256,6 +256,9 @@ or anywhere: `python viewer/server.py --port 8766 --data ~/.cad4ai-viewer --open
 5. When the design is settled, ask for motion, an exploded view or a drawing.
 
 ## How Claude models with CAD4Ai
+
+In a CAD folder Claude also gets a short [working style](docs/working-style.md): research first, question proposals, match the
+checks to the change, ask before deleting. Your own instructions win; the viewer's Settings switch it off.
 
 The plugin gives Claude a small set of conventions, so models stay editable in the viewer:
 

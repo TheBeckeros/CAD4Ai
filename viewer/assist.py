@@ -34,6 +34,7 @@ DEFAULTS = {
     "checks.afterRebuild": "basic",   # off | basic | full
     "quick.screenshot": False,
     "history.keep": 30,               # versions kept per model
+    "work.style": True,               # the working style (docs/working-style.md) in the session hint of CAD folders
 }
 
 

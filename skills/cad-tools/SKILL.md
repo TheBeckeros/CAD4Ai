@@ -11,6 +11,12 @@ Keep modelling natively: a Python CadQuery script that saves the native model `<
 Log every friction (failed op, fired check, user correction, wrong assumption) with `cad4ai self-enhance add` and run
 `cad4ai self-enhance review` at the end of a larger task; propose systemic fixes. See skill `cad-self-enhance`.
 
+## Working style (always, the user's own instructions win)
+Research how real manufacturers do it before modelling a machine; question proposals and bring your own measured idea; match
+the checks to the size of the change; never delete models or notes without a yes; a fault is an example of a class. The
+SessionStart note carries these rules in a CAD folder; in a new, empty folder read `docs/working-style.md` in the plugin
+folder before the first model. Skip this section when `~/.CAD4Ai/settings.json` has `"work.style": false`.
+
 ## Detailed design: it must fit, hold, move and come apart (always)
 A detailed model is a product someone builds and services, not a picture. Full rules with reasons:
 `docs/design-rules.md` in the plugin folder. The short version:
