@@ -4,7 +4,7 @@ The viewer server keeps one of these processes alive: CadQuery (and OCP) are imp
 parameter change only runs the model script itself instead of paying the 2-10 s import every time.
 
 Protocol: one JSON request per stdin line {"script": "<abs path>"} (optionally "preview": {values, out}: run
-a temporary copy with those parameter values, all writes into `out`, reply has files {target: preview}); the reply is one line on stdout
+the source with those parameter values and stage outputs in `out`, reply has files {target: preview}); the reply is one line on stdout
 starting with RESULT followed by JSON {ok, code, stdout, stderr, ms}. Anything else the script or
 OpenCascade writes straight to the file descriptor arrives as other lines and is ignored by the server.
 """
@@ -15,13 +15,13 @@ import io
 import json
 import os
 import runpy
-import tempfile
 import sys
+import tempfile
 
 sys.dont_write_bytecode = True  # no __pycache__ inside the app folder
 import time
 import traceback
-import uuid
+from types import ModuleType
 
 RESULT = "\x1eCAD4AI-RESULT "
 
@@ -50,7 +50,20 @@ def _foreign(p):
     return "site-packages" in n or any(n == f or n.startswith(f + os.sep) for f in _FOREIGN)
 
 
-def run(script):
+def _exec_source(script, source):
+    """Run revised source with the original script's identity."""
+    main = sys.modules["__main__"]
+    module = ModuleType("__main__")
+    module.__file__ = script
+    module.__package__ = ""
+    sys.modules["__main__"] = module
+    try:
+        exec(compile(source, script, "exec"), module.__dict__)
+    finally:
+        sys.modules["__main__"] = main
+
+
+def run(script, source=None):
     from cadtools import native
 
     folder = os.path.dirname(os.path.abspath(script))
@@ -78,7 +91,10 @@ def run(script):
     importlib.import_module = track_import(real_import_module)
     try:
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            runpy.run_path(script, run_name="__main__")
+            if source is None:
+                runpy.run_path(script, run_name="__main__")
+            else:
+                _exec_source(script, source)
     except SystemExit as e:
         code = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
         if e.code not in (None, 0) and not isinstance(e.code, int):
@@ -114,35 +130,29 @@ def run(script):
 
 
 def run_preview(script, values, out):
-    """The script with other values, as a temporary copy next to it; the real files are not touched."""
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    """Run the script with other values and redirect its in-process project outputs."""
     from cadtools import preview
     from cadtools.params import set_in_source
 
-    folder = os.path.dirname(os.path.abspath(script))
-    copy = os.path.join(folder, f".cad4ai_{uuid.uuid4().hex[:8]}.py")
+    script = os.path.abspath(script)
+    LAST_MODULES.clear()
     try:
         with open(script, encoding="utf-8") as f:
-            src = set_in_source(f.read(), values)
-        with open(copy, "w", encoding="utf-8") as f:
-            f.write(src)
-        with preview.redirect(folder, out, script) as files:
-            res = run(copy)
-        res["stderr"] = res["stderr"].replace(copy, os.path.abspath(script))
+            src = f.read()
+        if values:
+            src = set_in_source(src, values)
+        with preview.redirect(os.path.dirname(script), out, script) as files:
+            res = run(script, source=src)
         res["files"] = dict(files)
         return res
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "code": 1, "stdout": "", "stderr": f"preview: {e}", "ms": 0, "warm": True, "files": {}}
-    finally:
-        with contextlib.suppress(OSError):
-            os.remove(copy)
 
 
 def run_trace(script, out, values=None):
     """Build once without touching the model's files (writes go to `out`) and list what the build read:
     files and the script's own modules, below its folder (`deps`) or elsewhere (`outside`). A saved project
     copies the deps, so it rebuilds the same on another PC."""
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from cadtools import preview, userlib
     folder = os.path.dirname(os.path.abspath(script))
     family_dirs = tuple(os.path.abspath(p) for p in userlib.directories(folder))

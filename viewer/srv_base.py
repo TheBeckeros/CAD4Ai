@@ -1,6 +1,7 @@
 """Server base: shared state and locks, data folder, reading / writing json, model paths, opening a model, `current()`.
 
 Split out of server.py; server.py re-exports every name, so `server.X` still works."""
+from collections import OrderedDict
 import json
 import os
 import re
@@ -205,6 +206,8 @@ def sibling_step(stl):
 
 
 _EXPORT_CALL = re.compile(r"exporters\.export|export_?step|exportStep|\.save\(|\.export\(", re.I)
+_SCRIPT_INDEX = OrderedDict()
+_SCRIPT_GUARD = threading.Lock()
 
 
 def find_script(stl):
@@ -215,31 +218,54 @@ def find_script(stl):
     folder = os.path.dirname(stl)
     stem = os.path.splitext(os.path.basename(stl))[0]
     base = stem.split("@", 1)[0]  # variants bracket@A-light.step come from bracket.py
+    # Polling revisits the same folder many times. Cache misses as well as hits,
+    # retaining source only for candidates (needed for the reader/builder tie-break).
+    key = (os.path.abspath(folder), stem)
+    with _SCRIPT_GUARD:
+        old, winner = _SCRIPT_INDEX.get(key, ({}, None))
+    index = {}
     try:
-        names = os.listdir(folder)
+        with os.scandir(folder) as entries:
+            for entry in entries:
+                n = entry.name
+                if not n.endswith(".py") or n.startswith(".cad4ai_"):
+                    continue
+                try:
+                    st = entry.stat()
+                    stamp = (st.st_mtime_ns, st.st_size, st.st_ctime_ns, st.st_ino)
+                    if n in old and old[n][0] == stamp:
+                        index[n] = old[n]
+                        continue
+                    if not entry.is_file():
+                        continue
+                    with open(entry.path, encoding="utf-8", errors="replace") as f:
+                        src = f.read()
+                except OSError:
+                    continue   # retry a transient sharing violation at the next poll
+                matches = any(s + ext in src for s in {stem, base} for ext in (".stl", ".step", ".stp", ".cad4ai"))
+                matches |= any(q + s in src for s in {stem, base} for q in ('"', "'"))
+                # Path(__file__).with_suffix(".step") does not contain the literal model name.
+                if not matches and os.path.splitext(n)[0] in (stem, base):
+                    matches = "__file__" in src and bool(_EXPORT_CALL.search(src))
+                index[n] = (stamp, src if matches else None)
     except OSError:
         return None
-    found = {}
-    for n in names:
-        if not n.endswith(".py") or n.startswith(".cad4ai_"):  # sandbox copies of doctor/optimize runs
-            continue
-        p = os.path.join(folder, n)
-        try:
-            with open(p, encoding="utf-8", errors="replace") as f:
-                src = f.read()
-        except OSError:
-            continue
-        if any(s + ".stl" in src or s + ".step" in src or s + ".cad4ai" in src or f'"{s}' in src or f"'{s}" in src for s in {stem, base}):
-            found[n] = (p, src)
-    if not found:
-        return None
+    if index == old:
+        return os.path.join(folder, winner) if winner else None
+    found = {n: src for n, (_, src) in index.items() if src is not None}
 
     def rank(n):
-        p, src = found[n]
+        src = found[n]
         reads_other = any(o != n and o in src for o in found)  # panel_motion.py opens panel.py for its values
         return (os.path.splitext(n)[0] in (stem, base), not reads_other, bool(_EXPORT_CALL.search(src)),
-                os.path.getmtime(p))
-    return found[max(found, key=rank)][0]
+                index[n][0][0], n)
+    winner = max(found, key=rank, default=None)
+    with _SCRIPT_GUARD:
+        _SCRIPT_INDEX[key] = (index, winner)
+        _SCRIPT_INDEX.move_to_end(key)
+        if len(_SCRIPT_INDEX) > 16:
+            _SCRIPT_INDEX.popitem(last=False)
+    return os.path.join(folder, winner) if winner else None
 
 
 _LONE_BACKSLASH = re.compile(r'\\\\|\\(?!["/])')

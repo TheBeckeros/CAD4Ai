@@ -26,8 +26,7 @@ jobs:
       - name: three.js for the viewer tests (collision and part-matrix tests load it)
         shell: bash
         run: |
-          npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/three" three@0.160.0 three-mesh-bvh@0.7.6
-          echo "CAD4AI_NODE_MODULES=$RUNNER_TEMP/three/node_modules" >> "$GITHUB_ENV"
+          npm ci --ignore-scripts --no-audit --no-fund --prefix viewer/deps
       - name: Viewer JS (syntax and unit tests)
         working-directory: viewer
         shell: bash
@@ -35,7 +34,7 @@ jobs:
           node --input-type=module --check < app.js
           for f in appjs/*.js; do node --check "$f"; done
           for f in geom.js analysis.js geo.js ink.js canvas.js lib.js; do node --check "$f" 2>/dev/null || node --input-type=module --check < "$f"; done
-          node --test tests/geo.test.js tests/ink.test.js tests/markers.test.mjs tests/modelswap.test.mjs tests/partmatrix.test.mjs tests/collide.test.mjs tests/sync.test.mjs
+          node --test tests/*.test.js tests/*.test.mjs
       - name: Plugin hook tests (claude plugin test)
         shell: bash
         run: |

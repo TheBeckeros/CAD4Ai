@@ -43,6 +43,8 @@ a = cq.Assembly(name="m")
 a.add(cq.Workplane("XY").box(20, 20, 5), name="PLATE")
 a.add(cq.Workplane("XY").cylinder(10, 3).translate((0, 0, 8)), name="PIN_M6x10")
 S.STATE["data"] = tempfile.mkdtemp()
+S.PROJ.vendor([], offline=True)
+S.STATE["vendor_ok"] = True
 S.open_model(native.save(a, os.path.join(tmp, "smoke.cad4ai")))
 srv = S.ThreadingHTTPServer(("127.0.0.1", 0), S.Handler)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -73,12 +75,12 @@ for hash_, expect in (("", "PLATE"), ("#selfenhance", "new ideas"), ("#system", 
                       ("?dash=1", "PIN_M6x10"), ("?dash=1#system", "This computer and the plugin")):
     asked.clear()
     p, console = load(hash_)
-    drawn = any(a.startswith("/api/meshcache") for a in asked)
-    assert drawn != hash_.startswith("?dash"), (hash_, "mesh asked for: " + str(drawn))
-    assert ("<body class=\"dash\">" in p.stdout) == hash_.startswith("?dash"), hash_
     assert p.returncode == 0 and len(p.stdout) > 5000, (hash_, p.returncode, p.stderr[-400:])
     errs = [l for l in console if "Uncaught" in l or "is not defined" in l or "SyntaxError" in l or "TypeError" in l]
     assert not errs, (hash_, errs[:3])
+    drawn = any(a.startswith("/api/meshcache") for a in asked)
+    assert drawn != hash_.startswith("?dash"), (hash_, "mesh asked for: " + str(drawn), console[:3])
+    assert ("<body class=\"dash\">" in p.stdout) == hash_.startswith("?dash"), hash_
     assert expect in p.stdout, (hash_, "not in the page: " + expect)
     print(f"{hash_ or '/'}: ok")
 srv.shutdown()

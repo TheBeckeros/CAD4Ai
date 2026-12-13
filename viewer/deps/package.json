@@ -1,0 +1,8 @@
+{
+  "name": "cad4ai-viewer",
+  "private": true,
+  "dependencies": {
+    "three": "0.160.0",
+    "three-mesh-bvh": "0.7.6"
+  }
+}

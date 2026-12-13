@@ -81,11 +81,9 @@ function buildPart(src, i, count) {
   for (let t = 0; t < an.nTri; t++) for (let k = 0; k < 3; k++) faceId[an.index[t * 3 + k]] = an.triFace[t];
   geo.setAttribute('faceId', new THREE.BufferAttribute(faceId, 1));
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(nV * 3).fill(1), 3));
-  if (src.normals && !src.index) geo.setAttribute('normal', new THREE.BufferAttribute(src.normals, 3));
-  else if (src.normals) geo.setAttribute('normal', new THREE.BufferAttribute(src.normals, 3));
+  if (src.normals) geo.setAttribute('normal', new THREE.BufferAttribute(src.normals, 3));
   else geo.computeVertexNormals();
   geo.computeBoundingBox(); geo.computeBoundingSphere();
-  const bvhGeo = geo.clone();
   geo.boundsTree = new MeshBVH(geo);
 
   // faces with their own STEP colour: the vertex colours carry them and the material goes white (see applyPartLook)
@@ -103,22 +101,22 @@ function buildPart(src, i, count) {
   // an open surface (a sheet) has no inside to hide its back faces: draw both sides
   const po = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...(an.open ? { side: THREE.DoubleSide } : {}) };
   const mats = {
-    shaded: clipMat(new THREE.MeshStandardMaterial({ color, metalness: 0.15, roughness: 0.62, vertexColors: true, ...po })),
-    matcap: clipMat(new THREE.MeshMatcapMaterial({ color, matcap: MATCAP.clay, vertexColors: true, ...po })),
-    xray: clipMat(new THREE.MeshMatcapMaterial({ color, matcap: MATCAP.xray, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })),
+    shaded: new THREE.MeshStandardMaterial({ color, metalness: 0.15, roughness: 0.62, vertexColors: true, ...po }),
+    matcap: new THREE.MeshMatcapMaterial({ color, matcap: MATCAP.clay, vertexColors: true, ...po }),
+    xray: new THREE.MeshMatcapMaterial({ color, matcap: MATCAP.xray, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
   };
   if (src.threads) setThreads(geo, an, src.threads, Object.values(mats));
   const mat = mats[display.look];
   const mesh = new THREE.Mesh(geo, mat);
   mesh.castShadow = mesh.receiveShadow = !an.open;   // a one-sided sheet shadowing itself gave dark blotches (acne)
-  const cap = new THREE.Mesh(geo, clipMat(new THREE.MeshBasicMaterial({ color: $('secCapColor').value, side: THREE.BackSide })));
+  const cap = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: $('secCapColor').value, side: THREE.BackSide }));
   cap.visible = false;
   // model edges
   const seg = [];
   for (const e of an.edges) for (let k = 1; k < e.points.length; k++) seg.push(...e.points[k - 1], ...e.points[k]);
   const eg = new THREE.BufferGeometry();
   eg.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3));
-  const edgesObj = new THREE.LineSegments(eg, clipMat(new THREE.LineBasicMaterial({ color: 0x101210 })));
+  const edgesObj = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x101210 }));
   const group = new THREE.Group();
   group.add(mesh, cap, edgesObj);
   group.userData.part = i;
@@ -128,7 +126,7 @@ function buildPart(src, i, count) {
   pose.add(group);
   const bb = geo.boundingBox;
   return {
-    index: i, name: src.name, threads: src.threads || null, path: src.path || [], an, geo, bvhGeo, mesh, cap, edgesObj, group, pose, mat, mats, alert: false, baseCol, faceTint: !!baseCol, vtint: !!baseCol, paint: new Map(), paintRev: 0, vSig: '',
+    index: i, name: src.name, threads: src.threads || null, path: src.path || [], an, geo, mesh, cap, edgesObj, group, pose, mat, mats, alert: false, baseCol, faceTint: !!baseCol, vtint: !!baseCol, paint: new Map(), paintRev: 0, vSig: '',
     // per-part display: '' follows the Display menu; a mesh without B-rep faces (STL, scan) with
     // thousands of estimated edges would be a black tangle, so it starts shaded without edges
     mode: !src.faceRanges && an.edges.length > 1500 ? 'shaded' : '',
@@ -159,21 +157,48 @@ async function readPartsList(path) {
   return d.parts;
 }
 
+function partMaterials(p) { return [...Object.values(p.mats), p.cap.material, p.edgesObj.material]; }
+function disposePart(p) {
+  if (DASH) return;
+  p.pose.removeFromParent();
+  for (const g of p.faceHl.values()) g.dispose();
+  p.faceHl.clear();
+  p.geo.dispose(); p.edgesObj.geometry.dispose();
+  for (const m of partMaterials(p)) { clipMats.delete(m); m.dispose(); }
+}
 function disposeModel() {
-  if (DASH) { model.parts = []; return; }
-  for (const p of model.parts) {
-    scene.remove(p.pose);
-    p.geo.dispose(); p.bvhGeo.dispose(); p.edgesObj.geometry.dispose();
-    for (const m of [...Object.values(p.mats), p.cap.material, p.edgesObj.material]) { clipMats.delete(m); m.dispose(); }
-  }
+  setHover(null);
+  for (const p of model.parts) disposePart(p);
   model.parts = [];
+  model._byName = null;
+}
+
+// Keep the hierarchy in the key. Multi-solid leaves with identical paths and names
+// have no persistent solid IDs in the mesh format, so use their order in that leaf.
+function stageParts(srcs) {
+  const parts = [], counts = new Map();
+  try {
+    for (const src of srcs) {
+      const p = (DASH ? buildLightPart : buildPart)(src, parts.length, srcs.length);
+      parts.push(p);
+      const leaf = JSON.stringify([p.path, p.name]), ordinal = counts.get(leaf) || 0;
+      p.stateKey = JSON.stringify([p.path, p.name, ordinal]);
+      counts.set(leaf, ordinal + 1);
+    }
+    return parts;
+  } catch (e) {
+    for (const p of parts) disposePart(p);
+    throw e;
+  }
+}
+function partState(saved, p) {
+  // Projects saved before per-instance state used just the part name.
+  return saved?.[p.stateKey] ?? (saved && Object.hasOwn(saved, p.name) ? saved[p.name] : undefined);
 }
 
 async function loadModel(info, keepCamera) {
   if (model.info && tabKey(model.info.path) !== tabKey(info.path)) rememberTabCamera();
-  if (ghost.id && model.info && tabKey(model.info.path) !== tabKey(info.path)) clearGhost();   // the comparison belongs to the model it was made for
   $('loading').classList.add('on');
-  await seedProjectState(info);
   let srcs, source, exact = false;
   if (DASH) {
     srcs = await readPartsList(info.step || info.path);
@@ -201,7 +226,11 @@ async function loadModel(info, keepCamera) {
       srcs = srcs.concat([{ name: refPath.split(/[\\/]/).pop().replace(/\.stl$/i, ''), positions: Float32Array.from(geo.attributes.position.array), normals: null, index: null, faceRanges: null, color: new THREE.Color(0x8fb4ff) }]);
     }
   }
-  const keepVis = new Map(model.parts.map(p => [p.name, { visible: p.visible, color: p.color, transp: p.transp, mode: p.mode }]));
+  const next = stageParts(srcs);  // the current scene stays intact if any part fails
+  await seedProjectState(info);
+  if (ghost.id && model.info && tabKey(model.info.path) !== tabKey(info.path)) clearGhost();
+  if (!keepCamera) isolated = null;
+  const keepVis = new Map(keepCamera ? model.parts.map(p => [p.stateKey, { visible: p.visible, color: p.color, transp: p.transp, mode: p.mode }]) : []);
   // a live build starts with few parts: the look of those not built yet waits for them
   // (a part first seen in it has no final colour yet: that comes with the saved model)
   if (keepCamera && model.keepLook) {
@@ -209,11 +238,12 @@ async function loadModel(info, keepCamera) {
     for (const [n, k] of model.keepLook) if (!keepVis.has(n)) keepVis.set(n, k);
   }
   model.keepLook = info.live ? keepVis : null;
-  disposeModel();
   clearSelection(); clearStrokes(true); clearMeasurements(true);
-  model.parts = srcs.map((s, i) => (DASH ? buildLightPart : buildPart)(s, i, srcs.length));
+  disposeModel();
+  model.parts = next;
   if (!DASH) for (const p of model.parts) {
-    const k = keepVis.get(p.name);
+    for (const m of partMaterials(p)) clipMat(m);
+    const k = keepVis.get(p.stateKey);
     if (k && keepCamera) { p.visible = k.visible; if (k.color) p.color.copy(k.color); p.transp = k.transp; p.mode = k.mode; applyPartLook(p); }
     scene.add(p.pose);
   }
@@ -229,6 +259,8 @@ async function loadModel(info, keepCamera) {
   axes.scale.setScalar(model.radius * 0.5);
   placeSun();
   anaState.thick.clear(); anaState.colliding = null; anaState.homeContacts = null;   // results of the previous model do not carry over
+  anaState.livePairs = null;
+  clearTimeout(anaState.liveTimer); anaState.liveTimer = null;
   applyExplode(); applyDisplay();
   if (!tabLoaded(info, keepCamera) && !keepCamera) setView('iso', false);
   if (pendingScene) { const s = pendingScene; pendingScene = null; applySceneState(keepCamera ? { scene: s.scene } : s); }

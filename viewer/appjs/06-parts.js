@@ -80,11 +80,13 @@ function sectionNormal() {
 }
 function sectionRange(n) {
   let lo = Infinity, hi = -Infinity;
+  const point = new THREE.Vector3();
   for (const p of model.parts) {
     if (!p.visible) continue;
-    const b = p.bbox.clone().translate(p.group.position);
+    const b = p.bbox, matrix = partWorldMatrix(p.index);
     for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) {
-      const d = n.x * x + n.y * y + n.z * z; lo = Math.min(lo, d); hi = Math.max(hi, d);
+      const d = point.set(x, y, z).applyMatrix4(matrix).dot(n);
+      lo = Math.min(lo, d); hi = Math.max(hi, d);
     }
   }
   if (!isFinite(lo)) { lo = -1; hi = 1; }
@@ -116,12 +118,21 @@ function updateSection(fromModel) {
   needOutline = true;
 }
 function buildOutline() {
-  if (outlineObj) { scene.remove(outlineObj); outlineObj.geometry.dispose(); lineMats.delete(outlineObj.material); outlineObj = null; }
+  if (outlineObj) {
+    scene.remove(outlineObj);
+    outlineObj.geometry.dispose();
+    lineMats.delete(outlineObj.material);
+    outlineObj.material.dispose();
+    outlineObj = null;
+  }
   $('secInfo').textContent = '';
   if (!section.on || !$('secOutline').checked) return;
   const planes = activePlanes();
   const seg = [];
-  const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+  const parts = model.parts.filter(p => p.visible).map(p => {
+    const matrix = partWorldMatrix(p.index);
+    return { p, matrix, inverse: matrix.clone().invert() };
+  });
   // each plane's cut, trimmed by the other planes so only the visible outline remains
   const trim = (a, b, others) => {
     for (const q of others) {
@@ -133,19 +144,26 @@ function buildOutline() {
   };
   for (const pl of planes) {
     const others = planes.filter(q => q !== pl);
-    for (const p of model.parts) {
-      if (!p.visible) continue;
-      const P = p.geo.attributes.position, I = p.an.index, off = p.group.position;
-      for (let t = 0; t < p.an.nTri; t++) {
-        A.fromBufferAttribute(P, I[t * 3]).add(off); B.fromBufferAttribute(P, I[t * 3 + 1]).add(off); C.fromBufferAttribute(P, I[t * 3 + 2]).add(off);
-        const da = pl.distanceToPoint(A), db = pl.distanceToPoint(B), dc = pl.distanceToPoint(C);
-        const out = [];
-        const edge = (p1, p2, d1, d2) => { if ((d1 > 0) !== (d2 > 0)) { const k = d1 / (d1 - d2); out.push(p1.clone().lerp(p2, k)); } };
-        edge(A, B, da, db); edge(B, C, db, dc); edge(C, A, dc, da);
-        if (out.length !== 2) continue;
-        const s2 = others.length ? trim(out[0], out[1], others) : out;
-        if (s2) seg.push(...s2[0].toArray(), ...s2[1].toArray());
-      }
+    for (const { p, matrix, inverse } of parts) {
+      const localPlane = pl.clone().applyMatrix4(inverse);
+      if (!localPlane.intersectsBox(p.bbox)) continue;
+      p.geo.boundsTree.shapecast({
+        intersectsBounds: box => localPlane.intersectsBox(box),
+        intersectsTriangle: ({ a, b, c }) => {
+          const da = localPlane.distanceToPoint(a), db = localPlane.distanceToPoint(b), dc = localPlane.distanceToPoint(c);
+          if ((da > 0) === (db > 0) && (db > 0) === (dc > 0)) return false;
+          const out = [];
+          const edge = (p1, p2, d1, d2) => {
+            if ((d1 > 0) !== (d2 > 0)) out.push(p1.clone().lerp(p2, d1 / (d1 - d2)).applyMatrix4(matrix));
+          };
+          edge(a, b, da, db); edge(b, c, db, dc); edge(c, a, dc, da);
+          if (out.length === 2) {
+            const s2 = others.length ? trim(out[0], out[1], others) : out;
+            if (s2) seg.push(...s2[0].toArray(), ...s2[1].toArray());
+          }
+          return false;
+        },
+      });
     }
   }
   if (!seg.length) { $('secInfo').textContent = 'The section does not cut the model.'; return; }

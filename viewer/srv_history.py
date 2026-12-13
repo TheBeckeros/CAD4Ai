@@ -1,6 +1,7 @@
 """Server: version history of a model (snapshots, compression, inheritance, housekeeping, project history import).
 
 Split out of server.py; server.py re-exports every name, so `server.X` still works."""
+import contextlib
 import hashlib
 import os
 import re
@@ -35,16 +36,8 @@ def history_versions(hdir):
 
 
 def merge_history(source, target):
-    if not os.path.isdir(source) or os.path.normcase(source) == os.path.normcase(target):
-        return
-    with LOCK:
-        shapes = os.path.join(source, "shapes")
-        if os.path.isdir(shapes):
-            shutil.copytree(shapes, os.path.join(target, "shapes"), dirs_exist_ok=True)
-        for vid in history_versions(source):
-            dest = os.path.join(target, vid)
-            if not os.path.isfile(os.path.join(dest, "meta.json")):
-                shutil.copytree(os.path.join(source, vid), dest, dirs_exist_ok=True)
+    if os.path.isdir(source):
+        PROJ.copy_history(source, target, include_legacy_geometry=True)
 
 
 def inherit_history(from_path, to_path):
@@ -54,6 +47,7 @@ def inherit_history(from_path, to_path):
 
 
 _STEP_HISTORY_IMPORTED = set()
+_IMPORT_LOCK = threading.RLock()
 
 
 def inherit_step_history(path):
@@ -63,7 +57,7 @@ def inherit_step_history(path):
     step = sibling_step(path)
     if step and model_stat(step).st_mtime_ns <= model_stat(path).st_mtime_ns:
         key = history_dir(path)
-        with LOCK:
+        with _IMPORT_LOCK:
             if key in _STEP_HISTORY_IMPORTED:
                 return
             inherit_history(step, path)
@@ -74,18 +68,39 @@ def inherit_step_history(path):
 PROTECT_VERSIONS = set()  # {(history dir, version id)}: versions that a running restore needs (never pruned)
 
 
-def prune_history(hdir, keep=None):
-    """Keep the newest `keep` versions of a model (setting history.keep); older ones are deleted."""
-    keep = keep or assist.load_settings()["history.keep"]
+def prune_history(hdir, keep=None, *, collect_shapes=True):
+    """Keep the newest versions and discard shared shapes no retained version can reach."""
+    keep = assist.load_settings()["history.keep"] if keep is None else keep
+    if not os.path.isdir(hdir):
+        return 0
     try:
-        entries = history_versions(hdir)
+        with PROJ.locked_history(hdir):
+            entries = history_versions(hdir)
+            old = entries[:-keep] if keep > 0 else []
+            old = [e for e in old if (hdir, e) not in PROTECT_VERSIONS]
+            for entry in old:
+                shutil.rmtree(os.path.join(hdir, entry), ignore_errors=True)
+            if old or collect_shapes:
+                _collect_history_shapes(hdir)
+            return sum(not os.path.exists(os.path.join(hdir, entry)) for entry in old)
     except OSError:
         return 0
-    old = entries[:-keep] if keep > 0 and len(entries) > keep else []
-    old = [e for e in old if (hdir, e) not in PROTECT_VERSIONS]
-    for e in old:
-        shutil.rmtree(os.path.join(hdir, e), ignore_errors=True)
-    return len(old)
+
+
+def _collect_history_shapes(hdir):
+    shapes = os.path.join(hdir, "shapes")
+    if not os.path.isdir(shapes) or os.path.realpath(shapes) != os.path.join(os.path.realpath(hdir), "shapes"):
+        return
+    # Inspect any version directory left after pruning, even an interrupted or partly removed version.
+    versions = [name for name in os.listdir(hdir) if re.fullmatch(r"[0-9-]+", name)
+                and os.path.isdir(os.path.join(hdir, name))]
+    needed = PROJ.history_shape_files(hdir, versions)
+    if needed is None:
+        return
+    for name in os.listdir(shapes):
+        if re.fullmatch(r"[0-9a-f]{16}\.brep", name) and name not in needed:
+            with contextlib.suppress(OSError):
+                os.remove(os.path.join(shapes, name))
 
 
 def housekeep(data):
@@ -102,13 +117,15 @@ def housekeep(data):
                     continue
                 for key in os.listdir(old):
                     src = os.path.join(old, key)
-                    for vid in os.listdir(src) if os.path.isdir(src) else []:
-                        dst = os.path.join(dest_root, key, vid)
-                        if not os.path.exists(dst):
-                            os.makedirs(os.path.dirname(dst), exist_ok=True)
-                            shutil.move(os.path.join(src, vid), dst)
-                    shutil.rmtree(src, ignore_errors=True)
-                shutil.rmtree(old, ignore_errors=True)
+                    if os.path.isdir(src):
+                        dst = os.path.join(dest_root, key)
+                        with PROJ.locked_history(src, dst):
+                            merge_history(src, dst)
+                            # Leave interrupted migrations and unknown items available in the old store.
+                            if os.path.isdir(src) and set(os.listdir(src)) <= {*history_versions(src), "shapes"}:
+                                shutil.rmtree(src, ignore_errors=True)
+                with contextlib.suppress(OSError):
+                    os.rmdir(old)
             if os.path.isdir(dest_root):
                 for key in os.listdir(dest_root):
                     prune_history(os.path.join(dest_root, key))
@@ -151,12 +168,35 @@ def hist_bytes(p):
 
 def hist_restore(p, dst):
     if p.endswith(".gz"):
-        tmp = dst + ".cad4ai-restore"
-        with open(tmp, "wb") as f:
-            f.write(hist_bytes(p))
-        os.replace(tmp, dst)
+        fsutil.atomic_write(dst, hist_bytes(p))
     else:
-        shutil.copy2(p, dst)
+        fsutil.atomic_copy(p, dst)
+
+
+def restore_legacy_geometry(cur, meta, stl, step):
+    """Restore a legacy STEP or STL and the paired STEP revision, if recorded."""
+    path = cur["path"]
+    if (meta.get("hasStep") and not step) or (meta.get("hasStl") and not stl):
+        raise FileNotFoundError("version is missing its saved geometry")
+    if cur["format"] != "stl":
+        if step:
+            hist_restore(step, path)
+        return
+    companion = sibling_step(path)
+    if step:
+        if not companion:
+            paired = (meta.get("revision") or {}).get("step") or {}
+            name = paired.get("name", "")
+            stem = os.path.splitext(os.path.basename(path))[0]
+            if name not in {stem + ext for ext in (".step", ".stp", ".STEP", ".STP")}:
+                name = stem + ".step"
+            companion = os.path.join(os.path.dirname(path), name)
+        hist_restore(step, companion)
+    elif companion and meta.get("revision") and meta["revision"].get("step") is None:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(companion)  # A snapshot of the current pair was kept before restoring the STL-only version.
+    if stl:
+        hist_restore(stl, path)
 
 
 def copy_native_version(source_manifest, source_shapes, target_manifest, target_shapes):
@@ -165,6 +205,13 @@ def copy_native_version(source_manifest, source_shapes, target_manifest, target_
 
 def compress_history(hdir):
     """gzip the model files of every version but the newest (STEP text shrinks several times)."""
+    if not os.path.isdir(hdir):
+        return
+    with PROJ.locked_history(hdir):
+        _compress_history(hdir)
+
+
+def _compress_history(hdir):
     import gzip
     try:
         entries = history_versions(hdir)
@@ -185,79 +232,116 @@ def compress_history(hdir):
                 pass
 
 
-def _latest_same(cur):
+def _step_path(cur):
+    path = cur["path"]
+    ext = os.path.splitext(path)[1].lower()
+    if ext in (".step", ".stp"):
+        return path
+    if ext == ".stl":
+        return sibling_step(path) or cur.get("step")
+    return None
+
+
+def _snapshot_revision(cur):
+    model = model_stat(cur["path"])
+    step = _step_path(cur)
+    paired = None
+    if step and cur["path"].lower().endswith(".stl"):
+        try:
+            stat = os.stat(step)
+            paired = {"name": os.path.basename(step), "mtimeNs": stat.st_mtime_ns, "size": stat.st_size}
+        except FileNotFoundError:
+            step = None
+    return {"mtimeNs": model.st_mtime_ns, "size": model.st_size, "step": paired}, step
+
+
+def _latest_same(cur, hdir, revision):
     """The newest version when it already is this state of the model (the common case: every poll asks), else None."""
-    with LOCK:
-        hdir = history_dir(cur["path"])
-        os.makedirs(hdir, exist_ok=True)
+    try:
         entries = history_versions(hdir)
-        if entries:
-            last = read_json(os.path.join(hdir, entries[-1], "meta.json"), {})
-            if (abs(last.get("mtimeMs", 0) - cur["mtimeMs"]) < 1 and last.get("size") == cur["size"]
-                    and (cur.get("format") != "cad4ai" or last.get("hasNative"))):
-                return entries[-1]
+    except FileNotFoundError:
+        return None
+    if not entries:
+        return None
+    last = read_json(os.path.join(hdir, entries[-1], "meta.json"), None)
+    if not isinstance(last, dict) or (cur.get("format") == "cad4ai" and not last.get("hasNative")):
+        return None
+    if "revision" in last:
+        return entries[-1] if last["revision"] == revision else None
+    # Old snapshots did not record the companion file's revision. Take a new snapshot when a pair is involved.
+    if revision["step"] or (cur["path"].lower().endswith(".stl") and last.get("hasStep")):
+        return None
+    mtime = last.get("mtimeMs")
+    same_mtime = isinstance(mtime, (int, float)) and abs(mtime - revision["mtimeNs"] / 1e6) < 1
+    if same_mtime and last.get("size") == revision["size"]:
+        return entries[-1]
     return None
 
 
 def snapshot_if_changed(cur):
-    """Every new state of the model is stored as a version. A new one is copied under the model's write lock (taken
-    before LOCK everywhere, as a restore does), so a save cannot prune the shapes while they are being copied."""
+    """Store new geometry versions while holding the model lock and then the history lock."""
     if not cur:
         return None
-    same = _latest_same(cur)
-    if same:
-        return same
-    with fsutil.locked(cur["path"]):
-        return _snapshot_locked(cur)
-
-
-def _snapshot_locked(cur):
-    with LOCK:
+    try:
         hdir = history_dir(cur["path"])
+        revision, _ = _snapshot_revision(cur)
+        same = _latest_same(cur, hdir, revision)
+        if same:
+            return same
+        with fsutil.locked(cur["path"]) as locked:
+            if locked:
+                return _snapshot_locked(cur, hdir)
+    except FileNotFoundError:
+        return None
+
+
+def _snapshot_locked(cur, hdir):
+    with PROJ.locked_history(hdir):
+        revision, step = _snapshot_revision(cur)
+        same = _latest_same(cur, hdir, revision)
+        if same:
+            return same
         os.makedirs(hdir, exist_ok=True)
-        entries = history_versions(hdir)
         is_native = cur.get("format") == "cad4ai"
-        if entries:
-            last = read_json(os.path.join(hdir, entries[-1], "meta.json"), {})
-            if (abs(last.get("mtimeMs", 0) - cur["mtimeMs"]) < 1 and last.get("size") == cur["size"]
-                    and (not is_native or last.get("hasNative"))):
-                return entries[-1]
         vid = stamp()
         while os.path.exists(os.path.join(hdir, vid)):   # the id is a millisecond clock: two snapshots in one tick must not share it
             time.sleep(0.002)
             vid = stamp()
         vdir = os.path.join(hdir, vid)
         os.makedirs(vdir)
-        is_stl = cur["path"].lower().endswith(".stl")
-        if is_stl:  # a STEP-only model is stored once, as model.step
-            shutil.copy2(cur["path"], os.path.join(vdir, "model.stl"))
-        if is_native:
-            model = cur["path"]
-            try:
+        try:
+            is_stl = cur["path"].lower().endswith(".stl")
+            if is_stl:
+                shutil.copy2(cur["path"], os.path.join(vdir, "model.stl"))
+            if is_native:
+                model = cur["path"]
                 copy_native_version(os.path.join(model, "manifest.json"), os.path.join(model, "shapes"),
                                     os.path.join(vdir, "manifest.json"), os.path.join(hdir, "shapes"))
-            except FileNotFoundError:
-                # A save can prune the shapes listed by the previous manifest.
-                shutil.rmtree(vdir, ignore_errors=True)
+            elif step:
+                shutil.copy2(step, os.path.join(vdir, "model.step"))
+            params = []
+            if cur.get("script"):
+                shutil.copy2(cur["script"], os.path.join(vdir, "script.py"))
+                try:
+                    params = [{"name": p["name"], "value": p["value"]} for p in parse_params(cur["script"])]
+                except (OSError, SyntaxError, UnicodeError):
+                    pass
+            # External exporters can change a STEP/STL without participating in our lock.
+            if _snapshot_revision(cur)[0] != revision:
                 return None
-        elif cur.get("step") and os.path.isfile(cur["step"]):
-            shutil.copy2(cur["step"], os.path.join(vdir, "model.step"))
-        params = []
-        if cur.get("script"):
-            shutil.copy2(cur["script"], os.path.join(vdir, "script.py"))
-            try:
-                params = [{"name": p["name"], "value": p["value"]} for p in parse_params(cur["script"])]
-            except Exception:  # noqa: BLE001
-                params = []
-        label = STATE.pop("pending_label", None) if STATE.get("pending_label") else None
-        STATE["pending_label"] = None
-        write_json(os.path.join(vdir, "meta.json"), {
-            "id": vid, "time": time.time(), "label": label or "export",
-            "mtimeMs": cur["mtimeMs"], "size": cur["size"], "params": params,
-            "model": cur["path"], "hasNative": is_native, "hasStep": bool(cur.get("step") and os.path.isfile(cur["step"])),
-            "hasStl": is_stl, "hasScript": bool(cur.get("script")),
-        })
-        prune_history(hdir)
+            meta = os.path.join(vdir, "meta.json")
+            label = STATE.get("pending_label")
+            write_json(meta, {
+                "id": vid, "time": time.time(), "label": label or "export",
+                "mtimeMs": revision["mtimeNs"] / 1e6, "size": revision["size"], "revision": revision, "params": params,
+                "model": cur["path"], "hasNative": is_native, "hasStep": bool(step),
+                "hasStl": is_stl, "hasScript": bool(cur.get("script")),
+            })
+            STATE["pending_label"] = None
+        finally:
+            if not os.path.isfile(os.path.join(vdir, "meta.json")):
+                shutil.rmtree(vdir, ignore_errors=True)
+        prune_history(hdir, collect_shapes=False)
         return vid
 
 
@@ -302,7 +386,7 @@ def import_project_history(model):
     if not src or not os.path.isdir(src):
         return
     dst = history_dir(model)
-    with LOCK:
+    with _IMPORT_LOCK:
         if key in _HIST_IMPORTED:
             return
         merge_history(src, dst)

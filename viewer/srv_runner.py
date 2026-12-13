@@ -179,25 +179,45 @@ def _norm(p):
     return os.path.normcase(os.path.abspath(p))
 
 
+PREVIEW_LOCK = threading.RLock()
+
+
+def _revision(path):
+    from cadtools import native
+
+    p = os.path.join(path, native.MANIFEST) if path.lower().endswith(native.EXT) else path
+    try:
+        stat = os.stat(p)
+    except FileNotFoundError:
+        return None
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+
+def _same_revision(pv):
+    return all(_revision(path) == old for path, old in pv["revisions"].items())
+
+
 def drop_preview():
-    pv = STATE.pop("preview", None)
-    if pv:
-        shutil.rmtree(pv["out"], ignore_errors=True)
+    with PREVIEW_LOCK:
+        pv = STATE.pop("preview", None)
+        if pv:
+            shutil.rmtree(pv["out"], ignore_errors=True)
 
 
 def active_preview(cur):
     """The preview of the model shown now, or None."""
-    pv = STATE.get("preview")
-    if not pv or not cur or not cur.get("script") or _norm(pv["script"]) != _norm(cur["script"]) \
-            or _norm(pv["target"]) != _norm(cur.get("step") or cur["path"]):
+    with PREVIEW_LOCK:
+        pv = STATE.get("preview")
+        if not pv or not cur or not cur.get("script") or _norm(pv["script"]) != _norm(cur["script"]) \
+                or _norm(pv["target"]) != _norm(cur.get("step") or cur["path"]):
+            return None
+        try:
+            if _same_revision(pv):
+                return pv
+        except OSError:
+            pass
+        drop_preview()
         return None
-    try:
-        if (os.path.getmtime(pv["script"]), model_stat(pv["target"]).st_mtime) == pv["stamp"]:
-            return pv
-    except OSError:
-        pass
-    drop_preview()
-    return None
 
 
 def show_live(cur):
@@ -224,11 +244,14 @@ def show_live(cur):
 def copy_preview_file(source, target):
     from cadtools import native
 
-    if native.is_native(source):
-        copy_native_version(os.path.join(source, native.MANIFEST), os.path.join(source, "shapes"),
-                            os.path.join(target, native.MANIFEST), os.path.join(target, "shapes"))
-    else:
-        fsutil.atomic_copy(source, target)
+    with fsutil.locked(target) as held:
+        if not held:
+            raise OSError(f"could not lock {target}")
+        if native.is_native(source):
+            copy_native_version(os.path.join(source, native.MANIFEST), os.path.join(source, "shapes"),
+                                os.path.join(target, native.MANIFEST), os.path.join(target, "shapes"))
+        else:
+            fsutil.atomic_copy(source, target)
 
 
 def rebuild_model(cur):
@@ -270,10 +293,13 @@ def overlay_preview(pv, model_dir, model=None):
     return model
 
 
-def make_preview(cur, values):
+def prepare_preview(cur, values):
+    """Build outputs and record their inputs' revisions without changing the saved model or viewer."""
     from cadtools import native
 
     script, target = cur["script"], cur.get("step") or cur["path"]
+    alternate = os.path.splitext(target)[0] + native.EXT
+    revisions = {p: _revision(p) for p in (script, cur["path"], target, alternate)}
     known = {p["name"]: p for p in parse_params(script)}
 
     def text(k, v):
@@ -281,43 +307,57 @@ def make_preview(cur, values):
 
     values = {k: v for k, v in values.items() if k in known and text(k, v) != text(k, known[k]["value"])}
     if not values:
-        drop_preview()
-        return {"ok": True, "changes": [], "skipped": True}
-    stamps = (os.path.getmtime(script), model_stat(target).st_mtime)
+        return {"ok": True, "changes": [], "skipped": True}, None
     out = tempfile.mkdtemp(prefix="cad4ai_pv_")
-    res = RUNNER.run(script, preview={"values": values, "out": out})
-    files = res.pop("files", {})
-    base = _norm(os.path.splitext(target)[0])
-    write_target = next((p for p in files if _norm(p) == _norm(target)), None)
-    if write_target is None:
-        for p, output in files.items():
-            if _norm(os.path.splitext(p)[0]) != base:
-                continue
-            if native.is_native(output) or (native.is_native(target) and p.lower().endswith((".step", ".stp"))):
-                write_target = p
-                break
-    if res["ok"] and not write_target:
-        res.update(ok=False, stderr=res["stderr"] + f"\nThe script did not export {os.path.basename(target)}.")
-    if not res["ok"]:
-        shutil.rmtree(out, ignore_errors=True)
-        return res
-    step = files[write_target]
-    if native.is_native(target) and not native.is_native(step):
-        # A packaged STEP can still be rebuilt by its original, pure-CadQuery script.
-        try:
-            step = native.from_step(step, cache=os.path.join(out, "native"))
-        except Exception as e:  # noqa: BLE001
+    pv = None
+    try:
+        res = RUNNER.run(script, preview={"values": values, "out": out})
+        files = res.pop("files", {})
+        base = _norm(os.path.splitext(target)[0])
+        write_target = next((p for p in files if _norm(p) == _norm(target)), None)
+        if write_target is None:
+            for p, output in files.items():
+                if _norm(os.path.splitext(p)[0]) == base and (native.is_native(output) or (
+                        native.is_native(target) and p.lower().endswith((".step", ".stp")))):
+                    write_target = p
+                    break
+        if res["ok"] and not write_target:
+            res.update(ok=False, missing_output=True,
+                       stderr=res["stderr"] + f"\nThe script did not export {os.path.basename(target)}.")
+        if not res["ok"]:
+            return res, None
+        step = files[write_target]
+        if native.is_native(target) and not native.is_native(step):
+            # A packaged STEP can still be rebuilt by its original, pure-CadQuery script.
+            try:
+                step = native.from_step(step, cache=os.path.join(out, "native"))
+            except Exception as e:  # noqa: BLE001
+                res.update(ok=False, stderr=f"{res['stderr']}\nCannot convert the STEP preview: {e}")
+                return res, None
+            del files[write_target]
+            write_target = target
+            files[write_target] = step
+        # Match the path spelling in the runner's output to the revision captured before the build.
+        used = {_norm(p) for p in (script, cur["path"], target, write_target)}
+        revisions = {p: rev for p, rev in revisions.items() if _norm(p) in used}
+        res["changes"] = [f"{k} {text(k, known[k]['value'])}\u2192{text(k, v)}" for k, v in values.items()]
+        pv = {"script": script, "target": target, "values": values, "out": out, "files": files,
+              "step": step, "revisions": revisions, "write_target": write_target}
+        return res, pv
+    finally:
+        if pv is None:
             shutil.rmtree(out, ignore_errors=True)
-            res.update(ok=False, stderr=f"{res['stderr']}\nCannot convert the STEP preview: {e}")
-            return res
-        del files[write_target]
-        write_target = target
-        files[write_target] = step
-    drop_preview()
-    STATE["preview"] = {"script": script, "target": target, "values": values, "out": out, "files": files,
-                        "step": step, "stamp": stamps, "write_target": write_target,
-                        "motion": preview_motion(cur, step)}
-    res["changes"] = [f"{k} {text(k, known[k]['value'])}\u2192{text(k, v)}" for k, v in values.items()]
+
+
+def make_preview(cur, values):
+    res, pv = prepare_preview(cur, values)
+    if pv:
+        pv["motion"] = preview_motion(cur, pv["step"])
+    if res["ok"]:
+        with PREVIEW_LOCK:
+            drop_preview()
+            if pv:
+                STATE["preview"] = pv
     return res
 
 
@@ -357,44 +397,79 @@ def trace_build(cur, values=None):
         shutil.rmtree(out, ignore_errors=True)
 
 
-def save_preview(cur):
-    """Copy the previewed files over the real ones (model first) and write the values into the script."""
-    pv = active_preview(cur)
-    if not pv:
-        return None
-    # the script is the second write: find out now that it cannot be written, while nothing has changed yet
-    try:
-        with open(pv["script"], "ab"):
-            pass
-    except OSError as e:
-        return {"ok": False, "error": f"cannot write the script {os.path.basename(pv['script'])}: {e}; nothing was saved"}
-    snapshot_if_changed(cur)  # keep the original state as a version
-    failed = []
+def commit_preview(pv, before_commit=None):
+    """Publish prepared geometry and parameters together, or keep the preceding pair on failure."""
+    from cadtools import native
+
+    script = pv["script"]
     write_target = pv["write_target"]
-    for target, q in sorted(pv["files"].items(), key=lambda kv: _norm(kv[0]) != _norm(write_target)):
+    out = pv["files"][write_target]
+    saved_file = os.path.join(write_target, native.MANIFEST) if native.is_native(out) else write_target
+    lock_paths = {_norm(p): p for p in (*pv["revisions"], *pv["files"])}
+    with contextlib.ExitStack() as locks:
+        for path in sorted(lock_paths):
+            if not locks.enter_context(fsutil.locked(lock_paths[path])):
+                return {"ok": False, "error": f"could not lock {lock_paths[path]}"}
+        if not _same_revision(pv):
+            return None
+        if before_commit is not None:
+            before_commit()
+        backup_dir = locks.enter_context(tempfile.TemporaryDirectory(prefix="rollback_", dir=pv["out"]))
+        backup = os.path.join(backup_dir, "prior-model")
+        had_original = os.path.isfile(saved_file)
         try:
-            copy_preview_file(q, target)
+            if had_original:
+                # The native writer's model lock keeps the old BREP files available.
+                shutil.copyfile(saved_file, backup)
+            copy_preview_file(out, write_target)
         except OSError as e:
-            if _norm(target) == _norm(write_target):
-                return {"ok": False, "error": f"cannot write {os.path.basename(target)}: {e}"}
-            failed.append(os.path.basename(target))  # e.g. a table open in Excel
-    try:
-        changes = write_params(pv["script"], pv["values"])
-    except OSError as e:
-        # the model is saved, the script is not: keep the preview valid (new stamps) so Save can be repeated safely
+            return {"ok": False, "error": f"cannot write {os.path.basename(write_target)}: {e}"}
         try:
-            pv["stamp"] = (os.path.getmtime(pv["script"]), model_stat(pv["target"]).st_mtime)
-        except OSError:
-            pass
-        return {"ok": False, "error": f"model saved, but the script could not be written: {e}; press Save again"}
-    STATE["pending_label"] = "parameters: " + ", ".join(changes)
-    if _norm(write_target) != _norm(pv["target"]):
-        inherit_history(cur["path"], write_target)
-        open_model(write_target)
-    drop_preview()
-    snapshot_if_changed(current())
-    show_in_solidcraft(current())
-    return {"ok": True, "changes": changes, "failed": failed}
+            if _revision(script) != pv["revisions"][script]:
+                raise OSError("the script changed during the save")
+            changes = write_params(script, pv["values"])
+        except (OSError, ValueError, SyntaxError) as e:
+            try:
+                if had_original:
+                    fsutil.atomic_copy(backup, saved_file)
+                else:
+                    os.remove(saved_file)
+                # Preserve retry if the script still has its original revision.
+                for path in pv["revisions"]:
+                    if _norm(path) == _norm(write_target):
+                        pv["revisions"][path] = _revision(path)
+            except OSError as rollback_error:
+                return {"ok": False, "error": f"cannot write {script}: {e}; model rollback failed: {rollback_error}"}
+            return {"ok": False, "error": f"cannot write {script}: {e}; the prior model was restored"}
+        failed = []
+        for target, source in pv["files"].items():
+            if _norm(target) in (_norm(write_target), _norm(script)):
+                continue
+            try:
+                copy_preview_file(source, target)
+            except OSError:
+                failed.append(os.path.basename(target))  # e.g. a table open in Excel
+        return {"ok": True, "changes": changes, "failed": failed}
+
+
+def save_preview(cur):
+    """Publish the active viewer preview and record its versions."""
+    with PREVIEW_LOCK:
+        pv = active_preview(cur)
+        if not pv:
+            return None
+        result = commit_preview(pv, before_commit=lambda: snapshot_if_changed(cur))
+        if result is None:
+            drop_preview()
+        elif result["ok"]:
+            STATE["pending_label"] = "parameters: " + ", ".join(result["changes"])
+            if _norm(pv["write_target"]) != _norm(pv["target"]):
+                inherit_history(cur["path"], pv["write_target"])
+                open_model(pv["write_target"])
+            drop_preview()
+            snapshot_if_changed(current())
+            show_in_solidcraft(current())
+        return result
 
 
 def show_in_solidcraft(cur):

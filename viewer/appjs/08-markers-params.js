@@ -130,7 +130,7 @@ function storePaint() {
     const e = {};
     if (!ownColor(p)) e.color = '#' + p.color.getHexString();
     if (p.paint.size) e.faces = Object.fromEntries(p.paint);
-    if (Object.keys(e).length) out[p.name] = e;
+    if (Object.keys(e).length) out[p.stateKey] = e;
   }
   try { localStorage.setItem(paintKey(), JSON.stringify(out)); } catch { /* per-viewer convenience */ }
 }
@@ -139,7 +139,7 @@ function restorePaint() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(paintKey()) || '{}'); } catch { /* none */ }
   for (const p of model.parts) {
-    const e = saved[p.name];
+    const e = partState(saved, p);
     if (!e) continue;
     if (e.color) p.color.set(e.color);
     if (e.faces) p.paint = new Map(Object.entries(e.faces).filter(([f]) => +f < p.an.faces.length).map(([f, c]) => [+f, c]));

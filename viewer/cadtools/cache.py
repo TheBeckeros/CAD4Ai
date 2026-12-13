@@ -12,14 +12,18 @@ those and the part is rebuilt; otherwise it is read back from ~/.CAD4Ai/cache/pa
 Rules: the function must return a finished part (Workplane or Shape); a Workplane comes back on the XY
 plane with the same solids. Anything else (Assembly, tuples...) is not cached. CAD4AI_NOCACHE=1 turns it off.
 If an input cannot be fingerprinted (e.g. a cq object passed in), the part is simply built every time.
-Files the part reads while it is built (an imported STEP / BREP / DXF, a parameter file opened with open())
+Files the part reads while it is built (an imported STEP / BREP / DXF, a parameter file opened with open() or pathlib)
 are remembered with their content hash: a new revision of the file rebuilds the part.
+For other inputs use @cached_part(dependencies=lambda: (...,)) to add values to the key on every call.
 """
 import builtins
+import dis
 import functools
 import hashlib
 import inspect
+import io
 import json
+import marshal
 import os
 import sys
 import types
@@ -68,13 +72,16 @@ def _patched():
         setattr(owner, name, classmethod(w) if isinstance(f, classmethod) else
                 staticmethod(w) if isinstance(f, staticmethod) else w)
 
-    real_open = builtins.open
+    def tracking(opener):
+        def op(file, mode="r", *a, **k):
+            if "r" in mode and "+" not in mode:
+                _note(file)
+            return opener(file, mode, *a, **k)
+        return op
 
-    def op(file, mode="r", *a, **k):
-        if "r" in mode and "+" not in mode:
-            _note(file)
-        return real_open(file, mode, *a, **k)
-    builtins.open = op
+    for owner in (builtins, io):  # pathlib uses io.open. Preserve preview redirection.
+        saved.append((owner, "open", owner.open))
+        owner.open = tracking(owner.open)
     for n in ("importStep", "importBrep", "importDXF", "importBin", "importShape"):
         wrap(imp, n)
     for n in ("importBrep", "importBin"):
@@ -82,7 +89,6 @@ def _patched():
             wrap(cq.Shape, n)
 
     def undo():
-        builtins.open = real_open
         for owner, name, f in reversed(saved):
             setattr(owner, name, f)
     return undo
@@ -99,11 +105,8 @@ def _file_hash(p):
 def _files_meta(paths):
     out = {}
     for p in sorted(paths):
-        try:
-            st = os.stat(p)
-            out[p] = [st.st_mtime_ns, st.st_size, _file_hash(p)]
-        except OSError:
-            pass
+        st = os.stat(p)  # a disappeared input invalidates the whole entry
+        out[p] = [st.st_mtime_ns, st.st_size, _file_hash(p)]
     return out
 
 
@@ -125,11 +128,35 @@ class _NoKey(Exception):
     pass
 
 
+@functools.lru_cache(maxsize=1)
+def _library_version():
+    """Hash of the cadtools sources a part can be built with (not the SolidCraft bridge or the design checks)."""
+    h = hashlib.sha1()
+    for folder, dirs, names in os.walk(core.PKG):
+        dirs[:] = sorted(d for d in dirs if d not in ("sc", "insight", "__pycache__"))
+        for n in sorted(names):
+            if n.endswith(".py"):
+                h.update(os.path.relpath(os.path.join(folder, n), core.PKG).encode() + b"\0")
+                with open(os.path.join(folder, n), "rb") as f:
+                    h.update(f.read())
+    return h.hexdigest()[:16]
+
+
+def _library(v):
+    """A function or class of cadtools itself: named with the library's version, not followed into its globals
+    (hole_tools reaches table objects that have no key, and every part with a screw hole was then never cached)."""
+    mod = getattr(v, "__module__", None)
+    return (isinstance(mod, str) and mod.partition(".")[0] == __package__.partition(".")[0]
+            and (isinstance(v, (types.FunctionType, type)) or hasattr(v, "cache_info")))
+
+
 def _val(v, g, seen, depth=0):
     if depth > 6:
         raise _NoKey
     if isinstance(v, _SIMPLE):
         return repr(v)
+    if isinstance(v, os.PathLike):
+        return "path:" + repr(os.fspath(v))
     if isinstance(v, (list, tuple, set, frozenset)):
         items = sorted(v, key=repr) if isinstance(v, (set, frozenset)) else v
         return type(v).__name__ + "[" + ",".join(_val(x, g, seen, depth + 1) for x in items) + "]"
@@ -137,11 +164,13 @@ def _val(v, g, seen, depth=0):
         return "{" + ",".join(f"{_val(k, g, seen, depth + 1)}:{_val(x, g, seen, depth + 1)}" for k, x in sorted(v.items(), key=lambda kv: repr(kv[0]))) + "}"
     if isinstance(v, functools.partial):
         return "partial(" + _val(v.func, g, seen, depth + 1) + _val(v.args, g, seen, depth + 1) + _val(v.keywords, g, seen, depth + 1) + ")"
+    if _library(v):
+        return f"cadtools:{v.__module__}.{v.__qualname__}:{_library_version()}"
     if isinstance(v, types.FunctionType):
         inner = getattr(v, "__wrapped__", v)
         return _fn(inner, seen)
     if isinstance(v, types.ModuleType):
-        return "module:" + v.__name__ + ":" + str(getattr(v, "__version__", ""))
+        raise _NoKey   # a module passed as a value has no known set of attributes
     if isinstance(v, type):
         return "class:" + v.__module__ + "." + v.__qualname__
     if isinstance(v, (types.BuiltinFunctionType, types.MethodType)):
@@ -157,6 +186,34 @@ def _names(code):
     return out
 
 
+def _attributes(code, name):
+    """Direct reads such as cfg.width, including those in comprehensions."""
+    instructions = iter(dis.get_instructions(code))
+    for op in instructions:
+        if op.opname in ("LOAD_GLOBAL", "LOAD_DEREF", "LOAD_NAME") and op.argval == name:
+            attr = next(instructions, None)
+            if attr is None or attr.opname not in ("LOAD_ATTR", "LOAD_METHOD"):
+                raise _NoKey  # e.g. getattr(cfg, dynamic_name)
+            yield attr.argval
+    for child in code.co_consts:
+        if isinstance(child, types.CodeType):
+            yield from _attributes(child, name)
+
+
+def _binding(fn, name, value, seen):
+    if not isinstance(value, types.ModuleType):
+        return _val(value, fn.__globals__, seen)
+    mod = vars(value)
+    label = "module:" + value.__name__ + ":" + str(mod.get("__version__", ""))
+    if value.__name__.partition(".")[0] in sys.stdlib_module_names | {"cadquery", "OCP", "numpy"}:
+        return label
+    attrs = sorted(set(_attributes(fn.__code__, name)))
+    if not attrs or any(a not in mod for a in attrs):
+        raise _NoKey
+    # A project helper can itself depend on globals in its own module.
+    return label + repr([(a, _val(mod[a], mod, seen)) for a in attrs])
+
+
 def _fn(fn, seen):
     if id(fn) in seen:
         return "fn:" + fn.__qualname__
@@ -164,43 +221,42 @@ def _fn(fn, seen):
     try:
         src = inspect.getsource(fn)
     except (OSError, TypeError):
-        src = fn.__code__.co_code.hex()
-    parts = [src, _val(fn.__defaults__ or (), fn.__globals__, seen)]
+        src = marshal.dumps(fn.__code__).hex()  # include literals as well as instructions
+    parts = [src, _val(fn.__defaults__ or (), fn.__globals__, seen), _val(fn.__kwdefaults__, fn.__globals__, seen)]
     g = fn.__globals__
     for n in sorted(_names(fn.__code__)):
         if n in g:
-            v = g[n]
-            if isinstance(v, types.ModuleType):
-                parts.append(f"{n}=module:{v.__name__}")
-                continue
-            parts.append(f"{n}={_val(v, g, seen)}")
+            parts.append(f"{n}={_binding(fn, n, g[n], seen)}")
     if fn.__closure__:
-        for c in fn.__closure__:
-            parts.append(_val(c.cell_contents, g, seen))
+        for n, c in zip(fn.__code__.co_freevars, fn.__closure__):
+            parts.append(f"{n}={_binding(fn, n, c.cell_contents, seen)}")
     return "fn:" + hashlib.sha1("\n".join(parts).encode()).hexdigest()
 
 
-def _key(fn, args, kwargs):
+def _key(fn, args, kwargs, dependencies=None):
     import cadquery
     seen = set()
-    s = "|".join([_fn(fn, seen), _val(args, fn.__globals__, seen), _val(kwargs, fn.__globals__, seen),
+    s = "|".join(["part-v2", _fn(fn, seen), _val(args, fn.__globals__, seen), _val(kwargs, fn.__globals__, seen),
+                  _val(dependencies() if dependencies else None, fn.__globals__, seen),
                   getattr(cadquery, "__version__", "")])
     return hashlib.sha1(s.encode()).hexdigest()[:24]
 
 
-def cached_part(fn):
+def cached_part(fn=None, *, dependencies=None):
+    if fn is None:
+        return functools.partial(cached_part, dependencies=dependencies)
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
         if os.environ.get("CAD4AI_NOCACHE") == "1":
             return fn(*args, **kwargs)
         try:
-            key = _key(fn, args, kwargs)
+            key = _key(fn, args, kwargs, dependencies)
         except _NoKey:
             STATS["skip"] += 1
             return fn(*args, **kwargs)
         import cadquery as cq
         from . import threads
-        brep, meta =os.path.join(DIR, key + ".brep"), os.path.join(DIR, key + ".json")
+        brep, meta = os.path.join(DIR, key + ".brep"), os.path.join(DIR, key + ".json")
         if os.path.isfile(brep) and os.path.isfile(meta):
             try:
                 with open(meta, encoding="utf-8") as f:
@@ -226,7 +282,7 @@ def cached_part(fn):
         try:
             res = fn(*args, **kwargs)
         finally:
-            _READS.remove(reads)
+            _READS.pop()   # two nested sets can have equal contents
             if undo:
                 undo()
         STATS["miss"] += 1
@@ -242,11 +298,12 @@ def cached_part(fn):
             else:
                 return res
             os.makedirs(DIR, exist_ok=True)
+            files = _files_meta(reads)
             tmp = brep + ".tmp"
             shp.exportBrep(tmp)
             os.replace(tmp, brep)
             with open(meta, "w", encoding="utf-8") as f:
-                json.dump({"kind": kind, "n": n, "fn": fn.__qualname__, "files": _files_meta(reads),
+                json.dump({"kind": kind, "n": n, "fn": fn.__qualname__, "files": files,
                            "threads": threads.dump(shp)}, f)
         except Exception:  # noqa: BLE001 - caching must never break the model
             pass

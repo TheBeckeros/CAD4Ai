@@ -173,6 +173,7 @@ from srv_history import (  # noqa: E402,F401
     inherit_step_history,
     merge_history,
     prune_history,
+    restore_legacy_geometry,
     snapshot_if_changed,
     variants_of,
 )
@@ -470,24 +471,28 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(404, {"error": "not found"})
                 hdir = history_dir(cur["path"])
                 vdir = os.path.join(hdir, vid)
-                if kind == "cad4ai":
-                    manifest = os.path.join(vdir, "manifest.json")
-                    if not os.path.isfile(manifest):
-                        return self._send(404, {"error": "version has no native geometry"})
-                    pack = native_mesh_pack(vdir, shapes_dir=os.path.join(hdir, "shapes"))
-                    return self._send(200, pack, "application/octet-stream")
-                p = hist_file(vdir, f"model.{kind}")
-                if not p:
-                    return self._send(404, {"error": "not found"})
-                if kind == "step":   # an older STEP version: converted once, sent as a mesh pack like a native one
-                    if not p.lower().endswith((".step", ".stp")):
-                        tmp = os.path.join(tempfile.gettempdir(), f"cad4ai-hist-{vid}.step")
-                        if not os.path.isfile(tmp):
-                            with open(tmp, "wb") as f:
-                                f.write(hist_bytes(p))
-                        p = tmp
-                    return self._send(200, native_mesh_pack(p, convert=True), "application/octet-stream")
-                return self._send(200, hist_bytes(p), "application/octet-stream")
+                with PROJ.locked_history(hdir):
+                    if not os.path.isfile(os.path.join(vdir, "meta.json")):
+                        return self._send(404, {"error": "version does not exist"})
+                    if kind == "cad4ai":
+                        manifest = os.path.join(vdir, "manifest.json")
+                        if not os.path.isfile(manifest):
+                            return self._send(404, {"error": "version has no native geometry"})
+                        data = native_mesh_pack(vdir, shapes_dir=os.path.join(hdir, "shapes"))
+                    else:
+                        p = hist_file(vdir, f"model.{kind}")
+                        if not p:
+                            return self._send(404, {"error": "not found"})
+                        if kind == "step":   # serve an older STEP as a mesh pack like a native version
+                            if p.endswith(".gz"):
+                                unpacked = os.path.join(vdir, "mesh", "model.step")
+                                if not os.path.isfile(unpacked):
+                                    fsutil.atomic_write(unpacked, hist_bytes(p))
+                                p = unpacked
+                            data = native_mesh_pack(p, convert=True)
+                        else:
+                            data = hist_bytes(p)
+                return self._send(200, data, "application/octet-stream")
             if url.path == "/api/variants":
                 cur = current()
                 return self._send(200, variants_of(cur["path"]) if cur else {"items": []})
@@ -709,8 +714,7 @@ class Handler(BaseHTTPRequestHandler):
                         if os.path.dirname(cur["path"]).replace("\\", "/").lower() in text:
                             log.append("WARNING: the script contains the old folder path, it may still export there")
                     open_model(model)
-                    if os.path.isdir(history_dir(cur["path"])):
-                        shutil.copytree(history_dir(cur["path"]), history_dir(model), dirs_exist_ok=True)
+                    import_project_history(model)
                     if pv:  # Pack and Go with a preview: keep the packed geometry as the latest version
                         drop_preview()
                         snapshot_if_changed(current())
@@ -934,13 +938,19 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(400, {"error": "bad id"})
                 hdir = history_dir(cur["path"])
                 vdir = os.path.join(hdir, vid)
-                meta = read_json(os.path.join(vdir, "meta.json"), None)
-                if meta is None:
-                    return self._send(404, {"error": "version does not exist"})
-                with fsutil.locked(cur["path"]):
+                with fsutil.locked(cur["path"]) as locked, PROJ.locked_history(hdir):
+                    if not locked:
+                        return self._send(409, {"error": "could not lock the model"})
+                    meta = read_json(os.path.join(vdir, "meta.json"), None)
+                    if meta is None:
+                        return self._send(404, {"error": "version does not exist"})
                     PROTECT_VERSIONS.add((hdir, vid))  # the version being restored survives the backup's pruning
+                    backup = None
                     try:
-                        snapshot_if_changed(cur)
+                        backup = snapshot_if_changed(cur)
+                        if not backup or not os.path.isfile(os.path.join(hdir, backup, "meta.json")):
+                            return self._send(409, {"error": "could not snapshot the current model before restoring"})
+                        PROTECT_VERSIONS.add((hdir, backup))
                         native_manifest = os.path.join(vdir, "manifest.json")
                         step = hist_file(vdir, "model.step")
                         stl = hist_file(vdir, "model.stl")
@@ -959,24 +969,21 @@ class Handler(BaseHTTPRequestHandler):
                                 copy_native_version(native_manifest, source_shapes, os.path.join(model, "manifest.json"),
                                                     os.path.join(model, "shapes"))
                         elif cur["format"] != "cad4ai":
-                            if stl and cur["format"] == "stl":
-                                hist_restore(stl, cur["path"])
-                            if step and cur.get("step"):
-                                hist_restore(step, cur["step"])
+                            restore_legacy_geometry(cur, meta, stl, step)
                         if os.path.isfile(os.path.join(vdir, "script.py")) and cur.get("script"):
                             shutil.copy2(os.path.join(vdir, "script.py"), cur["script"])
                         now = time.time()
                         if cur["format"] != "cad4ai":
                             os.utime(cur["path"], (now, now))
-                        if cur.get("step") and cur["format"] != "cad4ai":
-                            os.utime(cur["step"], (now, now))
                         STATE["pending_label"] = "restored from version " + time.strftime(
                             "%H:%M:%S", time.localtime(meta.get("time", now)))
-                        snapshot_if_changed(current())
-                        show_in_solidcraft(current())
+                        snapshot_if_changed(cur)
+                        show_in_solidcraft(cur)
                         return self._send(200, {"ok": True})
                     finally:
                         PROTECT_VERSIONS.discard((hdir, vid))
+                        if backup:
+                            PROTECT_VERSIONS.discard((hdir, backup))
         except Exception as exc:  # noqa: BLE001
             return self._send(500, {"error": str(exc)})
         return self._send(404, {"error": "not found"})
@@ -1101,7 +1108,13 @@ def main():
     STATE["data"] = a.data
     clean_app_folder()
     housekeep(a.data)
-    threading.Thread(target=fetch_vendor, daemon=True).start()
+    # A packed project or npm install must work offline on the very first request.
+    # Only network access belongs in a background thread.
+    try:
+        PROJ.vendor([], offline=True)
+        STATE["vendor_ok"] = True
+    except OSError:
+        threading.Thread(target=fetch_vendor, daemon=True).start()
     try:
         srv = ThreadingHTTPServer(("0.0.0.0" if lan_on() else "127.0.0.1", a.port), Handler)
     except OSError:

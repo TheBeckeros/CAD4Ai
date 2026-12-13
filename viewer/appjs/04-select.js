@@ -41,37 +41,55 @@ function visibleAt(world, hit) {
   return d <= hd + model.radius * 0.015;
 }
 /** Finds the feature under the cursor according to the filter (auto/face/edge/vertex/part). */
-function pickAt(ev, filter) {
-  const hit = faceHit(ev);
+function pickAt(ev, filter, hit = faceHit(ev)) {
   const px = eventPx(ev);
   const wantV = filter === 'auto' || filter === 'vertex';
   const wantE = filter === 'auto' || filter === 'edge';
   const tolV = filter === 'vertex' ? 14 : 9, tolE = filter === 'edge' ? 11 : 6;
+  const candidates = wantV || wantE ? pickCandidates(px, Math.max(wantV ? tolV : 0, wantE ? tolE : 0)) : [];
   let best = null;
   if (wantV) {
-    for (const p of model.parts) {
-      if (!p.visible) continue;
+    for (const { p, matrix } of candidates) {
       for (const v of p.an.verts) {
-        const w = toWorld(p.index, v.p);
+        const w = new THREE.Vector3().fromArray(v.p).applyMatrix4(matrix);
         const s = toScreen(w, px);
+        if (s.z < -1 || s.z > 1) continue;
         const d = Math.hypot(s.x - px.x, s.y - px.y);
         if (d < tolV && (!best || d < best.d) && visibleAt(w, hit)) best = { d, type: 'vertex', part: p.index, id: v.id, local: [...v.p] };
       }
     }
   }
   if (!best && wantE) {
-    for (const p of model.parts) {
-      if (!p.visible) continue;
+    const vp = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const a = new THREE.Vector4(), b = new THREE.Vector4(), clip = new THREE.Matrix4();
+    for (const { p, matrix } of candidates) {
+      clip.multiplyMatrices(vp, matrix);
       for (const e of p.an.edges) {
+        if (e.points.length < 2) continue;
+        const project = (v, point) => v.set(point[0], point[1], point[2], 1).applyMatrix4(clip);
+        project(b, e.points[0]);
         for (let k = 1; k < e.points.length; k++) {
-          const a = toWorld(p.index, e.points[k - 1]), b = toWorld(p.index, e.points[k]);
-          const sa = toScreen(a, px), sb = toScreen(b, px);
-          const dx = sb.x - sa.x, dy = sb.y - sa.y, l2 = dx * dx + dy * dy || 1;
-          const t = Math.max(0, Math.min(1, ((px.x - sa.x) * dx + (px.y - sa.y) * dy) / l2));
-          const d = Math.hypot(sa.x + t * dx - px.x, sa.y + t * dy - px.y);
+          a.copy(b); project(b, e.points[k]);
+          // Clip to the camera before dividing by w. Keep the uncut endpoint for the next segment.
+          let lo = 0, hi = 1;
+          const nearA = a.w + a.z, nearB = b.w + b.z, farA = a.w - a.z, farB = b.w - b.z;
+          if ((nearA < 0 && nearB < 0) || (farA < 0 && farB < 0)) continue;
+          if (nearA < 0) lo = nearA / (nearA - nearB);
+          if (nearB < 0) hi = nearA / (nearA - nearB);
+          if (farA < 0) lo = farA / (farA - farB);
+          if (farB < 0) hi = farA / (farA - farB);
+          const wa = a.w + lo * (b.w - a.w), wb = a.w + hi * (b.w - a.w);
+          const x = (1 + (a.x + lo * (b.x - a.x)) / wa) * px.w / 2;
+          const y = (1 - (a.y + lo * (b.y - a.y)) / wa) * px.h / 2;
+          const dx = (1 + (a.x + hi * (b.x - a.x)) / wb) * px.w / 2 - x;
+          const dy = (1 - (a.y + hi * (b.y - a.y)) / wb) * px.h / 2 - y;
+          const t = Math.max(0, Math.min(1, ((px.x - x) * dx + (px.y - y) * dy) / (dx * dx + dy * dy || 1)));
+          const d = Math.hypot(x + t * dx - px.x, y + t * dy - px.y);
           if (d < tolE && (!best || d < best.d)) {
-            const w = a.clone().lerp(b, t);
-            if (visibleAt(w, hit)) { const l = toLocal(p.index, w); best = { d, type: 'edge', part: p.index, id: e.id, local: [l.x, l.y, l.z] }; }
+            // Screen-space interpolation is not linear along a perspective ray.
+            const u = lo + (hi - lo) * t * wa / ((1 - t) * wb + t * wa);
+            const local = new THREE.Vector3().fromArray(e.points[k - 1]).lerp(new THREE.Vector3().fromArray(e.points[k]), u);
+            if (visibleAt(local.clone().applyMatrix4(matrix), hit)) best = { d, type: 'edge', part: p.index, id: e.id, local: local.toArray() };
           }
         }
       }
@@ -81,6 +99,22 @@ function pickAt(ev, filter) {
   if (!hit || filter === 'vertex' || filter === 'edge') return null;
   if (filter === 'part') return { type: 'part', part: hit.part, id: hit.part, local: hit.local };
   return { type: 'face', part: hit.part, id: hit.faceId, local: hit.local, normal: hit.normal };
+}
+
+// A narrow frustum around the pointer works for orthographic and perspective cameras,
+// including boxes intersecting the near plane. Test each box in its own local frame.
+function pickCandidates(px, tolerance) {
+  const sx = px.w / (2 * tolerance), sy = px.h / (2 * tolerance);
+  const crop = new THREE.Matrix4().makeScale(sx, sy, 1);
+  crop.setPosition(sx - px.x / tolerance, px.y / tolerance - sy, 0);
+  crop.multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
+  const local = new THREE.Matrix4(), frustum = new THREE.Frustum(), out = [];
+  for (const p of model.parts) {
+    if (!p.visible) continue;
+    const matrix = partWorldMatrix(p.index);
+    if (frustum.setFromProjectionMatrix(local.multiplyMatrices(crop, matrix)).intersectsBox(p.bbox)) out.push({ p, matrix });
+  }
+  return out;
 }
 
 // ---- highlighting
@@ -175,10 +209,10 @@ function pickSphere(s) {
   const pts = [];
   if (s.type === 'face') for (const t of p.an.faces[s.id].tris.slice(0, 400)) pts.push(...[0, 1, 2].map(k => { const vi = p.an.index[t * 3 + k]; return new THREE.Vector3().fromBufferAttribute(p.geo.attributes.position, vi); }));
   else if (s.type === 'edge') pts.push(...p.an.edges[s.id].points.map(q => new THREE.Vector3(...q)));
-  else if (s.type === 'part') return p.bbox.clone().translate(p.group.position).getBoundingSphere(new THREE.Sphere());
+  else if (s.type === 'part') return p.bbox.clone().applyMatrix4(partWorldMatrix(s.part)).getBoundingSphere(new THREE.Sphere());
   else pts.push(new THREE.Vector3(...p.an.verts[s.id].p));
   const sp = new THREE.Sphere().setFromPoints(pts);
-  sp.center.add(p.group.position);
+  sp.applyMatrix4(partWorldMatrix(s.part));
   if (sp.radius < model.radius * 0.08) sp.radius = model.radius * 0.08;
   return sp;
 }

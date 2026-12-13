@@ -4,7 +4,7 @@
 // ================================================================ analysis
 // Colour maps (wall thickness, draft, overhang), collisions and mass properties. Everything is
 // computed and shown here in the browser; nothing of it goes into notes for Claude.
-const anaState = { kind: '', values: new Map(), thick: new Map(), colliding: null, homeContacts: null, liveT: 0, poseRaf: 0 };
+const anaState = { kind: '', values: new Map(), thick: new Map(), colliding: null, homeContacts: null, livePairs: null, liveT: -Infinity, liveTimer: null, poseT: -Infinity, poseRaf: 0 };
 const parseDir = s => new THREE.Vector3(...s.split(',').map(Number));
 /** A world direction expressed in the part's own frame (the motion pose may rotate parts). */
 function dirInPart(p, d) { return d.clone().transformDirection(partWorldMatrix(p.index).clone().invert()); }   // a world direction in the part's own frame
@@ -176,36 +176,54 @@ function anaReadout(h) {
 
 // --- collisions
 function partMatrix(p, home) {
-  p.mesh.updateWorldMatrix(true, false);
-  return home ? new THREE.Matrix4().makeTranslation(p.group.position.x, p.group.position.y, p.group.position.z) : p.mesh.matrixWorld.clone();
+  return home ? new THREE.Matrix4().makeTranslation(p.group.position.x, p.group.position.y, p.group.position.z) : partWorldMatrix(p.index).clone();
 }
 function pairs(home) {
-  const vis = model.parts.filter(p => p.visible), out = [];
+  const vis = [], out = [];
+  for (const p of model.parts) {
+    if (!p.visible) continue;
+    const matrix = partMatrix(p, home);
+    vis.push({ p, matrix, box: p.bbox.clone().applyMatrix4(matrix) });
+  }
   for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) {
-    const a = vis[i], b = vis[j], ma = partMatrix(a, home), mb = partMatrix(b, home);
-    if (a.bbox.clone().applyMatrix4(ma).intersectsBox(b.bbox.clone().applyMatrix4(mb))) out.push({ a, b, ma, mb });
+    const a = vis[i], b = vis[j];
+    if (a.box.intersectsBox(b.box)) out.push({ a: a.p, b: b.p, ma: a.matrix, mb: b.matrix });
   }
   return out;
 }
+function collisionTolerance(a, b, tol) {
+  // Meshing tolerance scales with the individual shape. Unrelated large parts
+  // should not hide an interference between two small parts.
+  const meshTol = model.exact ? Math.max(a.bbox.min.distanceTo(a.bbox.max), b.bbox.min.distanceTo(b.bbox.max)) * 0.0015 : 0;
+  return Math.max(tol, meshTol);
+}
+function collisionResult(a, b, ma, mb, tol) {
+  return ana.collide({ geo: a.geo, mw: ma, open: a.an.open }, { geo: b.geo, mw: mb, open: b.an.open }, tol);
+}
+function collisionSeverity(r, tol) {
+  return !r ? 0 : r.depth > tol ? 3 : r.uncertain ? 2 : 1;
+}
+const collisionLabels = ['clear', 'contact', 'possible interference', 'interference'];
 function runCollisions() {
   if (model.parts.length < 2) { $('colList').textContent = 'Collisions need an assembly of two or more parts.'; return; }
   const tol = Math.max(0, +$('colTol').value || 0);
   const res = [];
   for (const { a, b, ma, mb } of pairs(false)) {
-    const r = ana.collide({ geo: a.geo, mw: ma }, { geo: b.geo, mw: mb }, tol);
-    if (r) res.push({ a, b, r, ma });
+    const margin = collisionTolerance(a, b, tol);
+    const r = collisionResult(a, b, ma, mb, margin);
+    if (r) res.push({ a, b, r, ma, mb, severity: collisionSeverity(r, margin) });
   }
   anaState.kind = 'collide';
   setAnalysis('collide');
-  // paint: grey everywhere, orange where surfaces meet, red where one part is inside the other
-  // STEP is meshed with a chord error of 0.15 % of the model size: round parts in bores dip in by up to that much
-  const meshTol = model.exact ? model.bbox.min.distanceTo(model.bbox.max) * 0.0015 : 0;
+  // Orange where surfaces meet, red at confirmed interference.
   const mark = new Map(model.parts.map(p => [p.index, { touch: new Set(), inside: new Set() }]));
-  for (const { a, b, r } of res) {
-    for (const v of r.touchA) mark.get(a.index).touch.add(v); for (const v of r.touchB) mark.get(b.index).touch.add(v);
-    if (r.depth <= Math.max(tol, meshTol)) continue;
-    for (const v of r.insideA) mark.get(a.index).inside.add(v);
-    for (const v of r.insideB) mark.get(b.index).inside.add(v);
+  for (const { a, b, r, severity } of res) {
+    for (const [part, touch, inside] of [[a, r.touchA, r.insideA], [b, r.touchB, r.insideB]]) {
+      const m = mark.get(part.index);
+      const vertices = severity === 3 ? m.inside : m.touch;
+      for (const v of touch) vertices.add(v);
+      for (const v of inside) vertices.add(v);
+    }
   }
   for (const p of model.parts) {
     const m = mark.get(p.index);
@@ -214,41 +232,94 @@ function runCollisions() {
   }
   anaState.colliding = res;
   const L = (c, t) => `<div class="k"><i style="background:rgb(${c.map(x => Math.round(x * 255)).join(',')})"></i>${t}</div>`;
-  $('legend').innerHTML = `<div class="t">Collisions</div>${L(ana.RED, 'inside another part')}${L(ana.ORANGE, 'surfaces touch or cross')}`;
+  $('legend').innerHTML = `<div class="t">Collisions</div>${L(ana.RED, 'interference')}${L(ana.ORANGE, 'contact or possible interference')}`;
   $('legend').classList.add('on');
   const nVis = model.parts.filter(p => p.visible).length;
   $('colList').classList.toggle('muted', !res.length);
   $('colList').innerHTML = res.length ? res.map((x, i) => {
-    const deep = x.r.depth > Math.max(tol, meshTol);
-    return `<div class="item"><div class="row" style="margin:0"><span class="t grow">${esc(x.a.name)} ↔ ${esc(x.b.name)}</span><span class="badge ${deep ? 'bad' : 'open'}">${deep ? 'interference' : 'contact'}</span></div>
-      <div class="d">${deep ? `goes ${fmtn(x.r.depth)} mm deep` : (x.r.depth > 0 ? `touch (${fmtn(x.r.depth)} mm overlap is within mesh accuracy)` : 'surfaces touch, nothing goes inside')} · <button class="ghost" data-i="${i}" style="padding:0 6px">Focus</button></div></div>`;
+    const { severity } = x;
+    const detail = severity === 3 ? `sampled depth ${fmtn(x.r.depth)} mm`
+      : severity === 2 ? 'surfaces cross, depth unresolved at this tolerance'
+      : x.r.depth > 0 ? `sampled overlap ${fmtn(x.r.depth)} mm is within tolerance` : 'surface contact';
+    return `<div class="item"><div class="row" style="margin:0"><span class="t grow">${esc(x.a.name)} ↔ ${esc(x.b.name)}</span><span class="badge ${severity === 3 ? 'bad' : 'open'}">${collisionLabels[severity]}</span></div>
+      <div class="d">${detail} · <button class="ghost" data-i="${i}" style="padding:0 6px">Focus</button></div></div>`;
   }).join('') : `No collisions between the ${nVis} visible parts.`;
   $('colList').querySelectorAll('button[data-i]').forEach(btn => btn.onclick = () => {
-    const x = res[+btn.dataset.i], P = x.a.geo.attributes.position, pts = [];
-    for (const v of [...(x.r.touchA.size ? x.r.touchA : x.r.insideA)].slice(0, 2000)) pts.push(new THREE.Vector3().fromBufferAttribute(P, v).applyMatrix4(x.ma));
+    const x = res[+btn.dataset.i], pts = [];
+    for (const [part, matrix, touch, inside] of [[x.a, x.ma, x.r.touchA, x.r.insideA], [x.b, x.mb, x.r.touchB, x.r.insideB]]) {
+      for (const v of [...(touch.size ? touch : inside)].slice(0, 1000)) {
+        pts.push(new THREE.Vector3().fromBufferAttribute(part.geo.attributes.position, v).applyMatrix4(matrix));
+      }
+    }
     if (pts.length) fitTo(new THREE.Sphere().setFromPoints(pts));
   });
 }
-// while the mechanism moves: flag pairs that touch now but did not touch in the home pose
+function sameCollisionPose(a, b) {
+  return a.elements.every((v, i) => Math.abs(v - b.elements[i]) < 1e-9);
+}
+function cachedCollision(previous, a, b, ma, mb, tol) {
+  const relative = ma.clone().invert().multiply(mb);
+  if (previous?.tol === tol && sameCollisionPose(previous.relative, relative)) return previous;
+  const t = performance.now(), r = collisionResult(a, b, ma, mb, tol);
+  return { relative, tol, severity: collisionSeverity(r, tol), depth: r?.depth ?? 0, ms: performance.now() - t };
+}
+// The full measurement of one sliding pair (a pin in its bush) takes 20..250 ms: while things move, such a pair only
+// gets the quick "do the surfaces meet" test and is measured when the motion stops.
+const LIVE_PAIR_MS = 12, LIVE_PASS_MS = 36;
+function quickCollision(previous, a, b, ma, mb) {
+  const meet = a.geo.boundsTree.intersectsGeometry(b.geo, ma.clone().invert().multiply(mb));
+  return { severity: meet ? Math.max(1, previous.severity) : 0, depth: meet ? previous.depth : 0 };
+}
+// Report new contacts and worsening interference. A home contact can still become a clash.
 function liveCollisions() {
   if (!$('colLive').checked || !motion.def) return;
   const now = performance.now();
-  if (now - anaState.liveT < 120) return;
+  const wait = 120 - (now - anaState.liveT);
+  if (wait > 0) {
+    // Test the final pose even if playback or dragging has just ended.
+    anaState.liveTimer ??= setTimeout(() => { anaState.liveTimer = null; liveCollisions(); }, wait);
+    return;
+  }
+  clearTimeout(anaState.liveTimer);
+  anaState.liveTimer = null;
   anaState.liveT = now;
-  if (!anaState.homeContacts) {
-    // shortcut: pairs already touching at home (pins in bores…) are not checked live; a real clash between them would be missed
-    anaState.homeContacts = new Set(pairs(true).filter(({ a, b, ma, mb }) => a.geo.boundsTree.intersectsGeometry(b.geo, ma.clone().invert().multiply(mb))).map(({ a, b }) => a.name + '|' + b.name));
-  }
+  const tol = Math.max(0, +$('colTol').value || 0);
+  const previous = anaState.livePairs?.parts === model.parts ? anaState.livePairs.entries : new Map();
+  const live = new Map(), home = anaState.homeContacts ?? new Map();
   const hit = new Set(), names = [];
+  const moving = now - anaState.poseT < 100;
+  let later = 0;
   for (const { a, b, ma, mb } of pairs(false)) {
-    if (anaState.homeContacts.has(a.name + '|' + b.name)) continue;
-    if (a.geo.boundsTree.intersectsGeometry(b.geo, ma.clone().invert().multiply(mb))) { hit.add(a); hit.add(b); names.push(`${a.name} ↔ ${b.name}`); }
+    const key = `${a.index}|${b.index}`, margin = collisionTolerance(a, b, tol), known = previous.get(key);
+    let current;
+    if (moving && known && (known.ms > LIVE_PAIR_MS || performance.now() - now > LIVE_PASS_MS)
+        && !sameCollisionPose(known.relative, ma.clone().invert().multiply(mb))) {
+      current = quickCollision(known, a, b, ma, mb);
+      live.set(key, known);   // its old pose: measured in the first pass after the motion
+      later++;
+    } else {
+      current = cachedCollision(known, a, b, ma, mb, margin);
+      live.set(key, current);
+    }
+    if (!current.severity) continue;
+    const baseline = cachedCollision(home.get(key) ?? live.get(key), a, b, partMatrix(a, true), partMatrix(b, true), margin);
+    home.set(key, baseline);
+    if (current.severity > baseline.severity || (current.severity === 3 && current.depth > baseline.depth + Math.max(margin, 1e-8))) {
+      hit.add(a);
+      hit.add(b);
+      names.push(`${a.name} ↔ ${b.name} (${collisionLabels[current.severity]})`);
+    }
   }
+  anaState.livePairs = { parts: model.parts, entries: live };
+  anaState.homeContacts = home;
+  if (later) anaState.liveTimer ??= setTimeout(() => { anaState.liveTimer = null; liveCollisions(); }, 150);
   for (const p of model.parts) if (p.alert !== hit.has(p)) { p.alert = hit.has(p); applyPartLook(p); }
   $('colList').classList.toggle('muted', !names.length);
-  $('colList').innerHTML = names.length ? `<b style="color:var(--bad)">Colliding now:</b> ${names.map(esc).join(', ')}` : `Live: no new collisions${anaState.homeContacts.size ? ` · ${anaState.homeContacts.size} pair(s) touching at home are not checked` : ''}.`;
+  $('colList').innerHTML = names.length ? `<b style="color:var(--bad)">Colliding now:</b> ${names.map(esc).join(', ')}` : `Live: no new or worsening collisions${later ? ` · ${later} pair(s) are measured when the motion stops` : ''}.`;
 }
 function onPoseChange() {
+  if (section.on) needOutline = true;
+  anaState.poseT = performance.now();
   liveCollisions();
   if ((anaState.kind === 'draft' || anaState.kind === 'overhang' || $('massCom').checked) && !anaState.poseRaf) {
     anaState.poseRaf = requestAnimationFrame(() => { anaState.poseRaf = 0; if (anaState.kind === 'draft' || anaState.kind === 'overhang') runAnalysis(); if ($('massCom').checked) renderMass(); });
@@ -297,10 +368,14 @@ function initAnalysis() {
   $('colRun').onclick = runCollisions;
   $('colLive').onchange = e => {
     anaState.homeContacts = null;
+    anaState.livePairs = null;
+    clearTimeout(anaState.liveTimer);
+    anaState.liveTimer = null;
     if (!e.target.checked) { for (const p of model.parts) if (p.alert) { p.alert = false; applyPartLook(p); } $('colList').textContent = ''; return; }
     if (!motion.def) toast('Live checking needs motion (Motion tab).', true);
-    anaState.liveT = 0; liveCollisions();
+    anaState.liveT = -Infinity; liveCollisions();
   };
+  $('colTol').onchange = () => { if ($('colLive').checked) liveCollisions(); };
   $('massMat').innerHTML = ana.MATERIALS.map(([n, r]) => `<option value="${r}">${n}</option>`).join('') + '<option value="">Custom…</option>';
   let saved = null; try { saved = localStorage.getItem('cadp.density'); } catch { /* default */ }
   $('massRho').value = saved || '7.85';

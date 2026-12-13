@@ -754,7 +754,7 @@ def from_step(step, *, cached_only=False, cache=None):
     step = os.path.abspath(step)
     stem = os.path.splitext(os.path.basename(step))[0]
     mk = core.model_key(step)
-    unit = mk + "-" + hashlib.sha1(f"{core.file_key(step)}|{core.module_version(__name__)}".encode()).hexdigest()[:16]
+    unit = mk + "-" + hashlib.sha1(f"{core.geometry_key(step)}|{core.module_version(__name__)}".encode()).hexdigest()[:16]
     root = os.path.join(core.CACHE, "native") if cache is None else cache
     folder = os.path.join(root, unit, stem + EXT)
     if _complete(folder):

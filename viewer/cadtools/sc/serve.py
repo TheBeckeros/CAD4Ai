@@ -14,6 +14,7 @@ One process for all models (`cad4ai sc serve`), started by show / sync, ends whe
 import glob
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -137,11 +138,6 @@ def _clean(p, value):
     return int(round(v)) if p["type"] == "int" else v
 
 
-def _saved(model):
-    """When the model was last written (its manifest comes last in every save)."""
-    return os.stat(os.path.join(native.folder_of(model), native.MANIFEST)).st_mtime_ns
-
-
 # ---------------------------------------------------------------- a SolidCraft without a free connection
 
 waiting = {}                  # key -> "sync" | "show": not in SolidCraft yet, it had no free connection
@@ -203,50 +199,59 @@ def retry(now=None):
 
 
 def set_params(key, model, values, undo=False):
-    """Write the values into the model's script, run it and update the design; a script that fails gets its old
-    values back. Returns the status line."""
-    import srv_runner
-    from . import bridge
-    os.environ["CAD4AI_SC_SYNC"] = "0"   # the script's save starts no sync of its own: this function does it and reports
+    """Build the parameter edit privately, commit it, then update the open SolidCraft design."""
+    from .. import motion
+    from . import bridge, panel
+
     script = _script(model)
     if not script:
         raise ValueError("no script found for this model")
+    import srv_runner
+
     known = {p["name"]: p for p in params.parse_params(script)}
     unknown = [n for n in values if n not in known]
     if unknown:
         raise ValueError(f"the script has no parameter {', '.join(map(str, unknown))}")
     new = {n: _clean(known[n], v) for n, v in values.items()}
+    new = {n: v for n, v in new.items() if params.fmt_value(v, known[n]["type"]) !=
+           params.fmt_value(known[n]["value"], known[n]["type"])}
     before = {n: known[n]["value"] for n in new}
-    t = time.time()
-    changes = params.write_params(script, new)
-    if not changes:
+    if not new:
         return "nothing to change"
-    publish(key, model, status=f"building: {', '.join(changes)} ...")
+    t = time.time()
+    publish(key, model, status=f"building: {', '.join(new)} ...")
     refresh(key, model)
-    saved = _saved(model)
-    r = srv_runner.run_script(script)
-    if r.get("ok") and _saved(model) == saved:   # a script of several variants saves the one its own switch names
-        params.write_params(script, before)
-        srv_runner.run_script(script)            # the variant it did save gets its old values back as well
-        raise ValueError(f"the script saves another variant than {os.path.basename(model)}, the old value is back: "
+    model = os.path.abspath(native.folder_of(model))
+    r, staged = srv_runner.prepare_preview({"path": model, "script": script}, new)
+    if r.get("missing_output"):
+        raise ValueError(f"the script saves another variant than {os.path.basename(model)}: "
                          "switch the variant in the script first, or ask Claude")
     if not r.get("ok"):
-        params.write_params(script, before)
         last = [x for x in (r.get("stderr") or "").strip().splitlines() if x.strip()][-1:] or ["no message"]
-        raise ValueError(f"the script failed, the old value is back: {last[0].strip()[:200]}")
-    res = update(key, model)
-    from .. import motion
-    if motion.needed(model):   # no hook follows this build: the joints come after the shape
-        bridge.start_sync(model, motion=True)
-    from . import panel
+        raise ValueError(f"the script failed; changes were not applied: {last[0].strip()[:200]}")
+    if not staged:
+        return "nothing to change"
+
     try:
-        panel.snapshot(model)   # the Versions tab, also when no viewer runs
-    except Exception:  # noqa: BLE001
+        applied = srv_runner.commit_preview(staged)
+    finally:
+        shutil.rmtree(staged["out"], ignore_errors=True)
+    if applied is None:
+        raise ValueError("the model or script changed during the rebuild; try again")
+    if not applied["ok"]:
+        raise ValueError(applied["error"])
+    try:
+        panel.snapshot(model)
+    except Exception:  # noqa: BLE001  version history is optional for the parameter edit
         pass
     _set_undo(key, None if undo else before)
+    res = update(key, model)
+    if motion.needed(model):   # no hook follows this build: the joints come after the shape
+        bridge.start_sync(model, motion=True)
     tail = (" (not shown yet: SolidCraft has no free connection, close chats you do not use)" if res.get("busy") else
             "" if res["open"] else " (open the design to see it)")
-    return f"{', '.join(changes)} in {time.time() - t:.1f} s{tail}"
+    failed = f" (could not write: {', '.join(applied['failed'])})" if applied["failed"] else ""
+    return f"{', '.join(applied['changes'])} in {time.time() - t:.1f} s{tail}{failed}"
 
 
 def inbox(model):

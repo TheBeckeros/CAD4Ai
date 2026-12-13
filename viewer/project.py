@@ -70,8 +70,19 @@ def ask_model(start):
     return path
 
 
-def vendor(log):
-    """Download the viewer's CDN libraries once into viewer/vendor (three.js addons import each other: crawled)."""
+def vendor(log, *, offline=False):
+    """Resolve the exact three.js dependency graph locally first, then optionally from the CDN."""
+    modules = os.environ.get("CAD4AI_NODE_MODULES") or os.path.join(HERE, "deps", "node_modules")
+    local = {}
+    for spec in ROOTS:
+        package, version = spec.split("/", 1)[0].split("@")
+        base = os.path.join(modules, package)
+        try:
+            with open(os.path.join(base, "package.json"), encoding="utf-8") as f:
+                if json.load(f)["version"] == version:
+                    local[package + "@" + version] = base
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
     with open(os.path.join(HERE, "app.js"), encoding="utf-8") as f:
         addons = re.findall(r"from 'three/addons/([^']+)'", f.read())
     todo = ROOTS + [f"three@0.160.0/examples/jsm/{a}" for a in addons]
@@ -84,11 +95,16 @@ def vendor(log):
         dst = os.path.join(VENDOR, *rel.split("/"))
         if not os.path.isfile(dst):
             os.makedirs(os.path.dirname(dst), exist_ok=True)
-            with urllib.request.urlopen(CDN + rel, timeout=120) as r:
-                data = r.read()
-            with open(dst + ".tmp", "wb") as f:
-                f.write(data)
-            os.replace(dst + ".tmp", dst)
+            package, *path = rel.split("/")
+            src = os.path.join(local[package], *path) if package in local else None
+            from cadtools import fsutil
+            if src and os.path.isfile(src):
+                fsutil.atomic_copy(src, dst)
+            elif offline:
+                raise FileNotFoundError(f"Missing {rel}. Run npm ci --prefix viewer/deps or set CAD4AI_NODE_MODULES.")
+            else:
+                with urllib.request.urlopen(CDN + rel, timeout=120) as r:
+                    fsutil.atomic_write(dst, r.read())
         if rel.endswith(".js") and "/examples/jsm/" in rel:
             with open(dst, encoding="utf-8") as f:
                 text = f.read()
@@ -254,33 +270,87 @@ def export_step(root, model, log):
     log.append(f"exports: {stem}.step")
 
 
-def copy_history(source, target, include_legacy_geometry):
-    """Copy retained history with only the B-reps referenced by its manifests."""
-    shapes = os.path.join(source, "shapes")
-    entries = set(os.listdir(source))
+@contextlib.contextmanager
+def locked_history(*folders):
+    """Keep manifests and shared shapes stable across the viewer, panel and packer."""
+    from cadtools import fsutil
+
+    folders = sorted({os.path.normcase(os.path.realpath(folder)) for folder in folders})
+    with contextlib.ExitStack() as stack:
+        for folder in folders:
+            if not stack.enter_context(fsutil.locked(folder)):
+                raise TimeoutError(f"could not lock version history: {folder}")
+        yield
+
+
+def history_shape_files(history, versions):
+    """Referenced B-reps, or None when a version cannot be accounted for safely."""
     needed = set()
-    for vid in sorted(entries):
-        if not re.fullmatch(r"[0-9-]+", vid):
-            continue
-        if not os.path.isfile(os.path.join(source, vid, "meta.json")):
-            entries.discard(vid)
-            continue
+    for version in versions:
+        folder = os.path.join(history, version)
         try:
-            with open(os.path.join(source, vid, "manifest.json"), encoding="utf-8") as f:
-                needed.update(h + ".brep" for h in json.load(f)["shapes"])
+            with open(os.path.join(folder, "manifest.json"), encoding="utf-8") as f:
+                shapes = json.load(f)["shapes"]
+            if not isinstance(shapes, dict) or not all(re.fullmatch(r"[0-9a-f]{16}", h) for h in shapes):
+                return None
         except FileNotFoundError:
-            continue  # a legacy version, or a version pruned while it was being copied
-        except (KeyError, TypeError, ValueError):
-            needed = None
-            break  # keep the shape store intact when a version cannot be read
+            # A legacy STEP/STL version has metadata and no manifest. An incomplete native version blocks cleanup.
+            try:
+                with open(os.path.join(folder, "meta.json"), encoding="utf-8") as f:
+                    if json.load(f).get("hasNative"):
+                        return None
+            except (OSError, ValueError, AttributeError):
+                return None
+        except (OSError, KeyError, TypeError, ValueError):
+            return None
+        else:
+            needed.update(h + ".brep" for h in shapes)
+    return needed
 
-    def ignore(folder, names):
-        if folder == shapes and needed is not None:
-            return set(names) - needed
-        return [n for n in names if n == "mesh" or (folder == source and n not in entries)
-                or (not include_legacy_geometry and n.lower().startswith("model."))]
 
-    shutil.copytree(source, target, dirs_exist_ok=True, ignore=ignore)
+def copy_history(source, target, include_legacy_geometry, *, preserve_extra=False):
+    """Merge committed versions into a history or archive. Publish each version after its shapes."""
+    from cadtools import fsutil
+
+    if os.path.normcase(os.path.realpath(source)) == os.path.normcase(os.path.realpath(target)):
+        return 0
+    with locked_history(source, target):
+        if not os.path.isdir(source):
+            return 0
+        names = sorted(os.listdir(source))
+        entries = [vid for vid in names if re.fullmatch(r"[0-9-]+", vid)
+                   and os.path.isfile(os.path.join(source, vid, "meta.json"))]
+        extra = []
+        if preserve_extra:
+            extra = [name for name in names if name not in ("shapes", "mesh") and not re.fullmatch(r"[0-9-]+", name)]
+        archive_manifests = [name for name in extra if os.path.isfile(os.path.join(source, name, "manifest.json"))]
+        needed = history_shape_files(source, entries + archive_manifests)
+        shapes = os.path.join(source, "shapes")
+        if needed is None:
+            needed = {name for name in os.listdir(shapes) if name.endswith(".brep")} if os.path.isdir(shapes) else set()
+        for name in sorted(needed):
+            path = os.path.join(shapes, name)
+            dst = os.path.join(target, "shapes", name)
+            if not os.path.isfile(dst):
+                fsutil.atomic_copy(path, dst)
+
+        def ignore(folder, names):
+            return [n for n in names if n in ("mesh", "meta.json")
+                    or (not include_legacy_geometry and n.lower().startswith("model."))]
+
+        for vid in entries:
+            src, dst = os.path.join(source, vid), os.path.join(target, vid)
+            if os.path.isfile(os.path.join(dst, "meta.json")):
+                continue  # An existing archive version keeps its files.
+            shutil.copytree(src, dst, dirs_exist_ok=True, ignore=ignore)
+            fsutil.atomic_copy(os.path.join(src, "meta.json"), os.path.join(dst, "meta.json"))
+        for name in extra:
+            src, dst = os.path.join(source, name), os.path.join(target, name)
+            if os.path.isdir(src):
+                shutil.copytree(src, dst, dirs_exist_ok=True, ignore=shutil.ignore_patterns("mesh"))
+            elif os.path.isfile(src) and not os.path.exists(dst):
+                fsutil.atomic_copy(src, dst)
+        return len(entries)
 
 
 def write_data(root, cur, model_rel, history, notes, state, log):
@@ -304,9 +374,8 @@ def write_data(root, cur, model_rel, history, notes, state, log):
     if history and os.path.isdir(history):
         # The versions carry their geometry (model.step / model.stl, native B-reps): a version that arrives with
         # metadata only cannot be restored on the next PC, so the geometry always goes with the history.
-        copy_history(history, os.path.join(root, "history"), include_legacy_geometry=True)
-        log.append(f"history: {sum(os.path.isfile(os.path.join(history, n, 'meta.json')) for n in os.listdir(history))} versions"
-                   " (with their geometry)")
+        count = copy_history(history, os.path.join(root, "history"), include_legacy_geometry=True)
+        log.append(f"history: {count} versions (with their geometry)")
 
     if notes:
         ndir = os.path.join(root, "notes")
@@ -435,7 +504,7 @@ def _pack(root, base, cur, history, notes, state, log, trace, with_step, prepare
     if old:
         old_history, old_notes = os.path.join(old, "history"), os.path.join(old, "notes")
         if os.path.isdir(old_history):
-            copy_history(old_history, os.path.join(root, "history"), include_legacy_geometry=True)
+            copy_history(old_history, os.path.join(root, "history"), include_legacy_geometry=True, preserve_extra=True)
         if os.path.isdir(old_notes):
             shutil.copytree(old_notes, os.path.join(root, "notes"))
     packed_cur = dict(cur, step=packed_model) if cur.get("step") else cur

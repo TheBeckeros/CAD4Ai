@@ -29,7 +29,7 @@ function flyTo(pos, target, up, animate = true) {
 }
 function visibleSphere() {
   const box = new THREE.Box3();
-  for (const p of model.parts) if (p.visible) box.union(p.bbox.clone().translate(p.group.position));
+  for (const p of model.parts) if (p.visible) box.union(p.bbox.clone().applyMatrix4(partWorldMatrix(p.index)));
   if (box.isEmpty()) return new THREE.Sphere(model.center.clone(), model.radius);
   return box.getBoundingSphere(new THREE.Sphere());
 }

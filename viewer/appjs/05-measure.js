@@ -358,6 +358,7 @@ function removeMeasurement(id) {
   renderMeasurements(); storeMeas();
 }
 function clearMeasurements(keepStore) {
+  for (const pick of measPicks) dropObj(pick.obj);
   for (const m of [...measurements]) { disposeMeas(m.objs); disposeMeas([m.label]); }
   measurements.length = 0; measSel = null; measPicks = []; clearMeasTemp(); renderMeasurements();
   if (!keepStore) storeMeas();

@@ -181,11 +181,12 @@ cvs.addEventListener('pointermove', ev => {
     if (cd) { cubeHl.position.set(...cd).multiplyScalar(0.5); cvs.style.cursor = 'pointer'; setHover(null); $('hover').textContent = 'View cube: click a face, edge or corner'; return; }
     cvs.style.cursor = tool === 'pen' || tool === 'mark' || tool === 'paint' ? 'crosshair' : 'default';
     const filter = tool === 'select' ? $('selFilter').value : 'auto';
-    const pk = (tool === 'select' || tool === 'measure' || tool === 'mark') ? pickAt(e, filter) : null;
+    const surface = faceHit(e);
+    const pk = (tool === 'select' || tool === 'measure' || tool === 'mark') ? pickAt(e, filter, surface) : null;
     setHover(pk);
     if (measPicks.length || measPrev.length) measPreview(pk, e);
-    const h = pk || faceHit(e);
-    if (h?.world) lastHitDepth = viewDepth(h.world);
+    const h = pk || surface;
+    if (surface) lastHitDepth = viewDepth(surface.world);
     if (h && tool === 'select' && jointOfPart(h.part)) cvs.style.cursor = 'grab';
     if (pk) { const inf = entityInfo(pk); $('hover').textContent = `${inf.title}: ${inf.desc} · point ${fmtv(pk.local)}${threadAt(model.parts[pk.part], pk.local)}`; }
     else if (h) $('hover').textContent = `point ${fmtv(h.local)} · ${model.parts.length > 1 ? model.parts[h.part].name + ' · ' : ''}face #${h.faceId}${anaReadout(h)}`;
@@ -281,9 +282,9 @@ function revealPart(i) {
 }
 let isolated = null;   // visibility before I was pressed
 function isolate(parts) {
-  if (isolated) { const prev = isolated; isolated = null; setPartsVisible(q => prev.get(q.name) ?? true); return; }
+  if (isolated) { const prev = isolated; isolated = null; setPartsVisible(q => prev.get(q.stateKey) ?? true); return; }
   if (!parts.length) return;
-  isolated = new Map(model.parts.map(q => [q.name, q.visible]));
+  isolated = new Map(model.parts.map(q => [q.stateKey, q.visible]));
   setPartsVisible(q => parts.includes(q));
 }
 function hideParts(parts) {
@@ -330,15 +331,18 @@ function restoreView(v) {
   setOrtho(!!v.ortho);
   if (v.ortho) { ortho.zoom = v.zoom || 1; ortho.updateProjectionMatrix(); }
   flyTo(new THREE.Vector3(...v.pos), new THREE.Vector3(...v.target), new THREE.Vector3(...v.up));
-  if (v.parts) setPartsVisible(q => v.parts[q.name]?.[0] ?? q.visible);
-  for (const q of model.parts) if (v.parts?.[q.name]) { q.transp = v.parts[q.name][1] < 1; applyPartLook(q); }
+  if (v.parts) setPartsVisible(q => partState(v.parts, q)?.[0] ?? q.visible);
+  for (const q of model.parts) {
+    const state = partState(v.parts, q);
+    if (state) { q.transp = state[1] < 1; applyPartLook(q); }
+  }
   if (v.explode !== undefined) { explode = v.explode; $('explode').value = explode; $('explodeV').textContent = Math.round(explode / 1.5 * 100) + ' %'; applyExplode(); }
   renderParts();
 }
 $('svSave').onclick = () => {
   const all = savedViews();
   all.push({ name: $('svName').value.trim() || `View ${all.length + 1}`, pos: camera.position.toArray(), target: controls.target.toArray(), up: camera.up.toArray(),
-    ortho: camera === ortho, zoom: ortho.zoom, explode, parts: Object.fromEntries(model.parts.map(q => [q.name, [q.visible, partAlpha(q)]])) });
+    ortho: camera === ortho, zoom: ortho.zoom, explode, parts: Object.fromEntries(model.parts.map(q => [q.stateKey, [q.visible, partAlpha(q)]])) });
   storeViews(all); $('svName').value = ''; renderSavedViews();
 };
 $('svName').onkeydown = e => { if (e.key === 'Enter') $('svSave').click(); };
@@ -390,14 +394,14 @@ const STATE_KEYS = ['meas', 'views', 'paint', 'markers'];
 // the Display menu (part colours go with the paint). Applied back when a saved project opens.
 function sceneState() {
   const parts = {};
-  for (const p of model.parts) if (!p.visible || p.transp || p.mode) parts[p.name] = { v: p.visible, t: p.transp, m: p.mode };
+  for (const p of model.parts) if (!p.visible || p.transp || p.mode) parts[p.stateKey] = { v: p.visible, t: p.transp, m: p.mode };
   return { parts, explode, joints: { ...motion.values }, display: { ...display, axes: undefined } };
 }
 let pendingScene = null;   // {scene, camera} from a project's viewer-state.json, applied once its model is built
 function applySceneState({ scene, camera: cam }) {
   if (scene?.display) { const { axes: _, ...d } = scene.display; Object.assign(display, d); applyDisplay(); }
   for (const p of model.parts) {
-    const s = scene?.parts?.[p.name];
+    const s = partState(scene?.parts, p);
     if (s) { p.visible = s.v !== false; p.transp = !!s.t; p.mode = s.m || ''; applyPartLook(p); }
   }
   if (typeof scene?.explode === 'number') { explode = scene.explode; $('explode').value = explode; $('explodeV').textContent = Math.round(explode / 1.5 * 100) + ' %'; applyExplode(); }

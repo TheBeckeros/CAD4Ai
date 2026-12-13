@@ -194,9 +194,14 @@ assert not [f for f in os.listdir(os.path.dirname(jp)) if f.endswith(".tmp")]
 man = os.path.join(fm, "manifest.json")
 
 
-def cur_of(extra=0):
+def cur_of():
     st = os.stat(man)
-    return {"path": fm, "format": "cad4ai", "mtimeMs": st.st_mtime * 1000 + extra, "size": st.st_size + extra, "script": None}
+    return {"path": fm, "format": "cad4ai", "mtimeMs": st.st_mtime * 1000, "size": st.st_size, "script": None}
+
+
+def change_revision():
+    st = os.stat(man)
+    os.utime(man, ns=(st.st_atime_ns, st.st_mtime_ns + 100_000_000))
 
 
 v1 = H.snapshot_if_changed(cur_of())
@@ -206,11 +211,14 @@ out = []
 
 def restore_like():            # a restore holds the model lock and snapshots inside it
     with fsutil.locked(fm):
-        out.append(H.snapshot_if_changed(cur_of(100)))
+        change_revision()
+        out.append(H.snapshot_if_changed(cur_of()))
 
 
 def snap():                    # a poll snapshots a changed state
-    out.append(H.snapshot_if_changed(cur_of(200)))
+    with fsutil.locked(fm):
+        change_revision()
+    out.append(H.snapshot_if_changed(cur_of()))
 
 
 ts = [threading.Thread(target=restore_like), threading.Thread(target=snap), threading.Thread(target=restore_like)]
@@ -223,7 +231,10 @@ ticks = iter(["29990101-000000-001", "29990101-000000-001", "29990101-000000-001
 real_stamp = H.stamp
 H.stamp = lambda: next(ticks)
 try:
-    s1, s2 = H.snapshot_if_changed(cur_of(300)), H.snapshot_if_changed(cur_of(400))
+    change_revision()
+    s1 = H.snapshot_if_changed(cur_of())
+    change_revision()
+    s2 = H.snapshot_if_changed(cur_of())
 finally:
     H.stamp = real_stamp
 assert s1 == "29990101-000000-001" and s2 == "29990101-000000-002", (s1, s2)

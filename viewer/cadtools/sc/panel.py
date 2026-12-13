@@ -92,26 +92,32 @@ def versions(model):
 def version(key, model, req):
     """Open an old version in its own tab, or give its parameter values back to the script."""
     srv_history, hdir = _history(model)
+    import project
+
     vid = str(req.get("id"))
-    if vid not in (srv_history.history_versions(hdir) if os.path.isdir(hdir) else []):
-        raise ValueError(f"no version {vid}")
+    restore_params = req.get("action") == "restore parameters"
     vdir = os.path.join(hdir, vid)
-    if req.get("action") == "restore parameters":
-        meta = srv_history.read_json(os.path.join(vdir, "meta.json"), {})
+    with project.locked_history(hdir):
+        if vid not in (srv_history.history_versions(hdir) if os.path.isdir(hdir) else []):
+            raise ValueError(f"no version {vid}")
+        if restore_params:
+            meta = srv_history.read_json(os.path.join(vdir, "meta.json"), {})
+        else:
+            manifest = os.path.join(vdir, "manifest.json")
+            if not os.path.isfile(manifest):
+                raise ValueError("this version has no CAD4Ai geometry")
+            stem = os.path.splitext(os.path.basename(native.folder_of(model)))[0].split("@", 1)[0]
+            target = os.path.join(FORMS, key, f"{stem}@{vid}.cad4ai")
+            if not native.is_native(target):
+                srv_history.copy_native_version(manifest, os.path.join(hdir, "shapes"),
+                                                os.path.join(target, "manifest.json"), os.path.join(target, "shapes"))
+    if restore_params:
         script = serve._script(model)
         known = {p["name"]: p["value"] for p in params.parse_params(script)} if script else {}
         old = {p["name"]: p["value"] for p in meta.get("params") or [] if p["name"] in known and known[p["name"]] != p["value"]}
         if not old:
             return "the parameters are already as in that version"
         return serve.set_params(key, model, old)
-    if not os.path.isfile(os.path.join(vdir, "manifest.json")):
-        raise ValueError("this version has no CAD4Ai geometry")
-    stem = os.path.splitext(os.path.basename(native.folder_of(model)))[0].split("@", 1)[0]
-    target = os.path.join(FORMS, key, f"{stem}@{vid}.cad4ai")
-    if not native.is_native(target):
-        os.makedirs(target, exist_ok=True)
-        srv_history.copy_native_version(os.path.join(vdir, "manifest.json"), os.path.join(hdir, "shapes"),
-                                        os.path.join(target, "manifest.json"), os.path.join(target, "shapes"))
     return _open_tab(target, "the old version")
 
 

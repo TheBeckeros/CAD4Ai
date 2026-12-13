@@ -77,6 +77,7 @@ export function paint(geo, fn) {
  */
 export function collide(a, b, tol) {
   const toA = new THREE.Matrix4().copy(a.mw).invert().multiply(b.mw);
+  const toB = toA.clone().invert();
   const IA = a.geo.index.array, IB = b.geo.index.array;
   const touchA = new Set(), touchB = new Set();
   // Not bvhcast: in three-mesh-bvh 0.7.6 its traversal visits only some leaf pairs (two cubes crossing each other gave
@@ -84,6 +85,16 @@ export function collide(a, b, tol) {
   // bounds, and each such triangle is looked up in A's tree.
   const bvhA = a.geo.boundsTree, boxA = a.geo.boundingBox, tb = new THREE.Box3(), tbox = new THREE.Box3();
   const tri = new ExtendedTriangle();
+  const overlap = b.geo.boundingBox.clone().applyMatrix4(toA).intersect(boxA);
+  if (overlap.isEmpty()) return null;
+  const size = overlap.getSize(new THREE.Vector3());
+  const eps = Math.max(1e-8, Math.max(size.x, size.y, size.z) * 1e-9);
+  const overlapWidth = Math.min(size.x, size.y, size.z);
+  const volumePossible = !a.open && !b.open && overlapWidth > eps;
+  const edge = new THREE.Line3(), middle = new THREE.Vector3();
+  // Keep a few candidates of each kind. An entire coplanar face can have thousands of matching triangles.
+  const samples = [], coplanarSamples = [];
+  let transverse = false;
   b.geo.boundsTree.shapecast({
     intersectsBounds: box => tb.copy(box).applyMatrix4(toA).intersectsBox(boxA),
     intersectsTriangle: (t, i2) => {
@@ -93,48 +104,104 @@ export function collide(a, b, tol) {
       bvhA.shapecast({
         intersectsBounds: box => box.intersectsBox(tbox),
         intersectsTriangle: (t1, i1) => {
-          if (t1.intersectsTriangle(tri)) for (let k = 0; k < 3; k++) { touchA.add(IA[i1 * 3 + k]); touchB.add(IB[i2 * 3 + k]); }
+          if (!t1.intersectsTriangle(tri, volumePossible ? edge : null, true)) return false;
+          for (let k = 0; k < 3; k++) {
+            touchA.add(IA[i1 * 3 + k]);
+            touchB.add(IB[i2 * 3 + k]);
+          }
+          if (volumePossible) {
+            const n1 = t1.plane.normal, n2 = tri.plane.normal;
+            if (Math.abs(n1.dot(n2)) > 1 - 1e-10) {
+              if (coplanarSamples.length < 8) {
+                t1.getMidpoint(middle);
+                if (!tri.containsPoint(middle)) tri.getMidpoint(middle);
+                if (t1.containsPoint(middle) && tri.containsPoint(middle)) {
+                  coplanarSamples.push([middle.clone(), n1.clone(), n2.clone()]);
+                }
+              }
+            } else if (edge.distanceSq() > eps * eps) {
+              edge.getCenter(middle);
+              const crossing = crossesPlane(t1, tri.plane, eps) && crossesPlane(tri, t1.plane, eps);
+              if (crossing && !transverse) samples.unshift([middle.clone(), n1.clone(), n2.clone()]);
+              else if (samples.length < 12) samples.push([middle.clone(), n1.clone(), n2.clone()]);
+              transverse ||= crossing;
+            }
+          }
           return false;
         },
       });
       return false;
     },
   });
-  if (!touchA.size) {
-    // no surfaces cross: a part can still lie wholly inside the other (a closed mesh is then inside or outside as one,
-    // so one vertex tells). Without this a cube inside a bigger cube read as "no collision".
-    const dB = firstVertexInside(b, a, toA, tol), dA = firstVertexInside(a, b, toA.clone().invert(), tol);
-    if (dA < 0 && dB < 0) return null;
-    const all = p => new Set(Array.from({ length: p.geo.attributes.position.count }, (_, i) => i));
-    return { touchA: touchA, touchB: touchB, insideA: dA >= 0 ? all(a) : new Set(), insideB: dB >= 0 ? all(b) : new Set(), depth: Math.max(dA, dB) };
+  // Two closed solids cannot contain each other's vertices when their bounds
+  // meet on a plane, line or point.
+  const checkInterior = volumePossible || a.open || b.open;
+  const inA = checkInterior ? inside(a, b, toB, eps) : { set: new Set(), depth: 0 };
+  const inB = checkInterior ? inside(b, a, toA, eps) : { set: new Set(), depth: 0 };
+  if (!touchA.size && !inA.depth && !inB.depth) return null;
+  let depth = Math.max(inA.depth, inB.depth);
+  if (volumePossible && depth <= tol) {
+    // Intersecting surfaces can enclose overlap without any original vertex lying inside the other part.
+    // Probe beside their intersection and verify the probe is strictly inside both closed meshes.
+    const probe = new THREE.Vector3(), local = new THREE.Vector3(), dir = new THREE.Vector3();
+    const step = overlapWidth * 0.25;
+    for (const [point, n1, n2] of [...samples, ...coplanarSamples]) {
+      for (const signA of [-1, 1]) for (const signB of [-1, 1]) {
+        dir.copy(n1).multiplyScalar(signA).addScaledVector(n2, signB).normalize();
+        if (!dir.lengthSq()) continue;
+        for (let i = 0, offset = step; i < 7 && offset > eps; i++, offset *= 0.5) {
+          probe.copy(point).addScaledVector(dir, offset);
+          const dA = interiorDepth(a, probe, eps);
+          if (!dA) continue;
+          const dB = interiorDepth(b, local.copy(probe).applyMatrix4(toB), eps);
+          depth = Math.max(depth, Math.min(dA, dB));
+          if (depth > tol) break;
+        }
+      }
+      if (depth > tol) break;
+    }
   }
-  const inA = inside(a, b, toA.clone().invert(), tol), inB = inside(b, a, toA, tol);
-  return { touchA, touchB, insideA: inA.set, insideB: inB.set, depth: Math.max(inA.depth, inB.depth) };
+  return { touchA, touchB, insideA: inA.set, insideB: inB.set, depth, uncertain: transverse && depth <= tol && overlapWidth > tol };
 }
-// depth of p's first vertex below q's surface when it lies inside q (ray parity), else -1
-function firstVertexInside(p, q, pToQ, tol) {
-  const P = p.geo.attributes.position;
-  if (!P.count) return -1;
-  const v = new THREE.Vector3().fromBufferAttribute(P, 0).applyMatrix4(pToQ), target = {};
-  if (!q.geo.boundingBox.containsPoint(v)) return -1;
-  q.geo.boundsTree.closestPointToPoint(v, target);
-  if (target.distance <= tol) return -1;
-  const ray = new THREE.Ray(v.clone(), new THREE.Vector3(0.5773, 0.5774, 0.5775).normalize());
-  return q.geo.boundsTree.raycast(ray, THREE.DoubleSide).length % 2 === 1 ? target.distance : -1;
+
+function crossesPlane(tri, plane, eps) {
+  const a = plane.distanceToPoint(tri.a), b = plane.distanceToPoint(tri.b), c = plane.distanceToPoint(tri.c);
+  return Math.min(a, b, c) < -eps && Math.max(a, b, c) > eps;
+}
+
+const probeRay = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0.5773, 0.5774, 0.5775).normalize());
+const nearest = {};
+function interiorDepth(part, point, eps) {
+  if (part.open || !part.geo.boundingBox.containsPoint(point)) return 0;
+  const tree = part.geo.boundsTree;
+  tree.closestPointToPoint(point, nearest);
+  if (nearest.distance <= eps) return 0;
+  probeRay.origin.copy(point);
+  const hits = tree.raycast(probeRay, THREE.DoubleSide).sort((a, b) => a.distance - b.distance);
+  // Adjacent triangles can both report the same crossing when the ray reaches their shared edge.
+  let count = 0;
+  for (let i = 0; i < hits.length;) {
+    const distance = hits[i].distance;
+    let entering = false, leaving = false;
+    do {
+      const direction = hits[i++].face.normal.dot(probeRay.direction);
+      entering ||= direction < -1e-10;
+      leaving ||= direction > 1e-10;
+    } while (i < hits.length && hits[i].distance - distance <= eps);
+    if (entering !== leaving) count++;
+  }
+  return count % 2 ? nearest.distance : 0;
 }
 // vertices of `p` that lie inside `q` (ray parity), with their depth below q's surface
-function inside(p, q, pToQ, tol) {
+function inside(p, q, pToQ, eps) {
   const P = p.geo.attributes.position, set = new Set();
-  const box = q.geo.boundingBox, v = new THREE.Vector3(), target = {};
-  const ray = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0.5773, 0.5774, 0.5775).normalize());
+  if (q.open) return { set, depth: 0 };
+  const v = new THREE.Vector3();
   let depth = 0;
   for (let i = 0; i < P.count; i++) {
     v.fromBufferAttribute(P, i).applyMatrix4(pToQ);
-    if (!box.containsPoint(v)) continue;
-    q.geo.boundsTree.closestPointToPoint(v, target);
-    if (target.distance <= tol) continue;
-    ray.origin.copy(v);
-    if (q.geo.boundsTree.raycast(ray, THREE.DoubleSide).length % 2 === 1) { set.add(i); depth = Math.max(depth, target.distance); }
+    const d = interiorDepth(q, v, eps);
+    if (d > 0) { set.add(i); depth = Math.max(depth, d); }
   }
   return { set, depth };
 }

@@ -226,13 +226,23 @@ def side_stamp(path, *suffixes):
     return ",".join(_stamp(b + sfx) for sfx in suffixes for b in dict.fromkeys((base, variant_base(base))))
 
 
-def file_key(path):
-    """Version of a model: of a native model folder, its manifest's (written last by every save), plus its
-    .parts.json (material, standard, motion keys: results such as mass or the parts tree follow it)."""
+def _geometry_path(path):
     if os.path.isdir(path):
-        path = os.path.join(path, "manifest.json")
+        return os.path.join(path, "manifest.json")
+    return path
+
+
+def geometry_key(path):
+    """Revision of the geometry file, or the committed manifest of a native model."""
+    path = _geometry_path(path)
     st = os.stat(path)
-    return f"{os.path.abspath(path).lower()}|{st.st_mtime_ns}|{st.st_size}|{side_stamp(path, '.parts.json')}"
+    return f"{os.path.abspath(path).lower()}|{st.st_mtime_ns}|{st.st_size}"
+
+
+def file_key(path):
+    """Geometry and .parts.json revisions for results that depend on material, motion or other part metadata."""
+    path = _geometry_path(path)
+    return f"{geometry_key(path)}|{side_stamp(path, '.parts.json')}"
 
 
 def cache_path(path, tool, args="", version=None):

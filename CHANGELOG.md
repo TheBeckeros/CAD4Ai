@@ -6,6 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.5.1] - 2026-12-13
+
+An outside audit of 3.3.0 (15 measured findings, 4 risks) and what the check of its fixes turned up.
+
+### Fixed
+- **A parameter preview could lose files of the project**: a script that renamed or deleted one did it for real, and
+  `shutil.copy2` wrote over the real file. A preview now works on staged copies; the project stays as it was.
+- **Saving a preview while the script exported** could leave a model whose manifest named missing shapes. Both use the
+  same lock, and a model or script changed in the meantime is not overwritten.
+- **A value changed in the SolidCraft panel with a script that failed late** kept the new shape with the old value. The
+  build is staged first; script and model are replaced together or not at all.
+- `@cached_part` returned the old part when a size came from another module or from a file read with `pathlib`. Other
+  inputs can be named: `@cached_part(dependencies=lambda: ...)`. Parts are built once more after an update of the library.
+- Collisions in the viewer: crossing bars without a vertex inside each other, and a part wholly inside another one during
+  motion, were shown as contact or not at all. Parts touching at home are checked during motion too; a slow pair gets
+  the quick test while it moves and is measured when it stops.
+- The section outline, zoom to a part and the section range follow the motion of a mechanism.
+- A STEP changed beside an unchanged STL is a new version; restoring brings both back.
+- Parts of the same name keep their own colour and visibility. A model that fails to load leaves the old one on screen.
+- A preview of a script that names its output after itself (`Path(__file__).with_suffix(...)`).
+
+### Changed
+- Faster: choosing the pairs to check for collisions, edges under the pointer, finding a model's script, one copy of the
+  geometry less in memory; a change of `.parts.json` no longer converts the STEP again.
+- Version history deletes shapes that no kept version uses (the versions themselves stay).
+- Viewer tests take three.js from `viewer/deps` (`npm ci --prefix viewer/deps`).
+
 ## [3.5.0] - 2026-12-13
 
 ### Added

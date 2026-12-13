@@ -133,14 +133,14 @@ function computeDiff() {
   if (!ghost.geo) return;
   const tol = Math.max(1e-4, +$('diffTol').value || 0.05);
   const on = $('diffOn').checked;
-  const gB = new MeshBVH(ghost.geo.clone());
+  // The comparison geometry is triangle soup. Indirect mode leaves its triangle order intact.
+  const gB = on ? (ghost.geo.boundsTree ??= new MeshBVH(ghost.geo, { indirect: true })) : null;
   const target = {};
   const tri = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   const cen = new THREE.Vector3();
   let changedArea = 0, totalArea = 0;
   for (const p of model.parts) {
     resetVertexColors(p); const col = p.geo.attributes.color.array;
-    if (!p.bvh) p.bvh = new MeshBVH(p.bvhGeo);
     if (on) {
       const P = p.geo.attributes.position, I = p.an.index;
       for (let t = 0; t < p.an.nTri; t++) {
@@ -166,7 +166,12 @@ function computeDiff() {
     if (!on) continue;
     cen.copy(tri[0]).add(tri[1]).add(tri[2]).multiplyScalar(1 / 3);
     let dmin = Infinity;
-    for (const p of model.parts) { p.bvh.closestPointToPoint(cen, target); dmin = Math.min(dmin, target.distance); }
+    for (const p of model.parts) {
+      if (p.geo.boundingBox.distanceToPoint(cen) > tol) continue;
+      p.geo.boundsTree.closestPointToPoint(cen, target);
+      dmin = Math.min(dmin, target.distance);
+      if (dmin <= tol) break;
+    }
     if (dmin > tol) for (let k = 0; k < 3; k++) removed.push(tri[k].x, tri[k].y, tri[k].z);
   }
   // with change highlighting on: show only what was removed instead of the whole ghost
@@ -193,7 +198,7 @@ const pinGroup = new THREE.Group(); scene.add(pinGroup);
 async function loadNotes(force) {
   try {
     const list = await api('/api/annotations');
-    const sig = JSON.stringify(list.map(n => [n.id, n.status]));
+    const sig = JSON.stringify(list);  // the reply, comment or pin may change without a status change
     if (!force && sig === loadNotes.sig) return;
     loadNotes.sig = sig;
     notes = list;
