@@ -44,10 +44,19 @@ def nut_anchors(d):
     return {"bottom": (0, 0, 0), "top": (0, 0, d["m"]), "axis": "+Z"}
 
 
+POCKET_PLAY = 0.2   # mm per side around a nut in its pocket (a printed or milled nut trap)
+
+
 def _nut_tools():
     def thread(d):
         return F.ring(d["tap"] / 2, 0, d["m"] + 2, -1)
-    return {"bolt": thread}
+
+    def pocket(d, open_len=0.0):
+        # the nut's own hexagon (same corner direction as the nut place() builds) with play all round; open_len
+        # extends it along +Z so it reaches the surface the nut is pushed in from (orient `up` to that side)
+        s = d["s"] or d["d"] * 1.6
+        return F.hexagon(s + 2 * POCKET_PLAY, d["m"] + 2 * POCKET_PLAY + open_len, -POCKET_PLAY)
+    return {"bolt": thread, "pocket": pocket, "pocket_open": lambda d: pocket(d, 100.0)}
 
 
 def nut_family(fid, title, sub, nums, tab, build, columns, example, aliases, fine=False, note="", color=F.STEEL):

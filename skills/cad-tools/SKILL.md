@@ -160,6 +160,7 @@ b = place("6204-2RS", at=(0, 0, 30), up=(1, 0, 0))     # any axis; anchor= picks
 beam = place("IPE 200", at=(0, 0, 0), up=(1, 0, 0), L=1500)   # keyword args go to the family
 shaft = cut(shaft, "DIN 6885 A 8x7x40", "shaft", at=(0, 0, 20), up=(0, 0, 1))  # counterpart tools:
 shaft = cut(shaft, "DIN 471 20", "groove", at=(0, 0, 35))      #  screws clearance|tap|cbore|csk, keys shaft|hub,
+body = cut(body, "ISO 4032 M5", "pocket_open", at=(0, 0, 4))   #  nuts pocket|pocket_open (0.2 mm play, open to +Z),
 j = bolt_joint("M6", grip=12, at=(-25, 0, 12))         #  circlips groove, seals housing, bearings *_seat
 plate = j.cut(plate, "clearance"); j.add_to(assy, "J1")
 apply_colors(assy); assy.export("m.cad4ai")
