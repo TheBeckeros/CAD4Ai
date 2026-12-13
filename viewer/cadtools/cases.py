@@ -146,6 +146,11 @@ def _parse(output, command, cwd):
                 break
     if "Traceback" in text:
         err, i = _traceback_error(lines)
+        start = max((k for k, ln in enumerate(lines) if ln.startswith("Traceback")), default=-1)
+        first = next((re.match(r'\s*File "([^"]+)"', ln) for ln in lines[start + 1:] if ln.lstrip().startswith('File "')),
+                     None)
+        if first and first.group(1) in ("<string>", "<stdin>"):
+            subject = "inline python"   # a `python -c` / heredoc of the pipeline failed, not the command before it
         if err:
             fails.append({"sig": _sig(err, subject or "command"), "subject": subject or "command", "kind": "error",
                           "symptom": _symptom(lines, i)})

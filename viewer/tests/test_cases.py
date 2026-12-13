@@ -256,6 +256,15 @@ check(cases.parse(cut2, "python m.py | tail -2", MODEL_DIR)["failures"], "a cut 
 check(cases.parse("checking...\nValueError: shown as an example in the help text\ndone", "python help.py",
                   MODEL_DIR)["failures"] == [], "an error-like line in normal output opened a case")
 
+# m1c: in a pipeline the traceback names its own script: an inline `python -c` after a cad4ai command is not cad4ai
+pipe = ('Traceback (most recent call last):\n  File "<string>", line 1, in <module>\n'
+        "AttributeError: 'list' object has no attribute 'get'")
+pf = cases.parse(pipe, 'python cad4ai.py self-enhance list | python -c "import json"', MODEL_DIR)["failures"]
+check(pf and pf[0]["subject"] == "inline python", f"a pipeline failure was blamed on the first command: {pf}")
+pf2 = cases.parse('Traceback (most recent call last):\n  File "C:\\p\\viewer\\cadtools\\x.py", line 3, in f\nKeyError: '
+                  "'axis_name'", "python cad4ai.py motion m.cad4ai", MODEL_DIR)["failures"]
+check(pf2 and pf2[0]["subject"] == "cad4ai:motion", f"a cad4ai failure inside cadtools lost its subject: {pf2}")
+
 # m2: every pass of a long runner output is checked, not only the first 20
 many = "\n".join(f"ok   test_{i:03d}.py (1 s)" for i in range(150))
 check(len(cases.parse(many, "python viewer/tests/run_all.py", ROOT)["passes"]) == 150, "runner passes are cut")
