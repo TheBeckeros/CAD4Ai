@@ -16,7 +16,7 @@ import time
 import uuid
 
 from .. import fsutil, native
-from . import carry, client, motion, serve, writer
+from . import carry, client, motion, serve, transfer, writer
 
 
 def design_path(model):
@@ -78,6 +78,9 @@ def _reconcile(c, r, doc=None):
                 state.get("moved", {}).pop(b, None)
             state["linked"] = _structure(r)
             writer.write_state(r["folder"], state)
+        missing = transfer.quick(c, r, doc)
+        transfer.remember(r, missing)
+    out["problems"] += missing
     return out
 
 
@@ -270,11 +273,23 @@ def _publish(model, folder):
     key, model = key_of(folder), os.path.abspath(native.folder_of(model))
     serve.register(key, model)
     try:
-        serve.publish(key, model)
+        serve.publish(key, model, status=_said(folder))
     except (OSError, ValueError, SyntaxError):
         pass   # a script that does not parse now: the panel keeps the last state
     os.makedirs(os.path.join(serve.ROOT, serve.ANY), exist_ok=True)
     serve.ensure()
+
+
+def _said(folder):
+    """The panel's status line when the last update left something out, "" when that is over, None: keep the line."""
+    bad = (writer.read_state(folder).get("transfer") or {}).get("problems")
+    if bad:
+        return WARN + "; ".join(bad)
+    old = (serve._read(os.path.join(serve.ROOT, key_of(folder), "state.json"), {}) or {}).get("status", "")
+    return "" if old.startswith(WARN) else None
+
+
+WARN = "not all of the model arrived: "
 
 
 def _create(r, path):

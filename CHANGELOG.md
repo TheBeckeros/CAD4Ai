@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-13
+
+### Added
+- **Every update of a design in SolidCraft is checked**: all parts, parts files and joints must have arrived (under 0.1 s
+  on 1,130 parts). What is missing is named in the panel's status line, in the panel's Checks and in the report Claude
+  gets after an export. `cad4ai sc check M` also compares every part's volume and the place of those that stand still.
+- **Checks in the SolidCraft panel** runs the assembly checks as well: what holds every part, can every screw come out,
+  the inspector, shaft parts held and fittable, function. Before it showed collisions, validity and `expect()` only.
+
+### Changed
+- **`cad4ai views` is drawn with VTK**: a milling machine of 1,130 parts takes 19 s (57 s the first time) instead of
+  5 min 22 s, the same picture again comes at once. Edges are drawn, names stand only on parts that are seen in that view,
+  and a highlighted part hidden behind others in every view is reported (`not_visible`).
+
+### Fixed
+- `cad4ai convert` gave up with "access denied" when another program held the new folder for a moment; it waits now.
+
 ## [3.5.1] - 2026-12-13
 
 An outside audit of 3.3.0 (15 measured findings, 4 risks) and what the check of its fixes turned up.

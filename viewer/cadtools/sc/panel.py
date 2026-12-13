@@ -276,9 +276,10 @@ def _rows(lines):
 
 
 def checks(key, model, req):
-    r = _last_json(_run("cad4ai.py", "report", native.folder_of(model), timeout=3600))
+    r = _last_json(_run("cad4ai.py", "report", native.folder_of(model), "--full", timeout=3600))
     if r.get("ok") is False:
         raise ValueError(r.get("error", "the report failed"))
+    from . import transfer
     col, out = r.get("collisions") or {}, []
     hits = col.get("collisions") or []
     size = " × ".join(f"{v:.0f}" for v in r.get("size") or [])
@@ -287,10 +288,14 @@ def checks(key, model, req):
     out += [f"  {x['a']} × {x['b']}: {x['overlap_mm3']} mm³ {x.get('note') or ''}" for x in hits]
     out.append(f"Invalid solids: {len(r.get('invalid') or []) or 'none'}")
     out += [f"  {x}" for x in r.get("invalid") or []]
+    arrived = transfer.line(model)
+    if arrived:
+        out.append(arrived)
     ex = r.get("expect")
     out.append(f"expect(): {ex['ok']}/{ex['n']}" if ex else "expect(): the script has none")
     out += [f"  {x}" for x in (ex or {}).get("text", "").splitlines()]
-    for title, items in (("Change since the previous version", r.get("diff")), ("Unexpected changes", r.get("guard")),
+    for title, items in (("Assembly: held, removable, retained, function", r.get("assembly")),
+                         ("Change since the previous version", r.get("diff")), ("Unexpected changes", r.get("guard")),
                          ("Script lint", [f"{x['line']}: {x['level']} {x.get('msg') or x.get('text') or ''}"
                                           for x in r.get("lint") or [] if x.get("level") != "info"])):
         if items:

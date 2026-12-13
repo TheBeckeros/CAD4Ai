@@ -168,8 +168,13 @@ def update(key, model, do="sync"):
     return res
 
 
+def _missing(res):
+    return "; not all of the model arrived: " + "; ".join(res["problems"]) if res.get("problems") else ""
+
+
 def _said(res):
     return ("waiting: SolidCraft has no free connection, close chats you do not use" if res.get("busy") else
+            _missing(res)[2:] if res.get("problems") else
             "updated in SolidCraft" if res.get("open") or res.get("shown") else "the design is not open in SolidCraft")
 
 
@@ -251,7 +256,7 @@ def set_params(key, model, values, undo=False):
     tail = (" (not shown yet: SolidCraft has no free connection, close chats you do not use)" if res.get("busy") else
             "" if res["open"] else " (open the design to see it)")
     failed = f" (could not write: {', '.join(applied['failed'])})" if applied["failed"] else ""
-    return f"{', '.join(applied['changes'])} in {time.time() - t:.1f} s{tail}{failed}"
+    return f"{', '.join(applied['changes'])} in {time.time() - t:.1f} s{tail}{failed}{_missing(res)}"
 
 
 def inbox(model):

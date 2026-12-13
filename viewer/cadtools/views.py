@@ -1,15 +1,19 @@
-"""One labelled 2x2 picture (front, top, right, iso) of a model, rendered offline with matplotlib.
+"""One labelled 2x2 picture (front, top, right, iso) of a model, drawn offscreen with VTK.
 
-Replaces several viewer screenshots: one small PNG with every part's name at its centre, flat shading
-and dimensions of the envelope. Optional: --highlight parts drawn in red, others greyed.
+Replaces several viewer screenshots: one small PNG with edges, the names of the biggest parts on what is seen of them and the
+dimensions of the envelope. Optional: --highlight parts drawn in red, others greyed. The meshes are the viewer's own
+(native.pack: every shape once, kept beside the model), so 1130 parts take seconds.
 """
 import hashlib
+import json
 import os
 import re
+import struct
+from types import SimpleNamespace
 
 import numpy as np
 
-from . import core
+from . import core, native
 
 VIEWS = {  # name: (view direction towards the viewer, up)
     "front (-Y)": ((0, -1, 0), (0, 0, 1)),
@@ -17,87 +21,110 @@ VIEWS = {  # name: (view direction towards the viewer, up)
     "right (+X)": ((1, 0, 0), (0, 0, 1)),
     "iso": ((1, -1, 1), (0, 0, 1)),
 }
-PAL = ["#5b8cc9", "#e0a040", "#6bb36b", "#c96b6b", "#9a7fc4", "#4fb0b0", "#c9a35b", "#8c8c8c", "#d47fb0", "#7fa0d4"]
+PAL = [(91, 140, 201), (224, 160, 64), (107, 179, 107), (201, 107, 107), (154, 127, 196), (79, 176, 176), (201, 163, 91),
+       (140, 140, 140), (212, 127, 176), (127, 160, 212)]
+RED, GREY = (208, 64, 64), (200, 200, 200)
+HEAD, TITLE = 18, 14   # [px] heights of the picture's headline and of a view's title
 
 
-def _frame(d, up):
-    d = np.asarray(d, float)
-    d /= np.linalg.norm(d)
-    r = np.cross(up, d)
-    r /= np.linalg.norm(r)
-    u = np.cross(d, r)
-    return r, u, d
+def meshes(step):
+    """[(part, points Nx3, triangles Mx3)] in model coordinates."""
+    blob = native.expand_pack(native.pack(step if native.is_native(step) else native.from_step(step)))
+    size, = struct.unpack_from("<I", blob)
+    head, o, out = json.loads(blob[4:4 + size]), 4 + size + (-size % 4), []
+    for h in head["parts"]:
+        pos = np.frombuffer(blob, "<f4", count=h["np"], offset=o).reshape(-1, 3)
+        o += 4 * (h["np"] + h["nn"])
+        tri = np.frombuffer(blob, "<u4", count=h["ni"], offset=o).reshape(-1, 3)
+        o += 4 * h["ni"]
+        out.append((h["name"], pos, tri.astype(np.int64)))
+    return out
+
+
+def _visible(img):
+    """{item number: (pixels, (x, y) of one in the middle, highest y)} of a flat picture whose colours are the numbers + 1."""
+    k = img[..., 0].astype(np.int64) | (img[..., 1].astype(np.int64) << 8) | (img[..., 2].astype(np.int64) << 16)
+    ys, xs = np.nonzero(k)
+    order = np.argsort(k[ys, xs], kind="stable")
+    ys, xs = ys[order], xs[order]
+    ids, start = np.unique(k[ys, xs], return_index=True)
+    out = {}
+    for i, x, y in zip(ids, np.split(xs, start[1:]), np.split(ys, start[1:])):
+        near = np.argmin((x - x.mean()) ** 2 + (y - y.mean()) ** 2)
+        out[int(i) - 1] = (len(x), (int(x[near]), int(y[near])), int(y.min()))
+    return out
+
+
+def _labels(dr, seen, names, first, count, font):
+    """Names on what is seen of the parts: those in `first` (above the part, so its red is seen), then the biggest; one
+    that would cover another is left out."""
+    taken = []
+    for k, (n, at, high) in sorted(seen.items(), key=lambda i: (names[i[0]] not in first, -i[1][0])):
+        mine = names[k] in first
+        if len(taken) >= count or (n < 12 and not mine):
+            break
+        if mine:
+            at = (at[0], max(8, high - 8))
+        text = re.sub(r"\s+", " ", names[k])[:24]
+        x0, y0, x1, y1 = dr.textbbox(at, text, font=font, anchor="mm")
+        box = (x0 - 2, y0 - 1, x1 + 2, y1 + 1)
+        if any(box[0] < t[2] and t[0] < box[2] and box[1] < t[3] and t[1] < box[3] for t in taken):
+            continue
+        taken.append(box)
+        dr.rectangle(box, fill=(255, 255, 255, 200))
+        dr.text(at, text, font=font, fill=(0, 0, 0, 255), anchor="mm")
+    return len(taken)
+
+
+def _file(step, tag):
+    """A new name for every model version and request, so an image viewer never shows a stale picture; the older
+    pictures of this model go."""
+    d = core.out_dir(step, "views")
+    p = os.path.join(d, f"views_{hashlib.sha1(tag.encode()).hexdigest()[:10]}.png")
+    for f in os.listdir(d):
+        if f.endswith(".png") and f != os.path.basename(p):
+            try:
+                os.remove(os.path.join(d, f))
+            except OSError:
+                pass
+    return p
 
 
 def render(step, size=900, highlight=None, labels=40, out=None):
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    from matplotlib.collections import PolyCollection
-    model = core.load(step)
-    hl = set(i.name for i in core.find(model, highlight)) if highlight else None
-    meshes = []
-    for k, inst in enumerate(model):
-        V, T = core.mesh(inst.shape)
-        if len(T) > 40000:
-            V, T = core.mesh(inst.shape, tol=0.01 * float(np.ptp(V, 0).max()))
-        meshes.append((inst.name, V, T, PAL[k % len(PAL)]))
-    allV = np.vstack([m[1] for m in meshes])
-    lo, hi = allV.min(0), allV.max(0)
-    light = np.array([0.4, -0.5, 0.75])
-    light /= np.linalg.norm(light)
-    fig, axs = plt.subplots(2, 2, figsize=(size / 100, size / 100), dpi=100)
-    order = sorted(model, key=lambda i: -core.props(i.shape)[0])[:labels]
-    lab = {i.name for i in order}
-    for ax, (title, (d, up)) in zip(axs.ravel(), VIEWS.items()):
-        r, u, dd = _frame(d, up)
-        polys, cols, depth = [], [], []
-        texts = []
-        for name, V, T, col in meshes:
-            tri = V[T]
-            n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
-            ln = np.linalg.norm(n, axis=1)
-            ok = ln > 1e-12
-            tri, n = tri[ok], n[ok] / ln[ok, None]
-            vis = n @ dd > 0
-            tri, n = tri[vis], n[vis]
-            if not len(tri):
-                continue
-            P2 = np.stack([tri @ r, tri @ u], -1)
-            shade = 0.35 + 0.65 * np.clip(np.abs(n @ light), 0, 1)
-            base = np.array(matplotlib.colors.to_rgb("#d04040" if hl and name in hl else ("#c8c8c8" if hl else col)))
-            polys.extend(P2)
-            cols.extend(np.clip(base[None] * shade[:, None], 0, 1))
-            depth.extend((tri @ dd).mean(1))
-            if name in lab:
-                c = V.mean(0)
-                texts.append((c @ r, c @ u, c @ dd, name))
-        o = np.argsort(depth)
-        pc = PolyCollection([polys[i] for i in o], facecolors=[cols[i] for i in o], edgecolors="none", antialiased=False)
-        ax.add_collection(pc)
-        ax.autoscale_view()
-        ax.set_aspect("equal")
-        ax.axis("off")
-        ax.set_title(title, fontsize=8)
+    folder = step if native.is_native(step) else native.from_step(step)
+    hl = {i.name for i in core.find([SimpleNamespace(name=n) for n in native.colors(folder)["names"]], highlight)} if highlight else None
+    p = out or _file(step, f"2|{core.file_key(step)}|{size}|{sorted(hl or [])}|{labels}")
+    if not out and os.path.isfile(p):
+        return {"ok": True, "image": p, "px": size, "cached": True}
+    from PIL import Image, ImageDraw, ImageFont
+    from .insight.render import camera_for, draw
+    parts = [m for m in meshes(folder) if len(m[2])]
+    if not parts:
+        raise ValueError("the model has no solids to draw")
+    names = [n for n, _, _ in parts]
+    lo, hi = (np.array(f([f(p, 0) for _, p, _ in parts], 0), float) for f in (np.min, np.max))
+    w, h = size // 2, (size - HEAD) // 2 - TITLE
+    cams = [camera_for(lo, hi, d, up, w / h) for d, up in VIEWS.values()]
+    pictures = draw([(p, t, PAL[k % len(PAL)] if hl is None else RED if n in hl else GREY)
+                     for k, (n, p, t) in enumerate(parts)], cams, (w, h))
+    numbers = draw([(p, t, (k & 255, k >> 8 & 255, k >> 16 & 255)) for k, (_, p, t) in enumerate(parts, 1)], cams, (w, h), flat=True)
+    page = Image.new("RGB", (size, size), "white")
+    dr, font, small = ImageDraw.Draw(page), ImageFont.load_default(12), ImageFont.load_default(9)
+    shown, seen = 0, set()
+    for k, (title, picture, number) in enumerate(zip(VIEWS, pictures, numbers)):
+        view, vis = Image.fromarray(picture), _visible(number)
+        seen |= {names[i] for i in vis}
         if title != "iso":
-            for x, y, _, name in sorted(texts, key=lambda t: t[2])[-labels:]:
-                ax.text(x, y, re.sub(r"\s+", " ", name)[:24], fontsize=6, ha="center", va="center",
-                        bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none", alpha=0.75))
+            shown += _labels(ImageDraw.Draw(view, "RGBA"), vis, names, hl or (), labels if hl is None else min(labels, len(hl) + 10), small)
+        x, y = k % 2 * w, HEAD + k // 2 * (h + TITLE)
+        dr.text((x + w / 2, y + TITLE / 2), title, font=font, fill="black", anchor="mm")
+        page.paste(view, (x, y + TITLE))
     sz = hi - lo
-    fig.suptitle(f"{os.path.basename(step)}  {sz[0]:.1f} x {sz[1]:.1f} x {sz[2]:.1f} mm, {len(model)} parts", fontsize=8)
-    fig.tight_layout(rect=(0, 0, 1, 0.97))
-    if out:
-        p = out
-    else:   # a new name for every model version and request: an image viewer never shows a stale picture
-        d = core.out_dir(step, "views")
-        tag = hashlib.sha1(f"{core.file_key(step)}|{size}|{sorted(hl or [])}|{labels}".encode()).hexdigest()[:10]
-        p = os.path.join(d, f"views_{tag}.png")
-        for f in os.listdir(d):
-            if f.endswith(".png") and f != os.path.basename(p):
-                try:
-                    os.remove(os.path.join(d, f))
-                except OSError:
-                    pass
-    fig.savefig(p, dpi=100)
-    plt.close(fig)
-    return {"ok": True, "image": p, "px": size, "labels": len(lab)}
+    dr.text((size / 2, HEAD / 2), f"{os.path.basename(step)}  {sz[0]:.1f} x {sz[1]:.1f} x {sz[2]:.1f} mm, {len(parts)} parts",
+            font=font, fill="black", anchor="mm")
+    page.save(p)
+    res = {"ok": True, "image": p, "px": size, "labels": shown}
+    hidden = sorted((hl or set()) - seen)
+    if hidden:   # red, but behind other parts in all four views
+        res["not_visible"] = hidden[:20]
+    return res

@@ -36,6 +36,7 @@
   cad4ai export   M.cad4ai [--format step|step-merged|glb|stl|..] [--out P]   STEP etc. from a native model folder
   cad4ai convert  X.step [--out X.cad4ai] [--force]   a STEP as a native model folder
   cad4ai sc       show M.cad4ai               the model in SolidCraft (its exports then keep the open design up to date)
+  cad4ai sc       check M.cad4ai              did every part, volume, place and joint arrive there
   cad4ai sc       notes|selection M.cad4ai    what the person noted / selected there;  resolve M ID --reason "..."
   cad4ai index    [folders..]  /  cad4ai find "text"      search your own CadQuery scripts
 Results are cached (~/.CAD4Ai/cache); a second call on an unchanged file is instant.
@@ -196,33 +197,15 @@ def cmd_after(a):
             bridge.start_sync(a.step)   # the save's own sync ran before these joints were derived
     except Exception:  # noqa: BLE001
         pass
-    if 1 < d["parts_n"] <= a.max_parts:
-        # assembly checks on every size: attach reads the contact pairs the collision check already has (0.2 s on
-        # 1143 parts); access keeps each fastener's result while it and the parts around it are unchanged (a big
-        # machine pays its ~60 s once, later exports only the fasteners near what changed)
-        try:
-            from cadtools import attach
-            L += ["  " + x for x in attach.text(a.step, attach.attach(a.step), attach.access(a.step))]
-        except Exception as e:  # noqa: BLE001
-            L.append(f"  (attach / access skipped: {type(e).__name__}: {e})")
-        try:   # insight level 0: islands without an anchor, split parts, cuts (one line, report beside the model)
-            from cadtools.insight import inspector
-            r = inspector.inspect_model(a.step, level=0)
-            L += ["  " + x for x in inspector.text(r, os.path.basename(r["report"]))]
-        except Exception as e:  # noqa: BLE001
-            L.append(f"  (inspect skipped: {type(e).__name__}: {e})")
-    if 1 < d["parts_n"] <= a.max_parts:
-        try:   # functional checks of shaft parts (few parts, cheap): held both ways, fittable, pairs, set screws
-            from cadtools import retain
-            L += ["  " + x for x in retain.text(retain.retain(a.step))]
-        except Exception as e:  # noqa: BLE001
-            L.append(f"  (retain skipped: {type(e).__name__}: {e})")
-    if 1 < d["parts_n"] <= min(a.max_parts, 400):
-        try:   # function / realism: motion paths + stops, size bounds, one-hand adjustments, box-only models
-            from cadtools import function
-            L += ["  " + x for x in function.text(function.check(a.step, budget=20))]
-        except Exception as e:  # noqa: BLE001
-            L.append(f"  (function skipped: {type(e).__name__}: {e})")
+    from cadtools import report
+    L += ["  " + x for x in report.assembly(a.step, d["parts_n"], a.max_parts)]
+    try:
+        from cadtools.sc import bridge, transfer
+        said = transfer.line(a.step) if bridge.enabled(a.step) else None
+        if said:
+            L.append("  " + said)
+    except (OSError, ValueError):
+        pass
     try:
         from cadtools import libscan  # parts worth a library family (reported once each)
         L += ["  " + x for x in libscan.text(libscan.scan(a.step))]
@@ -259,7 +242,7 @@ def cmd_lib(a):
 
 def cmd_report(a):
     from cadtools import report
-    core.emit(report.build(a.step))
+    core.emit(report.build(a.step, full=a.full))
 
 
 def cmd_variants(a):
@@ -654,6 +637,9 @@ def cmd_sc(a):
             core.emit({"ok": True, **bridge.sync(a.model)})
             bridge.settle(a.model)
             return
+        elif a.action == "check":
+            from cadtools.sc import transfer
+            res = transfer.full(a.model)
         elif a.action == "notes":
             res = {"notes": bridge.notes(a.model, None if a.all else "open")}
         elif a.action == "resolve":
@@ -670,7 +656,7 @@ def cmd_sc(a):
 
 def cmd_convert(a):
     import shutil
-    from cadtools import native
+    from cadtools import fsutil, native
     if not a.step.lower().endswith((".step", ".stp")):
         raise ValueError(f"{a.step} is not a STEP file")
     out = os.path.abspath(a.out or native.folder_of(a.step))
@@ -686,11 +672,11 @@ def cmd_convert(a):
     shutil.copytree(src, tmp)
     try:
         if os.path.isdir(out):
-            os.replace(out, old)  # the old folder stays until the new one is in place
-        os.replace(tmp, out)
+            fsutil.patient(os.replace, out, old)  # the old folder stays until the new one is in place
+        fsutil.patient(os.replace, tmp, out)
     except BaseException:
         if os.path.isdir(old) and not os.path.isdir(out):
-            os.replace(old, out)
+            fsutil.patient(os.replace, old, out)
         shutil.rmtree(tmp, ignore_errors=True)
         raise
     shutil.rmtree(old, ignore_errors=True)
@@ -756,7 +742,8 @@ def main(argv=None):
     s = add("after", cmd_after, "step")
     s.add_argument("--max-parts", type=int, default=5000)
     add("check", cmd_check, "step")
-    add("report", cmd_report, "step")
+    s = add("report", cmd_report, "step")
+    s.add_argument("--full", action="store_true", help="also attach, access, inspect, retain and function")
     add("variants", cmd_variants, "step")
     s = add("lib", cmd_lib)
     s.add_argument("args", nargs="*")
@@ -766,7 +753,7 @@ def main(argv=None):
     s.add_argument("--title")
     add("partsjson", cmd_partsjson, "step")
     s = add("sc", cmd_sc)
-    s.add_argument("action", choices=("show", "dashboard", "sync", "notes", "resolve", "selection", "serve"))
+    s.add_argument("action", choices=("show", "dashboard", "sync", "check", "notes", "resolve", "selection", "serve"))
     s.add_argument("model", nargs="?")
     s.add_argument("note", nargs="?")
     s.add_argument("--reason", default="done")

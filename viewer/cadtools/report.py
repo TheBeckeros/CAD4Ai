@@ -17,7 +17,34 @@ def _script_for(step):
         return None
 
 
-def build(step):
+def assembly(step, parts_n, max_parts=5000):
+    """The findings of the assembly checks as text lines: what holds every part, can every screw come out, the insight
+    inspector (level 0), shaft parts held and fittable, function and motion paths. One that fails says so in its line."""
+    if not 1 < parts_n <= max_parts:
+        return []
+    from . import attach, function, retain
+    from .insight import inspector
+
+    def inspect():
+        r = inspector.inspect_model(step, level=0)   # islands without an anchor, split parts, cuts
+        return inspector.text(r, os.path.basename(r["report"]))
+    out = []
+    # attach reads the contact pairs the collision check already has (0.2 s on 1143 parts); access keeps each fastener's
+    # result while it and the parts around it are unchanged (a big machine pays its ~60 s once, later exports only the
+    # fasteners near what changed)
+    for name, run in (("attach / access", lambda: attach.text(step, attach.attach(step), attach.access(step))),
+                      ("inspect", inspect),
+                      ("retain", lambda: retain.text(retain.retain(step))),
+                      ("function", lambda: function.text(function.check(step, budget=20)) if parts_n <= 400 else [])):
+        try:
+            out += run()
+        except Exception as e:  # noqa: BLE001 - one broken check must not hide the others
+            out.append(f"({name} skipped: {type(e).__name__}: {e})")
+    return out
+
+
+def build(step, full=False):
+    """`full`: the assembly checks as well, as the hook runs them after an export (minutes on a big new model)."""
     from . import digest, collide, guard, lint, libscan, expect
     d = digest.digest(step)
     prev = digest.previous(step)
@@ -63,6 +90,8 @@ def build(step):
     key = core.variant_base(os.path.abspath(step)).lower()
     out["candidates"] = [c for c in libscan.listing(("new", "suggested")) if key in c.get("models", [])][:20]
     out["parts_json"] = core.parts_info(step)
+    if full:
+        out["assembly"] = assembly(step, d["parts_n"])
     return out
 
 

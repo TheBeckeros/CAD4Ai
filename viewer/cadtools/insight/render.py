@@ -31,6 +31,91 @@ def _unit(v):
     return v / (np.linalg.norm(v) or 1)
 
 
+def draw(items, cams, size, flat=False):
+    """One picture (numpy HxWx3) per camera of `items` [(points Nx3, triangles Mx3, rgb)]. `flat`: the exact colours on
+    black, no light and no edges (an ID picture)."""
+    import vtk
+    from vtk.util import numpy_support as ns
+    pts_all, tri_all, col_all, off = [], [], [], 0
+    for p, t, c in items:
+        if not len(t):
+            continue
+        pts_all.append(p)
+        tri_all.append(t + off)
+        col_all.append(np.tile(np.array(c, np.uint8), (len(t), 1)))
+        off += len(p)
+    W, H = size
+    ren = vtk.vtkRenderer()
+    ren.SetBackground(0, 0, 0) if flat else ren.SetBackground(1, 1, 1)
+    if pts_all:
+        T = np.vstack(tri_all)
+        pd = vtk.vtkPolyData()
+        vp = vtk.vtkPoints()
+        vp.SetData(ns.numpy_to_vtk(np.vstack(pts_all), deep=True))
+        pd.SetPoints(vp)
+        cells = np.hstack([np.full((len(T), 1), 3), T]).astype(np.int64).ravel()
+        ca = vtk.vtkCellArray()
+        ca.SetCells(len(T), ns.numpy_to_vtkIdTypeArray(cells, deep=True))
+        pd.SetPolys(ca)
+        cc = ns.numpy_to_vtk(np.vstack(col_all), deep=True)
+        cc.SetName("c")
+        pd.GetCellData().SetScalars(cc)
+        m = vtk.vtkPolyDataMapper()
+        m.SetInputData(pd)
+        m.SetColorModeToDirectScalars()
+        m.SetScalarModeToUseCellData()
+        a = vtk.vtkActor()
+        a.SetMapper(m)
+        pr = a.GetProperty()
+        if flat:
+            pr.LightingOff()
+            pr.SetInterpolationToFlat()
+        else:
+            pr.SetAmbient(0.35)
+            pr.SetDiffuse(0.7)
+        ren.AddActor(a)
+        if not flat:   # outline edges: what a drawing would show
+            fe = vtk.vtkFeatureEdges()
+            fe.SetInputData(pd)
+            fe.BoundaryEdgesOn()
+            fe.FeatureEdgesOn()
+            fe.SetFeatureAngle(35)
+            fe.ManifoldEdgesOff()
+            fe.NonManifoldEdgesOff()
+            fe.ColoringOff()
+            em = vtk.vtkPolyDataMapper()
+            em.SetInputConnection(fe.GetOutputPort())
+            em.ScalarVisibilityOff()
+            ea = vtk.vtkActor()
+            ea.SetMapper(em)
+            ea.GetProperty().SetColor(0.15, 0.15, 0.15)
+            ren.AddActor(ea)
+    rw = vtk.vtkRenderWindow()
+    rw.SetOffScreenRendering(1)
+    rw.SetMultiSamples(0)
+    rw.AddRenderer(ren)
+    rw.SetSize(W, H)
+    c = ren.GetActiveCamera()
+    c.ParallelProjectionOn()
+    out = []
+    for cam in cams:
+        ctr, d, dist = np.asarray(cam["center"], float), _unit(cam["dir"]), cam.get("dist", 1e5)
+        c.SetFocalPoint(*ctr)
+        c.SetPosition(*(ctr + d * dist))
+        c.SetViewUp(*_unit(cam["up"]))
+        c.SetParallelScale(cam["half_h"])
+        c.SetClippingRange(1, dist * 3)
+        rw.Render()
+        w2i = vtk.vtkWindowToImageFilter()
+        w2i.SetInput(rw)
+        w2i.SetInputBufferTypeToRGB()
+        w2i.ReadFrontBufferOff()
+        w2i.Update()
+        out.append(ns.vtk_to_numpy(w2i.GetOutput().GetPointData().GetScalars()).reshape(H, W, 3)[::-1].copy())
+    rw.Finalize()
+    return out
+
+
 class Scene:
     def __init__(self, step, f=None):
         self.step = step
@@ -71,94 +156,17 @@ class Scene:
         return np.array([min(b[0][i] for b in bbs) for i in range(3)]), np.array([max(b[1][i] for b in bbs) for i in range(3)])
 
     def render(self, names, cam, size=(512, 384), mode="color", highlight=(), ghost=()):
-        import vtk
-        from vtk.util import numpy_support as ns
-        pts_all, tri_all, col_all = [], [], []
-        off = 0
         hl, gh = set(highlight), set(ghost)
+        items = []
         for n in names:
             p, t = self.mesh(n)
-            if not len(t):
-                continue
             if mode == "id":
                 k = self.idx[n]
                 c = (k & 255, (k >> 8) & 255, (k >> 16) & 255)
             else:
                 c = (220, 40, 40) if n in hl else ((225, 225, 225) if n in gh else self.colour(n))
-            pts_all.append(p)
-            tri_all.append(t + off)
-            col_all.append(np.tile(np.array(c, np.uint8), (len(t), 1)))
-            off += len(p)
-        W, H = size
-        ren = vtk.vtkRenderer()
-        ren.SetBackground(1, 1, 1) if mode == "color" else ren.SetBackground(0, 0, 0)
-        if pts_all:
-            P = np.vstack(pts_all)
-            T = np.vstack(tri_all)
-            pd = vtk.vtkPolyData()
-            vp = vtk.vtkPoints()
-            vp.SetData(ns.numpy_to_vtk(P, deep=True))
-            pd.SetPoints(vp)
-            cells = np.hstack([np.full((len(T), 1), 3), T]).astype(np.int64).ravel()
-            ca = vtk.vtkCellArray()
-            ca.SetCells(len(T), ns.numpy_to_vtkIdTypeArray(cells, deep=True))
-            pd.SetPolys(ca)
-            cc = ns.numpy_to_vtk(np.vstack(col_all), deep=True)
-            cc.SetName("c")
-            pd.GetCellData().SetScalars(cc)
-            m = vtk.vtkPolyDataMapper()
-            m.SetInputData(pd)
-            m.SetColorModeToDirectScalars()
-            m.SetScalarModeToUseCellData()
-            a = vtk.vtkActor()
-            a.SetMapper(m)
-            pr = a.GetProperty()
-            if mode == "id":
-                pr.LightingOff()
-                pr.SetInterpolationToFlat()
-            else:
-                pr.SetAmbient(0.35)
-                pr.SetDiffuse(0.7)
-            ren.AddActor(a)
-            if mode == "color":   # outline edges: what a drawing would show
-                fe = vtk.vtkFeatureEdges()
-                fe.SetInputData(pd)
-                fe.BoundaryEdgesOn()
-                fe.FeatureEdgesOn()
-                fe.SetFeatureAngle(35)
-                fe.ManifoldEdgesOff()
-                fe.NonManifoldEdgesOff()
-                fe.ColoringOff()
-                em = vtk.vtkPolyDataMapper()
-                em.SetInputConnection(fe.GetOutputPort())
-                em.ScalarVisibilityOff()
-                ea = vtk.vtkActor()
-                ea.SetMapper(em)
-                ea.GetProperty().SetColor(0.15, 0.15, 0.15)
-                ren.AddActor(ea)
-        c = ren.GetActiveCamera()
-        c.ParallelProjectionOn()
-        ctr, d, up = np.asarray(cam["center"], float), _unit(cam["dir"]), _unit(cam["up"])
-        dist = cam.get("dist", 1e5)
-        c.SetFocalPoint(*ctr)
-        c.SetPosition(*(ctr + d * dist))
-        c.SetViewUp(*up)
-        c.SetParallelScale(cam["half_h"])
-        c.SetClippingRange(1, dist * 3)
-        rw = vtk.vtkRenderWindow()
-        rw.SetOffScreenRendering(1)
-        rw.SetMultiSamples(0)
-        rw.AddRenderer(ren)
-        rw.SetSize(W, H)
-        rw.Render()
-        w2i = vtk.vtkWindowToImageFilter()
-        w2i.SetInput(rw)
-        w2i.SetInputBufferTypeToRGB()
-        w2i.ReadFrontBufferOff()
-        w2i.Update()
-        img = ns.vtk_to_numpy(w2i.GetOutput().GetPointData().GetScalars()).reshape(H, W, 3)[::-1].copy()
-        rw.Finalize()
-        return img
+            items.append((p, t, c))
+        return draw(items, [cam], size, flat=mode == "id")[0]
 
     def decode(self, idimg):
         k = idimg[..., 0].astype(np.int64) | (idimg[..., 1].astype(np.int64) << 8) | (idimg[..., 2].astype(np.int64) << 16)

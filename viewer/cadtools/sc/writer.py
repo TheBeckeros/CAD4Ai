@@ -540,4 +540,5 @@ def _write_parts(src, folder):
                  blobs={"version": records.version(), "names": blobs})
     write_state(folder, state)
     return {"folder": folder, "chunks": now, "changed": changed, "removed": removed, "steps_made": made,
-            "parts": sum(len(r) for _, _, r in plan), "joints": joints, "still": skipped}
+            "parts": sum(len(r) for _, _, r in plan), "joints": joints, "still": skipped,
+            "names": [n for _, _, rs in plan for _, _, names in rs for n in names], "saved": manifest.get("saved")}

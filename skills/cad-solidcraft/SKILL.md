@@ -13,6 +13,7 @@ overwrite it.
 |---|---|
 | `cad4ai sc show M.cad4ai` | open the model in SolidCraft (starts the app when needed). Only when the user asks. |
 | (nothing) | after that every export updates the open design by itself, in the background: on screen 3..4 s after the save, also on a house; the design is saved after 15 s of quiet |
+| `cad4ai sc check M.cad4ai` | did everything arrive: parts, volumes, places, joints. Every update already checks parts and joints; a line "SolidCraft does not show all of it" after an export names what is missing: say so, do not call the model shown |
 | `cad4ai sc notes M.cad4ai [--all]` | the review notes pinned in SolidCraft: text, part, point `at` in model coordinates |
 | `cad4ai sc selection M.cad4ai` | what is selected there now: "this part", "this face" |
 | `cad4ai sc resolve M.cad4ai ID --reason "wall now 4 mm"` | close a note once the change is exported |
@@ -36,6 +37,11 @@ overwrite it.
 - The **CAD4Ai panel** (plugin in `solidcraft-plugin/`) changes script parameters itself: read the script again before
   you edit it. Its **Message** button puts a draft "From SolidCraft, model ..." with the selection and the open notes
   into this chat.
+
+## Checks stay ours
+`cad4ai collide` and the checks after an export decide, not SolidCraft's Interference: it finds the same overlaps, but
+reports every screw in its tapped hole as unintended (528 on a milling machine with no real collision). Its
+`joint.find_limits` may not come back on freeform parts (10 minutes without an answer): never start it on the person's window.
 
 ## Working on notes
 1. `cad4ai sc notes M` and, for "this", `cad4ai sc selection M`.

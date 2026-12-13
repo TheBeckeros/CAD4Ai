@@ -125,6 +125,8 @@ def test_tools():
     assert _ask(key, do="checks") == "checks done"
     lines = [r["line"] for r in _state(key)["checks"]]
     assert lines[0].startswith("2 parts") and "Collisions: none (" in " ".join(lines), lines
+    for what in ("attach:", "access:", "inspect L0:", "retain:", "function:"):   # the same checks as after an export
+        assert any(x.strip().startswith(what) for x in lines), (what, lines)
     assert _ask(key, do="compute", tool="dfm", part="LID", process="print") == "dfm LID: done", _state(key)["status"]
     assert any("wall" in r["line"] for r in _state(key)["results"])
     assert _ask(key, do="compute", tool="dfm", part="", process="print").startswith("refused: write a part name")
@@ -346,6 +348,45 @@ def test_keep():
             writer.CHUNK_PARTS = keep
         names = {b["name"] for b in c.call("inspect.measure")["bodies"]}
         assert names == {"A0", "A1", "A2", "NOVY", "B0", "B1"}, names
+
+
+def test_transfer():
+    """What did not arrive in SolidCraft is named: a part, a file, a joint; a whole model says so in one line."""
+    if not client.find_cli():
+        print("  transfer: skipped (SolidCraft is not installed)")
+        return
+    from cadtools.sc import transfer
+    m = os.path.join(TMP, "prenos.cad4ai")
+    a = cq.Assembly(name="T")
+    a.add(cq.Workplane("XY").box(100, 100, 10), name="BASE")
+    a.add(cq.Workplane("XY").box(40, 4, 4), name="ARM", loc=cq.Location((20, 0, 20)))
+    two = cq.Workplane("XY").box(3, 3, 3).union(cq.Workplane("XY").box(3, 3, 3).translate((9, 0, 0)))
+    a.add(two, name="PAIR", loc=cq.Location((-30, 0, 20)))
+    native.save(a, m)
+    with open(m.replace(".cad4ai", ".motion.json"), "w") as f:
+        json.dump({"joints": [{"name": "arm", "type": "revolute", "parts": ["ARM"], "origin": [0, 0, 20], "axis": [0, 0, 1],
+                               "min": 0, "max": 120},
+                              {"name": "ghost", "type": "revolute", "parts": ["NOBODY"], "origin": [0, 0, 0], "axis": [0, 0, 1]}]}, f)
+    r = writer.write_parts(m)
+    assert sorted(r["names"]) == ["ARM", "BASE", "PAIR#1", "PAIR#2"], r["names"]
+    bridge._create(r, bridge.design_path(m))
+    assert "ghost" in transfer.line(m), transfer.line(m)
+    with open(m.replace(".cad4ai", ".motion.json")) as f:
+        d = json.load(f)
+    with open(m.replace(".cad4ai", ".motion.json"), "w") as f:
+        json.dump({"joints": d["joints"][:1]}, f)
+    r = writer.write_parts(m)
+    with client.Client(headless=True, allow=[r["folder"]]) as c:
+        c.tool("open", {"path": bridge.design_path(m)})
+        assert bridge._reconcile(c, r)["problems"] == []
+        assert transfer.line(m) == "SolidCraft: all 4 parts and 1 joints arrived", transfer.line(m)
+        assert transfer.quick(c, {**r, "names": r["names"] + ["LOST"]}) == ["1 of 5 parts are missing: LOST"]
+        c.call("joint.delete", {"joint": "arm"})
+        assert transfer.quick(c, r) == ["1 of 1 joints are missing: arm"]
+    full = transfer.full(m)
+    assert not any("volume" in x or "elsewhere" in x for x in full["problems"]) and full["parts"] == 4, full
+    native.save(a.add(cq.Workplane("XY").box(1, 1, 1), name="NEW"), m)
+    assert transfer.line(m) is None, "the line speaks of the model as it is now only"
 
 
 def test_settle():
