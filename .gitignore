@@ -24,6 +24,7 @@ benchmark/**/.viewer-data/
 benchmark/**/viewer/
 benchmark/**/history/
 benchmark/models/**/*.motion.json
+benchmark/models/dum/**/dum.parts.json
 examples/klikovka/klikovka.motion.json
 examples/knihovna/*.parts.json
 examples/krabicka/*.json
