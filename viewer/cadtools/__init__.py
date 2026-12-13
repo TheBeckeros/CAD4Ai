@@ -56,10 +56,9 @@ def _install():
 
 
 def _hook():
-    import importlib.abc
     import importlib.util
 
-    class _Finder(importlib.abc.MetaPathFinder):
+    class _Finder:   # sys.meta_path needs only find_spec; importlib.abc would cost ~190 ms on every import of cadtools
         def find_spec(self, name, path=None, target=None):
             if name != "cadquery":
                 return None
