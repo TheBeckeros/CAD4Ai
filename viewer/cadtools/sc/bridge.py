@@ -44,6 +44,7 @@ def _reconcile(c, r, doc=None):
     joints = _release(c, r, doc)
     moved = writer.read_state(r["folder"]).get("moved")
     kept = carry.take(c, moved, doc) if moved else None
+    whole = _whole(c, r, doc)
     want = {os.path.normcase(os.path.abspath(os.path.join(r["folder"], v["file"]))): n for n, v in r["chunks"].items()}
     have = {}
     for link in c.call("component.links", {}, doc)["links"]:
@@ -60,10 +61,11 @@ def _reconcile(c, r, doc=None):
         out["problems"] += [f"{x.get('name')}: {x.get('error')}" for x in u.get("failed", [])]
     for f, name in want.items():
         if f not in have:
-            c.call("component.insert_design", {"path": f, "name": name, "structure": True, "flexible": False}, doc)
+            c.call("component.insert_design", {"path": f, "name": name, "structure": name not in whole, "flexible": False}, doc)
             out["inserted"].append(name)
         elif have[f].get("flexible"):   # up to 3.2.0 the joints of a small model were inside its one parts file
             c.call("component.link_mode", {"component": have[f]["component"], "flexible": False}, doc)
+    out["problems"] += _set_whole(c, r, whole, doc)
     if joints:
         done = _join(c, r, joints, doc)
         out["problems"] += done.pop("problems")
@@ -87,7 +89,47 @@ def _reconcile(c, r, doc=None):
 def _structure(r):
     """Which files the design links and how they are joined. While this stays, a design that is not open needs nothing:
     it reads the changed files when it is opened."""
-    return hashlib.sha1(json.dumps([sorted(v["file"] for v in r["chunks"].values()), _mark(r)]).encode()).hexdigest()
+    return hashlib.sha1(json.dumps([sorted(v["file"] for v in r["chunks"].values()), _mark(r), "whole"]).encode()).hexdigest()
+
+
+# ---------------------------------------------------------------- what moves is one component
+
+def _links(c, r, doc=None):
+    """{chunk: its link in the design}."""
+    files = {os.path.normcase(os.path.abspath(os.path.join(r["folder"], v["file"]))): n for n, v in r["chunks"].items()}
+    at = {files.get(os.path.normcase(os.path.abspath(x.get("file") or ""))): x for x in
+          c.call("component.links", {}, doc)["links"]}
+    at.pop(None, None)
+    return at
+
+
+def _whole(c, r, doc=None):
+    """The chunks linked as one component with many bodies. A part inside a link that keeps its structure is dragged by
+    running `joint.reach` on the whole design at every frame (SolidCraft 0.62 to 0.63, joint_drag.rs: `Frames::Applied`):
+    a milling machine took 440 ms a frame, a house 800. Grabbed as a body of the link itself it is only moved on the
+    graphics card: 18 and 29 ms. An exploded view needs the parts as components, so a file it takes apart keeps them."""
+    moving = {n for n, v in r["chunks"].items() if v["group"]}
+    if not moving:
+        return set()
+    state = writer.read_state(r["folder"])
+    apart = {n.split("#")[0] for n, _ in motion.explode(state["model"])}
+    views = [v for v in c.call("explode.list", {}, doc)["views"] if v["name"] != motion.VIEW]
+    if views:
+        names = carry.parts(c, doc)
+        apart |= {names.get(o) for v in views for o, _ in v["moves"]}
+    return {n for n in moving if not any(k.split("/")[-1] in apart for k in state["place"][n]["parts"])}
+
+
+def _set_whole(c, r, whole, doc=None):
+    """Link the moving chunks in `whole` as one component each, the others with their parts. Returns the problems."""
+    at = _links(c, r, doc)
+    todo = [n for n, v in r["chunks"].items() if v["group"] and n in at and bool(at[n].get("structure")) == (n in whole)]
+    if not todo:
+        return []
+    kept = carry.take(c, writer.looks(r["folder"], todo), doc)
+    _batch(c, [{"command": "component.link_mode", "params": {"component": at[n]["component"], "structure": n not in whole}}
+               for n in todo], doc)
+    return carry.give(c, kept, doc)
 
 
 def _mark(r):

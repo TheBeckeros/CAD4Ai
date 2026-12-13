@@ -1,5 +1,5 @@
 """What the person gave a part in SolidCraft, when the part goes over into another parts file (it starts to move, or the
-model outgrows its one file). SolidCraft keeps a hidden body by its name, but a look, a review note and a place in an
+model outgrows its one file) or its file is linked in another way (bridge._set_whole). SolidCraft keeps a hidden body by its name, but a look, a review note and a place in an
 exploded view hang on numbers of the file the part was in.
 
     kept = take(c, moved, doc)    before the changed files are read; `moved` {body: the look the model gave it}
@@ -7,7 +7,7 @@ exploded view hang on numbers of the file the part was in.
 from . import client
 
 
-def _parts(c, doc):
+def parts(c, doc):
     """{occurrence id: part name} of the design."""
     return {o["id"]: k["name"] for k in c.call("component.list", {"compact": True}, doc)["components"]
             for o in k["occurrences"]}
@@ -20,7 +20,7 @@ def take(c, moved, doc=None):
         if b in moved and _rgb(look.get("color")) != _rgb(ours.get("color")):
             looks[b] = {"color": look["color"], "opacity": look.get("opacity", 1.0)}
     notes = [m for m in c.call("markup.list", {}, doc)["markups"] if (m.get("anchor") or {}).get("body") in moved]
-    names = _parts(c, doc)
+    names = parts(c, doc)
     labels = {b.split("#")[0] for b in moved}
     views = []
     for v in c.call("explode.list", {}, doc)["views"]:
@@ -55,7 +55,7 @@ def give(c, kept, doc=None):
         do(f"note {m['id']}", "markup.edit", {"markup": m["id"], **pin})
     if kept["views"]:
         occ = {}
-        for o, n in _parts(c, doc).items():
+        for o, n in parts(c, doc).items():
             occ.setdefault(n, o)
         for v in kept["views"]:
             moves = [{"occurrence": occ[n], "translate": t} for n, t in v["moves"] if n in occ]

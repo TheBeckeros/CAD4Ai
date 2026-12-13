@@ -27,7 +27,10 @@ overwrite it.
   its notes and looks.
 - `motion.json` arrives as joints on a model of any size: revolute, prismatic, limits, parent, `drive` ratios, crank
   linkages, `free` parts. The person drags a part, or uses Drive Joints for an exact value. What stands still is grounded.
-  An energy chain rides on its carrier without bending. After editing a motion.json or explode.json by hand run
+  Dragging jerks (one or two frames a second) while a **face or an edge of the moving part is selected**: Esc first, or
+  set the selection filter to bodies. SolidCraft then redraws the whole model at every frame; nothing on our side helps.
+  What moves is linked as one component, its parts are bodies in it (files an exploded view takes apart keep them as
+  components and drag slowly). An energy chain rides on its carrier without bending. After editing a motion.json or explode.json by hand run
   `cad4ai sc sync M.cad4ai`; its `not_moving` names joints that could not be made. `explode.json` is the exploded view
   "CAD4Ai disassembly".
 - A lead screw turns with its slide only when parts.json says so: on the screw `"motion": {"type": "rotate",

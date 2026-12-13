@@ -76,6 +76,9 @@ exportu by měly platit hned (ověřit prvním exportem, kopie v `~/.claude/plug
 - Barvy jednotlivých ploch jdou přes STEP (pomalejší čtečka), vzhled v okně neověřen.
 - Pohyb (od 3.4.0 u modelu libovolné velikosti): co se hýbe společně, má vlastní soubory (`writer.chunks(group)`), klouby
   jsou v návrhu mezi soubory (`bridge._release` / `_join`), značka v `document.metadata`. Řetězy se neohýbají.
+- Plynulé tažení (3.6.1): pohyblivé soubory jsou propojené bez struktury (`bridge._whole`), jinak SC počítá celý návrh
+  v každém snímku. Měří se jen v okně: `--new-instance --control 19555`, `SOLIDCRAFT_PROFILE_FRAMES=1`, po kanálu `ui.drag`
+  a `control.joint_pose` (čas mezi `generation`). Čas `joint.drive` bez okna o plynulosti nic neříká.
 - `cadtools.motion.build` trvá u domu 50–120 s při každém exportu (běží v hooku): nová osa kloubu přijde do SC až po něm.
 - „Message“ najde chat podle složky `.CAD4Ai/s-*` nad modelem; ověřeno testem, ne skutečným chatem.
 - Klíč v `document.metadata` vzniká při založení; kopie `_sc` složky by sdílela klíč s originálem.

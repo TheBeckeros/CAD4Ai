@@ -445,15 +445,25 @@ def _moved(folder, old, before, plan):
             if n in (None, name) or n not in old:
                 continue
             if n not in docs:
-                try:
-                    with zipfile.ZipFile(os.path.join(folder, old[n]["file"])) as z:
-                        docs[n] = json.loads(z.read("document.json"))
-                except (OSError, ValueError, KeyError, zipfile.BadZipFile):
-                    docs[n] = {}
-            for b in r[2]:
-                if b in docs[n].get("body_components", {}):
-                    out[b] = docs[n].get("appearances", {}).get("bodies", {}).get(b)
+                docs[n] = _looks_in(os.path.join(folder, old[n]["file"]))
+            out.update({b: docs[n][b] for b in r[2] if b in docs[n]})
     return out
+
+
+def _looks_in(path):
+    """{body: the look the parts file gives it, or None}."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            d = json.loads(z.read("document.json"))
+    except (OSError, ValueError, KeyError, zipfile.BadZipFile):
+        return {}
+    return {b: d.get("appearances", {}).get("bodies", {}).get(b) for b in d.get("body_components", {})}
+
+
+def looks(folder, names):
+    """`_looks_in` of these chunks together."""
+    now = read_state(folder).get("chunks", {})
+    return {b: v for n in names for b, v in _looks_in(os.path.join(folder, now[n]["file"])).items()}
 
 
 def _write_parts(src, folder):

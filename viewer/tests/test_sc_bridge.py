@@ -30,7 +30,7 @@ os.environ["CAD4AI_SC_SYNC"] = "0"
 
 import cadquery as cq  # noqa: E402
 from cadtools import native  # noqa: E402
-from cadtools.sc import bridge, client, motion, panel, serve, writer  # noqa: E402
+from cadtools.sc import bridge, carry, client, motion, panel, serve, writer  # noqa: E402
 
 RUN = panel._run
 
@@ -626,6 +626,64 @@ def test_crank():
             t = math.radians(deg)
             z = 25 * math.cos(t) + math.sqrt(100 ** 2 - (25 * math.sin(t)) ** 2) - 125
             assert abs(v["P"] - z) < 1e-4 and abs(v["C"] - deg) < 1e-6, (deg, z, v)
+
+
+def test_whole():
+    """What moves is linked as one component, so a drag is drawn by the graphics card (440 -> 18 ms a frame on a milling
+    machine). A design of 3.4.0 is changed over and keeps its looks, notes, joints and pose; what an exploded view takes
+    apart keeps its parts."""
+    if not client.find_cli():
+        print("  whole: skipped (SolidCraft is not installed)")
+        return
+    m = os.path.join(TMP, "celek.cad4ai")
+    a = cq.Assembly(name="T")
+    for k, n in enumerate(("BASE", "ARM", "ARM_CAP", "BTN")):
+        a.add(cq.Workplane("XY").box(8, 8, 8 + k), name=n, loc=cq.Location(cq.Vector(20 * k, 0, 0)), color=cq.Color(0.2, 0.3, 0.4))
+    native.save(a, m)
+    with open(m.replace(".cad4ai", ".motion.json"), "w") as f:
+        json.dump({"joints": [
+            {"name": "arm", "type": "prismatic", "parts": ["ARM", "ARM_CAP"], "origin": [20, 0, 0], "axis": [0, 0, 1], "min": 0, "max": 90},
+            {"name": "btn", "type": "prismatic", "parts": ["BTN"], "origin": [60, 0, 0], "axis": [0, 0, 1], "min": 0, "max": 5}]}, f)
+    r = writer.write_parts(m)
+    bridge._create(r, bridge.design_path(m))
+    with client.Client(headless=True, allow=[r["folder"]]) as c:
+        c.tool("open", {"path": bridge.design_path(m)})
+        parts = lambda: {n: bool(x["structure"]) for n, x in bridge._links(c, r).items()}  # noqa: E731
+        assert parts() == {"celek": True, "arm": False, "btn": False}, parts()
+        # as 3.4.0 linked it, with the person's work on it
+        c.call("component.link_mode", {"component": bridge._links(c, r)["arm"]["component"], "structure": True})
+        c.call("appearance.assign", {"bodies": ["ARM"], "color": "#ff0000"})
+        c.call("browser.visibility", {"visible": False, "items": ["ARM_CAP"]})
+        c.call("joint.drive", {"joint": "arm", "value": 30, "quiet": True})
+        f = next(f for f in c.call("model.faces", {"body": "ARM"})["faces"] if f["plane_normal"][2] > 0.9)
+        c.call("markup.add", {"text": "tady", "body": "ARM", "face": f["name"]})
+        done = bridge._reconcile(c, writer.write_parts(m))
+        assert not done["problems"] and "joints" not in done and not parts()["arm"], (done, parts())
+        assert c.call("appearance.list")["bodies"]["ARM"]["color"] == "#ff0000"
+        assert c.call("appearance.list")["bodies"]["ARM_CAP"]["color"] == "#334c66"
+        assert c.call("browser.visibility", {"visible": True, "items": ["XY"]})["visibility"]["hidden_bodies"] == ["ARM_CAP"]
+        n = c.call("markup.list")["markups"][0]["found"]
+        assert n["state"] == "anchored" and abs(n["at"][2] - 34.5) < 0.01, n
+        j = {j["name"]: j["values"][0]["value"] for j in c.call("joint.list", {"quiet": True})["joints"]}
+        assert j == {"arm": 30, "btn": 0}, j
+        c.call("joint.drive", {"joint": "arm", "value": 10, "quiet": True})
+        box = next(b for b in c.call("inspect.measure")["bodies"] if b["name"] == "ARM_CAP")["bbox"]
+        assert abs(box["min"][2] - 5) < 1e-6, box
+        # an exploded view needs the parts: only the files it takes apart have them, and only as long as it is there
+        e = m.replace(".cad4ai", ".explode.json")
+        with open(e, "w") as fh:
+            json.dump({"steps": [{"name": "cap", "parts": ["ARM_CAP"], "direction": [0, 0, 1], "distance": 30}]}, fh)
+        assert not bridge._reconcile(c, writer.write_parts(m))["problems"]
+        assert parts() == {"celek": True, "arm": True, "btn": False}, parts()
+        assert len(c.call("explode.list")["views"][0]["moves"]) == 1
+        occ = next(o for o, n in carry.parts(c, None).items() if n == "ARM_CAP")
+        c.call("explode.create", {"name": "theirs", "moves": [{"occurrence": occ, "translate": [0, 0, 9]}]})
+        os.remove(e)
+        assert not bridge._reconcile(c, writer.write_parts(m))["problems"] and parts()["arm"], "the person's own view needs it"
+        c.call("explode.delete", {"view": "theirs"})
+        assert not bridge._reconcile(c, writer.write_parts(m))["problems"]
+        assert parts() == {"celek": True, "arm": False, "btn": False}, parts()
+        assert len(c.call("joint.list", {"quiet": True})["joints"]) == 2
 
 
 def test_closed():

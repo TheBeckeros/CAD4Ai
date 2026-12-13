@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.6.1] - 2026-12-13
+
+### Fixed
+- **Dragging a moving part in SolidCraft jerked** (since 3.4.0): a milling machine drew about 2 frames a second, a house
+  one. What moves is now linked as one component, so SolidCraft moves it on the graphics card: 18 ms a frame on the milling
+  machine (440 before), 28 ms on the house (800 before), measured by a real drag in its window. A design is changed over at its
+  next update (4..8 s, once); joints, pose, colours, notes and hidden parts stay. Files that an exploded view takes apart
+  keep their parts as components and still drag slowly.
+- Known limit of SolidCraft: with a face or an edge of the moving part selected it redraws the whole model at every frame.
+  Press Esc before dragging.
+
 ## [3.6.0] - 2026-12-13
 
 ### Added
