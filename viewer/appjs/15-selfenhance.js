@@ -49,7 +49,7 @@ async function renderSelfEnhanceWin() {
   const w = $('winBody');
   w.innerHTML = `<div class="whead"><h3>Self-enhance</h3><span class="muted">The plugin watches how we work and proposes what to improve or build next</span><span class="grow"></span>
     <button class="ghost" id="slAnalyze" title="mine the transcripts, scripts and hook log now">Analyze now</button>
-    <button class="ghost" id="slRefresh">Refresh</button><button class="primary" id="wcBack">3D model</button></div>
+    <button class="ghost" id="slRefresh">Refresh</button><button class="primary" id="wcBack">${BACK}</button></div>
     <div class="seg sltabs">${[['ideas', 'Ideas'], ['roadmap', 'Roadmap'], ['log', 'Log']].map(([k, t]) => `<button data-sltab="${k}" class="${slTab === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     <div id="slBody" class="muted">Loading…</div>`;
   $('wcBack').onclick = back3d;

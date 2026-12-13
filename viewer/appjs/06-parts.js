@@ -91,6 +91,7 @@ function sectionRange(n) {
   return [lo, hi];
 }
 function updateSection(fromModel) {
+  if (DASH) return;
   invalidate();
   const n = sectionNormal();
   const [lo, hi] = sectionRange(n);
@@ -188,6 +189,7 @@ function resetVertexColors(p) {
   p.geo.attributes.color.needsUpdate = true;
 }
 function applyPartLook(p) {
+  if (DASH) return;
   invalidate();
   p.mat = anaState.kind === 'zebra' && p.mats.zebra ? p.mats.zebra : p.mats[display.look]; p.mesh.material = p.mat;
   // part colour or paint changed: rebuild the vertex colours (a part colour replaces the STEP face colours, paint stays on top)
@@ -206,6 +208,7 @@ function applyPartLook(p) {
 }
 function setPartsVisible(fn) { for (const q of model.parts) { q.visible = fn(q); applyPartLook(q); } renderParts(); updateSection(); }
 function applyExplode() {
+  if (DASH) return;
   invalidate();
   const c = model.center;
   if (xplan.mode !== 'radial' && xplan.def) applyPlan();
@@ -318,12 +321,12 @@ function partRowHtml(p, q) {
   const extra = [inf.meta.standard, inf.meta.material].filter(Boolean).map(esc).join(' · ');
   return `<div class="item ${partOpen.has(p.name) ? 'open' : ''}" data-i="${p.index}" ${q && !partMatches(p, q) ? 'hidden' : ''}><div class="prow">
       <span class="t grow tog" data-a="tog" title="${esc(p.name)}">${esc(p.name)}</span>
-      <span class="icons"><button class="car" data-a="tog" title="Details">▸</button>
+      <span class="icons"><button class="car" data-a="tog" title="Details">▸</button>${DASH ? '' : `
       <button class="pico ${p.visible ? '' : 'off'}" data-a="vis" title="${p.visible ? 'Hide' : 'Show'}">${p.visible ? PI.eye : PI.eyeOff}</button>
       <button class="pico" data-a="disp" title="Display style: ${PI.dispLabel[p.mode || '']}">${PI.disp(p.mode)}</button>
       <button class="pico" data-a="col" title="Colour"><span class="swc" style="background:#${p.color.getHexString()}"></span></button>
-      <button class="pico ${p.transp ? 'act' : ''}" data-a="tr" title="Transparent: ${p.transp ? 'yes' : 'no'}">${PI.trans(p.transp)}</button></span></div>
-      <div class="props"><div class="d"><span class="badge">${esc(PART_TYPES[inf.type])}${inf.guessed ? ' ?' : ''}</span>${extra ? ` ${extra}` : ''}<br>${fmtn(s.x)} × ${fmtn(s.y)} × ${fmtn(s.z)} mm · ${p.an.open ? `surface ${fmtn(p.an.area, 0)} mm²` : `${fmtn(p.an.volume, 1)} mm³`} · ${p.an.faces.length} faces, ${p.an.edges.length} edges</div></div></div>`;
+      <button class="pico ${p.transp ? 'act' : ''}" data-a="tr" title="Transparent: ${p.transp ? 'yes' : 'no'}">${PI.trans(p.transp)}</button>`}</span></div>
+      <div class="props"><div class="d"><span class="badge">${esc(PART_TYPES[inf.type])}${inf.guessed ? ' ?' : ''}</span>${extra ? ` ${extra}` : ''}<br>${fmtn(s.x)} × ${fmtn(s.y)} × ${fmtn(s.z)} mm · ${p.an.open ? `surface ${fmtn(p.an.area, 0)} mm²` : `${fmtn(p.an.volume, 1)} mm³`} · ${p.an.faces.length} faces${DASH ? (p.solids > 1 ? ` · ${p.solids} solids measured together` : '') : `, ${p.an.edges.length} edges`}</div></div></div>`;
 }
 function partMatches(p, q) {
   const inf = partInfo(p);
@@ -354,10 +357,12 @@ function groupHtml(g, q) {
   return `<div class="pgrp ${open ? 'open' : ''}" data-g="${esc(g.key)}" ${shown.length ? '' : 'hidden'}>
     <div class="item ghead"><div class="prow">
       <span class="t grow tog" data-a="gtog" title="${esc(g.label)}"><span class="gcar">▸</span> ${esc(g.label)} <span class="muted">${all.length}</span></span>
-      <span class="icons"><button class="pico ${vis ? '' : 'off'}" data-a="gvis" title="${vis ? 'Hide the group' : 'Show the group'}">${vis ? PI.eye : PI.eyeOff}</button>
-      <button class="pico ${tr ? 'act' : ''}" data-a="gtr" title="Group transparent: ${tr ? 'yes' : 'no'}">${PI.trans(tr)}</button></span></div></div>
+      <span class="icons">${DASH ? '' : `<button class="pico ${vis ? '' : 'off'}" data-a="gvis" title="${vis ? 'Hide the group' : 'Show the group'}">${vis ? PI.eye : PI.eyeOff}</button>
+      <button class="pico ${tr ? 'act' : ''}" data-a="gtr" title="Group transparent: ${tr ? 'yes' : 'no'}">${PI.trans(tr)}</button>`}</span></div></div>
     <div class="pgkids">${[...g.kids.values()].map(k => groupHtml(k, q)).join('')}${g.parts.map(p => partRowHtml(p, q)).join('')}</div></div>`;
 }
+const DASH_FOLD = 500;   // more parts than this: the dashboard shows the sub-assemblies folded
+let foldedFor = '';
 let partGroupEls = [];   // [{head, parts}] of the group rows renderParts() drew
 /** After an eye / transparency click: only those rows' icons, the group heads and the mass change. Redrawing the
  *  whole tree took ~175 ms for 700 parts. */
@@ -386,14 +391,20 @@ function renderParts() {
   document.querySelectorAll('#partsGroup button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
   $('partsGroupRow').style.display = model.parts.length > 1 ? '' : 'none';
   const tree = partTree(mode);
+  if (DASH && model.parts.length > DASH_FOLD && foldedFor !== `${mode}|${model.info?.path}`) {   // a big model starts folded
+    foldedFor = `${mode}|${model.info?.path}`;
+    const top = tree.kids.size === 1 && !tree.parts.length ? [...tree.kids.values()][0] : tree;
+    for (const g of top.kids.values()) partGrpClosed.add(g.key);
+  }
   el.innerHTML = `<div class="ptree">${[...tree.kids.values()].map(g => groupHtml(g, q)).join('')}${tree.parts.map(p => partRowHtml(p, q)).join('')}</div>`;
   el.querySelectorAll('.item[data-i]').forEach(it => {
     const p = model.parts[+it.dataset.i];
+    it.querySelectorAll('[data-a=tog]').forEach(t => t.onclick = () => { if (it.classList.toggle('open')) partOpen.add(p.name); else partOpen.delete(p.name); });
+    if (DASH) return;
     it.querySelector('[data-a=vis]').onclick = () => { p.visible = !p.visible; applyPartLook(p); updateSection(); refreshPartIcons([p]); };
     it.querySelector('[data-a=disp]').onclick = e => showDispMenu(p, e.currentTarget);
     it.querySelector('[data-a=col]').onclick = e => showColorMenu(p, e.currentTarget);
     it.querySelector('[data-a=tr]').onclick = () => { p.transp = !p.transp; applyPartLook(p); refreshPartIcons([p]); };
-    it.querySelectorAll('[data-a=tog]').forEach(t => t.onclick = () => { if (it.classList.toggle('open')) partOpen.add(p.name); else partOpen.delete(p.name); });
   });
   const groups = new Map();
   (function index(g) { for (const k of g.kids.values()) { groups.set(k.key, k); index(k); } })(tree);
@@ -402,12 +413,13 @@ function renderParts() {
     const g = groups.get(gEl.dataset.g), parts = groupParts(g), head = gEl.querySelector(':scope > .ghead');
     partGroupEls.push({ head, parts });
     head.querySelector('[data-a=gtog]').onclick = () => { if (partGrpClosed.has(g.key)) partGrpClosed.delete(g.key); else partGrpClosed.add(g.key); gEl.classList.toggle('open'); fitPartRows(); };
+    if (DASH) return;
     head.querySelector('[data-a=gvis]').onclick = () => { const v = !parts.some(p => p.visible); for (const p of parts) { p.visible = v; applyPartLook(p); } updateSection(); refreshPartIcons(parts); };
     head.querySelector('[data-a=gtr]').onclick = () => { const t = !parts.every(p => p.transp); for (const p of parts) { p.transp = t; applyPartLook(p); } refreshPartIcons(parts); };
   });
   fitPartRows();
   const size = model.bbox ? model.bbox.getSize(new THREE.Vector3()) : null;
   const faces = model.parts.reduce((s, p) => s + p.an.faces.length, 0), edges = model.parts.reduce((s, p) => s + p.an.edges.length, 0);
-  $('modelInfo').innerHTML = size ? `Source: ${esc(model.source)}<br>Size: ${fmtn(size.x)} × ${fmtn(size.y)} × ${fmtn(size.z)} mm<br>Faces: ${faces}, edges: ${edges}<br><span class="mono">${esc(model.info?.path)}</span>` : '';
+  $('modelInfo').innerHTML = size ? `Source: ${esc(model.source)}<br>Size: ${fmtn(size.x)} × ${fmtn(size.y)} × ${fmtn(size.z)} mm<br>Faces: ${faces}${DASH ? '' : `, edges: ${edges}`}<br><span class="mono">${esc(model.info?.path)}</span>` : '';
   renderMass();
 }

@@ -11,7 +11,12 @@ const WHITE = new THREE.Color(1, 1, 1), ALERT = new THREE.Color(0xe5655a);
 
 // =================================================================== scene
 const view = $('view');
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+// ?dash=1: the dashboard beside SolidCraft, which draws the model. The same page without 3D: the parts come as a list
+// (/api/partslist), nothing is rendered; see 18-dash.js
+const DASH = new URLSearchParams(location.search).has('dash');
+const renderer = DASH
+  ? { domElement: document.createElement('canvas'), shadowMap: {}, setPixelRatio() {}, setSize() {}, render() {} }
+  : new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(devicePixelRatio);
 renderer.localClippingEnabled = true;
 view.appendChild(renderer.domElement);

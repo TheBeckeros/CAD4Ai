@@ -57,8 +57,24 @@ def load(hash_):
     return p, console
 
 
-for hash_, expect in (("", "PLATE"), ("#selfenhance", "new ideas"), ("#system", "This computer and the plugin")):
+asked = []
+keep_get = S.Handler.do_GET
+
+
+def do_get(self):
+    asked.append(self.path)
+    keep_get(self)
+
+
+S.Handler.do_GET = do_get
+# ?dash=1: the dashboard beside SolidCraft, the same page without 3D: parts and parameters, and never the mesh
+for hash_, expect in (("", "PLATE"), ("#selfenhance", "new ideas"), ("#system", "This computer and the plugin"),
+                      ("?dash=1", "PIN_M6x10"), ("?dash=1#system", "This computer and the plugin")):
+    asked.clear()
     p, console = load(hash_)
+    drawn = any(a.startswith("/api/meshcache") for a in asked)
+    assert drawn != hash_.startswith("?dash"), (hash_, "mesh asked for: " + str(drawn))
+    assert ("<body class=\"dash\">" in p.stdout) == hash_.startswith("?dash"), hash_
     assert p.returncode == 0 and len(p.stdout) > 5000, (hash_, p.returncode, p.stderr[-400:])
     errs = [l for l in console if "Uncaught" in l or "is not defined" in l or "SyntaxError" in l or "TypeError" in l]
     assert not errs, (hash_, errs[:3])

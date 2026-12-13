@@ -356,6 +356,36 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--accent);outline-
   #bar .lab{display:none}
   #pside{position:absolute;left:0;top:0;bottom:0;z-index:12;box-shadow:8px 0 20px rgba(0,0,0,.4);width:min(300px,88%)}
 }
+/* the dashboard beside SolidCraft (?dash=1, appjs/18-dash.js): one column with the icon rail, no 3D view */
+body.dash #app{position:relative}
+body.dash #main{flex-direction:column}
+body.dash #view{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+body.dash :is(#title,#variants,#overlay){position:static;transform:none;margin:0;max-width:100%;text-shadow:none}
+body.dash #title{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
+body.dash #title:empty{display:none}
+body.dash #overlay{flex:1;pointer-events:auto;padding:12px}
+body.dash #overlay a{color:var(--accent2)}
+body.dash #variants{max-height:none;padding:2px 4px;left:auto;right:auto;width:auto}
+body.dash #side{position:static;width:auto;flex:1;min-height:0;border-left:0;box-shadow:none}
+body.dash #side #tabbody{display:block;width:auto;flex:1;min-width:0}
+body.dash :is(#pside,#hint,#legend,#ovBar,#pinpop,#view canvas,#mShot,#ctxGrp,#bShot,#bMarkSend,#bHelp){display:none!important}
+body.dash .grp:is(:has(#tSelect),:has(#bFit),:has(#bParts)){display:none}
+body.dash #tabs :is([data-tab=sel],[data-tab=meas],[data-tab=sect],[data-tab=ana],[data-tab=motion]){display:none!important}
+/* look, visibility and the radial explode are SolidCraft's; the disassembly plan stays as a list of steps */
+body.dash #tab-parts :is(.row:has(#partsShowAll),.alpha,.stick+.d,.pico,#xRadial,#xMode [data-m=radial],.row:has(#xPlay),label:has(#xTrails)){display:none!important}
+body.dash #tab-vers>:not(h4:last-of-type,#versList),body.dash #versList [data-a=ghost]{display:none}
+body.dash :is(label:has(#pinsOn),#noteList [data-a=show],#insAll,#wcThreads,#fShow,#dShow,[data-ts]){display:none!important}
+body.dash #side #tabs{overflow-x:hidden}
+body.dash #src{min-width:0;overflow:hidden;text-overflow:ellipsis}body.dash #status button{flex:none}
+body.dash :is(#modelInfo,.kv2,.ptable td){overflow-wrap:anywhere}
+body.dash .kv2{grid-template-columns:minmax(80px,120px) minmax(0,1fr)}
+body.dash #winBody{padding:10px 10px 30px}
+body.dash #win .ptable{display:block;overflow-x:auto}
+body.dash .pages a{font-size:0;gap:0;padding:0 9px}
+body.dash .pages svg{width:16px;height:16px}
+body.dash #bar{padding:5px 6px}
+body.dash #bar .cap,body.dash #bar .sp{display:none}
+@media (max-width:640px){body.dash #bar #fileGrp .lab{display:none}}
 </style>
 <script type="importmap">
 {"imports":{

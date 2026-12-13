@@ -49,10 +49,14 @@ Soubory: `viewer/server.py` + `viewer/srv_base.py` (`/api/partslist`), nový `vi
 - `buildLightPart(src, i)` vrátí stejná pole jako `buildPart` s prázdnou geometrií a `an = {faces: {length}, edges: [],
   volume, area}`; `loadModel` si podle `DASH` vybere zdroj.
 - `DASH`: žádný `WebGLRenderer`, žádná smyčka snímků; CSS třída `dash` skryje prvky, které dělá SC.
-- [ ] Test serveru: krabice_stoh má 5 dílů, první `bbox` 400 × 300 × 250 mm, součet objemů = 5 × 2273385,13 mm³.
-- [ ] Kouřový test `?dash=1`: seznam dílů, parametry, všechna okna bez chyby v konzoli, žádný dotaz `/api/meshcache`,
-      šířka 360 px bez vodorovného posuvníku.
-- [ ] Měření na domě: seznam do 2 s od otevření.
+**Hotovo 2026-12-13 (3.3.0).** Proti plánu: rozměry dílů prověřuje vlastní malý model v `test_partslist.py`; STEP se
+jednou převede a ukáže také (415 jen pro STL); velké modely začínají se sbalenými podsestavami.
+
+- [x] Test serveru (`test_partslist.py`): jména jako ve 3D, rozměry po otočení, součet objemů, STEP, STL, chybějící model.
+- [x] Kouřový test `?dash=1`: díly a okno System bez chyby v konzoli, žádný dotaz `/api/meshcache`. Šířka 360 px,
+      náhled a uložení parametru, poznámka, Checks a Compute vyzkoušené ručně v prohlížeči.
+- [x] Měření na domě (3173 dílů): 1,4–1,6 s. První dotaz na nikdy neotevřený model trvá déle (dům s prázdnou historií
+      39 s): server ukládá jeho verzi do historie, stejně jako pro běžné preview.
 
 ## Úkol 3: sledování SC
 Soubory: `sc/serve.py`, `sc/bridge.py`, `viewer/server.py`, `appjs/18-dash.js`, `test_sc_bridge.py`

@@ -61,7 +61,7 @@ function openNote(opts = {}) {
   modalOpts = opts;
   if (markEdit) closeMarker(true);
   // the record for Claude: the view with the drawing, markers, dimensions and numbered selection on it
-  $('mShot').src = composeShot().toDataURL('image/png');
+  if (!DASH) $('mShot').src = composeShot().toDataURL('image/png');
   const rows = [];
   const only = opts.measurementOnly;
   rows.push(['strokes', strokes.length, `Pen drawing (${strokes.length})`, strokes.length > 0 && only === undefined]);
@@ -102,7 +102,7 @@ async function sendNote() {
     camera: { position: arr(camera.position), target: arr(controls.target), up: arr(camera.up), viewDir: arr(camDir), ortho: camera === ortho },
     explode: r2(explode), anchor, anchorPart, parts: model.parts.map(p => p.name), source: model.source,
     nearParts: nearPartNames([...featuresD.map(f => f.point || f.centroid), ...strokesD.flatMap(s => s.points || [s.center]), ...markD.flatMap(m => m.points || []), ...measD.flatMap(m => [m.from, m.to]), anchor]),
-    image: appSettings['note.screenshot'] === false ? '' : $('mShot').src,
+    image: DASH || appSettings['note.screenshot'] === false ? '' : $('mShot').src,
   };
   $('mSend').disabled = true;
   try {

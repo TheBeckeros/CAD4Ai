@@ -321,9 +321,15 @@ def write_data(root, cur, model_rel, history, notes, state, log):
         log.append(f"notes: {len(notes)}")
 
     tmp = os.path.join(root, "viewer-state.json.tmp")
+    try:   # a save from the SolidCraft panel or the dashboard knows only a part of the state: the rest stays
+        with open(tmp[:-4], encoding="utf-8") as f:
+            old = json.load(f)
+        kept = {k: old[k] for k in ("id", "storage", "scene", "params", "camera") if k in old}
+    except (OSError, ValueError, TypeError):
+        kept = {}
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"version": 1, "model": model_rel, "saved": time.strftime("%Y-%m-%d %H:%M"), "plugin": plugin_version(),
-                   **(state or {})},
+                   **kept, **(state or {})},
                   f, ensure_ascii=False, indent=1)
     os.replace(tmp, os.path.join(root, "viewer-state.json"))
 

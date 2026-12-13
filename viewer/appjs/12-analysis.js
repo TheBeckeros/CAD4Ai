@@ -283,9 +283,9 @@ function renderMass() {
       <span>Mass</span><b>${fm(tot.mass)}</b>
       <span>Volume</span><span>${fmtn(tot.mass / rho / 1000, 2)} cm³</span>
       <span>Centre of mass</span><span class="mono">${fmtv(tot.com.toArray())} mm</span>
-      <span>Principal inertia</span><span class="mono">${pr.join(' · ')} kg·mm²</span></div>
-    ${items.length > 1 ? `<h4>Per part</h4>${items.map(i => `<div class="row" style="margin:2px 0"><span class="grow">${esc(i.p.name)}</span><span class="mono">${fm(i.mass)}</span></div>`).join('')}` : ''}
-    <div class="d muted" style="margin-top:6px">Visible parts only, current pose, without the exploded offset.</div>`;
+      ${DASH ? '' : `<span>Principal inertia</span><span class="mono">${pr.join(' · ')} kg·mm²</span>`}</div>
+    ${DASH ? '' : items.length > 1 ? `<h4>Per part</h4>${items.map(i => `<div class="row" style="margin:2px 0"><span class="grow">${esc(i.p.name)}</span><span class="mono">${fm(i.mass)}</span></div>`).join('')}` : ''}
+    <div class="d muted" style="margin-top:6px">${DASH ? 'The whole model in one material.' : 'Visible parts only, current pose, without the exploded offset.'}</div>`;
   comMarker.visible = $('massCom').checked;
   comMarker.position.copy(tot.com);
   comMarker.scale.setScalar(model.radius * 0.025);

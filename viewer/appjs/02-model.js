@@ -137,7 +137,30 @@ function buildPart(src, i, count) {
   };
 }
 
+/** A part of the dashboard: what buildPart gives, from a row of /api/partslist, with nothing to draw. */
+function buildLightPart(r, i, count) {
+  const group = new THREE.Group(), bb = new THREE.Box3();
+  if (r.bbox) bb.set(new THREE.Vector3(...r.bbox.slice(0, 3)), new THREE.Vector3(...r.bbox.slice(3)));
+  else bb.set(new THREE.Vector3(), new THREE.Vector3());
+  const color = r.color ? new THREE.Color(...r.color) : new THREE.Color(count > 1 ? PALETTE[i % PALETTE.length] : BASE_COLOR);
+  const center = bb.getCenter(new THREE.Vector3());
+  return {
+    index: i, name: r.name, path: r.path || [], solids: r.n, an: { volume: r.vol, area: r.area, faces: { length: r.faces }, edges: [], open: false },
+    group, pose: group, mesh: group, mode: '', color, defaultColor: color.clone(), visible: true, transp: false, alert: false,
+    paint: new Map(), paintRev: 0, center, bbox: bb,
+    massProps: { volume: r.vol, com: r.com ? new THREE.Vector3(...r.com) : center.clone(), inertia: [[0, 0, 0], [0, 0, 0], [0, 0, 0]] },
+  };
+}
+async function readPartsList(path) {
+  const r = await fetch('/api/partslist?path=' + encodeURIComponent(path), { cache: 'no-store' });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 415) dashNoList(path);
+  if (!r.ok) throw new Error(d.error || 'Could not load the parts');
+  return d.parts;
+}
+
 function disposeModel() {
+  if (DASH) { model.parts = []; return; }
   for (const p of model.parts) {
     scene.remove(p.pose);
     p.geo.dispose(); p.bvhGeo.dispose(); p.edgesObj.geometry.dispose();
@@ -152,7 +175,11 @@ async function loadModel(info, keepCamera) {
   $('loading').classList.add('on');
   await seedProjectState(info);
   let srcs, source, exact = false;
-  if (info.format === 'cad4ai') {
+  if (DASH) {
+    srcs = await readPartsList(info.step || info.path);
+    source = 'CAD4Ai (parts list, SolidCraft draws the model)';
+    exact = true;
+  } else if (info.format === 'cad4ai') {
     srcs = await readNativeParts(info.step || info.path);
     source = 'CAD4Ai (exact faces and edges)';
     exact = true;
@@ -167,7 +194,7 @@ async function loadModel(info, keepCamera) {
   }
   // reference mesh (e.g. a scan) shown as an extra part: <model>.ref.stl next to the model
   const refPath = info.path.replace(/\.(cad4ai|stl|step|stp)$/i, '.ref.stl');
-  if (refPath !== info.path) {
+  if (refPath !== info.path && !DASH) {
     const r = await fetch('/api/file?path=' + encodeURIComponent(refPath), { cache: 'no-store' });
     if (r.ok) {
       const geo = new STLLoader().parse(await r.arrayBuffer());
@@ -184,8 +211,8 @@ async function loadModel(info, keepCamera) {
   model.keepLook = info.live ? keepVis : null;
   disposeModel();
   clearSelection(); clearStrokes(true); clearMeasurements(true);
-  model.parts = srcs.map((s, i) => buildPart(s, i, srcs.length));
-  for (const p of model.parts) {
+  model.parts = srcs.map((s, i) => (DASH ? buildLightPart : buildPart)(s, i, srcs.length));
+  if (!DASH) for (const p of model.parts) {
     const k = keepVis.get(p.name);
     if (k && keepCamera) { p.visible = k.visible; if (k.color) p.color.copy(k.color); p.transp = k.transp; p.mode = k.mode; applyPartLook(p); }
     scene.add(p.pose);
@@ -211,7 +238,8 @@ async function loadModel(info, keepCamera) {
   $('title').innerHTML = `<b>${esc(info.name)}</b><div class="d">${fmtn(size.x)} × ${fmtn(size.y)} × ${fmtn(size.z)} mm · volume ${fmtn(vol, 1)} mm³${model.parts.length > 1 ? ` · ${model.parts.length} parts` : ''}</div>`;
   $('src').textContent = (info.live ? `LIVE, ${info.live.n} parts, not saved · ` : info.preview ? 'PREVIEW, not saved · ' : '') + source;
   $('loading').classList.remove('on');
-  renderParts(); renderSelection(); loadParams(); loadVersions(); loadNotes(true); loadMotion(); loadVariants(); loadExplode(); loadMarkers(); loadPartsMeta();
+  if (!DASH) renderParts();   // loadPartsMeta draws them as well, in a moment
+  renderSelection(); loadParams(); loadVersions(); loadNotes(true); loadMotion(); loadVariants(); loadExplode(); loadMarkers(); loadPartsMeta();
   if (ghost.id) loadGhost(ghost.id);
   renderSavedViews(); restoreMeas(); restorePaint();
   invalidate(1500);
@@ -236,6 +264,7 @@ function tabCamera() {
   return { p: camera.position.toArray(), t: controls.target.toArray(), u: camera.up.toArray(), z: ortho.zoom };
 }
 function rememberTabCamera() {
+  if (DASH) return;   // the tabs are shared with the 3D page: its cameras stay
   const t = model.info && mtabs.find(x => x.key === tabKey(model.info.path));
   if (t) { t.cam = tabCamera(); saveTabs(); }
 }

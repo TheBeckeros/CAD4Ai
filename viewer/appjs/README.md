@@ -26,5 +26,6 @@ Order matters only for top-level statements; functions are called later from eve
 | 15-selfenhance | Self-enhance window (Claude's debugging log, colour by severity and recurrence) |
 | 16-threads | cosmetic threads drawn by the graphics card on smooth cylinders (the pack's `th`) |
 | 17-insight | Insight tab: inspector findings by cause (click = show their parts), understanding, intent (`/api/insight`) |
+| 18-dash | the dashboard beside SolidCraft (`?dash=1`): the page without 3D, rearranged into one column. `DASH` (01-core) also guards what needs a mesh in the other parts; new code that touches geometry or `renderer` must work or return early there |
 
 A new part: add the file here (name `NN-name.js`; the server and the project copy pick it up, keep each file under ~60 kB).

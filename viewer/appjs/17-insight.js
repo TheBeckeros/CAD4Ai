@@ -12,6 +12,7 @@ function showOnlyParts(names) {
   const set = new Set(names);
   const hit = model.parts.filter(q => set.has(q.name) || set.has(String(q.name).replace(/#\d+$/, '')));
   if (!hit.length) { toast('These parts are not in the loaded model', true); return; }
+  if (DASH) { openTab('parts'); revealPart(hit[0].index); return; }
   setPartsVisible(q => hit.includes(q));
 }
 

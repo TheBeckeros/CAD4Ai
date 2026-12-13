@@ -267,8 +267,12 @@ function revealPartUnderCursor() {
   const h = lastPointer && model.parts.length > 1 && faceHit(lastPointer);
   if (!h) return;
   $('pside').classList.remove('hidden');
+  revealPart(h.part);
+}
+/** Find a part in the parts tree: open its groups, scroll to it and flash it. */
+function revealPart(i) {
   if ($('partsFilter').value) { $('partsFilter').value = ''; renderParts(); }
-  const it = document.querySelector(`#partList .item[data-i="${h.part}"]`);
+  const it = document.querySelector(`#partList .item[data-i="${i}"]`);
   if (!it) return;
   for (let g = it.closest('.pgrp'); g; g = g.parentElement.closest('.pgrp')) { if (!g.classList.contains('open')) { g.classList.add('open'); partGrpClosed.delete(g.dataset.g); } }
   fitPartRows();
@@ -428,9 +432,9 @@ async function saveProject(saveAs, withStep = false) {
   const storage = {};
   for (const k of STATE_KEYS) { try { const v = localStorage.getItem(`cadp.${k}:${model.info.path}`); if (v) storage[k] = JSON.parse(v); } catch { /* skip */ } }
   const state = {
-    id: String(Date.now()), storage, scene: sceneState(),
-    params: { pins: [...paramPins], orig: paramOrig },
-    camera: { position: arr(camera.position), target: arr(controls.target), up: arr(camera.up), ortho: camera === ortho, zoom: ortho.zoom },
+    id: String(Date.now()), storage, params: { pins: [...paramPins], orig: paramOrig },
+    // the dashboard shows no scene: the saved one stays (project.py write_data)
+    ...DASH ? {} : { scene: sceneState(), camera: { position: arr(camera.position), target: arr(controls.target), up: arr(camera.up), ortho: camera === ortho, zoom: ortho.zoom } },
   };
   $('bProject').disabled = $('bProjectAs').disabled = true;
   const shown = paramPreview;   // a preview on screen is what gets saved
@@ -708,6 +712,7 @@ addEventListener('keydown', e => {
   if ($('help').classList.contains('open')) { if (e.key === 'Escape' || e.key === '?') $('help').classList.remove('open'); return; }
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
   const k = e.key.toLowerCase();
+  if (DASH && !['escape', 'enter', '[', ']', 'r'].includes(k)) return;   // the other keys are for the 3D view
   // Shift alone over a part: find it in the parts tree (Shift+click still adds to the selection)
   if (e.key === 'Shift') { if (!e.repeat) shiftAlone = !e.ctrlKey && !e.altKey && !e.metaKey; return; }
   shiftAlone = false;

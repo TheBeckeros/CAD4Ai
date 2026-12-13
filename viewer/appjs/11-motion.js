@@ -45,6 +45,7 @@ async function loadExplode() {
   renderPlan(); applyExplode();
 }
 function setXMode(m) {
+  if (DASH && m === 'radial') m = 'dis';   // the radial explode is a view of SolidCraft's
   xplan.mode = m;
   document.querySelectorAll('#xMode button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   $('xRadial').style.display = m === 'radial' ? '' : 'none';
@@ -123,6 +124,7 @@ motion.axes.renderOrder = 10;
 scene.add(motion.axes);
 
 async function loadMotion() {
+  if (DASH) return;   // the joints move in SolidCraft
   const info = model.info;
   const samePath = motion.modelPath === (info?.path || '');
   motion.modelPath = info?.path || '';

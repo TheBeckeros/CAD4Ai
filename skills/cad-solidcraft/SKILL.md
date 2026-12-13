@@ -37,6 +37,11 @@ overwrite it.
 2. Find the feature from part + point (`cad4ai query M "at x,y,z"`), change the script, run it.
 3. `cad4ai sc resolve M ID --reason "..."` with one short sentence (280 characters at most) on what changed.
 
+## The dashboard
+`http://127.0.0.1:9428/?dash=1`: our viewer without 3D, for a narrow browser window beside SolidCraft (parts, parameters
+with sliders, variants, versions, notes, checks, computations). Give the user the address when they miss the viewer's tools
+in SolidCraft. It does not follow SolidCraft's open design or selection yet.
+
 ## When it does not show
 - "not running, or ... 'Let AI agents connect' is off": the user turns it on in SolidCraft, Preferences > AI.
 - "no free connection": too many open chats hold SolidCraft's MCP server. The user closes some or turns that server off

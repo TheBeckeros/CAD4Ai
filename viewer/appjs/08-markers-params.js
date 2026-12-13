@@ -124,6 +124,7 @@ function drawMarkers() {
 let paintColor = '#e0533d', painting = false, paintStroke = [], paintUndo = [];
 const paintKey = () => 'cadp.paint:' + (model.info?.path || '');
 function storePaint() {
+  if (DASH) return;
   const out = {};
   for (const p of model.parts) {
     const e = {};
@@ -134,6 +135,7 @@ function storePaint() {
   try { localStorage.setItem(paintKey(), JSON.stringify(out)); } catch { /* per-viewer convenience */ }
 }
 function restorePaint() {
+  if (DASH) return;
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(paintKey()) || '{}'); } catch { /* none */ }
   for (const p of model.parts) {

@@ -70,6 +70,7 @@ for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown',
   window.fetch = (...a) => realFetch(...a).finally(() => { if (!POLL.test(String(a[0]?.url ?? a[0]))) invalidate(800); });
 }
 (function loop() {
+  if (DASH) return;
   requestAnimationFrame(loop);
   if (anim) {
     const k = Math.min(1, (performance.now() - anim.t0) / 320), e = 1 - Math.pow(1 - k, 3);

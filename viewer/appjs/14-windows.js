@@ -32,6 +32,7 @@ $('ovClear').onclick = ovClear;
 // deep link: viewer.html#selfenhance (or #checks, #compute, #system) opens that window on load
 { const w0 = location.hash.slice(1); if (['checks', 'compute', 'system', 'selfenhance'].includes(w0)) setTimeout(() => showWin(w0), 600); }
 const back3d = () => showWin(null);
+const BACK = DASH ? 'Model' : '3D model';   // the button that closes a window
 async function runJob(body, el, label) {
   el.innerHTML = `<div class="muted">${esc(label || 'Computing')} on this computer… <span class="spin"></span></div>`;
   const r = await api('/api/job', body);
@@ -54,7 +55,7 @@ const modelRev = () => [model.info.step || model.info.path, model.info.mtimeMs, 
 async function renderChecksWin(force) {
   const w = $('winBody');
   if (!model.info) { w.innerHTML = '<div class="muted">No model open.</div>'; return; }
-  w.innerHTML = `<div class="whead"><h3>Checks</h3><span class="muted">${esc(model.info.name || '')}</span><span class="grow"></span><button class="ghost" id="wcRefresh">Refresh</button><button class="primary" id="wcBack">3D model</button></div><div id="wcOut"></div><div id="wcLog"></div>`;
+  w.innerHTML = `<div class="whead"><h3>Checks</h3><span class="muted">${esc(model.info.name || '')}</span><span class="grow"></span><button class="ghost" id="wcRefresh">Refresh</button><button class="primary" id="wcBack">${BACK}</button></div><div id="wcOut"></div><div id="wcLog"></div>`;
   $('wcBack').onclick = back3d;
   $('wcRefresh').onclick = () => { lastReport = null; renderChecksWin(true); };
   renderHookLog();
@@ -89,7 +90,9 @@ async function renderChecksWin(force) {
     <div class="row" style="margin-top:6px"><button class="primary" id="pjSave">Save parts.json</button><span class="muted" id="pjMsg"></span></div>`, false);
   $('wcOut').innerHTML = html;
   $('wcOut').querySelectorAll('[data-cp]').forEach(b => b.onclick = () => {
-    const x = c.collisions[+b.dataset.cp]; ovClear(); ovMarker(x.at, 0xe5655a, 18); ovShow(`Collision ${x.a} × ${x.b}`); back3d(); flyToPoint(x.at, (x.len || 10) * 2);
+    const x = c.collisions[+b.dataset.cp];
+    if (DASH) { back3d(); showOnlyParts([x.a, x.b]); return; }
+    ovClear(); ovMarker(x.at, 0xe5655a, 18); ovShow(`Collision ${x.a} × ${x.b}`); back3d(); flyToPoint(x.at, (x.len || 10) * 2);
   });
   if ($('wcThreads')) $('wcThreads').onclick = () => { ovClear(); ovMarker(c.fastener_overlaps.flatMap(x => x.at), 0x5ac87a, 12); ovShow(`${c.fastener_overlaps.length} thread engagements`); back3d(); };
   $('pjQ').oninput = () => { const q = $('pjQ').value.toLowerCase(); $('pjTable').querySelectorAll('tbody tr').forEach(tr => tr.style.display = tr.dataset.n.toLowerCase().includes(q) ? '' : 'none'); };
@@ -127,7 +130,7 @@ async function partNames() {
 async function renderComputeWin() {
   const w = $('winBody');
   if (!model.info) { w.innerHTML = '<div class="muted">No model open.</div>'; return; }
-  w.innerHTML = `<div class="whead"><h3>Compute</h3><span class="muted">${esc(model.info.name || '')} — runs on this computer, no tokens</span><span class="grow"></span><button class="primary" id="wcBack">3D model</button></div><div id="cmpParts"></div><div id="cmpBody"></div>`;
+  w.innerHTML = `<div class="whead"><h3>Compute</h3><span class="muted">${esc(model.info.name || '')} — runs on this computer, no tokens</span><span class="grow"></span><button class="primary" id="wcBack">${BACK}</button></div><div id="cmpParts"></div><div id="cmpBody"></div>`;
   $('wcBack').onclick = back3d;
   const names = await partNames();
   if (!$('cmpBody')) return;
@@ -218,7 +221,7 @@ async function renderComputeWin() {
 // ---- System
 async function renderSystemWin() {
   const w = $('winBody');
-  w.innerHTML = `<div class="whead"><h3>System</h3><span class="grow"></span><button class="primary" id="wcBack">3D model</button></div><div id="syBody" class="muted">Loading…</div>`;
+  w.innerHTML = `<div class="whead"><h3>System</h3><span class="grow"></span><button class="primary" id="wcBack">${BACK}</button></div><div id="syBody" class="muted">Loading…</div>`;
   $('wcBack').onclick = back3d;
   let s = {}, md = { text: '', path: '' }, ret = { head: [], rows: [] };
   try { [s, ret] = await Promise.all([api('/api/system'), api('/api/retro')]); } catch (e) { $('syBody').textContent = e.message; return; }

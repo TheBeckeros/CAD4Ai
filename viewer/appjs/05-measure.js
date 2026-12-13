@@ -181,11 +181,12 @@ function screenDir(from, dir) {   // unit 2D screen direction (CSS px, y down) o
   return v.lengthSq() > 1e-9 ? v.normalize() : new THREE.Vector2(1, 0);
 }
 function storeMeas() {
-  if (!model.info) return;
+  if (!model.info || DASH) return;
   const keep = measurements.map(({ objs, label, _drag, ...m }) => m);
   try { localStorage.setItem('cadp.meas:' + model.info.path, JSON.stringify({ seq: measSeq, list: keep })); } catch { /* per-viewer convenience */ }
 }
 function restoreMeas() {
+  if (DASH) return;
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem('cadp.meas:' + (model.info?.path || '')) || 'null'); } catch { /* none */ }
   if (!saved?.list?.length) return;

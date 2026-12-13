@@ -378,6 +378,20 @@ class Handler(BaseHTTPRequestHandler):
                 if not path.lower().endswith((".step", ".stp")) or not os.path.isfile(path):
                     return self._send(404, {"error": "not found"})
                 return self._send(200, native_mesh_pack(path, convert=True), "application/octet-stream")  # STEP: once
+            if url.path == "/api/partslist":  # the same parts without their mesh (the dashboard, ?dash=1)
+                from cadtools import native
+                path = (q.get("path") or [""])[0]
+                if native.is_native(path):
+                    return self._send(200, {"parts": native.parts_list(path)})
+                if not os.path.isfile(path):
+                    return self._send(404, {"error": "not found"})
+                if not path.lower().endswith((".step", ".stp")):
+                    return self._send(415, {"error": "this format has no list of parts"})
+                folder = native.from_step(path, cached_only=True)
+                if not folder:
+                    native_mesh_pack(path, convert=True)   # converts in a process of its own
+                    folder = native.from_step(path, cached_only=True)
+                return self._send(200, {"parts": native.parts_list(folder)})
             if url.path == "/api/insight":   # the inspector's report, the understanding and the intent of the model
                 from cadtools import core as _core
                 cur = current()

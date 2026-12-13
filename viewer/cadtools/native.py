@@ -413,6 +413,26 @@ def colors(path):
     return out
 
 
+def parts_list(path):
+    """The parts as the viewer's 3D view names them, from the manifest alone (no mesh, no OCCT): name, path, linear
+    colour, bbox and centre of mass in the assembly, vol, area, faces. The manifest measures a part of `n` solids as
+    one: each of them gets its box, the first one its volume, area and faces, the others 0."""
+    out = []
+    for ins, shape, names in _named_instances(_model_manifest(folder_of(path))):
+        m, bb = ins["m"], shape.get("bbox")
+        at = lambda p: [sum(r[k] * p[k] for k in range(3)) + r[3] for r in m]  # noqa: E731, B023
+        box = None
+        if bb:
+            c = at([(bb[k] + bb[k + 3]) / 2 for k in range(3)])
+            h = [sum(abs(r[k]) * (bb[k + 3] - bb[k]) / 2 for k in range(3)) for r in m]
+            box = [round(c[k] - h[k], 4) for k in range(3)] + [round(c[k] + h[k], 4) for k in range(3)]
+        com = [round(x, 4) for x in at(shape["com"])] if shape.get("com") else None
+        for i, name in enumerate(names):
+            out.append({"name": name, "path": ins.get("path") or [], "color": _linear_rgb(ins.get("color")), "bbox": box,
+                        "com": com, "n": len(names), **{k: (shape.get(k) or 0) if i == 0 else 0 for k in ("vol", "area", "faces")}})
+    return out
+
+
 def _mesh_quality(instances):
     """Quarter-octave bins of model deflection in micrometres; local meshes use the binned value."""
     import numpy as np

@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-13
+
+### Added
+- **Dashboard beside SolidCraft** (`?dash=1`): the viewer's page without the 3D view, for a narrow window next to
+  SolidCraft, with the same icons and panels: parts, parameters with sliders, variants, versions, notes, disassembly steps,
+  mass, checks, computations, insight. No mesh is loaded (`GET /api/partslist` reads the model's manifest): a house of
+  3,173 parts opens in about 1.5 s. It does not follow SolidCraft's open design or selection yet.
+
+### Fixed
+- **Save in the SolidCraft panel emptied `viewer-state.json`** of a saved project (dimensions, saved views, paint, markers,
+  pinned parameters, hidden parts; since 3.1.0). A save that does not know a part of that state now leaves it alone.
+
 ## [3.2.1] - 2026-12-13
 
 ### Fixed
