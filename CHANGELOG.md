@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.12.0] - 2026-12-13
+
+### Changed
+- **Repository tidied and kept lean.** `benchmark/models/{frezka,legpress,dum}/` hold only the models (script,
+  libraries, context, parts.json, intent) and one `zaloha/`; measuring scripts stay in `benchmark/{faults,cycle,
+  motion_speed,sc_chains}/`. `examples/` = one model per folder, folder = script name (`mys`, `ovladac`, `plochy`
+  instead of `form_*`; `knihovna` is the complete library catalogue, replacing `knihovna`, `knihovna_komplet` and
+  `katalog`). Specs and plans of bigger changes are together in `docs/design/`. Every reference in code, skills, docs
+  and tests follows.
+- Generated review outputs (`*.insight/`, `*.inspect.*`, `*.understanding.*`, `*.build.json`, `*.variants.json`) are
+  ignored by git.
+
+### Removed
+- The house project's documents, calculations, electrical drawings, helper scripts, test fixtures and the older backup
+  from `benchmark/` (the project keeps them in its own folder), the review notes of the milling machine (their lessons
+  are in `LESSONS.md`), raw research notes (the report stays), `examples/zavit_test`, session notes in the root.
+
+### Added
+- `viewer/tests/test_repo_hygiene.py`: fails on a root entry that does not belong to the plugin, on documents,
+  drawings or archives in `benchmark/` / `examples/`, and on more than one backup per model. CLAUDE.md: "Keep the
+  plugin lean".
+
 ## [3.11.0] - 2026-12-13
 
 ### Added

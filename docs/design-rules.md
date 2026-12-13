@@ -1,7 +1,7 @@
 # CAD4Ai design rules for detailed models
 
 These rules apply whenever Claude builds a model "1:1", "detailed" or "as it would be made". They come from the
-benchmark machine (`benchmark/frezka-project`, a 1100-part portal router), where every one of them was broken
+benchmark machine (`benchmark/models/frezka`, a 1100-part portal router), where every one of them was broken
 once and found only late. The skill `cad-tools` carries a short version; this file gives the reasons.
 
 ## 1. Units before geometry
@@ -172,7 +172,7 @@ when a cut tool spans the body's full sizes (2026-12).
 
 ## 17. Machines for people: adjustments, safety and frames (leg press, 2026-12)
 
-Lessons from the leg press benchmark (`benchmark/legpress-project`), where the first two versions were "correct" and
+Lessons from the leg press benchmark (`benchmark/models/legpress`), where the first two versions were "correct" and
 still wrong as a product. Check these before calling a machine finished.
 
 - **One hand, no tools.** Every adjustment a user makes sitting in the machine (angle, tilt, release) is one spring

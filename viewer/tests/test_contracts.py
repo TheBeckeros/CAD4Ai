@@ -1,4 +1,4 @@
-"""Part contracts (docs/plans/2026-12-11-part-contracts.md): the check layer catches its fault classes and stays quiet
+"""Part contracts (docs/design/2026-12-11-part-contracts.md): the check layer catches its fault classes and stays quiet
 on the correct twins; layout / even / check_pieces; the path router; the mutation test.
 Run: python tests/test_contracts.py"""
 import json

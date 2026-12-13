@@ -1,0 +1,113 @@
+{
+ "waivers": [
+  {
+   "kind": "pattern_exception",
+   "parts": [
+    "K1_PODELNIK_DOLNI_S"
+   ],
+   "reason": "vnější dolní podélník K1 stojí přímo na desce zemního vrutu; PIR pod podlahou končí u něj, okraj kryje sokl a fasádní MW",
+   "fp": "168b914da4c6",
+   "cause": "3 of 4 identical parts like K2_PODELNIK_DOLNI_J rest on a part like K2_PODLAHA_PIR_06; 1 do not"
+  },
+  {
+   "kind": "pattern_exception",
+   "parts": [
+    "K2_PODELNIK_DOLNI_J"
+   ],
+   "reason": "vnější dolní podélník K2 stojí přímo na deskách zemních vrutů; PIR končí u něj, okraj kryje sokl a fasádní MW",
+   "fp": "e1c4f9595ba9",
+   "cause": "3 of 4 identical parts like K2_PODELNIK_DOLNI_J rest on a part like K1_PODLAHA_PIR_06; 1 do not"
+  },
+  {
+   "kind": "pattern_exception",
+   "parts": [
+    "K1_PRICNIK_TUNEL_J_10"
+   ],
+   "reason": "poslední příčník tunelu u čela: pole je vyplněné MW tunelu (K1_PODLAHA_MW_TUNEL), drží ho podélník",
+   "fp": "ca7e6fcfc851",
+   "cause": "39 of 40 identical parts like K2_PRICNIK_TUNEL_J_01 rest on a part like K2_PODLAHA_MW; 1 do not"
+  },
+  {
+   "kind": "pattern_exception",
+   "parts": [
+    "LAT_FASADA_E_04",
+    "LAT_FASADA_E_05"
+   ],
+   "reason": "latě vedle okna ložnice jsou přerušené parapetem; spodní kus stojí na konzolách, ne na soklu (ověřeno ask holds)",
+   "fp": "a7806b090286",
+   "cause": "6 of 8 identical parts like LAT_FASADA_S_05 rest on a part like SOKL_DESKA_S; 2 do not"
+  },
+  {
+   "kind": "pattern_exception",
+   "parts": [
+    "LAT_FASADA_N_21"
+   ],
+   "reason": "lať nad vstupními dveřmi: stojí na nadpraží ostění, fólie tam není (otvor)",
+   "fp": "471740c42949",
+   "cause": "5 of 6 identical parts like LAT_FASADA_S_12 rest on a part like FOLIE_STENA_S; 1 do not"
+  },
+  {
+   "kind": "pattern_exception",
+   "parts": [
+    "PODLAHA_PRAH_KOUPELNA"
+   ],
+   "reason": "práh koupelny leží na OSB_10 přes hydroizolační stěrku; drží (ask holds)",
+   "fp": "ed159174e150",
+   "cause": "4 of 5 identical parts like PODLAHA_PRAH_POKOJ_A rest on a part like K1_PODLAHA_OSB_04; 1 do not"
+  },
+  {
+   "kind": "pattern_exception",
+   "parts": [
+    "TERASA_ZABRADLI_S_SL_6760"
+   ],
+   "reason": "krajní sloupek u schodů je přišroubovaný k prknu a schodnici, ne k roštu",
+   "fp": "65a6a077d508",
+   "cause": "11 of 12 identical parts like TERASA_ZABRADLI_W_SL_-2773 rest on a part like TERASA_ROST_01; 1 do not"
+  },
+  {
+   "kind": "pattern_exception",
+   "parts": [
+    "K1_PRICNIK_10",
+    "K2_PRICNIK_10"
+   ],
+   "reason": "příčníky jsou přivařené k podélníkům; MW je jen výplň polí, u příčníku 10 (u prostupu / okraje pole) se ho nedotýká",
+   "fp": "c1ad7cac1e71",
+   "cause": "56 of 58 identical parts like K2_PRICNIK_01 rest on a part like K2_PODLAHA_MW; 2 do not"
+  },
+  {
+   "kind": "pattern_exception",
+   "parts": [
+    "K1_PRICNIK_TUNEL_J_01",
+    "K1_PRICNIK_TUNEL_J_10",
+    "K1_PRICNIK_TUNEL_S_01",
+    "K2_PRICNIK_TUNEL_J_01",
+    "K2_PRICNIK_TUNEL_S_01"
+   ],
+   "reason": "krajní příčníky tunelu: pole vyplňuje MW tunelu, nosnost dává svár k podélníku",
+   "fp": "5f75c8d8eea8",
+   "cause": "35 of 40 identical parts like K2_PRICNIK_TUNEL_J_01 rest on a part like K2_PODLAHA_MW; 5 do not"
+  },
+  {
+   "kind": "pattern_exception",
+   "parts": [
+    "OBKLAD_S"
+   ],
+   "reason": "obklad jižní stěny: řady nad perforovaným profilem a u HS portálu drží vruty na latích (kontakt bokem)",
+   "fp": "0bb3bab4a193",
+   "cause": "3 of 4 identical parts like OBKLAD_S rest on a part like LAT_FASADA_S_24; 1 do not"
+  },
+  {
+   "kind": "pattern_exception",
+   "parts": [
+    "ZAVES_PODHLED_KOUPELNA_WC_02_1",
+    "ZAVES_PODHLED_KOUPELNA_WC_02_2",
+    "ZAVES_PODHLED_KOUPELNA_WC_02_3",
+    "ZAVES_PODHLED_ZADVERI_TECHNIKA_03_1",
+    "ZAVES_PODHLED_ZADVERI_TECHNIKA_03_2"
+   ],
+   "reason": "závěsy stojí na CD profilu (z 2520 = horní líc), profil je přerušený prostupem na 2 kusy, každý kus má své závěsy",
+   "fp": "445e3d443fc5",
+   "cause": "23 of 28 identical parts like ZAVES_PODHLED_ZADVERI_TECHNIKA_01_1 rest on a part like CD_PODHLED_ZADVERI_TECHNIKA_01; 5 do not"
+  }
+ ]
+}

@@ -10,7 +10,7 @@ python benchmark/sc_chains/bench.py                 # headless: conversion, open
 python benchmark/sc_chains/drag.py <out>/A <out>/B  # a real mouse drag in a test window of its own
 ```
 
-`bench.py` copies the model (default: the milling machine in `benchmark/frezka-project`) twice into `<temp>/cad4ai-sc-chains`
+`bench.py` copies the model (default: the milling machine in `benchmark/models/frezka`) twice into `<temp>/cad4ai-sc-chains`
 and never touches the original or the person's SolidCraft window. `drag.py` starts a SolidCraft window of its own
 (own settings folder, selection mode Parts, frame profiling) and closes it at the end.
 

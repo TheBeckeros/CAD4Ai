@@ -1,4 +1,4 @@
-"""SolidCraft bridge: a .cad4ai model shown in SolidCraft (plan docs/plans/2026-12-12-solidcraft-most.md).
+"""SolidCraft bridge: a .cad4ai model shown in SolidCraft (plan docs/design/2026-12-12-solidcraft-most.md).
 
     writer.py   .cad4ai -> SolidCraft design files (no SolidCraft needed)
     client.py   one connection to SolidCraft through its own `solidcraft-cli mcp --structured`

@@ -54,7 +54,7 @@ one fillet. Fillets come last, few, and in a hierarchy.
 5. Change one family of parameters per round (proportions, then ends, then sections, then split heights), keep the
    numbers of each round in context.md (Decisions). Stop when IoU stops improving for two rounds; then
    `form render` (zebra) + `form continuity` (no G0 on seams) + the critic, then the user.
-Worked example with every round documented: `examples/form_mys` (mouse after a photo).
+Worked example with every round documented: `examples/mys` (mouse after a photo).
 
 ## Recipes: `from cadtools import form as F` (all return cadquery shapes, mm)
 ```python
@@ -87,8 +87,8 @@ edge = F.fair_curve(pts, smooth=(0, 0.4, 0.6))            # a fair curve near ha
 F.patch(edges, continuity="G1")                           # N-sided fill where three surfaces meet
 F.stats(shape)                                            # freeform share, radii, faces
 ```
-Full examples: `examples/form_ovladac/ovladac.py` (remote control: loft, soft ends, shell, parting line, buttons on
-the surface) and `examples/form_mys/mys.py` (mouse after a photo: capsule, superellipse2, colour band, smooth key
+Full examples: `examples/ovladac/ovladac.py` (remote control: loft, soft ends, shell, parting line, buttons on
+the surface) and `examples/mys/mys.py` (mouse after a photo: capsule, superellipse2, colour band, smooth key
 seam, wheel). `F.gordon(profiles, guides)` needs `pip install ocp-gordon`.
 
 Traps learned (each cost rounds): uneven hand-typed stations -> waves (use profiles + stations / capsule); a polygon

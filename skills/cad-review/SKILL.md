@@ -17,7 +17,7 @@ CLI: `python "<plugin>/viewer/cad4ai.py" <cmd> M` with M the `.cad4ai` model.
 patterns), scenarios and what must never happen. If it is missing, write a proposal (`cadtools.insight.intent.write`)
 from the conversation and ask the person to confirm it in one question. Without it the checks still run, weaker.
 
-## 0b. Contracts first, then geometry (part contracts, docs/plans/2026-12-11-part-contracts.md)
+## 0b. Contracts first, then geometry (part contracts, docs/design/2026-12-11-part-contracts.md)
 Before the geometry of a part, write what it is for in `<model>.parts.json` - most comes by itself (a fastener, a
 moving part, a flexible line), the rest you declare: `"kind"` (type library `cadtools/insight/library.py`: needs,
 opens, stroke, service), `"held_by": [{"part": "FRAME", "using": "screw|weld|glue|rests|..."}]`, `"through": ["WALL"]`,

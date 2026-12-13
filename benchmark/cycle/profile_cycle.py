@@ -1,7 +1,7 @@
 """Profile one edit cycle on the frezka benchmark: change the strap clamp, rebuild, run the post-export checks.
 
     python benchmark/cycle/profile_cycle.py  # outputs to CAD4AI_PROF_OUT or %TEMP%/cad4ai_prof
-    python benchmark/frezka-project/model/bench.py --cycle --out <dir>
+    python benchmark/models/frezka/bench.py --cycle --out <dir>
 
 Phases: script (import / build / apply_colors / export), then `cad4ai after` (what the hook runs), `collide` alone.
 Three builds: base, base again (nothing changed: every cache must hit), clamp 70 -> 80 mm (one part changed).
@@ -20,7 +20,7 @@ try:
 except Exception:  # noqa: BLE001
     pass
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-MODEL = os.path.join(REPO, "benchmark", "frezka-project", "model")
+MODEL = os.path.join(REPO, "benchmark", "models", "frezka")
 CLI = os.path.join(REPO, "viewer", "cad4ai.py")
 OUT = os.environ.get("CAD4AI_PROF_OUT") or os.path.join(tempfile.gettempdir(), "cad4ai_prof")
 READ = ["frezka.py", "fz_parts.py", "fz_common.py", "fz_chain.py", "frezka.parts.json", "frezka.motion.json",

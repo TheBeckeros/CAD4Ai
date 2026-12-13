@@ -8,7 +8,7 @@ běžícího SC zvenčí. Plugin (panel uvnitř SC) je tenká vrstva navrch.
 Zkoušeno na SC 0.62.0 (MIT / Apache-2.0) bez okna, na kopii domu `dum@V1-vnejsi` (4607 dílů). Zdrojové texty SC:
 commit `7303a6e`. Co nebylo vyzkoušeno, je v oddílu „Neověřeno“.
 
-> **Stav po stavbě (2026-12-13):** postaveno, viz `docs/plans/2026-12-12-solidcraft-most.md`. Vyřešilo se od té doby:
+> **Stav po stavbě (2026-12-13):** postaveno, viz `docs/design/2026-12-12-solidcraft-most.md`. Vyřešilo se od té doby:
 > aktualizace v otevřeném okně (0,4–0,6 s, kamera a výběr zůstanou), smyčka parametr → skript → SC (1,4–1,6 s),
 > panel v okně a pomalé tvary (převod rychlou čtečkou do `.records`; dům: založení 24 s, změna TZB a Interiéru do 3,5 s).
 

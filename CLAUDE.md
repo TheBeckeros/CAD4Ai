@@ -19,6 +19,16 @@ into a scratch folder, a chat or memory, and log it with `cad4ai self-enhance le
 "When we learned something"), which checks that a session will find it. Example: `skills/cad-solidcraft/mechanisms.md`
 + `benchmark/sc_chains/`.
 
+## Keep the plugin lean (the person's standing rule)
+- Add a file only when the plugin itself needs it. Project work (a house, a machine for a customer) with its
+  documents, calculations, drawings and research lives in the project's own folder, never here.
+- `benchmark/models/<name>/` and `examples/<name>/`: one model per folder, folder = script name, snake_case; only the
+  model (script, its libraries, `context.md`, `parts.json`, intent) and the scripts that measure it, the newest version
+  plus ONE `zaloha/`. A newer version replaces the backup; say what went away.
+- Specs and plans of bigger changes: `docs/design/YYYY-MM-DD-<topic>.md`. Session notes, drafts and scratch files
+  never go into the repository.
+- `viewer/tests/test_repo_hygiene.py` enforces it (root entries, documents, backups).
+
 ## Before calling a change done
 - The tests of the area you touched: `python viewer/tests/run_all.py <name-filter ...>` (e.g. `capabilities guards`).
   The whole suite (`run_all.py` with no filter, minutes) only before a push to GitHub or when the change touches the

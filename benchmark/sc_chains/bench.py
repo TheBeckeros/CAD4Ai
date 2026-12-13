@@ -3,7 +3,7 @@ link rolls (3.8.0). Same model, fresh copies, fresh design files.
 
     python benchmark/sc_chains/bench.py [MODEL.cad4ai] [--out DIR]
 
-MODEL defaults to the milling machine of benchmark/frezka-project; its .motion.json and .parts.json are copied with it.
+MODEL defaults to the milling machine of benchmark/models/frezka; its .motion.json and .parts.json are copied with it.
 Prints one table and writes DIR/bench.json (DIR defaults to <temp>/cad4ai-sc-chains). Needs SolidCraft installed."""
 import argparse
 import json
@@ -104,7 +104,7 @@ def run(src, out, tag, roll, drive, edits):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("model", nargs="?", default=os.path.join(ROOT, "benchmark", "frezka-project", "model", "frezka.cad4ai"))
+    ap.add_argument("model", nargs="?", default=os.path.join(ROOT, "benchmark", "models", "frezka", "frezka.cad4ai"))
     ap.add_argument("--out", default=os.path.join(tempfile.gettempdir(), "cad4ai-sc-chains"))
     ap.add_argument("--drive", default=DRIVE)
     ap.add_argument("--edit", nargs="*", default=EDITS)
@@ -112,7 +112,7 @@ def main():
     src = os.path.abspath(a.model)
     if not os.path.isfile(os.path.join(src, "manifest.json")):
         sys.exit(f"no model at {src}: the milling machine is not in git, build it first "
-                 "(python benchmark/frezka-project/model/frezka.py) or give a .cad4ai folder")
+                 "(python benchmark/models/frezka/frezka.py) or give a .cad4ai folder")
     res = {"A rigid": run(src, a.out, "A", False, a.drive, a.edit), "B rolling": run(src, a.out, "B", True, a.drive, a.edit)}
     print(f"{'':40s}{'A rigid':>11s}{'B rolling':>11s}")
     for k in res["A rigid"]:

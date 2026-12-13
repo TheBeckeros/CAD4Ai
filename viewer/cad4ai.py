@@ -497,7 +497,7 @@ def cmd_ask(a):
 
 def cmd_contract(a):
     """Part contracts: every part's role and relations (parts.json + type library + derived) and what geometry
-    proved; faults of the contracts (docs/plans/2026-12-11-part-contracts.md)."""
+    proved; faults of the contracts (docs/design/2026-12-11-part-contracts.md)."""
     from cadtools.insight import contract
     r = contract.describe(a.step)
     if a.faults:

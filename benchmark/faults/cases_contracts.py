@@ -1,4 +1,4 @@
-"""Fault classes T1-T9 of the part-contracts plan (docs/plans/2026-12-11-part-contracts.md): every class in at least
+"""Fault classes T1-T9 of the part-contracts plan (docs/design/2026-12-11-part-contracts.md): every class in at least
 two trades, each case a fault model and its correct twin (the control). Registered from cases.py.
 
 The detectors read only the inspector's findings (kind + parts): a case is caught when the faulty model has a

@@ -283,7 +283,7 @@ def run(step, level=0):
 
 
 def contract_checks(step, f, anchors, joints=None, free=None, samples=None):
-    """The part-contract layer (docs/plans/2026-12-11-part-contracts.md): honest exemptions (T3, T6), the hole
+    """The part-contract layer (docs/design/2026-12-11-part-contracts.md): honest exemptions (T3, T6), the hole
     registry (T2, T4), senseless pieces (T5), contracts proved by geometry (T1, T2, T7), use and service (T2, T8),
     trade rules as data (T9). A check that fails to run is a finding (never a silent pass)."""
     from . import contract, craft, honest, rules, use

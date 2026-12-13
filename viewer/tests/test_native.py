@@ -914,7 +914,7 @@ def test_fidelity_router(tmp):
     import shutil
     import subprocess
     import export
-    src = os.path.join(os.path.dirname(HERE), "benchmark", "frezka-project", "model")
+    src = os.path.join(os.path.dirname(HERE), "benchmark", "models", "frezka")
     runs = {}
     for k, env in (("step", {"CAD4AI_STEP": "1"}), ("native", {})):
         w = os.path.join(tmp, "router_" + k)

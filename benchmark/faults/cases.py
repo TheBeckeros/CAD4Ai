@@ -20,7 +20,7 @@ CASES = []
 
 
 def add(id, source, tool, build, detect, tools=("collide", "attach", "access", "retain"), group=None, cls=None):
-    """cls: the fault class of docs/plans/2026-12-11-part-contracts.md (T1..T9), for the per-class catch rate."""
+    """cls: the fault class of docs/design/2026-12-11-part-contracts.md (T1..T9), for the per-class catch rate."""
     CASES.append(dict(id=id, source=source, tool=tool, tools=tools, group=group or id, build=build, detect=detect,
                       cls=cls))
 
@@ -241,5 +241,5 @@ add("thin_wall_print", "dfm: 0.5 mm wall on a printed part", "dfm", _wall_build,
 
 # insight inspector (docs/senior): every kind in two trades
 import cases_insight  # noqa: E402,F401
-# part contracts (docs/plans/2026-12-11-part-contracts.md): fault classes T1-T9, each in two trades
+# part contracts (docs/design/2026-12-11-part-contracts.md): fault classes T1-T9, each in two trades
 import cases_contracts  # noqa: E402,F401

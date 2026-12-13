@@ -1,4 +1,4 @@
-"""Path router (plan part contracts, P5 / K6-K7; spec docs/specs/2026-12-11-path-router-design.md).
+"""Path router (plan part contracts, P5 / K6-K7; spec docs/design/2026-12-11-path-router-design.md).
 
 Everything that is a path - cable, hose, pipe, duct, belt run, wire harness - is planned, not drawn from hand-picked
 points: ports on parts, a network of what connects to what, zones where paths may / may not run, priorities,

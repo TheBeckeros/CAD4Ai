@@ -2,7 +2,12 @@
 
 | Folder | Measures |
 |---|---|
-| `frezka-project/`, `legpress-project/` | big models: speed (`bench.py`, `cycle/`) and what the checks say about a real design |
+| `models/frezka/`, `models/legpress/` | big models: speed (`frezka/bench.py`, `cycle/`) and what the checks say about a real design |
+| `models/dum/` | container house (~2000 parts): the script and its libraries, a big real model |
+| `cycle/`, `motion_speed/`, `sc_chains/` | measuring scripts with their README: edit cycle, motion search, SolidCraft energy chains |
+
+Only models and the scripts that measure them live here: no project documents, calculations or drawings, and per model
+only the newest version plus one `zaloha/` (checked by `viewer/tests/test_repo_hygiene.py`).
 | `faults/` | **reliability (R8): how many seeded functional faults do the checks catch?** |
 
 ## faults/ - fault-catch benchmark

@@ -181,7 +181,7 @@ appliances without power, drawers that hit a chair, trade rules broken (rule set
 the worst cases of each are always listed. `cad4ai hotspots M` asks narrow yes/no questions on close-ups of the risk
 spots, `cad4ai mutate M` seeds faults into a clean model to measure what the checks catch, `cadtools.layout` lays
 rows out from their anchors and `cadtools.routing.Router` plans cables, hoses and pipes with clearances, bend radius,
-zones and generated wall passages. Plan and results: `docs/plans/2026-12-11-part-contracts.md`.
+zones and generated wall passages. Plan and results: `docs/design/2026-12-11-part-contracts.md`.
 
 ### Standard-part library
 
@@ -352,17 +352,21 @@ viewer/           viewer server (server.py), web app (viewer.html, app.js), cons
 viewer/tests/     the Python and JavaScript tests (run from CI)
 solidcraft-plugin/ the CAD4Ai panel for SolidCraft (Rust source, package, cad4ai.zip to install)
 types/            TypeScript types for the mod
-docs/             conventions.md (the conventions for model scripts and files, in full), design-rules.md (rules for
-                  detailed models), images/ (screenshots used in this README),
-                  specs/ and plans/ (design notes and plans of bigger changes; the current plan with its results
-                  and what is left: plans/2026-12-11-part-contracts.md)
-examples/         knihovna (one part of every library family), katalog (library parts and ČSN profiles),
-                  klikovka (a single-cylinder crank mechanism)
-benchmark/        frezka-project: a 1:1 portal router (~1100 parts) with bench.py for timing the tools,
-                  legpress-project: a leg press (575 solids, real mechanisms), cycle/ (the edit-cycle measurement),
+docs/             CAPABILITIES.md (the signpost and the orientation Claude gets), conventions.md (conventions for
+                  model scripts and files), design-rules.md (rules for detailed models), working-style.md,
+                  design/ (specs and plans of bigger changes, e.g. design/2026-12-11-part-contracts.md),
+                  senior/ (the insight core), research/, images/ (screenshots used in this README)
+examples/         one model per folder, folder = script name: knihovna (every library family), klikovka (crank),
+                  mys, ovladac, plochy (cad-form), krabicka, krabice_stoh, plech
+benchmark/        models/ (big models only: frezka - 1:1 portal router ~1100 parts with bench.py; legpress - leg
+                  press, 575 solids; dum - container house ~2000 parts; each the newest version + one zaloha/),
                   faults/ (51 built-in design faults incl. the classes T1-T9 and whether the checks catch them;
-                  baseline.json for the CI check; test_models.py: 3 clean models + the mutation test)
+                  baseline.json for the CI check), cycle/, motion_speed/, sc_chains/ (measuring scripts + README)
 ```
+
+Keep it lean (checked by `viewer/tests/test_repo_hygiene.py`): `benchmark/` and `examples/` hold models and the
+scripts that measure them, never project documents, calculations or drawings, and per model only the newest version
+plus one backup.
 
 Tests (CI runs the same):
 
