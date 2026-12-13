@@ -120,7 +120,11 @@ def norm(code):
 
 
 def lookup(code, kw=None):
-    """(family, dims) for a code, or (None, None)."""
+    """(family, dims) for a code, or (None, None). A code an own family claims (its anchored pattern, ~/.CAD4Ai/library)
+    is the user's: (None, None), so std / parts take it there - "OKNO 1250x1450" was read as a 12xx bearing."""
+    from . import userlib
+    if userlib.match(str(code)):
+        return None, None
     load()
     c = norm(code)
     kw = kw or {}

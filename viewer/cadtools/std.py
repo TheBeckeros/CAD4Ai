@@ -167,6 +167,9 @@ def family(code, **kw):
 
 
 def _legacy_dims(code):
+    from . import userlib  # an own family first: its code may contain "125" or "912" (old substring rules below)
+    if userlib.match(code):
+        return userlib.dims(code)
     c = code.upper().replace(" ", "")
     m, L = _m(code), _len(code)
     if "4762" in c or "912" in c:
@@ -277,6 +280,9 @@ def apply_colors(assy):
 
 def _legacy_part(code):
     import cadquery as cq
+    from . import userlib
+    if userlib.match(code):   # an own family first (see _legacy_dims)
+        return userlib.part(code)
     d = dims(code)
     std = d.get("std", "")
     if std in ("ISO 4762", "ISO 4017", "ISO 10642", "ISO 7380", "ISO 4029") and d.get("L"):

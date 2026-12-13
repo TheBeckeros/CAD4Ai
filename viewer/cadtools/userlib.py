@@ -73,7 +73,12 @@ def _remember(path, reads=()):
 
 
 def families(reload=False):
-    """Loaded user families (re-read when a file changed)."""
+    """Loaded user families (re-read when a file changed; the folders are looked at no more than every 2 s: every
+    library lookup asks here first, thousands of times in a big model)."""
+    import time
+    if not reload and _CACHE.get("fams") is not None and time.monotonic() - _CACHE.get("checked", -1e9) < 2.0:
+        return _CACHE["fams"]
+    _CACHE["checked"] = time.monotonic()
     files, names = [], set()
     for folder in directories():
         try:
