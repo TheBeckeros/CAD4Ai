@@ -222,7 +222,7 @@ def _recipes(ev, text="", tool=""):
     try:
         sys.path.insert(0, HERE)
         from cadtools import cases
-        p, st = _session_state(ev, "memory")
+        p, st = _session_state(ev, "recipes")   # its own file: _memory rewrites the "memory" one
         given = set(st.get("recipes", []))
         fams = set(st.get("families", []))
         if tool:
@@ -904,7 +904,7 @@ def _memory(ev, cwd):
         sys.path.insert(0, HERE)
         from cadtools import cases
         cmd = str((ev.get("tool_input") or {}).get("command", ""))
-        r = cases.parse(_output_text(ev), cmd, cwd)
+        r = cases.parse(_output_text(ev), cmd, cwd, failed=ev.get("hook_event_name") == "PostToolUseFailure")
         if not r["failures"] and not r["passes"]:
             return None
         sid = str(ev.get("session_id") or "")

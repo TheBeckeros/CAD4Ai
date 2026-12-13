@@ -211,6 +211,36 @@ cases.recipe_feedback(rp["id"], worked=True)
 check(any(x["id"] == rp["id"] for x in cases.review_items()["recipes_to_skill"]),
       "a recipe that worked twice is not offered for the skill")
 
+# --- Final review fixes
+# I1: the failure memory and the recipe memory must not overwrite each other's session state
+rc, t = hook("prompt", {"session_id": "f1", "cwd": MODEL_DIR, "prompt": "udělej vazby v SolidCraftu"})
+hook("post", run_ev("f1", "python x.py", "fine"))
+rc, t = hook("prompt", {"session_id": "f1", "cwd": MODEL_DIR, "prompt": "další vazby v SolidCraftu"})
+check("Joints in SolidCraft" not in t, "a Bash call reset the session's recipe memory: the recipe came again")
+# I2: a failed command is never a pass; the subject keeps the script's folder
+hook("post", run_ev("f2", "python a/build.py", "Traceback\nOSError: disk full while writing", "PostToolUseFailure"))
+rc, t = hook("post", run_ev("f2", "python a/build.py", "Error: file not found", "PostToolUseFailure"))
+check("now passes" not in t, f"a failing run counted as a pass: {t}")
+check(cases.parse("ok", "python a/build.py", MODEL_DIR)["passes"] == ["script:a/build.py"], "subject lost the folder")
+# I3: messages too short to identify a failure stay per subject and are not near-matched
+ta = cases.observe(cases.parse("Traceback\nAssertionError", "python t.py", MODEL_DIR)["failures"][0], MODEL_DIR)
+tb = cases.observe(cases.parse("Traceback\nAssertionError", "python u.py", MODEL_DIR)["failures"][0], MODEL_DIR)
+check(ta["id"] != tb["id"], "bare AssertionErrors of two scripts merged into one case")
+ki = cases.observe(cases.parse("Traceback\nKeyError: 'id'", "python k.py", MODEL_DIR)["failures"][0], MODEL_DIR)
+cases.solve(ki["id"], "missing id", "add id")
+kab = cases.parse("Traceback\nKeyError: 'ab'", "python k.py", MODEL_DIR)["failures"][0]
+check(not any(r["id"] == ki["id"] for r in cases.recall(kab["sig"])), "KeyError 'ab' recalled the fix of KeyError 'id'")
+# I4: a lock held by a dead process must not stall the hook
+from cadtools import fsutil  # noqa: E402
+import time as _t  # noqa: E402
+lf = fsutil.lock_file(cases.STORE)
+os.makedirs(os.path.dirname(lf), exist_ok=True)
+open(lf, "w").close()
+t0 = _t.time()
+rc, t = hook("post", run_ev("f4", "python z.py", "Traceback\nRuntimeError: stuck lock test", "PostToolUseFailure"))
+check(rc == 0 and _t.time() - t0 < 6, f"a held store lock stalled the hook for {_t.time() - t0:.1f} s")
+os.remove(lf)
+
 if bad:
     print("FAIL\n  " + "\n  ".join(bad))
     sys.exit(1)

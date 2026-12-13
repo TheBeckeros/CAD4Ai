@@ -41,24 +41,42 @@ def normalize(line):
 
 
 def tokens(text):
-    return {w for w in re.findall(r"[a-z_][a-z0-9_]{2,}", normalize(text)) if w not in ("<p>", "<n>")}
+    return set(re.findall(r"[a-z_][a-z0-9_]+", normalize(text)))
+
+
+NEAR_MIN_TOKENS = 4   # a message shorter than this identifies nothing by itself: exact matches only
 
 
 def _jaccard(a, b):
     a, b = tokens(a), tokens(b)
-    return len(a & b) / len(a | b) if a and b else 0.0
+    if len(a) < NEAR_MIN_TOKENS or len(b) < NEAR_MIN_TOKENS:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+
+def _sig(line, subject):
+    """A message of two words or less ("AssertionError", "KeyError: 'id'") belongs to its script / test / command."""
+    n = normalize(line)
+    return (subject + "|" + n) if len(tokens(line)) <= 2 else n
 
 
 # ---------------------------------------------------------------- parsing a command's output
 
-def _subject(command):
+def _subject(command, cwd=""):
     m = CAD4AI.search(command or "")
     if m:
         return "cad4ai:" + m.group(1)
     for m in PYFILE.finditer(command or ""):
-        name = os.path.basename(m.group(1))
-        if name not in ("run_all.py",):
-            return "script:" + name
+        p = m.group(1)
+        if os.path.basename(p) in ("run_all.py",):
+            continue
+        if cwd and os.path.isabs(p):   # the same script by any spelling: its path below cwd
+            try:
+                rel = os.path.relpath(p, cwd)
+                p = rel if not rel.startswith("..") else p
+            except ValueError:
+                pass
+        return "script:" + p.replace("\\", "/").lstrip("./")
     return None
 
 
@@ -74,9 +92,17 @@ def _last_error(lines):
     return None, -1
 
 
-def parse(output, command="", cwd=""):
+def parse(output, command="", cwd="", failed=False):
     """Failures and passes in the output of one command -> {"failures": [{sig, subject, kind, symptom}], "passes": [..]}.
-    Only a test runner's FAIL lines, a Python traceback or a cad4ai {"ok": false} count as failures."""
+    Only a test runner's FAIL lines, a Python traceback or a cad4ai {"ok": false} count as failures. failed=True (the
+    command exited with an error): nothing in it counts as a pass."""
+    r = _parse(output, command, cwd)
+    if failed:
+        r["passes"] = []
+    return r
+
+
+def _parse(output, command, cwd):
     text = str(output or "")
     lines = text.splitlines()
     fails, passes = [], []
@@ -90,10 +116,10 @@ def parse(output, command="", cwd=""):
             end = marks[k + 1][0] if k + 1 < len(marks) else len(lines)
             err, j = _last_error(lines[i + 1:end])
             line = err or "failed"
-            fails.append({"sig": subject + "|" + normalize(line), "subject": subject, "kind": "test",
+            fails.append({"sig": subject + "|" + normalize(line), "subject": subject, "kind": "test",   # per test file
                           "symptom": _symptom(lines[i + 1:end], j) if err else lines[i][:SYMPTOM]})
         return {"failures": fails, "passes": passes}
-    subject = _subject(command)
+    subject = _subject(command, cwd)
     if subject and subject.startswith("cad4ai:"):
         m = re.search(r'"ok"\s*:\s*false.*?"error"\s*:\s*"((?:[^"\\]|\\.)*)"', text, re.S)
         if m:
@@ -104,7 +130,7 @@ def parse(output, command="", cwd=""):
     if "Traceback" in text:
         err, i = _last_error(lines)
         if err:
-            fails.append({"sig": normalize(err), "subject": subject or "command", "kind": "error",
+            fails.append({"sig": _sig(err, subject or "command"), "subject": subject or "command", "kind": "error",
                           "symptom": _symptom(lines, i)})
             return {"failures": fails, "passes": passes}
     if subject:
@@ -134,6 +160,35 @@ def _write(rows):
     fsutil.atomic_write(STORE, "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
 
 
+class Busy(RuntimeError):
+    """The store is locked by another process for longer than a hook may wait."""
+
+
+LOCK_WAIT = 2.0     # seconds a writer waits for the store
+LOCK_STALE = 30.0   # a lock this old belongs to a dead process (a write takes milliseconds)
+
+
+def _store_lock(fn):
+    """Short exclusive access to the store: wait LOCK_WAIT s at most (a hook must not stall a tool call), take over a
+    lock older than LOCK_STALE s, otherwise raise Busy."""
+    import functools
+    from . import core
+
+    @functools.wraps(fn)
+    def inner(*a, **k):
+        lf = fsutil.lock_file(STORE)
+        os.makedirs(os.path.dirname(lf), exist_ok=True)
+        end = time.time() + LOCK_WAIT
+        fd, res = core.lock(lf, lambda: "busy" if time.time() > end else None, stale=LOCK_STALE)
+        if fd is None and res == "busy":
+            raise Busy(f"the solution memory is locked by another process ({lf})")
+        try:
+            return fn(*a, **k)
+        finally:
+            core.unlock(fd, lf)
+    return inner
+
+
 def _scope(cwd):
     try:
         return "plugin" if os.path.normcase(os.path.abspath(cwd or "")).startswith(os.path.normcase(PLUGIN)) else "model"
@@ -145,7 +200,7 @@ def _next_id(rows):
     return max((r["id"] for r in rows), default=0) + 1
 
 
-@fsutil.locking(lambda *a, **k: STORE)
+@_store_lock
 def observe(fail, cwd):
     """Open the case of this failure, or count it again (same signature = same case)."""
     rows, now = _read(), time.time()
@@ -173,7 +228,7 @@ def recall(sig, limit=2):
     rows = [r for r in _read() if r.get("status") == "solved" and r.get("kind") in ("error", "test")]
     exact = [r for r in rows if r.get("sig") == sig]
     near = sorted(((r, _jaccard(sig, r.get("sig", ""))) for r in rows if r.get("sig") != sig), key=lambda x: -x[1])
-    return (exact + [r for r, s in near if s >= SIMILAR])[:limit]
+    return (exact + [r for r, s in near if s > SIMILAR])[:limit]
 
 
 def open_for(subject, cwd, days=7):
@@ -183,7 +238,7 @@ def open_for(subject, cwd, days=7):
             and r.get("last", 0) >= since and (r.get("project") == proj or (scope == "plugin" == r.get("scope")))]
 
 
-@fsutil.locking(lambda *a, **k: STORE)
+@_store_lock
 def solve(cid, cause="", fix="", tried=None, test="", failed=False, dismiss=False):
     """Record how a case was solved; failed=True: the fix did not hold, the case opens again with the fix in `tried`;
     dismiss=True: not a real problem (a planned failing step, a typo), never recalled or asked about again."""
@@ -211,7 +266,7 @@ def solve(cid, cause="", fix="", tried=None, test="", failed=False, dismiss=Fals
     return {"ok": True, "case": c, "todo": todo}
 
 
-@fsutil.locking(lambda *a, **k: STORE)
+@_store_lock
 def measure(subject, summary, evidence=None):
     """The outcome of an optimisation or a test run, one record per subject (the newest), with a run count."""
     rows, now = _read(), time.time()
@@ -294,7 +349,7 @@ def family(tool_name, command=""):
     return None
 
 
-@fsutil.locking(lambda *a, **k: STORE)
+@_store_lock
 def recipe(title, when, tool, steps, pitfalls=None, evidence="", rid=None):
     """Keep a procedure: when it applies, the steps, the pitfalls. Same title and tool (or rid) = update."""
     rows, now = _read(), time.time()
@@ -310,7 +365,7 @@ def recipe(title, when, tool, steps, pitfalls=None, evidence="", rid=None):
     return r
 
 
-@fsutil.locking(lambda *a, **k: STORE)
+@_store_lock
 def recipe_feedback(rid, worked, note=""):
     """A recalled recipe was followed: it worked (counts toward promotion into the skill) or a step was wrong."""
     rows = _read()
