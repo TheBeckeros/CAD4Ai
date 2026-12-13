@@ -28,6 +28,10 @@ MODEL_DIR = tempfile.mkdtemp(prefix="model-")
 # --- Task 1: signatures, parsing, store, recall
 check(cases.normalize("ValueError: bad radius 2.5 at C:\\a\\b.py line 12")
       == cases.normalize("ValueError: bad radius 3.75 at D:\\x.py line 99"), "paths and numbers are not normalized away")
+n = cases.normalize("AttributeError: module 'cadtools.cases' has no attribute 'recipe'")
+check("has no attribute" in n and "'recipe'" in n, f"text between two quoted names was swallowed: {n}")
+check(cases.normalize("KeyError: 'a very long quoted message with many words inside it'") == "keyerror: <s>",
+      "long quoted text is not replaced")
 f1 = cases.parse(TB1, "python part.py", MODEL_DIR)["failures"]
 f2 = cases.parse(TB2, "python part.py", MODEL_DIR)["failures"]
 check(len(f1) == 1 and f1[0]["subject"] == "script:part.py", f"traceback not parsed: {f1}")
@@ -64,6 +68,12 @@ with open(cases.STORE, "a", encoding="utf-8") as fh:
     fh.write("{not json\n")
 check(len(cases.search(["radius"])) >= 1, "a corrupt line breaks the reader")
 check(cases.open_for("script:part.py", MODEL_DIR) == [], "a solved case is not open")
+
+dc = cases.observe(cases.parse("Traceback\nImportError: cannot import name 'x'", "python t.py", MODEL_DIR)["failures"][0],
+                   MODEL_DIR)
+dr = cases.solve(dc["id"], dismiss=True, cause="a planned failing step of a new test")
+check(dr["case"]["status"] == "dismissed" and cases.open_for("script:t.py", MODEL_DIR) == []
+      and dr["todo"] == [], f"a dismissed case still nags: {dr}")
 
 # --- Task 2: the commands
 CLI = os.path.join(HERE, "cad4ai.py")
@@ -130,6 +140,60 @@ with open(cases.STORE, "a", encoding="utf-8") as fh:
     fh.write("garbage\n")
 rc, t = hook("post", run_ev("s4", "python gear.py", TB4, "PostToolUseFailure"))
 check(rc == 0, "a corrupt store broke the hook")
+
+# --- Task 3b: recipes
+def hook_raw(mode, ev):
+    p = subprocess.run([sys.executable, "-B", HOOK, mode], input=json.dumps(ev).encode("utf-8"), capture_output=True,
+                       env=dict(os.environ, CAD4AI_HOME=HOME))
+    s = p.stdout.decode("utf-8", "replace").strip()
+    return json.loads(s) if s.startswith("{") else {}
+
+
+def transcript(path, n_calls=8, n_lookups=2, n_failed=3):
+    rows, k = [], 0
+    for i in range(n_calls + n_lookups):
+        name = "mcp__solidcraft__find_commands" if i < n_lookups else "mcp__solidcraft__call_command"
+        rows.append({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": f"t{i}", "name": name,
+                                                                   "input": {"id": "joint.revolute"}}]}})
+        err = i >= n_lookups and k < n_failed
+        k += err
+        rows.append({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"t{i}",
+                                                              "is_error": err, "content": "no" if err else "ok"}]}})
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(json.dumps(r) for r in rows) + "\n")
+
+
+TR = os.path.join(HOME, "t.jsonl")
+transcript(TR)
+stop_ev = {"session_id": "r1", "transcript_path": TR, "stop_hook_active": False, "cwd": ROOT}
+o = hook_raw("stop", stop_ev)
+check(o.get("decision") == "block" and "self-enhance recipe" in o.get("reason", "") and "solidcraft" in o.get("reason", ""),
+      f"exploration did not ask for a recipe: {o}")
+check(hook_raw("stop", stop_ev) == {}, "the recipe request came twice")
+check(hook_raw("stop", dict(stop_ev, session_id="r2", stop_hook_active=True)) == {}, "blocked with stop_hook_active")
+TR2 = os.path.join(HOME, "t2.jsonl")
+transcript(TR2, n_calls=3, n_lookups=0, n_failed=0)
+check(hook_raw("stop", dict(stop_ev, session_id="r3", transcript_path=TR2)) == {}, "a short tool use asked for a recipe")
+
+rp = cases.recipe("Joints in SolidCraft", "build joints / vazby / motion links in SolidCraft", "solidcraft",
+                  ["joint.revolute needs two components", "set limits after the joint"], ["select Parts mode first"])
+check(rp["kind"] == "recipe" and rp["id"] > 0, f"recipe not stored: {rp}")
+rc, t = hook("prompt", {"session_id": "q1", "cwd": MODEL_DIR, "prompt": "udělej vazby v SolidCraftu"})
+check("Joints in SolidCraft" in t and "joint.revolute needs two components" in t, f"recipe not recalled on prompt: {t[:300]}")
+rc, t = hook("prompt", {"session_id": "q1", "cwd": MODEL_DIR, "prompt": "ještě vazby v SolidCraftu pro víko"})
+check("Joints in SolidCraft" not in t, "the recipe came twice in one session")
+rc, t = hook("prompt", {"session_id": "q2", "cwd": MODEL_DIR, "prompt": "what is the weather tomorrow"})
+check("Joints in SolidCraft" not in t, "an unrelated prompt got the recipe")
+pre_ev = {"session_id": "q3", "cwd": MODEL_DIR, "tool_name": "mcp__solidcraft__call_command", "tool_input": {}}
+rc, t = hook("pre", pre_ev)
+check("Joints in SolidCraft" in t, f"no recipe on the first SolidCraft call: {t[:200]}")
+rc, t = hook("pre", pre_ev)
+check("Joints in SolidCraft" not in t, "the recipe came again on the second call")
+fb = cases.recipe_feedback(rp["id"], worked=True)
+check(fb["worked"] == 1, f"feedback not counted: {fb}")
+out = cli("self-enhance", "recipe", "--title", "Section in the viewer", "--when", "cut a section", "--tool", "viewer",
+          "--step", "open Section", "--step", "drag the plane")
+check(out.get("ok") and out["recipe"]["steps"] == ["open Section", "drag the plane"], f"recipe CLI: {out}")
 
 if bad:
     print("FAIL\n  " + "\n  ".join(bad))

@@ -750,11 +750,22 @@ def cmd_self_enhance(a):
         core.emit(selfenhance.lessons(a.area, a.open))
     elif a.action == "solved":
         from cadtools import cases
-        if not a.id or not (a.failed or a.cause or a.fix):
+        if not a.id or not (a.failed or a.dismiss or a.cause or a.fix):
             core.emit({"ok": False, "error": "self-enhance solved ID --cause .. --fix .. [--tried ..] [--test PATH] "
-                                             "(or --failed when the fix did not hold)"})
+                                             "(--failed: the fix did not hold; --dismiss: not a real problem)"})
             sys.exit(1)
-        core.emit(cases.solve(int(a.id), a.cause, a.fix, a.tried, a.test, a.failed))
+        core.emit(cases.solve(int(a.id), a.cause, a.fix, a.tried, a.test, a.failed, a.dismiss))
+    elif a.action == "recipe":
+        from cadtools import cases
+        if a.id and (a.worked or a.failed):
+            core.emit(cases.recipe_feedback(int(a.id), a.worked, a.evidence))
+        elif a.title and a.when and a.step:
+            core.emit({"ok": True, "recipe": cases.recipe(a.title, a.when, a.tool, a.step, a.pitfall, a.evidence,
+                                                          int(a.id) if a.id else None)})
+        else:
+            core.emit({"ok": False, "error": "self-enhance recipe --title .. --when .. --tool <family> --step .. "
+                                             "[--step ..] [--pitfall ..] [--evidence ..]; or recipe ID --worked|--failed"})
+            sys.exit(1)
     elif a.action == "cases":
         from cadtools import cases
         words = ([a.id] if a.id else []) + (a.words or [])
@@ -951,7 +962,12 @@ def main(argv=None):
     s.add_argument("words", nargs="*", help="cases: search words")
     s.add_argument("--tried", action="append", default=[], help="solved: what was tried and did not help (repeat)")
     s.add_argument("--test", default="", help="solved: the regression test that guards the fix")
-    s.add_argument("--failed", action="store_true", help="solved: the recorded fix did not hold, reopen the case")
+    s.add_argument("--failed", action="store_true", help="solved: the recorded fix did not hold, reopen the case; "
+                                                         "recipe ID: a step was wrong (say which in --evidence)")
+    s.add_argument("--step", action="append", default=[], help="recipe: one step (repeat, in order)")
+    s.add_argument("--pitfall", action="append", default=[], help="recipe: what goes wrong (repeat)")
+    s.add_argument("--worked", action="store_true", help="recipe ID: it was followed and worked")
+    s.add_argument("--dismiss", action="store_true", help="solved: not a real problem (a planned failing test step)")
     a = p.parse_args(argv)
     try:
         from cadtools import install

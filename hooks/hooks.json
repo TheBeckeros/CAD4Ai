@@ -14,6 +14,17 @@
         ]
       }
     ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"${CLAUDE_PLUGIN_ROOT}/viewer/cc_hook.py\" stop",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "UserPromptSubmit": [
       {
         "hooks": [
@@ -27,7 +38,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Read|Bash|PowerShell|WebSearch|WebFetch",
+        "matcher": "Read|Bash|PowerShell|WebSearch|WebFetch|mcp__solidcraft__.*|mcp__mitcad__.*",
         "hooks": [
           {
             "type": "command",

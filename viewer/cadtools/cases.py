@@ -33,7 +33,9 @@ def normalize(line):
     s = re.sub(r"[A-Za-z]:[\\/][^\s\"',;)]*", "<p>", s)
     s = re.sub(r"(?<![\w<])(?:\.{0,2}/)?(?:[\w.\-]+/)+[\w.\-]+", "<p>", s)
     s = re.sub(r"0x[0-9a-fA-F]+", "<h>", s)
-    s = re.sub(r"([\"'])(?:(?!\1).){31,}?\1|([\"'])[^\"']*\s[^\"']*\2", "<s>", s)   # keep short keys like 'axis'
+    # quoted text left to right, pair by pair: short keys like 'axis' stay, long or spaced text becomes <s>
+    s = re.sub(r"([\"'])(.*?)\1", lambda m: m.group(0) if len(m.group(2)) <= 30 and not re.search(r"\s", m.group(2))
+               else "<s>", s)
     s = re.sub(r"(?<![\w<])[-+]?\d+(?:\.\d+)?(?:e[-+]?\d+)?", "<n>", s)
     return re.sub(r"\s+", " ", s).lower()
 
@@ -182,13 +184,16 @@ def open_for(subject, cwd, days=7):
 
 
 @fsutil.locking(lambda *a, **k: STORE)
-def solve(cid, cause="", fix="", tried=None, test="", failed=False):
-    """Record how a case was solved; failed=True: the fix did not hold, the case opens again with the fix in `tried`."""
+def solve(cid, cause="", fix="", tried=None, test="", failed=False, dismiss=False):
+    """Record how a case was solved; failed=True: the fix did not hold, the case opens again with the fix in `tried`;
+    dismiss=True: not a real problem (a planned failing step, a typo), never recalled or asked about again."""
     rows = _read()
     c = next((r for r in rows if r["id"] == int(cid)), None)
     if c is None:
         return {"ok": False, "error": f"no case {cid} (cad4ai self-enhance cases)"}
-    if failed:
+    if dismiss:
+        c["status"], c["cause"] = "dismissed", cause or c.get("cause", "")
+    elif failed:
         if c.get("fix"):
             c["tried"] = c.get("tried", []) + [c["fix"]]
         c["fix"], c["status"] = "", "open"
@@ -264,6 +269,145 @@ def hint(c):
     if c.get("test"):
         parts.append("test: " + c["test"])
     return " | ".join(parts)
+
+
+# ---------------------------------------------------------------- recipes: procedures a session worked out
+
+EXPLORE_MIN_CALLS = 8      # calls of one tool family in a session ...
+EXPLORE_MIN_SIGNALS = 2    # ... with this many failures or look-ups = the session worked out how it is done
+EXPLORE_MIN_PROBES = 3     # probe scripts in a scratch folder
+LOOKUP = re.compile(r"find_commands|skill_reference|describe|list_tools|_guide|reference$|help$", re.I)
+SCRATCH = re.compile(r"scratchpad|[\\/]te?mp[\\/]|AppData[\\/]Local[\\/]Temp", re.I)
+SKIP_FAMILIES = ("ccd_", "claude-artifacts", "1a59c906")   # the app's own tools, not something to learn
+
+
+def family(tool_name, command=""):
+    """The tool family a call belongs to: mcp__solidcraft__x -> solidcraft, a `cad4ai motion ..` command -> cad4ai:motion."""
+    m = re.match(r"mcp__([^_].*?)__", tool_name or "")
+    if m:
+        fam = m.group(1)
+        return None if fam.startswith(SKIP_FAMILIES) else fam
+    if tool_name in ("Bash", "PowerShell"):
+        m = CAD4AI.search(command or "")
+        if m and m.group(1) not in ("self-enhance", "can"):
+            return "cad4ai:" + m.group(1)
+    return None
+
+
+@fsutil.locking(lambda *a, **k: STORE)
+def recipe(title, when, tool, steps, pitfalls=None, evidence="", rid=None):
+    """Keep a procedure: when it applies, the steps, the pitfalls. Same title and tool (or rid) = update."""
+    rows, now = _read(), time.time()
+    sig = "recipe|" + (tool or "").lower() + "|" + normalize(title)
+    r = next((x for x in rows if x.get("kind") == "recipe" and (x["id"] == rid or x.get("sig") == sig)), None)
+    if r is None:
+        r = {"id": _next_id(rows), "kind": "recipe", "first": now, "used": 0, "worked": 0, "failed": 0, "seen": 1}
+        rows.append(r)
+    r.update(sig=sig, title=title, when=when, tool=(tool or "").lower(), steps=list(steps or []),
+             pitfalls=list(pitfalls or r.get("pitfalls") or []), evidence=evidence or r.get("evidence", ""),
+             status="solved", last=now, subjects=[(tool or "").lower()])
+    _write(rows)
+    return r
+
+
+@fsutil.locking(lambda *a, **k: STORE)
+def recipe_feedback(rid, worked, note=""):
+    """A recalled recipe was followed: it worked (counts toward promotion into the skill) or a step was wrong."""
+    rows = _read()
+    r = next((x for x in rows if x["id"] == int(rid) and x.get("kind") == "recipe"), None)
+    if r is None:
+        return {"ok": False, "error": f"no recipe {rid}"}
+    r["worked" if worked else "failed"] = r.get("worked" if worked else "failed", 0) + 1
+    if note:
+        r["pitfalls"] = r.get("pitfalls", []) + [note]
+    r["last"] = time.time()
+    _write(rows)
+    return r
+
+
+def recipes_for(text="", tool="", limit=2):
+    """Recipes for a prompt (2+ shared stems, or the tool's name in it) or for a tool family."""
+    from . import orient
+    out = []
+    ws = set(_stems([text])) if text else set()
+    hay_text = orient.fold(text or "")
+    for r in _read():
+        if r.get("kind") != "recipe":
+            continue
+        if tool and r.get("tool") == tool.lower():
+            out.append((10, r))
+            continue
+        if ws:
+            fields = orient.fold(" ".join([r.get("title", ""), r.get("when", ""), r.get("tool", "")]))
+            n = sum(1 for w in ws if w in fields)
+            if n >= 2 or (r.get("tool") and len(r["tool"]) > 3 and r["tool"].split(":")[-1] in hay_text and n >= 1):
+                out.append((n, r))
+    out.sort(key=lambda x: (-x[0], -x[1].get("worked", 0)))
+    return [r for _, r in out[:limit]]
+
+
+def recipe_text(r):
+    steps = " ".join(f"{i}. {s}" for i, s in enumerate(r.get("steps", []), 1))
+    pit = "; ".join(r.get("pitfalls", []))
+    return (f"[CAD4Ai recipe #{r['id']}] {r.get('title')} ({r.get('tool')}; worked {r.get('worked', 0)}x) - when: "
+            f"{r.get('when')}. Steps: {steps}" + (f". Pitfalls: {pit}" if pit else "") +
+            f". After following it: cad4ai self-enhance recipe {r['id']} --worked (or --failed --evidence 'which step')")
+
+
+def exploration(path, since_line=0, counts=None):
+    """Per tool family since `since_line` of a transcript: calls, failed, lookups; plus probe scripts.
+    -> (counts, lines read so far, families recorded with `self-enhance recipe|learn`)"""
+    counts = counts or {}
+    ids, recorded, n = {}, set(), since_line
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for i, ln in enumerate(fh):
+                if i < since_line:
+                    continue
+                n = i + 1
+                if '"tool_use"' not in ln and '"tool_result"' not in ln:
+                    continue
+                try:
+                    e = json.loads(ln)
+                except ValueError:
+                    continue
+                for b in ((e.get("message") or {}).get("content") or []):
+                    if not isinstance(b, dict):
+                        continue
+                    if b.get("type") == "tool_use":
+                        name, inp = b.get("name") or "", b.get("input") or {}
+                        cmd = str(inp.get("command", ""))
+                        if "self-enhance recipe" in cmd or "self-enhance learn" in cmd:
+                            recorded.add(cmd)
+                            continue
+                        if any(SCRATCH.search(m.group(1)) for m in PYFILE.finditer(cmd)):
+                            c = counts.setdefault("probe scripts", {"calls": 0, "failed": 0, "lookups": 0})
+                            c["calls"] += 1
+                        fam = family(name, cmd)
+                        if not fam:
+                            continue
+                        c = counts.setdefault(fam, {"calls": 0, "failed": 0, "lookups": 0})
+                        c["calls"] += 1
+                        if LOOKUP.search(name) or "--help" in cmd:
+                            c["lookups"] += 1
+                        ids[b.get("id")] = fam
+                    elif b.get("type") == "tool_result" and b.get("is_error") and b.get("tool_use_id") in ids:
+                        counts[ids[b["tool_use_id"]]]["failed"] += 1
+    except OSError:
+        pass
+    return counts, n, recorded
+
+
+def explored(counts):
+    """Families whose use in this session looks like working something out."""
+    out = []
+    for fam, c in counts.items():
+        if fam == "probe scripts":
+            if c["calls"] >= EXPLORE_MIN_PROBES:
+                out.append(fam)
+        elif c["calls"] >= EXPLORE_MIN_CALLS and c["failed"] + c["lookups"] >= EXPLORE_MIN_SIGNALS:
+            out.append(fam)
+    return out
 
 
 def review_items():

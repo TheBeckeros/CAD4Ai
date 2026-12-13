@@ -185,17 +185,102 @@ def _mark_oriented(ev):
             pass
 
 
+def _session_state(ev, kind):
+    sid = str(ev.get("session_id") or "")
+    p = os.path.join(APP_HOME, "cache", "hook", kind, hashlib.sha1(sid.encode()).hexdigest()[:16] + ".json")
+    try:
+        with open(p, encoding="utf-8") as f:
+            return p, json.load(f)
+    except (OSError, ValueError):
+        return p, {}
+
+
+def _save_state(p, st):
+    try:
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        st["t"] = time.time()
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(st, f)
+    except OSError:
+        pass
+
+
+def _recipes(ev, text="", tool=""):
+    """Recipes (cadtools/cases.py) for a prompt or the first call of a tool family, each once per session."""
+    try:
+        sys.path.insert(0, HERE)
+        from cadtools import cases
+        p, st = _session_state(ev, "memory")
+        given = set(st.get("recipes", []))
+        fams = set(st.get("families", []))
+        if tool:
+            if tool in fams:
+                return ""
+            fams.add(tool)
+        rs = [r for r in cases.recipes_for(text, tool) if r["id"] not in given]
+        st["recipes"] = sorted(given | {r["id"] for r in rs})
+        st["families"] = sorted(fams)
+        _save_state(p, st)
+        return "\n".join(cases.recipe_text(r) for r in rs)
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def prompt(ev):
-    """UserPromptSubmit: a session that started outside a CAD folder (a new, empty one) and now asks for CAD work gets
-    the orientation once, with the first such prompt. Sessions oriented at their start are skipped (a flag per session)."""
+    """UserPromptSubmit: recipes that match the prompt come back (once per session). A session that started outside a
+    CAD folder (a new, empty one) and now asks for CAD work also gets the orientation once, with the first such prompt."""
+    txt = str(ev.get("prompt") or "")
+    parts = []
     p = _oriented_flag(ev)
-    if not p or os.path.exists(p) or not CAD_WORDS.search(str(ev.get("prompt") or "")):
+    if p and not os.path.exists(p) and CAD_WORDS.search(txt):
+        text = _orientation()
+        if text:
+            _mark_oriented(ev)
+            parts.append(text + f'CAD4Ai CLI: python "{CLI}" <command>; skill cad-tools before the first model.')
+    rec = _recipes(ev, text=txt)
+    if rec:
+        parts.append(rec)
+    if parts:
+        out({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": "\n\n".join(parts)}})
+
+
+def stop(ev):
+    """Stop: a session that worked out how something is done (many calls of one tool family with failures or look-ups,
+    or several probe scripts) and kept no recipe for it is asked once to record the procedure (cadtools/cases.py)."""
+    if ev.get("stop_hook_active") or not ev.get("transcript_path"):
         return
-    text = _orientation()
-    if text:
-        _mark_oriented(ev)
-        out({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext":
-             text + f'CAD4Ai CLI: python "{CLI}" <command>; skill cad-tools before the first model.'}})
+    try:
+        sys.path.insert(0, HERE)
+        from cadtools import cases
+        p, st = _session_state(ev, "explore")
+        counts, line, recorded = cases.exploration(ev["transcript_path"], st.get("line", 0), st.get("counts"))
+        st.update(line=line, counts=counts)
+        done = set(st.get("asked", [])) | {f for f in counts if any(f.split(":")[-1] in r for r in recorded)}
+        if recorded:
+            st["recorded"] = sorted(set(st.get("recorded", [])) | {f for f in counts if any(f.split(":")[-1] in r
+                                                                                          for r in recorded)})
+        done |= set(st.get("recorded", []))
+        todo = [f for f in cases.explored(counts) if f not in done]
+        if todo:
+            cwd = ev.get("cwd") or os.getcwd()
+            if "cad" not in st:
+                st["cad"] = bool(_is_cad_folder(cwd) or _is_plugin_repo(cwd))
+            cad_family = any(f.startswith(("solidcraft", "mitcad", "cad4ai:")) for f in todo)
+            if st["cad"] or cad_family:
+                st["asked"] = sorted(set(st.get("asked", [])) | set(todo))
+                _save_state(p, st)
+                desc = "; ".join(f"{f}: {counts[f]['calls']} calls, {counts[f]['failed']} failed, "
+                                 f"{counts[f]['lookups']} look-ups" for f in todo)
+                out({"decision": "block", "reason":
+                     f"[CAD4Ai memory] This session worked out how something is done ({desc}). Before you finish, keep "
+                     "the procedure so the next session knows it at once: python \"" + CLI + "\" self-enhance recipe "
+                     "--title \"what it does\" --when \"the situation, Czech and English words\" --tool <family> "
+                     "--step \"..\" --step \"..\" [--pitfall \"..\"] [--evidence \"..\"]. If nothing general was learned, "
+                     "say so in one line and finish."})
+                return
+        _save_state(p, st)
+    except Exception:  # noqa: BLE001 - never block a stop by a fault of this hook
+        return
 
 
 def _is_plugin_repo(cwd):
@@ -303,6 +388,17 @@ def _model_of(p):
 
 
 def pre(ev):
+    tool = str(ev.get("tool_name") or "")
+    if tool.startswith("mcp__"):
+        try:
+            sys.path.insert(0, HERE)
+            from cadtools import cases
+            rec = _recipes(ev, tool=cases.family(tool) or "")
+        except Exception:  # noqa: BLE001
+            rec = ""
+        if rec:
+            out({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": rec}})
+        return
     if ev.get("tool_name") in ("WebSearch", "WebFetch"):
         hint = _web_hint(ev)
         if hint:
@@ -310,9 +406,20 @@ def pre(ev):
         return
     if ev.get("tool_name") in ("Bash", "PowerShell") or "command" in (ev.get("tool_input") or {}):
         _cmd_started(ev)
-        hint = _quote_trap(str((ev.get("tool_input") or {}).get("command", "")))
-        if hint:
-            out({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": hint}})
+        cmd = str((ev.get("tool_input") or {}).get("command", ""))
+        hint = _quote_trap(cmd)
+        rec = ""
+        if "cad4ai" in cmd:   # the first use of a cad4ai subcommand in a session brings its recipes
+            try:
+                sys.path.insert(0, HERE)
+                from cadtools import cases
+                fam = cases.family("Bash", cmd)
+                rec = _recipes(ev, tool=fam) if fam else ""
+            except Exception:  # noqa: BLE001
+                rec = ""
+        text = "\n".join(x for x in (hint, rec) if x)
+        if text:
+            out({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}})
         return
     p = (ev.get("tool_input") or {}).get("file_path", "")
     if p.lower().endswith(".pdf") and not shutil.which("pdftoppm"):
@@ -813,7 +920,8 @@ def _memory(ev, cwd):
                     sig = c["sig"].split("|")[-1][:120]
                     test = " --test <path of the regression test>" if c.get("scope") == "plugin" else ""
                     lines.append(f'[CAD4Ai memory] {subject} failed with "{sig}" and now passes: record it - '
-                                 f'cad4ai self-enhance solved {c["id"]} --cause ".." --fix ".." [--tried ".."]{test}')
+                                 f'cad4ai self-enhance solved {c["id"]} --cause ".." --fix ".." [--tried ".."]{test} '
+                                 f'(not a real problem, e.g. a planned failing test step: --dismiss)')
         os.makedirs(MEMORY, exist_ok=True)
         with open(sf, "w", encoding="utf-8") as f:
             json.dump({"hinted": sorted(hinted), "asked": sorted(asked), "t": time.time()}, f)
@@ -903,7 +1011,8 @@ def main():
     except ValueError:
         ev = {}
     CTX.update(mode=mode, cwd=ev.get("cwd") or os.getcwd())
-    {"start": start, "prompt": prompt, "pre": pre, "post": post, "edit": edit, "job": job}.get(mode, lambda e: None)(ev)
+    {"start": start, "prompt": prompt, "pre": pre, "post": post, "edit": edit, "job": job,
+     "stop": stop}.get(mode, lambda e: None)(ev)
 
 
 if __name__ == "__main__":
