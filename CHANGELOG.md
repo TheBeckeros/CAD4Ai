@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-13
+
+The viewer's tools inside SolidCraft.
+
+### Added
+- **The viewer's tools in the SolidCraft panel** (plugin 0.2.0, install `solidcraft-plugin/cad4ai.zip` again):
+  Open, Save, Pack and Go, Export; parameter search; Versions (open an old one, give its parameters back); exploded
+  views (radial, disassembly and assembly step by step); Checks; Compute (FEM, DFM, optimisation, variant comparison);
+  the self-enhance log. The same code as in the viewer does the work, on this PC. Open also works from a tab that is no
+  CAD4Ai model; SolidCraft's own Open cannot read `.cad4ai`.
+
 ## [3.0.0] - 2026-12-13
 
 CAD4Ai + SolidCraft: Claude writes the script, SolidCraft can be the main window. The model opens there as a design,
@@ -861,6 +872,7 @@ Own model format `<name>.cad4ai/` (PLAN.md phase F1) and a faster edit cycle of 
   navigation, measurement and a marketplace manifest.
 
 [Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.9.0...HEAD
+[3.1.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v2.1.1...v3.0.0
 [2.1.1]: https://github.com/TheBeckeros/CAD4Ai/compare/v2.1.0...v2.1.1
 [1.9.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.8.0...v1.9.0

@@ -1,0 +1,25 @@
+{
+ "entry": "disassembly",
+ "params": {},
+ "grants": {
+  "folders": [
+   {
+    "name": "bridge",
+    "read": true,
+    "write": true,
+    "from": "bridge"
+   }
+  ]
+ },
+ "expect": {
+  "reply": {
+   "result": {
+    "sent": {
+     "do": "explode",
+     "mode": "dis"
+    }
+   }
+  }
+ },
+ "design": "model.sc"
+}

@@ -1,0 +1,28 @@
+{
+ "entry": "run-dfm",
+ "params": {
+  "process": "mill"
+ },
+ "grants": {
+  "folders": [
+   {
+    "name": "bridge",
+    "read": true,
+    "write": true,
+    "from": "bridge"
+   }
+  ]
+ },
+ "expect": {
+  "reply": {
+   "result": {
+    "sent": {
+     "do": "compute",
+     "tool": "dfm",
+     "process": "mill"
+    }
+   }
+  }
+ },
+ "design": "model.sc"
+}

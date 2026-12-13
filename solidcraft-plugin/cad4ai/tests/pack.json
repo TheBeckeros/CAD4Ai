@@ -1,0 +1,24 @@
+{
+ "entry": "pack",
+ "params": {},
+ "grants": {
+  "folders": [
+   {
+    "name": "bridge",
+    "read": true,
+    "write": true,
+    "from": "bridge"
+   }
+  ]
+ },
+ "expect": {
+  "reply": {
+   "result": {
+    "sent": {
+     "do": "pack"
+    }
+   }
+  }
+ },
+ "design": "model.sc"
+}

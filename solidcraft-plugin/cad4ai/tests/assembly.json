@@ -1,0 +1,25 @@
+{
+ "entry": "assembly",
+ "params": {},
+ "grants": {
+  "folders": [
+   {
+    "name": "bridge",
+    "read": true,
+    "write": true,
+    "from": "bridge"
+   }
+  ]
+ },
+ "expect": {
+  "reply": {
+   "result": {
+    "sent": {
+     "do": "explode",
+     "mode": "asm"
+    }
+   }
+  }
+ },
+ "design": "model.sc"
+}

@@ -1,8 +1,8 @@
 {
   "id": "cad4ai",
   "name": "CAD4Ai",
-  "version": "0.1.0",
-  "description": "Parameters, variants and checks of a model Claude wrote with CAD4Ai, and messages back to the chat.",
+  "version": "0.2.0",
+  "description": "CAD4Ai beside a model Claude wrote: parameters with search, variants, versions, open / save / Pack and Go / export, exploded views, checks, computations, the self-enhance log and messages back to the chat.",
   "min_host_version": "0.62.0",
   "capabilities": [
     "commands@0.2",
@@ -40,6 +40,70 @@
         }
       },
       {
+        "name": "find",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "export",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "version-row",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "radial",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "fem",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "dfm",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "optimise",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "log-row",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
         "name": "open-variant",
         "effect": "edit",
         "input_schema": {
@@ -56,7 +120,71 @@
         }
       },
       {
+        "name": "open",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "save",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "pack",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "disassembly",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "assembly",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "step-next",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "step-row",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
         "name": "checks",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "compare",
         "effect": "edit",
         "input_schema": {
           "type": "object",
@@ -89,31 +217,6 @@
         "host_ui": false
       },
       {
-        "name": "set-switch",
-        "effect": "edit",
-        "input_schema": {
-          "type": "object",
-          "title": "Set switch",
-          "required": [
-            "name",
-            "value"
-          ],
-          "properties": {
-            "name": {
-              "type": "string",
-              "title": "Parameter",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "value": {
-              "type": "boolean",
-              "title": "On"
-            }
-          }
-        },
-        "host_ui": false
-      },
-      {
         "name": "ask",
         "effect": "edit",
         "input_schema": {
@@ -131,6 +234,255 @@
             }
           }
         }
+      },
+      {
+        "name": "search",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Find parameter",
+          "required": [],
+          "properties": {
+            "text": {
+              "type": "string",
+              "title": "Name, meaning or group (empty = all)",
+              "maxLength": 80
+            }
+          }
+        },
+        "host_ui": false
+      },
+      {
+        "name": "export-as",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Export",
+          "required": [
+            "format",
+            "quality"
+          ],
+          "properties": {
+            "format": {
+              "type": "string",
+              "title": "Format",
+              "enum": [
+                "step",
+                "step-merged",
+                "iges",
+                "brep",
+                "stl",
+                "3mf",
+                "obj",
+                "glb",
+                "gltf",
+                "amf",
+                "wrl"
+              ]
+            },
+            "quality": {
+              "type": "string",
+              "title": "Mesh quality",
+              "enum": [
+                "coarse",
+                "normal",
+                "fine"
+              ]
+            }
+          }
+        },
+        "host_ui": false
+      },
+      {
+        "name": "version",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Version",
+          "required": [
+            "id",
+            "action"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "title": "Version",
+              "maxLength": 40
+            },
+            "action": {
+              "type": "string",
+              "title": "Do",
+              "enum": [
+                "open",
+                "restore parameters"
+              ]
+            }
+          }
+        },
+        "host_ui": false
+      },
+      {
+        "name": "radial-at",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Radial explode",
+          "required": [
+            "percent"
+          ],
+          "properties": {
+            "percent": {
+              "type": "number",
+              "title": "Distance [%], 0 = off",
+              "minimum": 0,
+              "maximum": 150
+            }
+          }
+        },
+        "host_ui": false
+      },
+      {
+        "name": "run-fem",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Strength (voxel FEM)",
+          "required": [
+            "fix",
+            "load"
+          ],
+          "properties": {
+            "part": {
+              "type": "string",
+              "title": "Part (empty = the selected one)",
+              "maxLength": 120
+            },
+            "fix": {
+              "type": "string",
+              "title": "Fixed at (zmin, plane:Z=20, hole:6.6; several with ;)",
+              "maxLength": 200
+            },
+            "load": {
+              "type": "string",
+              "title": "Load [N] as region=Fx,Fy,Fz",
+              "maxLength": 200
+            },
+            "material": {
+              "type": "string",
+              "title": "Material (empty = from parts.json, else steel)",
+              "maxLength": 40
+            },
+            "elements": {
+              "type": "number",
+              "title": "Elements",
+              "minimum": 2000,
+              "maximum": 400000
+            }
+          }
+        },
+        "host_ui": false
+      },
+      {
+        "name": "run-dfm",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Manufacturability (DFM)",
+          "required": [
+            "process"
+          ],
+          "properties": {
+            "part": {
+              "type": "string",
+              "title": "Part (empty = the selected one)",
+              "maxLength": 120
+            },
+            "process": {
+              "type": "string",
+              "title": "Process",
+              "enum": [
+                "print",
+                "mill",
+                "mould"
+              ]
+            }
+          }
+        },
+        "host_ui": false
+      },
+      {
+        "name": "run-optimise",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Optimise parameters",
+          "required": [
+            "vary",
+            "objective"
+          ],
+          "properties": {
+            "vary": {
+              "type": "string",
+              "title": "Vary, e.g. WALL=2..5; RIB_N=0..4",
+              "maxLength": 400
+            },
+            "objective": {
+              "type": "string",
+              "title": "Goal",
+              "enum": [
+                "mass",
+                "volume",
+                "size.z",
+                "fem.max_disp_mm"
+              ]
+            },
+            "conditions": {
+              "type": "string",
+              "title": "Conditions, e.g. collisions==0; size.z<=120",
+              "maxLength": 400
+            },
+            "apply": {
+              "type": "boolean",
+              "title": "Apply the best values"
+            },
+            "budget": {
+              "type": "number",
+              "title": "Budget (runs)",
+              "minimum": 4,
+              "maximum": 200
+            }
+          }
+        },
+        "host_ui": false
+      },
+      {
+        "name": "log-entry",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Self-enhance entry",
+          "required": [
+            "id",
+            "action"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "title": "Entry",
+              "maxLength": 20
+            },
+            "action": {
+              "type": "string",
+              "title": "Do",
+              "enum": [
+                "ask Claude to fix",
+                "done",
+                "reject"
+              ]
+            }
+          }
+        },
+        "host_ui": false
       }
     ],
     "permissions": {
@@ -162,7 +514,8 @@
                   "group": [
                     1,
                     2,
-                    3
+                    3,
+                    4
                   ]
                 }
               },
@@ -186,6 +539,32 @@
                 "widget": {
                   "toolbar": [
                     {
+                      "label": "Open",
+                      "icon": null,
+                      "entry": "open"
+                    },
+                    {
+                      "label": "Save",
+                      "icon": null,
+                      "entry": "save"
+                    },
+                    {
+                      "label": "Pack and Go",
+                      "icon": null,
+                      "entry": "pack"
+                    },
+                    {
+                      "label": "Export",
+                      "icon": null,
+                      "entry": "export"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
                       "label": "Message",
                       "icon": null,
                       "entry": "message"
@@ -196,9 +575,9 @@
                       "entry": "undo"
                     },
                     {
-                      "label": "Check",
+                      "label": "Find",
                       "icon": null,
-                      "entry": "checks"
+                      "entry": "find"
                     },
                     {
                       "label": "Refresh",
@@ -213,15 +592,31 @@
                   "tabs": [
                     {
                       "label": "Parameters",
-                      "child": 4
-                    },
-                    {
-                      "label": "Variants",
                       "child": 5
                     },
                     {
-                      "label": "Checks",
+                      "label": "Variants",
                       "child": 6
+                    },
+                    {
+                      "label": "Versions",
+                      "child": 7
+                    },
+                    {
+                      "label": "Explode",
+                      "child": 8
+                    },
+                    {
+                      "label": "Checks",
+                      "child": 11
+                    },
+                    {
+                      "label": "Compute",
+                      "child": 14
+                    },
+                    {
+                      "label": "Log",
+                      "child": 18
                     }
                   ]
                 }
@@ -285,6 +680,110 @@
               {
                 "widget": {
                   "table": {
+                    "bind": "/versions",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "when",
+                        "label": "Saved",
+                        "unit": null
+                      },
+                      {
+                        "key": "label",
+                        "label": "Label",
+                        "unit": null
+                      },
+                      {
+                        "key": "params",
+                        "label": "Changed",
+                        "unit": null
+                      }
+                    ],
+                    "select": "single",
+                    "on_select": null,
+                    "on_edit": "version-row"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "group": [
+                    9,
+                    10
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Radial",
+                      "icon": null,
+                      "entry": "radial"
+                    },
+                    {
+                      "label": "Disassembly",
+                      "icon": null,
+                      "entry": "disassembly"
+                    },
+                    {
+                      "label": "Assembly",
+                      "icon": null,
+                      "entry": "assembly"
+                    },
+                    {
+                      "label": "Next step",
+                      "icon": null,
+                      "entry": "step-next"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/steps",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "n",
+                        "label": "Step",
+                        "unit": null
+                      },
+                      {
+                        "key": "text",
+                        "label": "Parts",
+                        "unit": null
+                      }
+                    ],
+                    "select": "single",
+                    "on_select": null,
+                    "on_edit": "step-row"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "group": [
+                    12,
+                    13
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Run checks",
+                      "icon": null,
+                      "entry": "checks"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "table": {
                     "bind": "/checks",
                     "row_id": "id",
                     "columns": [
@@ -297,6 +796,98 @@
                     "select": "none",
                     "on_select": null,
                     "on_edit": null
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "group": [
+                    15,
+                    16,
+                    17
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "FEM",
+                      "icon": null,
+                      "entry": "fem"
+                    },
+                    {
+                      "label": "DFM",
+                      "icon": null,
+                      "entry": "dfm"
+                    },
+                    {
+                      "label": "Optimise",
+                      "icon": null,
+                      "entry": "optimise"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Compare variants",
+                      "icon": null,
+                      "entry": "compare"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/results",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "line",
+                        "label": "Result",
+                        "unit": null
+                      }
+                    ],
+                    "select": "none",
+                    "on_select": null,
+                    "on_edit": null
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/log",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "sev",
+                        "label": "Severity",
+                        "unit": null
+                      },
+                      {
+                        "key": "times",
+                        "label": "Times",
+                        "unit": null
+                      },
+                      {
+                        "key": "what",
+                        "label": "Problem",
+                        "unit": null
+                      },
+                      {
+                        "key": "proposal",
+                        "label": "Proposal",
+                        "unit": null
+                      }
+                    ],
+                    "select": "single",
+                    "on_select": null,
+                    "on_edit": "log-row"
                   }
                 }
               }

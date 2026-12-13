@@ -2,11 +2,16 @@
 
 A docked panel for a model that Claude wrote with CAD4Ai and shows in [SolidCraft](https://github.com/tangency-labs/solidcraft):
 
-- **Parameters** of the model's script with their ranges. A double-click opens the value; Apply rebuilds the model.
-- **Variants** (`name@label.cad4ai`): a double-click opens one in its own tab.
-- **Checks**: collisions and the other checks CAD4Ai runs after an export.
-- **Message**: a text for Claude, with what is selected and the open review notes, as a draft in the chat.
-- **Undo** takes the last parameter change back.
+- **Open, Save, Pack and Go, Export** as in the viewer; the dialogs open on this computer. Save writes the
+  SolidCraft design, the project the model is in and a version. The `.cad4ai` model itself is written by the script:
+  geometry edited by hand in SolidCraft does not go back into it.
+- **Parameters** of the model's script with their ranges and a search (Find). A double-click opens the value.
+- **Variants** and **Versions**: a double-click opens one in its own tab (a version can also give its parameters back).
+- **Explode**: radial, or the disassembly plan step by step (assembly: the same backwards). Without a plan the button
+  asks Claude for one.
+- **Checks**, **Compute** (FEM, DFM, optimisation, variants) and the self-enhance **Log**.
+- **Message**: a text for Claude with what is selected and the open notes, as a draft in the chat. **Undo** takes the
+  last parameter change back.
 
 ## Install
 1. SolidCraft 0.62 or newer. Preferences > AI > "Let AI agents connect" on.

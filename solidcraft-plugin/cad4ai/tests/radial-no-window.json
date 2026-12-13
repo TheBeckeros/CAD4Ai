@@ -1,0 +1,19 @@
+{
+ "entry": "radial",
+ "params": {},
+ "grants": {
+  "folders": [
+   {
+    "name": "bridge",
+    "read": true,
+    "write": true,
+    "from": "bridge"
+   }
+  ]
+ },
+ "expect": {
+  "error": "any",
+  "message": "requires the app form"
+ },
+ "design": "model.sc"
+}

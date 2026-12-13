@@ -1,8 +1,7 @@
 {
- "entry": "set-switch",
+ "entry": "log-row",
  "params": {
-  "name": "RIB",
-  "value": false
+  "row": "3"
  },
  "grants": {
   "folders": [
@@ -15,15 +14,8 @@
   ]
  },
  "expect": {
-  "reply": {
-   "result": {
-    "sent": {
-     "do": "set",
-     "name": "RIB",
-     "value": false
-    }
-   }
-  }
+  "error": "any",
+  "message": "requires the app form"
  },
  "design": "model.sc"
 }

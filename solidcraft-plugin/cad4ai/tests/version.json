@@ -1,0 +1,29 @@
+{
+ "entry": "version",
+ "params": {
+  "id": "20261213-1",
+  "action": "open"
+ },
+ "grants": {
+  "folders": [
+   {
+    "name": "bridge",
+    "read": true,
+    "write": true,
+    "from": "bridge"
+   }
+  ]
+ },
+ "expect": {
+  "reply": {
+   "result": {
+    "sent": {
+     "do": "version",
+     "id": "20261213-1",
+     "action": "open"
+    }
+   }
+  }
+ },
+ "design": "model.sc"
+}

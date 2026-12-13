@@ -90,10 +90,11 @@ def joints(model, parts, ids, volume):
     return {"joints": out}, {occ(p) for p in moving}, skipped
 
 
-def explode(model):
-    """[(part name, [x, y, z])]: where every part is when all steps of <model>.explode.json are done."""
+def explode(model, upto=None):
+    """[(part name, [x, y, z])]: where every part is when all steps of <model>.explode.json are done (`upto`: only the
+    first so many)."""
     move = {}
-    for s in _read(model, "explode").get("steps") or []:
+    for s in (_read(model, "explode").get("steps") or [])[:upto]:
         d = _unit(s.get("direction") or [])
         if not d or not isinstance(s.get("distance"), (int, float)):
             continue

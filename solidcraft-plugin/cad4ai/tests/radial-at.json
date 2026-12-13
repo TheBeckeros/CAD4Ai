@@ -1,0 +1,28 @@
+{
+ "entry": "radial-at",
+ "params": {
+  "percent": 40
+ },
+ "grants": {
+  "folders": [
+   {
+    "name": "bridge",
+    "read": true,
+    "write": true,
+    "from": "bridge"
+   }
+  ]
+ },
+ "expect": {
+  "reply": {
+   "result": {
+    "sent": {
+     "do": "explode",
+     "mode": "radial",
+     "percent": 40
+    }
+   }
+  }
+ },
+ "design": "model.sc"
+}

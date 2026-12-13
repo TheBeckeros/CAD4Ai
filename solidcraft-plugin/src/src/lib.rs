@@ -1,7 +1,8 @@
 //! The CAD4Ai panel in SolidCraft.
 //!
 //! The plugin computes nothing: it shows `<key>/state.json` of the granted folder and writes the person's requests
-//! beside it. The other side is `viewer/cadtools/sc/serve.py` of CAD4Ai. `<key>` is in the design's metadata.
+//! beside it. The other side is `viewer/cadtools/sc/serve.py` (and `panel.py`) of CAD4Ai. `<key>` is in the design's
+//! metadata.
 
 wit_bindgen::generate!({ path: "wit", world: "panel-plugin" });
 
@@ -16,6 +17,8 @@ use serde_json::{json, Value};
 const PANEL: &str = "model";
 const GRANT: &str = "bridge";
 const META: &str = "io.github.cad4ai.bridge";
+// the folder of requests from a design that is no CAD4Ai model
+const ANY: &str = "any";
 
 struct Plugin;
 
@@ -23,13 +26,19 @@ impl exports::craft::plugin::entry::Guest for Plugin {
     fn execute(entry: String, params: String) -> Result<String, PluginError> {
         let params: Value = serde_json::from_str(&params).map_err(|e| invalid("params", e))?;
         let Some(key) = key()? else {
-            clear("Not a CAD4Ai model. In Claude: cad4ai sc show <model>.cad4ai")?;
+            // any other design, an empty tab too: Open works there, nothing else does
+            if entry == "open" {
+                return request(ANY, json!({"do": "open"}));
+            }
+            let last = state(ANY).ok().map(|s| plain(&s["status"])).filter(|s| !s.is_empty());
+            clear(&last.unwrap_or_else(|| "Not a CAD4Ai model: press Open and pick a .cad4ai".into()))?;
             return if entry == "refresh" { Ok("{}".into()) } else { Err(PluginError::Unsupported("this design is not a CAD4Ai model".into())) };
         };
+        let row = || params["row"].as_str().filter(|r| !r.is_empty()).ok_or_else(|| invalid("row", "select a line first"));
         match entry.as_str() {
             "refresh" => {
                 let state = state(&key)?;
-                show(&state)?;
+                show(&key, &state)?;
                 Ok(json!({"model": state["model"], "params": state["params"].as_array().map_or(0, Vec::len)}).to_string())
             }
             // A double-click on a parameter: its value in SolidCraft's own form; Apply runs `set-parameter`.
@@ -40,24 +49,63 @@ impl exports::craft::plugin::entry::Guest for Plugin {
                     return Ok("{}".into()); // a heading
                 };
                 let on = if p["type"] == "bool" { json!(p["value"] == true || p["value"] == 1) } else { p["value"].clone() };
-                forms::open(if p["type"] == "bool" { "set-switch" } else { "set-parameter" }, &json!({"name": row, "value": on}).to_string())?;
-                Ok("{}".into())
+                // a switch is 1 or 0: one entry for every type (a plugin may have 32)
+                let on = if on.is_boolean() { json!(i32::from(on == true)) } else { on };
+                ask_for("set-parameter", json!({"name": row, "value": on}))
             }
-            "message" => {
-                forms::open("ask", &json!({"text": ""}).to_string())?;
-                Ok("{}".into())
+            "set-parameter" => request(&key, json!({"do": "set", "name": params["name"], "value": params["value"]})),
+            // The search of the parameter table. It is kept beside the state, so Refresh keeps it.
+            "find" => ask_for("search", json!({"text": filter(&key)})),
+            "search" => {
+                let text = params["text"].as_str().unwrap_or_default().trim().to_string();
+                files::write_file(GRANT, &format!("{key}/find.json"), json!({"text": text}).to_string().as_bytes())?;
+                show(&key, &state(&key)?)?;
+                Ok(json!({"find": text}).to_string())
             }
-            "set-parameter" | "set-switch" => request(&key, json!({"do": "set", "name": params["name"], "value": params["value"]})),
+            "message" => ask_for("ask", json!({"text": ""})),
             "ask" => request(&key, json!({"do": "ask", "text": params["text"]})),
             "undo" => request(&key, json!({"do": "undo"})),
+            "open" => request(&key, json!({"do": "open"})),
+            "save" => request(&key, json!({"do": "save"})),
+            "pack" => request(&key, json!({"do": "pack"})),
+            "export" => ask_for("export-as", json!({"format": "step", "quality": "normal"})),
+            "export-as" => request(&key, json!({"do": "export", "format": params["format"], "quality": params["quality"]})),
+            "open-variant" => request(&key, json!({"do": "variant", "name": row()?})),
+            "version-row" => ask_for("version", json!({"id": row()?, "action": "open"})),
+            "version" => request(&key, json!({"do": "version", "id": params["id"], "action": params["action"]})),
+            "radial" => ask_for("radial-at", json!({"percent": 50})),
+            "radial-at" => request(&key, json!({"do": "explode", "mode": "radial", "percent": params["percent"]})),
+            "disassembly" => request(&key, json!({"do": "explode", "mode": "dis"})),
+            "assembly" => request(&key, json!({"do": "explode", "mode": "asm"})),
+            "step-next" => request(&key, json!({"do": "explode", "mode": "next"})),
+            "step-row" => request(&key, json!({"do": "explode", "mode": "step", "n": row()?})),
             "checks" => request(&key, json!({"do": "checks"})),
-            "open-variant" => {
-                let row = params["row"].as_str().ok_or_else(|| invalid("row", "select a variant first"))?;
-                request(&key, json!({"do": "variant", "name": row}))
-            }
+            "fem" => ask_for("run-fem", json!({"part": "", "fix": "zmin", "load": "zmax=0,0,-100", "material": "", "elements": 40000})),
+            "run-fem" => request(&key, merged("compute", "fem", &params)),
+            "dfm" => ask_for("run-dfm", json!({"part": "", "process": "print"})),
+            "run-dfm" => request(&key, merged("compute", "dfm", &params)),
+            "optimise" => ask_for("run-optimise", json!({"vary": "", "objective": "mass", "conditions": "", "budget": 20, "apply": false})),
+            "run-optimise" => request(&key, merged("compute", "optimize", &params)),
+            "compare" => request(&key, json!({"do": "compute", "tool": "variants"})),
+            "log-row" => ask_for("log-entry", json!({"id": row()?, "action": "ask Claude to fix"})),
+            "log-entry" => request(&key, json!({"do": "log", "id": params["id"], "action": params["action"]})),
             _ => Err(invalid("entry", format!("no entry `{entry}`"))),
         }
     }
+}
+
+/// SolidCraft's own form for the parameters of `entry`, filled in with `values`; Apply runs it.
+fn ask_for(entry: &str, values: Value) -> Result<String, PluginError> {
+    forms::open(entry, &values.to_string())?;
+    Ok("{}".into())
+}
+
+/// The form's values as a request.
+fn merged(action: &str, tool: &str, params: &Value) -> Value {
+    let mut body = params.as_object().cloned().unwrap_or_default();
+    body.insert("do".into(), json!(action));
+    body.insert("tool".into(), json!(tool));
+    Value::Object(body)
 }
 
 /// The design's folder name in the exchange folder, when CAD4Ai made the design.
@@ -73,6 +121,12 @@ fn key() -> Result<Option<String>, PluginError> {
 fn state(key: &str) -> Result<Value, PluginError> {
     let bytes = files::read_file(GRANT, &format!("{key}/state.json"))?;
     serde_json::from_slice(&bytes).map_err(|e| invalid("state.json", e))
+}
+
+fn filter(key: &str) -> String {
+    let read = files::read_file(GRANT, &format!("{key}/find.json")).ok();
+    let v: Value = read.and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    v["text"].as_str().unwrap_or_default().to_string()
 }
 
 /// Leave a request for CAD4Ai; its answer comes back as a new state.
@@ -99,13 +153,34 @@ fn plain(v: &Value) -> String {
     }
 }
 
-fn show(state: &Value) -> Result<(), PluginError> {
-    let status = plain(&state["status"]);
-    let mut cells = vec![text("/status/text", if status.is_empty() { "ready" } else { &status })];
+/// The rows of one list of the state as the table `name`: `id` from the row's own key, or its number.
+fn table(cells: &mut Vec<Datum>, state: &Value, name: &str, id: Option<&str>, columns: &[&str]) {
+    for (i, r) in state[name].as_array().into_iter().flatten().enumerate() {
+        let row = id.map_or_else(|| i.to_string(), |k| plain(&r[k]));
+        cells.push(text(&format!("/{name}/{i}/id"), &row));
+        for c in columns {
+            cells.push(text(&format!("/{name}/{i}/{c}"), &plain(&r[*c])));
+        }
+    }
+}
+
+fn show(key: &str, state: &Value) -> Result<(), PluginError> {
+    let find = filter(key).to_lowercase();
+    let mut status = plain(&state["status"]);
+    if status.is_empty() {
+        status = "ready".into();
+    }
+    if !find.is_empty() {
+        status = format!("{status} · parameters with \"{find}\" (Find, empty = all)");
+    }
+    let mut cells = vec![text("/status/text", &status)];
     let mut row = 0;
     let mut group = String::new();
     for p in state["params"].as_array().into_iter().flatten() {
         let name = plain(&p["name"]);
+        if !find.is_empty() && !["name", "comment", "group"].iter().any(|k| plain(&p[*k]).to_lowercase().contains(&find)) {
+            continue;
+        }
         if p["group"].as_str().unwrap_or_default() != group {
             group = plain(&p["group"]);
             cells.push(text(&format!("/params/{row}/id"), &format!("# {group}")));
@@ -130,10 +205,11 @@ fn show(state: &Value) -> Result<(), PluginError> {
         cells.push(text(&format!("/variants/{i}/name"), &plain(&v["name"])));
         cells.push(text(&format!("/variants/{i}/shown"), if v["active"] == true { "this design" } else { "" }));
     }
-    for (i, line) in state["checks"].as_array().into_iter().flatten().enumerate() {
-        cells.push(text(&format!("/checks/{i}/id"), &i.to_string()));
-        cells.push(text(&format!("/checks/{i}/line"), &plain(line)));
-    }
+    table(&mut cells, state, "versions", Some("id"), &["when", "label", "params"]);
+    table(&mut cells, state, "steps", Some("n"), &["n", "text"]);
+    table(&mut cells, state, "checks", None, &["line"]);
+    table(&mut cells, state, "results", None, &["line"]);
+    table(&mut cells, state, "log", Some("id"), &["sev", "times", "what", "proposal"]);
     ui::clear_data(PANEL)?;
     ui::set_data(PANEL, &cells)
 }
@@ -141,41 +217,42 @@ fn show(state: &Value) -> Result<(), PluginError> {
 impl exports::craft::plugin::ui_provider::Guest for Plugin {
     /// The same panel as `runtime.ui` in plugin.json; the host compares the two on every run.
     fn describe() -> Declarations {
-        let button = |label: &str, entry: &str| ButtonSpec { label: label.into(), icon: None, entry: entry.into() };
-        let table = |bind: &str, columns: &[(&str, &str)], select: SelectionMode, on_edit: Option<&str>| {
-            Node {
-                widget: Widget::Table(TableSpec {
-                    bind: bind.into(),
-                    row_id: "id".into(),
-                    columns: columns.iter().map(|(k, l)| Column { key: (*k).into(), label: (*l).into(), unit: None }).collect(),
-                    select,
-                    on_select: None,
-                    on_edit: on_edit.map(Into::into),
-                }),
-            }
+        let group = |children: &[u32]| Node { widget: Widget::Group(children.to_vec()) };
+        let bar = |buttons: &[(&str, &str)]| Node {
+            widget: Widget::Toolbar(buttons.iter().map(|(l, e)| ButtonSpec { label: (*l).into(), icon: None, entry: (*e).into() }).collect()),
+        };
+        let table = |bind: &str, columns: &[(&str, &str)], on_edit: Option<&str>| Node {
+            widget: Widget::Table(TableSpec {
+                bind: bind.into(),
+                row_id: "id".into(),
+                columns: columns.iter().map(|(k, l)| Column { key: (*k).into(), label: (*l).into(), unit: None }).collect(),
+                select: if on_edit.is_some() { SelectionMode::Single } else { SelectionMode::None },
+                on_select: None,
+                on_edit: on_edit.map(Into::into),
+            }),
         };
         let status = Field { key: "text".into(), label: "Status".into(), kind: FieldKind::Text, choices: vec![], on_change: None };
-        let tab = |label: &str, child: u32| Tab { label: label.into(), child };
+        let tabs = [("Parameters", 5), ("Variants", 6), ("Versions", 7), ("Explode", 8), ("Checks", 11), ("Compute", 14), ("Log", 18)];
         let nodes = vec![
-            Node { widget: Widget::Group(vec![1, 2, 3]) },
+            group(&[1, 2, 3, 4]),
             Node { widget: Widget::Form(FormSpec { bind: "/status".into(), fields: vec![status] }) },
-            Node {
-                widget: Widget::Toolbar(vec![
-                    button("Message", "message"),
-                    button("Undo", "undo"),
-                    button("Check", "checks"),
-                    button("Refresh", "refresh"),
-                ]),
-            },
-            Node { widget: Widget::Tabs(vec![tab("Parameters", 4), tab("Variants", 5), tab("Checks", 6)]) },
-            table(
-                "/params",
-                &[("name", "Parameter"), ("value", "Value"), ("range", "Range"), ("comment", "Meaning")],
-                SelectionMode::Single,
-                Some("edit"),
-            ),
-            table("/variants", &[("name", "Variant"), ("shown", "Shown")], SelectionMode::Single, Some("open-variant")),
-            table("/checks", &[("line", "Result")], SelectionMode::None, None),
+            bar(&[("Open", "open"), ("Save", "save"), ("Pack and Go", "pack"), ("Export", "export")]),
+            bar(&[("Message", "message"), ("Undo", "undo"), ("Find", "find"), ("Refresh", "refresh")]),
+            Node { widget: Widget::Tabs(tabs.iter().map(|(l, c)| Tab { label: (*l).into(), child: *c }).collect()) },
+            table("/params", &[("name", "Parameter"), ("value", "Value"), ("range", "Range"), ("comment", "Meaning")], Some("edit")),
+            table("/variants", &[("name", "Variant"), ("shown", "Shown")], Some("open-variant")),
+            table("/versions", &[("when", "Saved"), ("label", "Label"), ("params", "Changed")], Some("version-row")),
+            group(&[9, 10]),
+            bar(&[("Radial", "radial"), ("Disassembly", "disassembly"), ("Assembly", "assembly"), ("Next step", "step-next")]),
+            table("/steps", &[("n", "Step"), ("text", "Parts")], Some("step-row")),
+            group(&[12, 13]),
+            bar(&[("Run checks", "checks")]),
+            table("/checks", &[("line", "Result")], None),
+            group(&[15, 16, 17]),
+            bar(&[("FEM", "fem"), ("DFM", "dfm"), ("Optimise", "optimise")]),
+            bar(&[("Compare variants", "compare")]),
+            table("/results", &[("line", "Result")], None),
+            table("/log", &[("sev", "Severity"), ("times", "Times"), ("what", "Problem"), ("proposal", "Proposal")], Some("log-row")),
         ];
         let panel = PanelSpec {
             id: PANEL.into(),

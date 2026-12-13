@@ -26,6 +26,8 @@ overwrite it.
   its notes and looks.
 - `motion.json` arrives as joints (revolute, prismatic, parent, limits), `explode.json` as the exploded view "CAD4Ai
   disassembly". Gear ratios, crank linkages and `free` parts do not arrive yet.
+- The **CAD4Ai panel** also has the viewer's Open / Save / Pack and Go / Export, versions, exploded views, Checks,
+  Compute and the self-enhance log (`cadtools/sc/panel.py`).
 - The **CAD4Ai panel** (plugin in `solidcraft-plugin/`) changes script parameters itself: read the script again before
   you edit it. Its **Message** button puts a draft "From SolidCraft, model ..." with the selection and the open notes
   into this chat.

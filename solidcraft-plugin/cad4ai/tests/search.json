@@ -1,0 +1,24 @@
+{
+ "entry": "search",
+ "params": {
+  "text": "lid"
+ },
+ "grants": {
+  "folders": [
+   {
+    "name": "bridge",
+    "read": true,
+    "write": true,
+    "from": "bridge"
+   }
+  ]
+ },
+ "expect": {
+  "reply": {
+   "result": {
+    "find": "lid"
+   }
+  }
+ },
+ "design": "model.sc"
+}

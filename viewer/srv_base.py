@@ -92,36 +92,45 @@ def _cur_step():
     return step, cur.get("script")
 
 
-def start_job(body):
-    """Long local computations of the Checks / Compute windows, run by cad4ai.py in the background."""
-    tool = body.get("tool")
-    step, script = _cur_step()
-    cli = [sys.executable, "-B", os.path.join(HERE, "cad4ai.py")]
+def job_args(tool, body, step, script):
+    """The cad4ai.py arguments of one computation; ValueError with a text for the person."""
     if tool in ("report", "variants"):
         if not step:
-            return {"ok": False, "error": "no STEP model open"}
+            raise ValueError("no STEP model open")
         args = [tool, step]
     elif tool == "fem":
         if not step:
-            return {"ok": False, "error": "no STEP model open"}
+            raise ValueError("no STEP model open")
         args = ["fem", step, str(body["part"])] + sum((["--fix", f] for f in body.get("fix") or []), []) + \
             sum((["--load", f] for f in body.get("load") or []), []) + ["--elements", str(int(body.get("elements") or 40000))]
         if body.get("material"):
             args += ["--material", str(body["material"])]
     elif tool == "dfm":
         if not step:
-            return {"ok": False, "error": "no STEP model open"}
+            raise ValueError("no STEP model open")
         args = ["dfm", step, str(body["part"]), "--process", str(body.get("process") or "print")]
     elif tool == "optimize":
         if not script:
-            return {"ok": False, "error": "the model has no parametric script"}
+            raise ValueError("the model has no parametric script")
         args = ["optimize", script] + sum((["--vary", v] for v in body.get("vary") or []), []) + \
             [("--maximize" if body.get("maximize") else "--minimize"), str(body.get("objective") or "mass")] + \
             sum((["--subject", c] for c in body.get("subject") or []), []) + ["--budget", str(int(body.get("budget") or 20))]
         if body.get("fem"):
             args += ["--fem", str(body["fem"])]
     else:
-        return {"ok": False, "error": f"unknown tool {tool}"}
+        raise ValueError(f"unknown tool {tool}")
+    return args
+
+
+def start_job(body):
+    """Long local computations of the Checks / Compute windows, run by cad4ai.py in the background."""
+    tool = body.get("tool")
+    step, script = _cur_step()
+    cli = [sys.executable, "-B", os.path.join(HERE, "cad4ai.py")]
+    try:
+        args = job_args(tool, body, step, script)
+    except ValueError as e:
+        return {"ok": False, "error": str(e)}
     jid = secrets.token_hex(4)
     JOBS[jid] = {"id": jid, "tool": tool, "state": "running", "t0": time.time(), "result": None}
 

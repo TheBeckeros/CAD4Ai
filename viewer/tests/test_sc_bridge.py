@@ -26,7 +26,9 @@ os.environ["CAD4AI_SC_SYNC"] = "0"
 
 import cadquery as cq  # noqa: E402
 from cadtools import native  # noqa: E402
-from cadtools.sc import bridge, client, serve, writer  # noqa: E402
+from cadtools.sc import bridge, client, panel, serve, writer  # noqa: E402
+
+RUN = panel._run
 
 TMP = tempfile.mkdtemp()
 SCRIPT = '''import os, sys
@@ -101,6 +103,42 @@ def test_panel():
     with open(os.path.join(serve.ROOT, "nobody", "request-1.json"), "w") as f:
         f.write('{"do": "set", "name": "LID_T", "value": 4}')
     assert serve.step() == 1 and not os.path.exists(os.path.join(serve.ROOT, "nobody", "state.json"))
+
+
+def test_tools():
+    s, m, key = _box()
+    assert _ask(key, do="set", name="LID_T", value=4).startswith("LID_T 3")
+    st = _state(key)
+    assert st["versions"] and st["steps"] == [] and isinstance(st["log"], list)
+    assert _ask(key, do="save").startswith("saved: version")
+    assert _ask(key, do="set", name="LID_T", value=5).startswith("LID_T 4")
+    assert len(_state(key)["versions"]) >= 2 and "LID_T" in _state(key)["versions"][0]["params"]
+    old = _state(key)["versions"][-1]     # the oldest: LID_T = 4
+    assert _ask(key, do="version", id=old["id"], action="restore parameters").startswith("LID_T 5")
+    assert "LID_T = 4" in open(s, encoding="utf-8").read()
+    assert _ask(key, do="version", id="nope", action="open").startswith("refused")
+    assert _ask(key, do="export", format="exe", quality="normal").startswith("refused")
+    assert _ask(key, do="checks") == "checks done"
+    lines = [r["line"] for r in _state(key)["checks"]]
+    assert lines[0].startswith("2 parts") and "Collisions: none (" in " ".join(lines), lines
+    assert _ask(key, do="compute", tool="dfm", part="LID", process="print") == "dfm LID: done", _state(key)["status"]
+    assert any("wall" in r["line"] for r in _state(key)["results"])
+    assert _ask(key, do="compute", tool="dfm", part="", process="print").startswith("refused: write a part name")
+    assert _ask(key, do="compute", tool="optimize", vary="", objective="mass").startswith("refused: write what to vary")
+    status = _ask(key, do="explode", mode="dis")          # no plan: the request for one goes to the chat
+    assert "chat" in status, status
+
+
+def test_open_anywhere():
+    """Open works from a design that is no CAD4Ai model."""
+    seen, real = [], panel._open_tab
+    panel._run = lambda *a, **k: type("R", (), {"stdout": _box()[1] + "\n", "stderr": "", "returncode": 0})()
+    panel._open_tab = lambda model, what: seen.append(model) or f"{what} is open in its own tab"
+    try:
+        assert serve.handle(serve.ANY, {"do": "open"}) == "krabice.cad4ai is open in its own tab" and seen
+        assert serve.handle(serve.ANY, {"do": "set", "name": "LID_T", "value": 5}) is None
+    finally:
+        panel._open_tab, panel._run = real, RUN
 
 
 def test_state():

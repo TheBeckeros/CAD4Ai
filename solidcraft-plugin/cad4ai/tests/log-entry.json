@@ -1,0 +1,29 @@
+{
+ "entry": "log-entry",
+ "params": {
+  "id": "3",
+  "action": "done"
+ },
+ "grants": {
+  "folders": [
+   {
+    "name": "bridge",
+    "read": true,
+    "write": true,
+    "from": "bridge"
+   }
+  ]
+ },
+ "expect": {
+  "reply": {
+   "result": {
+    "sent": {
+     "do": "log",
+     "id": "3",
+     "action": "done"
+    }
+   }
+  }
+ },
+ "design": "model.sc"
+}

@@ -75,17 +75,22 @@ def _explode(c, folder, doc=None):
     for v in c.call("explode.list", {}, doc)["views"]:
         if v["name"] == motion.VIEW:
             c.call("explode.delete", {"view": v["id"]}, doc)
-    occ = {}
-    for k in c.call("component.list", {"compact": True}, doc)["components"]:
-        for o in k["occurrences"]:
-            occ.setdefault(k["name"], o["id"])
-    found = [{"occurrence": occ[n.split("#")[0]], "translate": t} for n, t in moves if n.split("#")[0] in occ]
+    found = occurrence_moves(c, moves, doc)
     if found:
         c.call("explode.create", {"name": motion.VIEW, "moves": found}, doc)
     with fsutil.locked(folder):
         state = writer.read_state(folder)
         state["explode"] = mark
         writer.write_state(folder, state)
+
+
+def occurrence_moves(c, moves, doc=None):
+    """[(part name, [x, y, z])] as the moves of an exploded view; parts the design does not have are left out."""
+    occ = {}
+    for k in c.call("component.list", {"compact": True}, doc)["components"]:
+        for o in k["occurrences"]:
+            occ.setdefault(k["name"], o["id"])
+    return [{"occurrence": occ[n.split("#")[0]], "translate": t} for n, t in moves if n.split("#")[0] in occ]
 
 
 def _drop_files(r):
@@ -118,6 +123,7 @@ def _publish(model, folder):
         serve.publish(key, model)
     except (OSError, ValueError, SyntaxError):
         pass   # a script that does not parse now: the panel keeps the last state
+    os.makedirs(os.path.join(serve.ROOT, serve.ANY), exist_ok=True)
     serve.ensure()
 
 

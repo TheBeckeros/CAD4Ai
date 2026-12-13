@@ -1,0 +1,28 @@
+{
+ "entry": "step-row",
+ "params": {
+  "row": "2"
+ },
+ "grants": {
+  "folders": [
+   {
+    "name": "bridge",
+    "read": true,
+    "write": true,
+    "from": "bridge"
+   }
+  ]
+ },
+ "expect": {
+  "reply": {
+   "result": {
+    "sent": {
+     "do": "explode",
+     "mode": "step",
+     "n": "2"
+    }
+   }
+  }
+ },
+ "design": "model.sc"
+}

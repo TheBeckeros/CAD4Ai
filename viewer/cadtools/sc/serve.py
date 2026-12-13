@@ -25,6 +25,7 @@ ROOT = os.path.join(core.APP_HOME, "sc-bridge")
 MODELS = os.path.join(core.APP_HOME, "sc-models.json")
 IDLE = 24 * 3600   # it waits for files only; the panel is dead without it
 BEAT = 5.0
+ANY = "any"   # requests of the panel over a design that is no CAD4Ai model: Open only
 
 
 def _viewer():
@@ -77,8 +78,9 @@ def _num(x):
     return int(x) if isinstance(x, bool) or float(x) == int(x) else round(float(x), 6)
 
 
-def publish(key, model, status=None, checks=None):
-    """Write <key>/state.json. `status` / `checks`: None keeps what the panel shows now."""
+def publish(key, model, status=None, checks=None, results=None):
+    """Write <key>/state.json. `status` / `checks` / `results`: None keeps what the panel shows now."""
+    from . import panel
     path = os.path.join(ROOT, key, "state.json")
     with fsutil.locked(path):
         old = _read(path, {}) or {}
@@ -98,7 +100,14 @@ def publish(key, model, status=None, checks=None):
                      native.folder_of(model))} for i in v["items"]],
                  "status": old.get("status", "") if status is None else status,
                  "checks": old.get("checks", []) if checks is None else checks, "undo": old.get("undo"),
+                 "results": old.get("results", []) if results is None else results,
                  "t": time.time()}
+        for name, make in (("versions", lambda: panel.versions(model)), ("steps", lambda: panel.steps(model)),
+                           ("log", panel.log_rows)):
+            try:
+                state[name] = make()
+            except Exception:  # noqa: BLE001 - one broken table must not take the panel with it
+                state[name] = old.get(name, [])
         _write(path, state)
     return state
 
@@ -167,16 +176,14 @@ def set_params(key, model, values, undo=False):
         raise ValueError(f"the script failed, the old value is back: {last[0].strip()[:200]}")
     res = bridge.sync(model, serve=False)
     threading.Thread(target=bridge.settle, args=(model,), daemon=True).start()
+    from . import panel
+    try:
+        panel.snapshot(model)   # the Versions tab, also when no viewer runs
+    except Exception:  # noqa: BLE001
+        pass
     _set_undo(key, None if undo else before)
     tail = "" if res["open"] else " (open the design to see it)"
     return f"{', '.join(changes)} in {time.time() - t:.1f} s{tail}"
-
-
-def _checks(model):
-    r = subprocess.run([sys.executable, "-B", os.path.join(VIEWER, "cad4ai.py"), "after", native.folder_of(model)],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    return [x.strip() for x in r.stdout.splitlines() if x.strip()][:60] or [(r.stderr or "no result").strip()[-200:]]
 
 
 def inbox(model):
@@ -220,12 +227,19 @@ def ask(model, text):
 
 def handle(key, req):
     """Do one request; every outcome ends as a status line of the panel."""
+    if key == ANY:
+        return _open_from_anywhere(req)
     model = model_of(key)
     if not model or not native.is_native(model):
         return None
+    from . import panel
     do = req.get("do")
+    extra = {}
     try:
-        checks = None
+        if do in panel.BUSY or do == "variant":
+            busy = panel.BUSY.get(do) or f"opening {str(req.get('name'))[:60]} ... a big model takes minutes the first time"
+            publish(key, model, status=busy)
+            refresh(key, model)
         if do == "set":
             status = set_params(key, model, {str(req.get("name")): req.get("value")})
         elif do == "undo":
@@ -233,23 +247,41 @@ def handle(key, req):
             status = set_params(key, model, old, undo=True) if old else "nothing to undo"
         elif do == "ask":
             status = ask(model, str(req.get("text") or "")[:4000])
-        elif do == "checks":
-            publish(key, model, status="checking ...")
-            refresh(key, model)
-            checks = _checks(model)
-            status = "checks done"
         elif do == "variant":
-            publish(key, model, status=f"opening {str(req.get('name'))[:60]} ... a big model takes minutes the first time")
-            refresh(key, model)
             status = _variant(model, str(req.get("name")))
+        elif do in panel.ACTIONS:
+            res = panel.ACTIONS[do](key, model, req)
+            if isinstance(res, dict):
+                status, extra = res.pop("status"), res
+            else:
+                status = res
         else:
             status = f"unknown request {do!r}"
     except ValueError as e:
-        status, checks = f"refused: {e}", None
+        status, extra = f"refused: {e}", {}
     except Exception as e:  # noqa: BLE001 - the panel must hear about it, and the next request must still be served
-        status, checks = f"failed: {type(e).__name__}: {str(e)[:200]}", None
-    publish(key, model, status=status, checks=checks)
+        status, extra = f"failed: {type(e).__name__}: {str(e)[:200]}", {}
+    publish(key, model, status=status, **extra)
     refresh(key, model)
+    return status
+
+
+def _open_from_anywhere(req):
+    from . import bridge, client, panel
+    if req.get("do") != "open":
+        return None
+    try:
+        status = panel.open_model(ANY, None, req)
+    except ValueError as e:
+        status = f"refused: {e}"
+    except Exception as e:  # noqa: BLE001
+        status = f"failed: {type(e).__name__}: {str(e)[:200]}"
+    _write(os.path.join(ROOT, ANY, "state.json"), {"status": status})
+    try:
+        with bridge._connect(ROOT) as c:
+            bridge.refresh_panel(c, {"active": True})
+    except client.ScError:
+        pass
     return status
 
 
@@ -329,7 +361,7 @@ def main():
     if running():
         return
     code, looked, renewed = _code(), time.time(), False
-    os.makedirs(ROOT, exist_ok=True)
+    os.makedirs(os.path.join(ROOT, ANY), exist_ok=True)
     stop = threading.Event()
 
     def beat():

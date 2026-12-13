@@ -1,0 +1,30 @@
+{
+ "entry": "run-fem",
+ "params": {
+  "fix": "zmin",
+  "load": "zmax=0,0,-100"
+ },
+ "grants": {
+  "folders": [
+   {
+    "name": "bridge",
+    "read": true,
+    "write": true,
+    "from": "bridge"
+   }
+  ]
+ },
+ "expect": {
+  "reply": {
+   "result": {
+    "sent": {
+     "do": "compute",
+     "tool": "fem",
+     "fix": "zmin",
+     "load": "zmax=0,0,-100"
+    }
+   }
+  }
+ },
+ "design": "model.sc"
+}

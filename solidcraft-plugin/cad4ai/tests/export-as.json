@@ -1,0 +1,29 @@
+{
+ "entry": "export-as",
+ "params": {
+  "format": "stl",
+  "quality": "fine"
+ },
+ "grants": {
+  "folders": [
+   {
+    "name": "bridge",
+    "read": true,
+    "write": true,
+    "from": "bridge"
+   }
+  ]
+ },
+ "expect": {
+  "reply": {
+   "result": {
+    "sent": {
+     "do": "export",
+     "format": "stl",
+     "quality": "fine"
+    }
+   }
+  }
+ },
+ "design": "model.sc"
+}

@@ -47,5 +47,40 @@
  ],
  "checks": [
   "2 parts, no collisions"
- ]
+ ],
+ "versions": [
+  {
+   "id": "20261213-1",
+   "when": "13.12. 10:00",
+   "label": "export",
+   "params": "LID_T 3→4"
+  }
+ ],
+ "steps": [
+  {
+   "n": 1,
+   "text": "lid"
+  }
+ ],
+ "results": [
+  {
+   "line": "fem lid"
+  },
+  {
+   "line": "double-click here: open the picture",
+   "file": "x.png"
+  }
+ ],
+ "log": [
+  {
+   "id": 3,
+   "sev": "high",
+   "times": 2,
+   "what": "w",
+   "proposal": "p"
+  }
+ ],
+ "best": {
+  "LID_T": 3
+ }
 }
