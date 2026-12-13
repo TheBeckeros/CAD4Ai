@@ -90,23 +90,104 @@ def _file(step, tag):
     return p
 
 
-def render(step, size=900, highlight=None, labels=40, out=None):
+CLIP = re.compile(r"^\s*([xyz])\s*(<=|>=|<|>)\s*(-?\d+(?:\.\d+)?)\s*$", re.I)
+
+
+def clip_triangles(pts, tri, axis, op, value):
+    """The part of a triangle mesh on one side of the plane `axis` = value (op "<=" / "<" keeps the low side, ">=" /
+    ">" the high side). Triangles across the plane are cut exactly (a big flat face is two triangles: dropping by the
+    centroid would leave half the face). -> (points, triangles), unused points dropped."""
+    s = pts[:, axis] - value
+    if op in (">=", ">"):
+        s = -s
+    inside = s <= 1e-12
+    k = inside[tri].sum(1)
+    keep = tri[k == 3]
+    extra, new = [], []
+    n = len(pts)
+    for t in tri[(k > 0) & (k < 3)]:
+        poly = []
+        for i in range(3):
+            a, b = t[i], t[(i + 1) % 3]
+            if s[a] <= 1e-12:
+                poly.append(pts[a])
+            if (s[a] <= 1e-12) != (s[b] <= 1e-12):
+                u = s[a] / (s[a] - s[b])
+                poly.append(pts[a] + u * (pts[b] - pts[a]))
+        base = n + len(extra)
+        extra += poly
+        new += [[base, base + j, base + j + 1] for j in range(1, len(poly) - 1)]
+    allp = np.vstack([pts] + ([np.array(extra, float)] if extra else []))
+    allt = np.vstack([keep.reshape(-1, 3)] + ([np.array(new, np.int64)] if new else []))
+    used = np.unique(allt)
+    remap = np.full(len(allp), -1, np.int64)
+    remap[used] = np.arange(len(used))
+    return allp[used], remap[allt]
+
+
+def _parse_clip(spec):
+    m = CLIP.match(spec or "")
+    if not m:
+        raise ValueError(f"--clip '{spec}': write it like x<=120, z>=-5 (axis x|y|z, <= or >=, a number in mm)")
+    return "xyz".index(m.group(1).lower()), m.group(2), float(m.group(3))
+
+
+def _cut_to_box(pts, tri, lo, hi):
+    for ax in range(3):
+        if len(tri):
+            pts, tri = clip_triangles(pts, tri, ax, ">=", lo[ax])
+        if len(tri):
+            pts, tri = clip_triangles(pts, tri, ax, "<=", hi[ax])
+    return pts, tri
+
+
+def render(step, size=900, highlight=None, labels=40, out=None, focus=None, margin=None, clip=None):
+    """The 2x2 picture. Detail views: focus = part names / patterns the views frame (bbox + margin, default the bigger
+    of 10 mm and half their size); the other parts are cut to that frame and drawn grey. clip = "x<=120" cuts the
+    model by a plane (a cutaway)."""
     folder = step if native.is_native(step) else native.from_step(step)
-    hl = {i.name for i in core.find([SimpleNamespace(name=n) for n in native.colors(folder)["names"]], highlight)} if highlight else None
-    p = out or _file(step, f"2|{core.file_key(step)}|{size}|{sorted(hl or [])}|{labels}")
+    all_names = [SimpleNamespace(name=n) for n in native.colors(folder)["names"]]
+    hl = {i.name for i in core.find(all_names, highlight)} if highlight else None
+    fo = {i.name for i in core.find(all_names, focus)} if focus else None
+    cl = _parse_clip(clip) if clip else None
+    p = out or _file(step, f"3|{core.file_key(step)}|{size}|{sorted(hl or [])}|{labels}|{sorted(fo or [])}|{margin}|{clip}")
     if not out and os.path.isfile(p):
         return {"ok": True, "image": p, "px": size, "cached": True}
     from PIL import Image, ImageDraw, ImageFont
     from .insight.render import camera_for, draw
     parts = [m for m in meshes(folder) if len(m[2])]
+    if cl:
+        parts = [(n,) + clip_triangles(pt, t, *cl) for n, pt, t in parts]
+        parts = [m for m in parts if len(m[2])]
+    frame = None
+    if fo:
+        fp = [m for m in parts if m[0] in fo]
+        if not fp:
+            raise ValueError(f"--focus {focus}: no part of the model matches (after the clip)")
+        flo = np.min([pt.min(0) for _, pt, _ in fp], 0)
+        fhi = np.max([pt.max(0) for _, pt, _ in fp], 0)
+        mg = float(margin) if margin is not None else max(10.0, 0.5 * float((fhi - flo).max()))
+        flo, fhi = flo - mg, fhi + mg
+        parts = [m if m[0] in fo else (m[0],) + _cut_to_box(m[1], m[2], flo, fhi) for m in parts]
+        parts = [m for m in parts if len(m[2])]
+        frame = [[round(float(v), 3) for v in flo], [round(float(v), 3) for v in fhi]]
     if not parts:
         raise ValueError("the model has no solids to draw")
     names = [n for n, _, _ in parts]
-    lo, hi = (np.array(f([f(p, 0) for _, p, _ in parts], 0), float) for f in (np.min, np.max))
+    if frame:
+        lo, hi = np.array(frame[0]), np.array(frame[1])
+    else:
+        lo, hi = (np.array(f([f(p, 0) for _, p, _ in parts], 0), float) for f in (np.min, np.max))
     w, h = size // 2, (size - HEAD) // 2 - TITLE
+
+    def colour(k, n):
+        if hl is not None:
+            return RED if n in hl else GREY
+        if fo is not None and n not in fo:
+            return GREY
+        return PAL[k % len(PAL)]
     cams = [camera_for(lo, hi, d, up, w / h) for d, up in VIEWS.values()]
-    pictures = draw([(p, t, PAL[k % len(PAL)] if hl is None else RED if n in hl else GREY)
-                     for k, (n, p, t) in enumerate(parts)], cams, (w, h))
+    pictures = draw([(p, t, colour(k, n)) for k, (n, p, t) in enumerate(parts)], cams, (w, h))
     numbers = draw([(p, t, (k & 255, k >> 8 & 255, k >> 16 & 255)) for k, (_, p, t) in enumerate(parts, 1)], cams, (w, h), flat=True)
     page = Image.new("RGB", (size, size), "white")
     dr, font, small = ImageDraw.Draw(page), ImageFont.load_default(12), ImageFont.load_default(9)
@@ -120,10 +201,15 @@ def render(step, size=900, highlight=None, labels=40, out=None):
         dr.text((x + w / 2, y + TITLE / 2), title, font=font, fill="black", anchor="mm")
         page.paste(view, (x, y + TITLE))
     sz = hi - lo
-    dr.text((size / 2, HEAD / 2), f"{os.path.basename(step)}  {sz[0]:.1f} x {sz[1]:.1f} x {sz[2]:.1f} mm, {len(parts)} parts",
+    what = (f"detail of {', '.join(sorted(fo))[:40]}: frame " if fo else "") + f"{sz[0]:.1f} x {sz[1]:.1f} x {sz[2]:.1f} mm"
+    dr.text((size / 2, HEAD / 2), f"{os.path.basename(step)}  {what}, {len(parts)} parts" + (f", cut {clip}" if clip else ""),
             font=font, fill="black", anchor="mm")
     page.save(p)
     res = {"ok": True, "image": p, "px": size, "labels": shown}
+    if frame:
+        res["frame"] = frame
+    if clip:
+        res["clip"] = clip
     hidden = sorted((hl or set()) - seen)
     if hidden:   # red, but behind other parts in all four views
         res["not_visible"] = hidden[:20]

@@ -585,7 +585,7 @@ def cmd_optimize(a):
 
 def cmd_views(a):
     from cadtools import views
-    core.emit(views.render(a.step, a.size, a.highlight))
+    core.emit(views.render(a.step, a.size, a.highlight, focus=a.focus, margin=a.margin, clip=a.clip))
 
 
 def cmd_form(a):
@@ -910,6 +910,9 @@ def main(argv=None):
     s = add("views", cmd_views, "step")
     s.add_argument("--highlight", nargs="*")
     s.add_argument("--size", type=int, default=900)
+    s.add_argument("--focus", nargs="*", help="frame these parts (detail view; the others grey, cut to the frame)")
+    s.add_argument("--margin", type=float, help="--focus: room around the parts [mm] (default max(10, half their size))")
+    s.add_argument("--clip", help='cut the model by a plane: "x<=120", "z>=-5" (a cutaway)')
     s = add("form", cmd_form, "action", "step")
     s.add_argument("--part")
     s.add_argument("--plane", help='fairness of the section in a plane, e.g. "Z=10"')

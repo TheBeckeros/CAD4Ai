@@ -269,6 +269,7 @@ Reach for these at the moment they fit (they were never called in 38 CAD session
 | What sits on this shaft / axis, where, which diameters | `stack M.cad4ai PART` (the axis as a table: t0..t1, inner / outer radius) |
 | Find best parameter values | `optimize S.py --vary WALL=1..6 --minimize mass --subject "fem.max_disp_mm<0.2" --fem "..."` |
 | A picture is really needed | `views M.cad4ai [--highlight A]` then Read the PNG (one image instead of several screenshots) |
+| A close-up of a detail, or a look inside | `views M.cad4ai --focus PART_ PREFIX2 [--margin 15]` frames those parts (others grey, cut to the frame); `--clip "y>=0"` cuts the model by a plane and keeps that side (keep the far side of the view you want to look into). Never an own matplotlib render |
 | Built something similar before? | `find "bearing housing 6204"` (`index` rebuilds the index) |
 | A big machine (hundreds of parts) | in the script: `from cadtools.prim import Builder, frame, move, box, cyl, cut_all, hole_tools, tslot_tool, prism, revolve_z, TAP, CLR, CB`: instanced library parts placed by anchor, parts.json records, tapped holes with thread marks, one boolean for many holes (the frezka / legpress helpers; never copy them into the project) |
 

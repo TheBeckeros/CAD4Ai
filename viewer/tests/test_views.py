@@ -5,6 +5,8 @@ import os
 import sys
 import tempfile
 
+import numpy as np
+
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
@@ -39,6 +41,19 @@ def main():
         assert r["labels"] == 6, r
         assert views.render(p, size=600, highlight=["INSIDE"], out=os.path.join(tmp, "plain2.png"))["not_visible"] == ["INSIDE"]
         render._can = first
+        # detail views: --focus frames the named parts (others grey, cut to the frame), --clip cuts the model by a plane
+        f = views.render(p, size=600, focus=["INSIDE"], highlight=["INSIDE"])
+        assert "not_visible" not in f, f          # the box around it is cut away by the frame
+        assert all(abs(abs(v) - 15) < 1e-6 for v in f["frame"][0] + f["frame"][1]), f["frame"]   # +-5 and a 10 mm margin
+        c = views.render(p, size=600, clip="x<=0", highlight=["INSIDE"])
+        assert "not_visible" not in c and c["clip"] == "x<=0", c
+        tri = views.clip_triangles(np.array([[0, 0, 0], [10, 0, 0], [0, 10, 0]], float), np.array([[0, 1, 2]]), 0, "<=", 5.0)
+        assert abs(tri[0][:, 0].max() - 5) < 1e-9 and len(tri[1]) == 2, tri   # a triangle cut into a quad (2 triangles)
+        try:
+            views.render(p, size=600, clip="w<3")
+            raise AssertionError("a bad clip must be refused")
+        except ValueError:
+            pass
         from cadtools import speed
         speed.STORE.close()   # Windows: an open database keeps the folder
     print("OK")
