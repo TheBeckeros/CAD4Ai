@@ -17,7 +17,7 @@ benchmark/**/model/*.motion.json
 examples/krabicka/*.json
 examples/krabice_stoh/*.json
 examples/krabic*/*.inspect.md
-klikovka/klikovka.motion.json
+examples/klikovka/klikovka.motion.json
 examples/knihovna/knihovna.parts.json
 examples/katalog/katalog.parts.json
 examples/knihovna_komplet/*.parts.json

@@ -6,9 +6,9 @@ rem Needs Python 3; CadQuery for parameter rebuilds and exports.
 set PORT=8766
 set DATA=%USERPROFILE%\.cad4ai-viewer
 if "%~1"=="" (
-  start "CAD4Ai viewer" /min python "%~dp0viewer\server.py" --port %PORT% --data "%DATA%"
+  start "CAD4Ai viewer" /min python "%~dp0server.py" --port %PORT% --data "%DATA%"
 ) else (
-  start "CAD4Ai viewer" /min python "%~dp0viewer\server.py" --port %PORT% --data "%DATA%" --open "%~f1"
+  start "CAD4Ai viewer" /min python "%~dp0server.py" --port %PORT% --data "%DATA%" --open "%~f1"
 )
 timeout /t 2 /nobreak >nul
 start "" http://127.0.0.1:%PORT%/

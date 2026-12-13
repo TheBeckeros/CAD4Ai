@@ -247,7 +247,7 @@ claude plugin install CAD4Ai@CAD4Ai --scope user
 **Run the viewer without Claude** (Windows):
 
 ```bat
-start-viewer.bat "C:\path\to\model.cad4ai"
+viewer\start-viewer.bat "C:\path\to\model.cad4ai"
 ```
 
 or anywhere: `python viewer/server.py --port 8766 --data ~/.cad4ai-viewer --open model.cad4ai`.
@@ -347,8 +347,8 @@ agents/           form-critic (skill cad-form); design-explainer, life-simulator
                   verifier, teacher (skill cad-review)
 commands/         /cad-open and /canvas-open: open the viewer or the canvas in the browser pane, with the tablet address
 viewer/           viewer server (server.py), web app (viewer.html, app.js), construction canvas,
-                  cad4ai.py CLI, the warm check process (checkd.py) and the cadtools package
-                  (checks, FEM, library, motion…)
+                  cad4ai.py CLI, the warm check process (checkd.py), the cadtools package
+                  (checks, FEM, library, motion…) and start-viewer.bat (starts the viewer without Claude)
 viewer/tests/     the Python and JavaScript tests (run from CI)
 solidcraft-plugin/ the CAD4Ai panel for SolidCraft (Rust source, package, cad4ai.zip to install)
 types/            TypeScript types for the mod
@@ -356,12 +356,12 @@ docs/             conventions.md (the conventions for model scripts and files, i
                   detailed models), images/ (screenshots used in this README),
                   specs/ and plans/ (design notes and plans of bigger changes; the current plan with its results
                   and what is left: plans/2026-12-11-part-contracts.md)
-examples/         knihovna (one part of every library family), katalog (library parts and ČSN profiles)
+examples/         knihovna (one part of every library family), katalog (library parts and ČSN profiles),
+                  klikovka (a single-cylinder crank mechanism)
 benchmark/        frezka-project: a 1:1 portal router (~1100 parts) with bench.py for timing the tools,
                   legpress-project: a leg press (575 solids, real mechanisms), cycle/ (the edit-cycle measurement),
                   faults/ (51 built-in design faults incl. the classes T1-T9 and whether the checks catch them;
                   baseline.json for the CI check; test_models.py: 3 clean models + the mutation test)
-start-viewer.bat  starts the viewer without Claude
 ```
 
 Tests (CI runs the same):

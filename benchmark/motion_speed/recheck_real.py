@@ -16,7 +16,7 @@ ROOT = os.path.join(os.path.expanduser("~"), "Documents", "CAD4Ai")
 # more models of your own (a big building, a machine): CAD4AI_MOTION_RECHECK=<a.cad4ai>;<b.cad4ai>
 MODELS = [p for p in os.environ.get("CAD4AI_MOTION_RECHECK", "").split(";") if p] + [
           os.path.join(ROOT, "benchmark", "frezka-project", "model", "frezka.cad4ai"),
-          os.path.join(ROOT, "klikovka", "klikovka.cad4ai"),
+          os.path.join(ROOT, "examples", "klikovka", "klikovka.cad4ai"),
           os.path.join(ROOT, "examples", "form_ovladac", "ovladac.cad4ai")]
 
 
