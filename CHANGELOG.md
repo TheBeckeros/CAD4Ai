@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.14.0] - 2026-12-14
+
+### Changed
+- **`import cadtools` about 190 ms faster** (the cadquery import hook no longer loads importlib.abc): every hook call,
+  every cad4ai command and every model script saves it; hooks post 450 -> 381 ms, pre 440 -> 354 ms.
+  `tests/test_hook_speed.py` keeps the import light and each hook mode within a budget.
+- **Exact volume of freeform shells**: OCCT's default integration read a lofted shell 2.1 % low; `core._props` checks
+  freeform solids against the triangulation and integrates adaptively when they differ by more than 1 %
+  (`benchmark/mass_accuracy/`).
+- Solution memory, from its review: the failure is the line ending the last traceback; all runner passes are checked;
+  `cases.prune()` runs daily; the Stop hook reads only new transcript bytes and takes "recorded" from `--tool`; it does
+  not ask about non-CAD tool families in the plugin repository; solved cases are not crowded out of searches.
+
+### Fixed
+- A stated material missing from the density table was silently steel (a cardboard box weighed 107 kg): `mass` and the
+  after-export report now name such parts; the table gains packaging, board and building materials; short keys
+  (al, pe, cu, ti) match only at a word start ("minerální" is not aluminium, AlMg3 is).
+
 ## [3.13.0] - 2026-12-13
 
 ### Added
