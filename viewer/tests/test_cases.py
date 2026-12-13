@@ -246,6 +246,16 @@ os.remove(lf)
 pm = cases.parse("Traceback (most recent call last):\n  File x\nValueError: real cause here\nRuntimeError handled, retrying",
                  "python m1.py", MODEL_DIR)["failures"]
 check(pm and "real cause" in pm[0]["sig"], f"the handled line after the traceback became the case: {pm}")
+# m1b: a traceback whose head was cut off (| tail -3) is still a failure; a script printing an error-like line is not
+cut = ('    r = S.restart_after_code_change(8999, "data")\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n'
+       "AttributeError: module 'server' has no attribute 'restart_after_code_change'")
+pc2 = cases.parse(cut, "python -B tests/test_x.py 2>&1 | tail -3", MODEL_DIR)["failures"]
+check(pc2 and "attributeerror" in pc2[0]["sig"], f"a tail-cut traceback was not seen: {pc2}")
+cut2 = '  File "C:\\a\\m.py", line 3, in <module>\nKeyError: \'axis_name\''
+check(cases.parse(cut2, "python m.py | tail -2", MODEL_DIR)["failures"], "a cut traceback with a File line was not seen")
+check(cases.parse("checking...\nValueError: shown as an example in the help text\ndone", "python help.py",
+                  MODEL_DIR)["failures"] == [], "an error-like line in normal output opened a case")
+
 # m2: every pass of a long runner output is checked, not only the first 20
 many = "\n".join(f"ok   test_{i:03d}.py (1 s)" for i in range(150))
 check(len(cases.parse(many, "python viewer/tests/run_all.py", ROOT)["passes"]) == 150, "runner passes are cut")

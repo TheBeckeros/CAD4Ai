@@ -137,6 +137,13 @@ def _parse(output, command, cwd):
             fails.append({"sig": subject + "|" + normalize(line), "subject": subject, "kind": "error",
                           "symptom": line[:SYMPTOM]})
             return {"failures": fails, "passes": passes}
+    if "Traceback" not in text:   # its head cut off (| tail -3): the end of a traceback still shows it
+        tail = [ln for ln in lines if ln.strip()][-6:]
+        for k in range(len(tail) - 1, 0, -1):
+            if ERR.match(tail[k]) and tail[k][:1] not in (" ", "\t") and any(
+                    re.match(r"^\s*(\^[\^~]*|File \".*\", line \d+)", x) for x in tail[:k]):
+                text, lines = "Traceback (cut)\n" + "\n".join(tail[:k + 1]), ["Traceback (cut)"] + tail[:k + 1]
+                break
     if "Traceback" in text:
         err, i = _traceback_error(lines)
         if err:
