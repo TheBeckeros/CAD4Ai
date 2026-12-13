@@ -375,6 +375,12 @@ body.dash #tabs :is([data-tab=sel],[data-tab=meas],[data-tab=sect],[data-tab=ana
 body.dash #tab-parts :is(.row:has(#partsShowAll),.alpha,.stick+.d,.pico,#xRadial,#xMode [data-m=radial],.row:has(#xPlay),label:has(#xTrails)){display:none!important}
 body.dash #tab-vers>:not(h4:last-of-type,#versList),body.dash #versList [data-a=ghost]{display:none}
 body.dash :is(label:has(#pinsOn),#noteList [data-a=show],#insAll,#wcThreads,#fShow,#dShow,[data-ts]){display:none!important}
+body.dash :is(#paramApply,label:has(#paramLive),#paramUnsaved){display:none!important}
+#scState{flex:1 1 100%;font-size:11.5px;color:var(--dim);display:flex;align-items:center;gap:7px}
+#scState::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}
+#scState.ok::before{background:var(--ok)}#scState.off::before{background:var(--warn)}
+body.dash #partList .item.sel{background:var(--accent-bg)}
+body.dash #partList .item[data-i] .t{cursor:pointer}
 body.dash #side #tabs{overflow-x:hidden}
 body.dash #src{min-width:0;overflow:hidden;text-overflow:ellipsis}body.dash #status button{flex:none}
 body.dash :is(#modelInfo,.kv2,.ptable td){overflow-wrap:anywhere}

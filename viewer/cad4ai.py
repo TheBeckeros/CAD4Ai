@@ -636,6 +636,11 @@ def cmd_sc(a):
         if a.action == "serve":
             from cadtools.sc import serve
             return serve.main()
+        if a.action == "dashboard":
+            from cadtools.sc import dash
+            if a.model and not native.is_native(a.model):
+                raise ValueError(f"not a {native.EXT} model folder: {a.model}")
+            return core.emit({"ok": True, **dash.show(a.model)})
         if not a.model or not native.is_native(a.model):
             raise ValueError(f"cad4ai sc {a.action} needs a {native.EXT} model folder")
         if a.action == "show":
@@ -761,7 +766,7 @@ def main(argv=None):
     s.add_argument("--title")
     add("partsjson", cmd_partsjson, "step")
     s = add("sc", cmd_sc)
-    s.add_argument("action", choices=("show", "sync", "notes", "resolve", "selection", "serve"))
+    s.add_argument("action", choices=("show", "dashboard", "sync", "notes", "resolve", "selection", "serve"))
     s.add_argument("model", nargs="?")
     s.add_argument("note", nargs="?")
     s.add_argument("--reason", default="done")

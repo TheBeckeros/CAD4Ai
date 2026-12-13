@@ -14,6 +14,7 @@ const view = $('view');
 // ?dash=1: the dashboard beside SolidCraft, which draws the model. The same page without 3D: the parts come as a list
 // (/api/partslist), nothing is rendered; see 18-dash.js
 const DASH = new URLSearchParams(location.search).has('dash');
+let dashSel = new Set();   // names of the parts selected in SolidCraft (18-dash.js)
 const renderer = DASH
   ? { domElement: document.createElement('canvas'), shadowMap: {}, setPixelRatio() {}, setSize() {}, render() {} }
   : new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });

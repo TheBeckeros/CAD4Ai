@@ -61,19 +61,25 @@ jednou převede a ukáže také (415 jen pro STL); velké modely začínají se 
 ## Úkol 3: sledování SC
 Soubory: `sc/serve.py`, `sc/bridge.py`, `viewer/server.py`, `appjs/18-dash.js`, `test_sc_bridge.py`
 
-- [ ] Nejdřív zjistit na kopii domu, jak `selection.get` a `select.set` pojmenují díl v odkazovaném souboru a díl, který
-      je v sestavě víckrát. Výsledek zapsat sem, podle něj určit převod jmen.
+**Hotovo 2026-12-13 (3.5.0), kód v `sc/dash.py`.** Dashboard má vlastní server na portu 8768 a stav ve složce
+`~/.CAD4Ai/sc-live/`. SC tají cestu návrhu mimo složky povolené spojení (`path: null`), proto se povolují složky všech
+modelů ze `sc-models.json`.
+
+- [x] Měřeno na frézce (1130 dílů, 33 souborů) místo domu: jména těles v SC jsou 1:1 naše, i u stejnojmenných dílů
+      (`SROUB~2`). Výběr a jeho čtení kolem 0,1 s. Na domě neměřeno.
 - `GET /api/sc/state` → `{ok, reason?, model?, selected: [jméno dílu]}`; dotaz označí, že dashboard žije (platí 10 s).
 - `POST /api/sc/select {parts: [jméno]}`.
 - `serve` čte `document.list` a `selection.get {detail: false}` jednou za sekundu, jen když dashboard žije; stav píše do
   `~/.CAD4Ai/sc-live.json` (mimo složku, do které smí plugin).
-- [ ] Testy s bezokenním SC: výběr → jméno dílu a zpět, cizí návrh, plný SC.
+- [x] Testy s bezokenním SC (`test_sc_dash.py`): výběr → jméno dílu a zpět, cizí návrh, plný SC.
 
 ## Úkol 4: tlačítka v SC a okno
 Soubory: `solidcraft-plugin/src/src/lib.rs`, `cad4ai/plugin.json`, `cad4ai/icons/*.svg`, `sc/panel.py`, `README.md`,
 `skills/cad-solidcraft/SKILL.md`
 
-- [ ] `panel.dashboard(key, model, req)`: otevře model na serveru preview a okno `msedge|chrome --app=<url>`, jinak
+- [x] `panel.dashboard(key, model, req)`: otevře model na serveru preview a okno `msedge|chrome --app=<url>`, jinak
       výchozí prohlížeč; když dashboard žije (`sc-live`), jen přepne model.
-- [ ] Vstup `dashboard` (bez dialogu) + sloty `ribbon`/`Model` a SVG ikony pro Dashboard, Uložit, Zpráva.
-- [ ] `python solidcraft-plugin/build.py` (check + testy), přeinstalace u uživatele s jeho souhlasem, snímek ribbonu.
+- [x] Vstup `dashboard` (bez dialogu) + sloty `ribbon`/`Model` a SVG ikony. Popisky „CAD4Ai window“, „Save model“
+      („Dashboard“ se na tlačítko nevešel). Kvůli limitu 32 vstupů je `step-row` součástí `step-next`.
+- [x] `python solidcraft-plugin/build.py` (RUST_TOOLCHAIN=+1.99.1; 38 testů), snímek ribbonu v odděleném profilu.
+- [ ] Přeinstalace panelu 0.3.0 u uživatele s jeho souhlasem.

@@ -10,6 +10,7 @@ import threading
 
 HOME = tempfile.mkdtemp()
 os.environ["CAD4AI_HOME"] = HOME          # the Self-enhance window must read a scratch log, not the real one
+os.environ["CAD4AI_SC_SERVE"] = "0"       # the dashboard starts no process that looks for SolidCraft
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 

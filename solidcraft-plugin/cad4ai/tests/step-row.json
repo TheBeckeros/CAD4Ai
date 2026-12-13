@@ -1,6 +1,7 @@
 {
- "entry": "step-row",
+ "entry": "step-next",
  "params": {
+  "event": "edit",
   "row": "2"
  },
  "grants": {

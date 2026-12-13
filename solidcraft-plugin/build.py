@@ -1,7 +1,7 @@
 """Build the SolidCraft plugin: python solidcraft-plugin/build.py [--no-cargo]
 
 src/ (Rust) -> cad4ai/cad4ai.wasm (a WebAssembly component) -> check and tests on SolidCraft's own host -> cad4ai.zip
-(plugin.json + component, what SolidCraft installs). Needs Rust with the wasm32-unknown-unknown target and wasm-tools
+(plugin.json, component and icons, what SolidCraft installs). Needs Rust with the wasm32-unknown-unknown target and wasm-tools
 (RUST_TOOLCHAIN=+1.99.1 picks a toolchain); --no-cargo only checks, tests and packs the committed component."""
 import os
 import subprocess
@@ -35,7 +35,7 @@ def main():
     else:
         print("SolidCraft is not installed: the package is not checked")
     with zipfile.ZipFile(os.path.join(HERE, "cad4ai.zip"), "w", zipfile.ZIP_DEFLATED) as z:
-        for n in ("plugin.json", "cad4ai.wasm"):
+        for n in ("plugin.json", "cad4ai.wasm", *sorted("icons/" + i for i in os.listdir(os.path.join(PKG, "icons")))):
             with open(os.path.join(PKG, n), "rb") as f:
                 i = zipfile.ZipInfo(n, (2026, 1, 1, 0, 0, 0))
                 i.compress_type = zipfile.ZIP_DEFLATED

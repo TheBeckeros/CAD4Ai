@@ -312,7 +312,11 @@ pool = None   # client.Shared in the panel's process (serve.main), which keeps o
 
 def _connect(folder):
     os.makedirs(serve.ROOT, exist_ok=True)
-    allow = [folder, serve.ROOT]   # (the panel's own folder: refresh_panel)
+    return connect([folder, serve.ROOT])   # (the panel's own folder: refresh_panel)
+
+
+def connect(allow):
+    """The window, for work in the folders `allow`: the kept connection, or one of its own."""
     return pool.use(allow) if pool else client.Client(allow=allow)
 
 

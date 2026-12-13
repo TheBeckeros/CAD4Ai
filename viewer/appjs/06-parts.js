@@ -319,7 +319,7 @@ function groupMode() {
 function partRowHtml(p, q) {
   const s = p.bbox.getSize(new THREE.Vector3()), inf = partInfo(p);
   const extra = [inf.meta.standard, inf.meta.material].filter(Boolean).map(esc).join(' · ');
-  return `<div class="item ${partOpen.has(p.name) ? 'open' : ''}" data-i="${p.index}" ${q && !partMatches(p, q) ? 'hidden' : ''}><div class="prow">
+  return `<div class="item ${partOpen.has(p.name) ? 'open' : ''} ${DASH && dashSel.has(p.name) ? 'sel' : ''}" data-i="${p.index}" ${q && !partMatches(p, q) ? 'hidden' : ''}><div class="prow">
       <span class="t grow tog" data-a="tog" title="${esc(p.name)}">${esc(p.name)}</span>
       <span class="icons"><button class="car" data-a="tog" title="Details">▸</button>${DASH ? '' : `
       <button class="pico ${p.visible ? '' : 'off'}" data-a="vis" title="${p.visible ? 'Hide' : 'Show'}">${p.visible ? PI.eye : PI.eyeOff}</button>
@@ -400,7 +400,7 @@ function renderParts() {
   el.querySelectorAll('.item[data-i]').forEach(it => {
     const p = model.parts[+it.dataset.i];
     it.querySelectorAll('[data-a=tog]').forEach(t => t.onclick = () => { if (it.classList.toggle('open')) partOpen.add(p.name); else partOpen.delete(p.name); });
-    if (DASH) return;
+    if (DASH) { it.querySelector('.t').onclick = e => dashPick(p, e.ctrlKey || e.metaKey || e.shiftKey); return; }
     it.querySelector('[data-a=vis]').onclick = () => { p.visible = !p.visible; applyPartLook(p); updateSection(); refreshPartIcons([p]); };
     it.querySelector('[data-a=disp]').onclick = e => showDispMenu(p, e.currentTarget);
     it.querySelector('[data-a=col]').onclick = e => showColorMenu(p, e.currentTarget);

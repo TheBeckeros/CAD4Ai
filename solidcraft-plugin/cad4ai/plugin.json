@@ -1,8 +1,8 @@
 {
   "id": "cad4ai",
   "name": "CAD4Ai",
-  "version": "0.2.0",
-  "description": "CAD4Ai beside a model Claude wrote: parameters with search, variants, versions, open / save / Pack and Go / export, exploded views, checks, computations, the self-enhance log and messages back to the chat.",
+  "version": "0.3.0",
+  "description": "CAD4Ai beside a model Claude wrote: the dashboard window, parameters, variants, versions, open / save / Pack and Go / export, exploded views, checks, computations, the self-enhance log and messages back to the chat.",
   "min_host_version": "0.62.0",
   "capabilities": [
     "commands@0.2",
@@ -15,6 +15,23 @@
       "document.inspect"
     ],
     "entries": [
+      {
+        "name": "dashboard",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-dialog": false,
+          "x-solidcraft-icon": "icons/dashboard.svg",
+          "properties": {}
+        },
+        "slots": [
+          {
+            "kind": "ribbon",
+            "name": "Model",
+            "label": "CAD4Ai window"
+          }
+        ]
+      },
       {
         "name": "refresh",
         "effect": "read",
@@ -132,8 +149,17 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "x-solidcraft-dialog": false,
+          "x-solidcraft-icon": "icons/save.svg",
           "properties": {}
-        }
+        },
+        "slots": [
+          {
+            "kind": "ribbon",
+            "name": "Model",
+            "label": "Save model"
+          }
+        ]
       },
       {
         "name": "pack",
@@ -161,14 +187,6 @@
       },
       {
         "name": "step-next",
-        "effect": "edit",
-        "input_schema": {
-          "type": "object",
-          "properties": {}
-        }
-      },
-      {
-        "name": "step-row",
         "effect": "edit",
         "input_schema": {
           "type": "object",
@@ -221,6 +239,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "x-solidcraft-icon": "icons/message.svg",
           "title": "Message to Claude",
           "required": [
             "text"
@@ -539,23 +558,28 @@
                 "widget": {
                   "toolbar": [
                     {
+                      "label": "Dashboard",
+                      "icon": "panel_dock_right",
+                      "entry": "dashboard"
+                    },
+                    {
                       "label": "Open",
-                      "icon": null,
+                      "icon": "open",
                       "entry": "open"
                     },
                     {
                       "label": "Save",
-                      "icon": null,
+                      "icon": "save",
                       "entry": "save"
                     },
                     {
                       "label": "Pack and Go",
-                      "icon": null,
+                      "icon": "briefcase",
                       "entry": "pack"
                     },
                     {
                       "label": "Export",
-                      "icon": null,
+                      "icon": "export",
                       "entry": "export"
                     }
                   ]
@@ -566,22 +590,22 @@
                   "toolbar": [
                     {
                       "label": "Message",
-                      "icon": null,
+                      "icon": "send",
                       "entry": "message"
                     },
                     {
                       "label": "Undo",
-                      "icon": null,
+                      "icon": "undo",
                       "entry": "undo"
                     },
                     {
                       "label": "Find",
-                      "icon": null,
+                      "icon": "zoom",
                       "entry": "find"
                     },
                     {
                       "label": "Refresh",
-                      "icon": null,
+                      "icon": "refresh",
                       "entry": "refresh"
                     }
                   ]
@@ -718,22 +742,22 @@
                   "toolbar": [
                     {
                       "label": "Radial",
-                      "icon": null,
+                      "icon": "explode",
                       "entry": "radial"
                     },
                     {
                       "label": "Disassembly",
-                      "icon": null,
+                      "icon": "explode",
                       "entry": "disassembly"
                     },
                     {
                       "label": "Assembly",
-                      "icon": null,
+                      "icon": "component",
                       "entry": "assembly"
                     },
                     {
                       "label": "Next step",
-                      "icon": null,
+                      "icon": "chevron_right",
                       "entry": "step-next"
                     }
                   ]
@@ -758,7 +782,7 @@
                     ],
                     "select": "single",
                     "on_select": null,
-                    "on_edit": "step-row"
+                    "on_edit": "step-next"
                   }
                 }
               },
@@ -775,7 +799,7 @@
                   "toolbar": [
                     {
                       "label": "Run checks",
-                      "icon": null,
+                      "icon": "inspect",
                       "entry": "checks"
                     }
                   ]
@@ -813,17 +837,17 @@
                   "toolbar": [
                     {
                       "label": "FEM",
-                      "icon": null,
+                      "icon": "compute",
                       "entry": "fem"
                     },
                     {
                       "label": "DFM",
-                      "icon": null,
+                      "icon": "measure",
                       "entry": "dfm"
                     },
                     {
                       "label": "Optimise",
-                      "icon": null,
+                      "icon": "compute",
                       "entry": "optimise"
                     }
                   ]
@@ -834,7 +858,7 @@
                   "toolbar": [
                     {
                       "label": "Compare variants",
-                      "icon": null,
+                      "icon": "compare",
                       "entry": "compare"
                     }
                   ]

@@ -199,6 +199,7 @@ from srv_runner import (  # noqa: E402,F401
     run_script,
     run_script_cold,
     save_preview,
+    show_in_solidcraft,
     trace_build,
 )
 
@@ -378,6 +379,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not path.lower().endswith((".step", ".stp")) or not os.path.isfile(path):
                     return self._send(404, {"error": "not found"})
                 return self._send(200, native_mesh_pack(path, convert=True), "application/octet-stream")  # STEP: once
+            if url.path == "/api/sc/state":  # the dashboard, every second: SolidCraft's design in front and its selection
+                from cadtools.sc import dash
+                return self._send(200, dash.ask())
             if url.path == "/api/partslist":  # the same parts without their mesh (the dashboard, ?dash=1)
                 from cadtools import native
                 path = (q.get("path") or [""])[0]
@@ -555,6 +559,22 @@ class Handler(BaseHTTPRequestHandler):
                 open_model(path)
                 if origin:  # the viewer's own page (tabs, variants, library); curl and scripts send none
                     note_opened(path)
+                return self._send(200, {"ok": True})
+
+            if url.path == "/api/sc/select":  # the dashboard: select these parts in SolidCraft
+                from cadtools.sc import dash
+                dash.select(body.get("parts") or [])
+                return self._send(200, {"ok": True})
+
+            if url.path == "/api/sc/follow":  # the dashboard shows the model whose design is in front in SolidCraft
+                from cadtools.sc import dash
+                path = os.path.abspath(body.get("path") or "")
+                if not is_model(path) or not path.lower().endswith(".cad4ai"):
+                    return self._send(404, {"error": "not a CAD4Ai model"})
+                if self.server.server_address[1] == dash.PORT:   # its notes go to the chat that works on this model
+                    STATE["data"] = safe_data_dir(dash.data_dir(path))
+                    os.makedirs(STATE["data"], exist_ok=True)
+                open_model(path)
                 return self._send(200, {"ok": True})
 
             if url.path == "/api/new/model":  # the "New model" button: a brief for Claude via the chat inbox
@@ -953,6 +973,7 @@ class Handler(BaseHTTPRequestHandler):
                         STATE["pending_label"] = "restored from version " + time.strftime(
                             "%H:%M:%S", time.localtime(meta.get("time", now)))
                         snapshot_if_changed(current())
+                        show_in_solidcraft(current())
                         return self._send(200, {"ok": True})
                     finally:
                         PROTECT_VERSIONS.discard((hdir, vid))

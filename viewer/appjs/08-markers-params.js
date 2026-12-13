@@ -330,7 +330,7 @@ function updateParamButtons() {
   // the fields differ from what is on screen (the preview, else the saved model)
   const stale = params.some(p => paramCur(p) !== (paramPreview?.[p.name] ?? p.value));
   $('paramApply').disabled = !stale || paramBusy;
-  $('paramSave').disabled = !paramPreview || paramBusy;
+  $('paramSave').disabled = !(paramPreview || (DASH && stale)) || paramBusy;   // (the dashboard has no preview to look at)
   $('paramRevert').disabled = (!dirty && !paramPreview) || paramBusy;
   $('paramUnsaved').style.display = paramPreview ? '' : 'none';
 }

@@ -43,9 +43,10 @@ overwrite it.
 3. `cad4ai sc resolve M ID --reason "..."` with one short sentence (280 characters at most) on what changed.
 
 ## The dashboard
-`http://127.0.0.1:9428/?dash=1`: our viewer without 3D, for a narrow browser window beside SolidCraft (parts, parameters
-with sliders, variants, versions, notes, checks, computations). Give the user the address when they miss the viewer's tools
-in SolidCraft. It does not follow SolidCraft's open design or selection yet.
+`cad4ai sc dashboard [M.cad4ai]` opens our viewer without 3D in a narrow window beside SolidCraft (parts, parameters with
+sliders, variants, versions, notes, checks, computations); the user has the button **CAD4Ai window** on SolidCraft's Model
+tab (plugin 0.3.0). It follows the design in front, the selection goes both ways, a saved parameter shows in SolidCraft.
+Open it when the user asks for it or misses the viewer's tools in SolidCraft. Its server is its own (port 8768).
 
 ## When it does not show
 - "not running, or ... 'Let AI agents connect' is off": the user turns it on in SolidCraft, Preferences > AI.

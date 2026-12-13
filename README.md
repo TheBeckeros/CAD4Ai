@@ -6,7 +6,7 @@
 Claude writes parametric CadQuery models; you inspect, measure, cut, tweak and annotate them in a real B-rep viewer
 next to the chat, and your notes go straight back to Claude with the exact geometry attached.
 
-[![Version](https://img.shields.io/badge/version-3.3.0-d97757)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-3.5.0-d97757)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-8a63d2)
 ![CadQuery](https://img.shields.io/badge/CadQuery-.cad4ai-4c8bf5)
@@ -71,9 +71,11 @@ The browser renders the meshes with three.js and preserves the B-rep face bounda
 - **Markers** with a description of the feature under each point.
 - **Colours** per face, per solid and per instance (stored in the model; a foreign STEP brings its own, read with OCCT XCAF).
 - **Model tabs** at the bottom, like Inventor. Each tab keeps its own camera, and edits go to that model.
-- **Dashboard beside SolidCraft**: `http://127.0.0.1:9428/?dash=1` is the same page without the 3D view, for a narrow
-  window next to SolidCraft, which draws the model: parts, parameters with sliders, variants, versions, notes, checks and
-  computations. It loads no mesh, so a house of 3,000 parts opens in under 2 s.
+- **Dashboard beside SolidCraft**: the same page without the 3D view, in a narrow window next to SolidCraft, which draws
+  the model: parts, parameters with sliders, variants, versions, notes, checks and computations. It follows the design in
+  front, a part picked in one is marked in the other, and a saved parameter shows in SolidCraft. Open it with **CAD4Ai
+  window** on SolidCraft's Model tab or `python viewer/cad4ai.py sc dashboard`. It loads no mesh, so a house of 3,000
+  parts opens in under 2 s.
 - **Export** to STEP (also with merged cylindrical / planar faces), IGES, BREP, STL, 3MF, OBJ, glTF / GLB,
   AMF and VRML.
 - **Save project**: model, script, history, notes and a copy of the viewer in one folder that opens

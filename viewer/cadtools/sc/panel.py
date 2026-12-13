@@ -393,7 +393,13 @@ def log_entry(key, model, req):
     return f"entry {nid}: {res['status']}"
 
 
-ACTIONS = {"open": open_model, "save": save, "pack": pack, "export": export, "version": version, "explode": explode,
+def dashboard(key, model, req):
+    """The viewer's panels in a narrow window beside SolidCraft."""
+    from . import dash
+    return "the dashboard is open" if dash.show(model)["opened"] else "the dashboard shows this model"
+
+
+ACTIONS = {"dashboard": dashboard, "open": open_model, "save": save, "pack": pack, "export": export, "version": version, "explode": explode,
            "checks": checks, "compute": compute, "log": log_entry}
 BUSY = {"open": "choose the model in the file dialog ...", "pack": "choose the folder in the dialog ...",
         "export": "choose the file in the dialog ...", "checks": "checking ...", "compute": "computing ...",

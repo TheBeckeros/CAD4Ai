@@ -333,10 +333,10 @@ def handle(key, req):
 
 def _open_from_anywhere(req):
     from . import bridge, client, panel
-    if req.get("do") != "open":
+    if req.get("do") not in ("open", "dashboard"):
         return None
     try:
-        status = panel.open_model(ANY, None, req)
+        status = panel.ACTIONS[req["do"]](ANY, None, req)
     except ValueError as e:
         status = f"refused: {e}"
     except Exception as e:  # noqa: BLE001
@@ -427,7 +427,7 @@ def _code():
 def main():
     if running():
         return
-    from . import bridge, client
+    from . import bridge, client, dash
     bridge.pool = client.Shared()
     code, looked, renewed = _code(), time.time(), False
     os.makedirs(os.path.join(ROOT, ANY), exist_ok=True)
@@ -441,7 +441,8 @@ def main():
     last = time.time()
     try:
         while time.time() - last < IDLE:
-            if step() or waiting:
+            watched = dash.step()
+            if step() or waiting or watched:
                 last = time.time()
             retry()
             if time.time() - looked > BEAT:

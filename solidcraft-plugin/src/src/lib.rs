@@ -27,8 +27,8 @@ impl exports::craft::plugin::entry::Guest for Plugin {
         let params: Value = serde_json::from_str(&params).map_err(|e| invalid("params", e))?;
         let Some(key) = key()? else {
             // any other design, an empty tab too: Open works there, nothing else does
-            if entry == "open" {
-                return request(ANY, json!({"do": "open"}));
+            if entry == "open" || entry == "dashboard" {
+                return request(ANY, json!({"do": entry}));
             }
             let last = state(ANY).ok().map(|s| plain(&s["status"])).filter(|s| !s.is_empty());
             clear(&last.unwrap_or_else(|| "Not a CAD4Ai model: press Open and pick a .cad4ai".into()))?;
@@ -65,6 +65,8 @@ impl exports::craft::plugin::entry::Guest for Plugin {
             "message" => ask_for("ask", json!({"text": ""})),
             "ask" => request(&key, json!({"do": "ask", "text": params["text"]})),
             "undo" => request(&key, json!({"do": "undo"})),
+            // the viewer's panels in a window beside SolidCraft (`cadtools/sc/dash.py`)
+            "dashboard" => request(&key, json!({"do": "dashboard"})),
             "open" => request(&key, json!({"do": "open"})),
             "save" => request(&key, json!({"do": "save"})),
             "pack" => request(&key, json!({"do": "pack"})),
@@ -77,8 +79,9 @@ impl exports::craft::plugin::entry::Guest for Plugin {
             "radial-at" => request(&key, json!({"do": "explode", "mode": "radial", "percent": params["percent"]})),
             "disassembly" => request(&key, json!({"do": "explode", "mode": "dis"})),
             "assembly" => request(&key, json!({"do": "explode", "mode": "asm"})),
+            // the button, or a double-click on a step (one entry for both: a plugin may have 32)
+            "step-next" if params["event"] == "edit" => request(&key, json!({"do": "explode", "mode": "step", "n": row()?})),
             "step-next" => request(&key, json!({"do": "explode", "mode": "next"})),
-            "step-row" => request(&key, json!({"do": "explode", "mode": "step", "n": row()?})),
             "checks" => request(&key, json!({"do": "checks"})),
             "fem" => ask_for("run-fem", json!({"part": "", "fix": "zmin", "load": "zmax=0,0,-100", "material": "", "elements": 40000})),
             "run-fem" => request(&key, merged("compute", "fem", &params)),
@@ -92,6 +95,29 @@ impl exports::craft::plugin::entry::Guest for Plugin {
             _ => Err(invalid("entry", format!("no entry `{entry}`"))),
         }
     }
+}
+
+/// A panel button's icon, by its name in SolidCraft's own set (a panel takes no other); plugin.json says the same.
+fn icon(entry: &str) -> Option<&'static str> {
+    Some(match entry {
+        "dashboard" => "panel_dock_right",
+        "open" => "open",
+        "save" => "save",
+        "pack" => "briefcase",
+        "export" => "export",
+        "message" => "send",
+        "undo" => "undo",
+        "find" => "zoom",
+        "refresh" => "refresh",
+        "radial" | "disassembly" => "explode",
+        "assembly" => "component",
+        "step-next" => "chevron_right",
+        "checks" => "inspect",
+        "fem" | "optimise" => "compute",
+        "dfm" => "measure",
+        "compare" => "compare",
+        _ => return None,
+    })
 }
 
 /// SolidCraft's own form for the parameters of `entry`, filled in with `values`; Apply runs it.
@@ -219,7 +245,7 @@ impl exports::craft::plugin::ui_provider::Guest for Plugin {
     fn describe() -> Declarations {
         let group = |children: &[u32]| Node { widget: Widget::Group(children.to_vec()) };
         let bar = |buttons: &[(&str, &str)]| Node {
-            widget: Widget::Toolbar(buttons.iter().map(|(l, e)| ButtonSpec { label: (*l).into(), icon: None, entry: (*e).into() }).collect()),
+            widget: Widget::Toolbar(buttons.iter().map(|(l, e)| ButtonSpec { label: (*l).into(), icon: icon(e).map(Into::into), entry: (*e).into() }).collect()),
         };
         let table = |bind: &str, columns: &[(&str, &str)], on_edit: Option<&str>| Node {
             widget: Widget::Table(TableSpec {
@@ -236,7 +262,7 @@ impl exports::craft::plugin::ui_provider::Guest for Plugin {
         let nodes = vec![
             group(&[1, 2, 3, 4]),
             Node { widget: Widget::Form(FormSpec { bind: "/status".into(), fields: vec![status] }) },
-            bar(&[("Open", "open"), ("Save", "save"), ("Pack and Go", "pack"), ("Export", "export")]),
+            bar(&[("Dashboard", "dashboard"), ("Open", "open"), ("Save", "save"), ("Pack and Go", "pack"), ("Export", "export")]),
             bar(&[("Message", "message"), ("Undo", "undo"), ("Find", "find"), ("Refresh", "refresh")]),
             Node { widget: Widget::Tabs(tabs.iter().map(|(l, c)| Tab { label: (*l).into(), child: *c }).collect()) },
             table("/params", &[("name", "Parameter"), ("value", "Value"), ("range", "Range"), ("comment", "Meaning")], Some("edit")),
@@ -244,7 +270,7 @@ impl exports::craft::plugin::ui_provider::Guest for Plugin {
             table("/versions", &[("when", "Saved"), ("label", "Label"), ("params", "Changed")], Some("version-row")),
             group(&[9, 10]),
             bar(&[("Radial", "radial"), ("Disassembly", "disassembly"), ("Assembly", "assembly"), ("Next step", "step-next")]),
-            table("/steps", &[("n", "Step"), ("text", "Parts")], Some("step-row")),
+            table("/steps", &[("n", "Step"), ("text", "Parts")], Some("step-next")),
             group(&[12, 13]),
             bar(&[("Run checks", "checks")]),
             table("/checks", &[("line", "Result")], None),

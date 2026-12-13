@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-13
+
+### Added
+- **The dashboard follows SolidCraft**: it shows the model whose design is in front, parts selected in SolidCraft are marked
+  in the list, and a click on a part's name selects it there (Ctrl adds). Its line under the title says when SolidCraft is
+  closed or has no free connection.
+- **CAD4Ai window** and **Save model** on SolidCraft's Model tab, icons on the panel's buttons (SolidCraft plugin 0.3.0:
+  install `cad4ai.zip` again). The button starts the dashboard's own server and opens it as a narrow window;
+  also `cad4ai sc dashboard [model]`.
+- In the dashboard **Save changes** builds and saves in one step; there is no model in it to preview.
+
+### Fixed
+- A parameter saved in the viewer, or a version restored there, did not reach SolidCraft.
+
 ## [3.4.0] - 2026-12-13
 
 ### Added

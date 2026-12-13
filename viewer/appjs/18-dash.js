@@ -15,8 +15,60 @@ function dashNoList(path) {
   $('overlay').innerHTML = `<div>${esc(path.split(/[\\/]/).pop())} has no list of parts.<br><a href="/" target="_blank">Open it in the 3D preview</a></div>`;
   $('overlay').style.display = '';
 }
+// ---- SolidCraft: the design in front and its selection (/api/sc/state, cadtools/sc/dash.py), asked every second
+let scModel = '', scPickAt = 0;
+const SC_SETTLE = 2500;   // [ms] after a click here: SolidCraft's answer still carries the old selection
+function dashMarks() {
+  for (const it of document.querySelectorAll('#partList .item[data-i]')) it.classList.toggle('sel', dashSel.has(model.parts[+it.dataset.i]?.name));
+}
+/** A click on a part's name selects it in SolidCraft; with Ctrl or Shift it is added or taken away. */
+function dashPick(p, add) {
+  if (add) { if (dashSel.has(p.name)) dashSel.delete(p.name); else dashSel.add(p.name); }
+  else dashSel = new Set(dashSel.size === 1 && dashSel.has(p.name) ? [] : [p.name]);
+  scPickAt = performance.now();
+  dashMarks();
+  api('/api/sc/select', { parts: [...dashSel] }).catch(e => toast('Could not select in SolidCraft: ' + e.message, true));
+}
+const samePath = (a, b) => (a || '').replace(/\\/g, '/').toLowerCase() === (b || '').replace(/\\/g, '/').toLowerCase();
+async function dashFollow() {
+  let s;
+  try { s = await api('/api/sc/state'); } catch { s = { ok: false, reason: 'the viewer server does not answer', selected: [] }; }
+  const el = $('scState'), foreign = s.ok && !s.model;
+  el.className = s.ok ? (foreign ? 'idle' : 'ok') : 'off';
+  el.textContent = s.ok ? (foreign ? `SolidCraft shows ${s.design || 'no design'}, not a CAD4Ai model` : 'SolidCraft') : s.reason || 'no connection to SolidCraft';
+  // only a change over there moves this window: a model opened here stays until then
+  if (s.ok && s.model && !samePath(s.model, scModel)) {
+    scModel = s.model;
+    if (!samePath(s.model, model.info?.path)) {
+      try { await api('/api/sc/follow', { path: s.model }); await checkLatest(); } catch (e) { toast('Could not follow SolidCraft: ' + e.message, true); }
+    }
+  }
+  if (s.ok && samePath(s.model, model.info?.path) && performance.now() - scPickAt > SC_SETTLE) {
+    const now = s.selected || [];
+    if (now.length !== dashSel.size || now.some(n => !dashSel.has(n))) {
+      const fresh = now.find(n => !dashSel.has(n));
+      dashSel = new Set(now);
+      dashMarks();
+      const i = fresh === undefined ? -1 : model.parts.findIndex(p => p.name === fresh);
+      if (i >= 0 && $('tab-parts').classList.contains('on')) revealPart(i);
+    }
+  }
+  setTimeout(dashFollow, 1000);
+}
+/** Save changes: there is no preview to look at, so one click builds the values and saves them. */
+async function dashSave() {
+  if (!$('paramApply').disabled) {
+    await applyParams();
+    if (!paramPreview) return;   // the script failed (its message stays in view), or the values were the saved ones
+  }
+  await saveProject(false);
+}
 if (DASH) {
   document.body.classList.add('dash');
+  $('view').insertAdjacentHTML('beforeend', '<div id="scState" class="off">connecting to SolidCraft …</div>');
+  $('paramSave').onclick = dashSave;
+  $('bProject').onclick = dashSave;
+  dashFollow();
   document.title = 'CAD4Ai dashboard';
   labelRenderer.domElement.remove();
   // the parts panel is the first tab of the rail

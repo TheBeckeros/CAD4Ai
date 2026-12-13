@@ -2,6 +2,8 @@
 
 A docked panel for a model that Claude wrote with CAD4Ai and shows in [SolidCraft](https://github.com/tangency-labs/solidcraft):
 
+- **CAD4Ai window** (Model tab, and Dashboard in the panel): the viewer's panels in a narrow window beside SolidCraft. It
+  follows the design in front and the selection. **Save model** and **Message to Claude** are on the Model tab too.
 - **Open, Save, Pack and Go, Export** as in the viewer; the dialogs open on this computer. Save writes the
   SolidCraft design, the project the model is in and a version. The `.cad4ai` model itself is written by the script:
   geometry edited by hand in SolidCraft does not go back into it.

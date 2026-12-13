@@ -393,4 +393,13 @@ def save_preview(cur):
         open_model(write_target)
     drop_preview()
     snapshot_if_changed(current())
+    show_in_solidcraft(current())
     return {"ok": True, "changes": changes, "failed": failed}
+
+
+def show_in_solidcraft(cur):
+    """The viewer copied files over the model (a saved preview, a restored version): no script ran, so nothing told
+    SolidCraft yet. Only a model once shown there; nothing is waited for."""
+    if cur and cur.get("format") == "cad4ai":
+        from cadtools import native
+        threading.Thread(target=native._to_solidcraft, args=(cur["path"],), daemon=True).start()
