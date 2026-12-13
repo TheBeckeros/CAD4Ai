@@ -260,6 +260,14 @@ def search(words, limit=12, min_hits=1):
            "strojtab": [f"st.{f['name']}: {f['doc']}" for f in top(inv["strojtab"], lambda f: [f["name"], f["doc"]])],
            "parts": [f"{f['title']} `{f['example']}` ({f['path']})" for f in
                      top(fams, lambda f: [f["id"], f["title"], f["path"], f["words"]])]}
+    try:   # the solution memory: solved cases, measures and recipes this PC has kept (cadtools/cases.py)
+        from . import cases
+        mem = [r for r in cases.search(words, limit=limit) if r.get("status") == "solved"]
+        out["recipes"] = [cases.recipe_text(r) for r in mem if r.get("kind") == "recipe"][:4]
+        out["cases"] = [f"{r.get('sig', '')[:90]} -> {cases.hint(r)}" if r.get("kind") != "measure"
+                        else f"{r['subjects'][0]}: {r.get('symptom', '')}" for r in mem if r.get("kind") != "recipe"][:4]
+    except Exception:  # noqa: BLE001
+        pass
     return {k: v for k, v in out.items() if v}
 
 
@@ -270,9 +278,10 @@ def web_hint(query):
     if not r:
         return ""
     parts = []
-    for k in ("rows", "commands", "strojtab", "parts", "skills", "modules"):
+    for k in ("recipes", "cases", "rows", "commands", "strojtab", "parts", "skills", "modules"):
         if r.get(k):
-            parts.append(f"{k}: " + " | ".join(x[:160] for x in r[k][:4]))
+            n = 600 if k in ("recipes", "cases") else 160
+            parts.append(f"{k}: " + " | ".join(x[:n] for x in r[k][:4]))
     return ("[CAD4Ai] Before searching the web: the plugin already has something for this - " + "; ".join(parts)
             + f". Check it first (`python \"{CLI}\" can <words>`, {PAGE}); search only for what it does not cover, "
             "and keep what you learn in the plugin (self-enhance learn).")

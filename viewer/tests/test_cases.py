@@ -195,6 +195,22 @@ out = cli("self-enhance", "recipe", "--title", "Section in the viewer", "--when"
           "--step", "open Section", "--step", "drag the plane")
 check(out.get("ok") and out["recipe"]["steps"] == ["open Section", "drag the plane"], f"recipe CLI: {out}")
 
+# --- Task 4: recall everywhere else
+from cadtools import orient, selfenhance  # noqa: E402
+sr = orient.search(["radius"])
+check(any("fix Y2" in s or "radius" in s for s in sr.get("cases", [])), f"can does not find solved cases: {sr.get('cases')}")
+check(any("Joints in SolidCraft" in s for s in orient.search(["vazby", "solidcraft"]).get("recipes", [])),
+      "can does not find recipes")
+pw = cases.observe(cases.parse("Traceback\nIndexError: list index out of range in joints", "python viewer/cad4ai.py joints m",
+                               ROOT)["failures"][0], ROOT)
+cases.solve(pw["id"], "empty joint list", "guard the empty list")
+rv = selfenhance.review()
+check(any(x["id"] == pw["id"] for x in rv.get("cases", {}).get("plugin_without_test", [])),
+      f"review does not list a plugin fix without a test: {rv.get('cases')}")
+cases.recipe_feedback(rp["id"], worked=True)
+check(any(x["id"] == rp["id"] for x in cases.review_items()["recipes_to_skill"]),
+      "a recipe that worked twice is not offered for the skill")
+
 if bad:
     print("FAIL\n  " + "\n  ".join(bad))
     sys.exit(1)

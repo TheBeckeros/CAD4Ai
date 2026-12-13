@@ -61,6 +61,27 @@ lessons that are not kept; finish them before new work. The miner flags CAD and 
 measuring scripts in a scratch folder and kept nothing (`knowhow:lessons-not-kept`): plugin development counts here,
 that is where most of what we know about the tools is found.
 
+## Solution memory: never troubleshoot the same thing twice (cases and recipes)
+The hooks keep it by themselves (`cadtools/cases.py`, private store `~/.CAD4Ai/self-enhance/cases.jsonl`):
+- **A failure** (a Python traceback, a test runner `FAIL`, a cad4ai `"ok": false`) becomes a case. When it was solved
+  before, the hook adds `[CAD4Ai memory] ... cause | worked | did not help | test` to the tool result: a lead to check
+  first, not an order. When a failed script / test / command passes later, the hook asks once to record it:
+  `cad4ai self-enhance solved ID --cause ".." --fix ".." --tried ".." [--tried ".."] [--test <path>]`. Write the cause
+  in general words and every attempt that did NOT help: that is what saves the next session. Not a real problem (a
+  planned failing test step, a typo): `--dismiss`. A recalled fix that did not hold: `solved ID --failed`.
+- **A procedure** a session worked out (how joints are built in SolidCraft, what a command needs first, the order of
+  steps) is a recipe: `cad4ai self-enhance recipe --title ".." --when "the situation, Czech and English words"
+  --tool <family: solidcraft | mitcad | cad4ai:motion | viewer ..> --step ".." --step ".." [--pitfall ".."]
+  [--evidence ".."]`. The Stop hook asks for one when a session made many calls of one tool family with failures or
+  look-ups, or ran probe scripts; record it then, or say in one line that nothing general was learned. Recipes come
+  back by themselves on a matching prompt and on the first call of that tool family in a session. After following
+  one: `recipe ID --worked` (or `--failed --evidence "which step"`); twice worked = `review` offers it for the skill.
+- **Results** of `cad4ai optimize` and `run_all.py` are kept as measures (`self-enhance cases <words>` finds them).
+- **A fixed plugin bug gets a regression test** (a file in `viewer/tests/` or a case in `benchmark/faults/`), passed
+  as `--test`; `review` and SessionStart list fixes without one.
+- Search: `cad4ai self-enhance cases <words>`; `cad4ai can <words>` and the web-search hint include solved cases and
+  recipes. A recipe proven twice belongs in the skill of its area (the `learn` flow), so it travels with the plugin.
+
 ## Recurrence rule
 `self-enhance add` answers with `recurrence` when the same cat/target is open again. Then do not just fix the instance:
 propose the systemic change (a new design rule with its reason, a lint/check, a library function, a skill line)

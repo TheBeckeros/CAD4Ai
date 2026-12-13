@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.13.0] - 2026-12-13
+
+### Added
+- **Solution memory: what was solved once is known the next time** (`cadtools/cases.py`, design
+  `docs/design/2026-12-13-solution-memory-design.md`). A failure of a script, a test or a cad4ai command becomes a case
+  (one signature for runs that differ only in paths and numbers). When it was solved before, the hook adds the cause,
+  the fix that worked, what did not help and the regression test to the tool result; when a failed subject passes
+  later, it asks once to record how (`self-enhance solved ID --cause --fix --tried --test`, `--failed`, `--dismiss`).
+- **Recipes**: procedures a session worked out (how joints are built in SolidCraft, the order a tool needs) are kept
+  with `self-enhance recipe --title --when --tool --step --pitfall`. A new Stop hook notices a session that explored
+  one tool family (many calls with failures or look-ups, or probe scripts) and asks once to keep the recipe. Recipes
+  come back by themselves on a matching prompt and on the first SolidCraft / Mitcad / cad4ai-subcommand call of a
+  session; `--worked` twice offers them for the skill.
+- Results of `cad4ai optimize` and `run_all.py` are kept as measures; `self-enhance cases <words>` searches all of it,
+  `cad4ai can` and the web-search hint include solved cases and recipes.
+- Rule "a fixed bug gets a test" (CLAUDE.md): `review` and SessionStart list plugin fixes without a regression test.
+
 ## [3.12.0] - 2026-12-13
 
 ### Changed

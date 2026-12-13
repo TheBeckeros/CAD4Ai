@@ -292,7 +292,12 @@ def review(days=90):
                  key=lambda i: -i.get("score", 0))
     last = (ins["runs"] or [{}])[-1].get("t")
     lost = lessons(missing_only=True)
-    return {"lessons_not_kept": [{"id": x["id"], "what": x["what"][:120], "todo": x["todo"]} for x in lost[:6]],
+    try:   # solution memory: plugin fixes without a regression test, cases and recipes to make permanent
+        from . import cases
+        mem = cases.review_items()
+    except Exception:  # noqa: BLE001
+        mem = {}
+    return {"cases": mem, "lessons_not_kept": [{"id": x["id"], "what": x["what"][:120], "todo": x["todo"]} for x in lost[:6]],
             "entries": len(rows), "open_proposals": sum(1 for r in live if r.get("status") == "open"),
             "ranked": ranked[:8], "doctor_failures_by_project": dict(sorted(hook.items(), key=lambda x: -x[1])[:6]),
             "ideas": {"new": len(new), "top": [f"{i['key']}: {i['title']}" for i in new[:5]],

@@ -417,4 +417,7 @@ def review_items():
                                     and r.get("kind") in ("error", "test") and not r.get("test")],
             "make_permanent": [{"id": r["id"], "seen": r.get("seen"), "sig": r.get("sig", "")[:100]} for r in rows
                                if r.get("status") == "solved" and r.get("kind") in ("error", "test")
-                               and (r.get("seen", 0) >= 3 or r.get("solved_n", 0) >= 2)]}
+                               and (r.get("seen", 0) >= 3 or r.get("solved_n", 0) >= 2)],
+            "recipes_to_skill": [{"id": r["id"], "title": r.get("title"), "tool": r.get("tool"), "worked": r.get("worked")}
+                                 for r in rows if r.get("kind") == "recipe" and r.get("worked", 0) >= 2
+                                 and not r.get("promoted")]}

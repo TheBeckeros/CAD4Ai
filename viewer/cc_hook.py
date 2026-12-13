@@ -125,6 +125,18 @@ def _self_enhance_hint():
          ' every lesson learned (a technique, a limit, a measurement) with `self-enhance learn` into the plugin')
     if lost:
         s += f'; {lost} lesson(s) not yet kept where a session finds them (`self-enhance lessons --open`, finish them first)'
+    try:
+        from cadtools import cases
+        mem = cases.review_items()
+        if mem["plugin_without_test"]:
+            s += (f'; {len(mem["plugin_without_test"])} fixed plugin bug(s) without a regression test '
+                  f'(`self-enhance review`, then `self-enhance solved ID --test <path>`)')
+        if mem["recipes_to_skill"]:
+            s += f'; {len(mem["recipes_to_skill"])} proven recipe(s) to write into their skill (`self-enhance review`)'
+    except Exception:  # noqa: BLE001
+        pass
+    s += ('. Solution memory: the hooks recall solved failures and recipes; record a fix with `self-enhance solved ID`, '
+          'a worked-out procedure with `self-enhance recipe`')
     if n:
         s += f'; {n} open proposal(s)'
     if k:

@@ -29,6 +29,13 @@ into a scratch folder, a chat or memory, and log it with `cad4ai self-enhance le
   never go into the repository.
 - `viewer/tests/test_repo_hygiene.py` enforces it (root entries, documents, backups).
 
+## A fixed bug gets a test; what was solved is recorded
+- Every fixed bug of the plugin gets a regression test that failed before the fix (`viewer/tests/test_*.py` or a case
+  in `benchmark/faults/`). Record the fix in the solution memory with it:
+  `cad4ai self-enhance solved ID --cause .. --fix .. --tried .. --test <path>` (the hook names the ID).
+- A procedure worked out while developing (how an app's API behaves, the order a tool needs) is a recipe
+  (`self-enhance recipe`), so the next session does not explore again. Skill cad-self-enhance, "Solution memory".
+
 ## Before calling a change done
 - The tests of the area you touched: `python viewer/tests/run_all.py <name-filter ...>` (e.g. `capabilities guards`).
   The whole suite (`run_all.py` with no filter, minutes) only before a push to GitHub or when the change touches the
