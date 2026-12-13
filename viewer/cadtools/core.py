@@ -134,7 +134,16 @@ DENSITY = {
     "pla": 1.24, "petg": 1.27, "abs": 1.04, "asa": 1.07, "pa12": 1.01, "pa6": 1.14, "nylon": 1.14,
     "pom": 1.41, "pe": 0.95, "pp": 0.91, "pc": 1.2, "ptfe": 2.2, "pmma": 1.18, "tpu": 1.21,
     "dřevo": 0.6, "wood": 0.6, "pryž": 1.3, "rubber": 1.3,
+    # packaging, boards and building materials (typical values; a cardboard box once weighed 107 kg as steel)
+    "karton": 0.7, "lepenka": 0.7, "cardboard": 0.7, "vlnitá lepenka": 0.15, "corrugated": 0.15,
+    "papír": 0.8, "paper": 0.8, "mdf": 0.75, "hdf": 0.9, "dtd": 0.65, "dřevotříska": 0.65, "particle board": 0.65,
+    "překližka": 0.6, "plywood": 0.6, "osb": 0.62, "sklo": 2.5, "glass": 2.5, "beton": 2.4, "concrete": 2.4,
+    "železobeton": 2.5, "cihla": 1.8, "brick": 1.8, "eps": 0.02, "polystyren": 0.02, "xps": 0.035,
+    "minerální vata": 0.1, "mineral wool": 0.1, "rock wool": 0.1, "čedičová vata": 0.1, "pur pěna": 0.04,
+    "sádrokarton": 0.8, "plasterboard": 0.8, "drywall": 0.8, "pvc": 1.4, "epdm": 1.2, "silikon": 1.15,
+    "silicone": 1.15, "zinek": 7.13, "zinc": 7.13, "olovo": 11.34, "lead": 11.34,
 }
+STEEL_DEFAULT = 7.85
 # E [MPa], nu, yield [MPa]
 MECH = {
     "steel": (210000, 0.30, 235), "s355": (210000, 0.30, 355), "c45": (210000, 0.30, 430),
@@ -145,13 +154,24 @@ MECH = {
 }
 
 
-def density_of(material):
+def density_info(material):
+    """(density g/cm3, known). The longest table key found in the material name wins; keys of 3 letters or less
+    ("al", "pe", "pp", "cu") count only at the start of a word (AlMg3, CuZn37 yes; the "al" of "minerální" no). No
+    material stated = the steel default and known; a stated material the table lacks = the steel default, NOT known."""
+    import re
     m = (material or "").lower()
+    if not m.strip():
+        return STEEL_DEFAULT, True
     best = None
     for k, d in DENSITY.items():
-        if k in m and (best is None or len(k) > len(best[0])):
+        hit = re.search(r"(?<![a-z0-9ěščřžýáíéúůťďň])" + re.escape(k), m) if len(k) <= 3 else (k in m)
+        if hit and (best is None or len(k) > len(best[0])):
             best = (k, d)
-    return best[1] if best else 7.85
+    return (best[1], True) if best else (STEEL_DEFAULT, False)
+
+
+def density_of(material):
+    return density_info(material)[0]
 
 
 def mech_of(material):

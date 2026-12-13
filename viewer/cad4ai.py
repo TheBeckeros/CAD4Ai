@@ -169,6 +169,17 @@ def cmd_after(a):
                      " - the file changed on disk: read it again before editing it, or edit it with cad4ai set")
     except Exception:  # noqa: BLE001
         pass
+    try:   # a stated material the density table lacks is counted as steel: say so (a cardboard box weighed 107 kg)
+        unknown = {}
+        for name, info in core.parts_info(a.step).items():
+            mat = info.get("material") if isinstance(info, dict) else None
+            if mat and not core.density_info(mat)[1]:
+                unknown.setdefault(mat, []).append(name)
+        for mat, names in unknown.items():
+            L.append(f"  mass: material '{mat}' is not in the density table, counted as steel {core.STEEL_DEFAULT}: "
+                     f"{', '.join(names[:5])}{' ...' if len(names) > 5 else ''} (a known name in parts.json, or core.DENSITY)")
+    except Exception:  # noqa: BLE001
+        pass
     if d["parts_n"] > 1 and d["parts_n"] <= a.max_parts:
         c = collide.check(a.step, 0.0)
         L.append("  " + _coll_line(c))

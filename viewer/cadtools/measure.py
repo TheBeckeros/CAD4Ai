@@ -118,12 +118,21 @@ def _svg(step, spec, polys):
 
 def mass_table(step):
     m = core.load(step)
-    rows, tot = [], 0.0
+    rows, tot, unknown = [], 0.0, {}
     for i in m:
         vol, _, com = core.props(i.shape)
-        dens = core.density_of(i.material)
+        dens, known = core.density_info(i.material)
         g = vol * dens / 1000
         tot += g
-        rows.append({"part": i.name, "mass_g": core.r(g, 1), "density": dens, "material": i.material or "(steel default)"})
+        row = {"part": i.name, "mass_g": core.r(g, 1), "density": dens, "material": i.material or "(steel default)"}
+        if not known:
+            row["density_unknown"] = True
+            unknown.setdefault(i.material, []).append(i.name)
+        rows.append(row)
     rows.sort(key=lambda x: -x["mass_g"])
-    return {"ok": True, "total_g": core.r(tot, 1), "parts": rows}
+    out = {"ok": True, "total_g": core.r(tot, 1), "parts": rows}
+    if unknown:
+        out["warnings"] = [f"material '{mat}' is not in the density table, counted as steel {core.STEEL_DEFAULT}: "
+                           f"{', '.join(names[:6])}{' ...' if len(names) > 6 else ''} (name a known material in "
+                           "parts.json, or add it to core.DENSITY)" for mat, names in unknown.items()]
+    return out
