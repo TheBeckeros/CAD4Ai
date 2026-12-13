@@ -54,6 +54,34 @@ for s in range(4):
     session(f"cad{s}", f"C:\\work\\proj{s}", ev)
 session("other", "C:\\music", [("user", "napiš text písně"), ("assistant", [{"type": "text", "text": "ok"}])])
 
+# lessons: a session that probed / measured with scratch scripts and kept nothing is an idea; one that ran
+# `self-enhance learn` or wrote a skill reference file is not (kept apart from TR: the counts below stay as they are)
+PROBE = tempfile.mkdtemp()
+
+
+def probe(name, extra):
+    p = os.path.join(PROBE, name + ".jsonl")
+    scratch = "C:/Users/u/AppData/Local/Temp/claude/s/1/scratchpad"
+    ev = [("user", "zkus jestli jde rozpohybovat řetězy")] + [bash(k, f'python "{scratch}/try{k}.py"') for k in range(4)]
+    ev += [("assistant", [{"type": "tool_use", "id": "w", "name": "Write",
+                           "input": {"file_path": f"{scratch}/bench.py", "content": "print(1)"}}])] + extra
+    with open(p, "w", encoding="utf-8") as fh:
+        for k, (typ, content) in enumerate(ev):
+            fh.write(json.dumps({"type": typ, "cwd": M.PLUGIN, "timestamp": ts(k), "message": {"content": content}}) + "\n")
+    return M.session_features(p)
+
+
+lost, learned, kept = probe("lost", []), probe("learned", [bash(20, 'cad4ai self-enhance learn --what x --area a')]), \
+    probe("kept", [("assistant", [{"type": "tool_use", "id": "e", "name": "Write", "input": {
+        "file_path": "C:/plugin/skills/cad-solidcraft/mechanisms.md", "content": "x"}}])])
+assert len(lost["scratch"]) == 5 and lost["ask"].startswith("zkus") and not lost["learned"] and not lost["kept"], lost
+assert learned["learned"] == 1 and kept["kept"] == 1
+skill_line = probe("skill_line", [("assistant", [{"type": "tool_use", "id": "e", "name": "Edit", "input": {
+    "file_path": "C:/plugin/skills/cad-solidcraft/SKILL.md", "old_string": "a", "new_string": "b"}}])])
+assert not skill_line["kept"], "one line in SKILL.md is not a kept lesson"
+ideas = M.mine_lessons([lost, learned, kept, skill_line])
+assert len(ideas) == 1 and ideas[0]["key"] == "knowhow:lessons-not-kept" and ideas[0]["evidence"]["sessions"] == 2, ideas
+
 f0 = M.session_features(os.path.join(TR, "C--work-cad0", "cad0.jsonl"))
 assert f0["cad"] and not f0["dev"] and f0["cad_cmds"] == {"summary": 1, "collide": 2}, f0["cad_cmds"]
 assert f0["cad_errs"] == {"collide": 2} and f0["runs"]["drzak.py"] == 13

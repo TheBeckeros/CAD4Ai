@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.9.0] - 2026-12-13
+
+### Added
+- **Self-enhance keeps what a session learned, not only what went wrong.** `cad4ai self-enhance learn --what ..
+  --area .. --into <plugin file> --when <situation> [--tool benchmark/..] [--evidence ..]` logs a lesson (a technique
+  that works, a limit of a tool, a measured number, an approach that failed and why). It counts as kept only when the
+  file exists in the plugin, the SKILL.md of that area (or CLAUDE.md) points to it, and its measuring tool is in the
+  plugin, not in a scratch folder; `self-enhance lessons --open`, `review` and the SessionStart line list what is
+  missing. The miner flags CAD and plugin sessions that ran 3+ probe or measuring scripts in a scratch folder and kept
+  nothing (`knowhow:lessons-not-kept`; 25 of the last 50 such sessions). Skill cad-self-enhance: "When we learned
+  something"; CLAUDE.md: "What a session learns stays in the plugin".
+- `skills/cad-solidcraft/mechanisms.md`: what SolidCraft's joints can and cannot do, the clamped-link recipe for a
+  motion that is not one joint, the energy chain as the worked example, what did not work, the measured costs and how
+  to test; skills cad-solidcraft and cad-motion point to it.
+- `benchmark/sc_chains/`: `bench.py` (conversion, open, syncs, one-part edits, motion change, save; rigid against rolling
+  chains) and `drag.py` (a real mouse drag in a SolidCraft window of its own), with round 1 in the README.
+
 ## [3.8.1] - 2026-12-13
 
 ### Changed

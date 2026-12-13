@@ -719,9 +719,16 @@ def cmd_self_enhance(a):
         core.emit(selfenhance.decide(a.id or "", a.action, a.note))
     elif a.action == "review":
         core.emit(selfenhance.review(a.days))
+    elif a.action == "learn":
+        if not a.what or not a.area:
+            core.emit({"ok": False, "error": "self-enhance learn needs --what and --area (and --into, --when)"})
+            sys.exit(1)
+        core.emit(selfenhance.learn(a.what, a.area, a.into, a.tool, a.evidence, a.when, a.project or None))
+    elif a.action == "lessons":
+        core.emit(selfenhance.lessons(a.area, a.open))
     else:
-        core.emit({"ok": False, "error": "self-enhance action: add|set|list|done|review|analyze|ideas|roadmap|refine|"
-                                         "accept|reject"})
+        core.emit({"ok": False, "error": "self-enhance action: add|learn|lessons|set|list|done|review|analyze|ideas|"
+                                         "roadmap|refine|accept|reject"})
         sys.exit(1)
 
 
@@ -898,6 +905,11 @@ def main(argv=None):
     s.add_argument("--effort", default="")
     s.add_argument("--no-scripts", action="store_true", help="analyze: skip the script corpus scan")
     s.add_argument("--rejected", action="store_true")
+    s.add_argument("--area", default="", help="learn / lessons: the area slug (sc-mechanisms, sheet-metal, ...)")
+    s.add_argument("--into", default="", help="learn: the plugin file the lesson is written in")
+    s.add_argument("--tool", default="", help="learn: the plugin path of the script or function that measured it")
+    s.add_argument("--evidence", default="", help="learn: the numbers and how they were measured")
+    s.add_argument("--when", default="", help="learn: the situation in which a session must know it")
     a = p.parse_args(argv)
     try:
         from cadtools import install

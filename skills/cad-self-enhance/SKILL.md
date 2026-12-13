@@ -1,6 +1,6 @@
 ---
 name: cad-self-enhance
-description: Use in every CAD project, silently, whenever something cost extra rounds (a failed fillet/boolean, a check that fired, a user correction, a repeated attempt, a wrong assumption, a hook false alarm, a missing tool), and at the end of each larger task. Keeps a self-enhance log and turns recurring problems into proposed fixes of the method, the code, the checks or the tools. Also when SessionStart says mined improvement ideas wait, or the user asks what the plugin could learn, automate, compute or add next: judge, sharpen and present the ideas (self-enhance analyze / refine / accept).
+description: Use in every CAD project and in work on the CAD4Ai plugin, silently, whenever something cost extra rounds (a failed fillet/boolean, a check that fired, a user correction, a repeated attempt, a wrong assumption, a hook false alarm, a missing tool), whenever a probe, experiment, benchmark or research taught something new (a technique that works, a limit of a tool, a measured number, an approach that failed and why), and at the end of each larger task. Keeps a self-enhance log and turns recurring problems into proposed fixes of the method, the code, the checks or the tools. Also when SessionStart says mined improvement ideas wait, or the user asks what the plugin could learn, automate, compute or add next: judge, sharpen and present the ideas (self-enhance analyze / refine / accept).
 ---
 
 # Self-enhance log (cad4ai self-enhance)
@@ -42,6 +42,25 @@ nothing there; "a link key in the wrong place is ignored silently, so a carried 
 - `--theme`: the area (motion-links, clearance-cuts), so recurrences of the class meet under one theme.
 `self-enhance add` warns when `--what`/`--proposal` read as model-specific (UPPER_CASE part names); rewrite them.
 
+## When we learned something (lessons)
+Frictions are half of it. The other half is what now works that did not before, and that must be known in the next
+session as if it had always been. A lesson is: a technique that works (and why), a limit of a tool or an app, a
+number measured, an approach that failed and why, how to measure it again. It is kept only where a session reads it
+by itself at the moment it needs it:
+1. Write it into the reference file of that area (`skills/<area>/<topic>.md`, or the area's doc), in general words:
+   what the tool can and cannot do, the recipe, a worked example, what failed, the numbers, how to test.
+2. Point to it from the SKILL.md that triggers in that situation, with when to read it ("a motion that is not one
+   joint: read mechanisms.md first"). A file nobody points to is lost too.
+3. Scripts that probed or measured go to `benchmark/<topic>/` with a README (never only in a scratch folder), a
+   repeated computation to `cadtools` or a `cad4ai` command.
+4. Log it: `cad4ai self-enhance learn --what "the lesson" --area <slug> --into <that file> --when "the situation"
+   [--tool benchmark/<topic>/] [--evidence "numbers, how measured"]`. The answer lists what is still missing
+   (`todo`); `self-enhance lessons --open` checks all of them against the plugin as it is now.
+Do this when the lesson is found, not when the user asks whether anything was learned. SessionStart and `review` show
+lessons that are not kept; finish them before new work. The miner flags CAD and plugin sessions that ran probe or
+measuring scripts in a scratch folder and kept nothing (`knowhow:lessons-not-kept`): plugin development counts here,
+that is where most of what we know about the tools is found.
+
 ## Recurrence rule
 `self-enhance add` answers with `recurrence` when the same cat/target is open again. Then do not just fix the instance:
 propose the systemic change (a new design rule with its reason, a lint/check, a library function, a skill line)
@@ -68,7 +87,8 @@ The miners see patterns, not designs. Your part is the judgement:
 1. `cad4ai self-enhance analyze` (SessionStart says when ideas wait; do it at a natural pause, at the end of a larger
    task, or when the user asks how the plugin could improve; never in the middle of their design work).
 2. For each new idea read the evidence (examples, counts, projects) and decide whether it is real. A pattern from
-   plugin development, a one-off project or a false match is rejected with a note, not shown to the user.
+   plugin development (except lessons not kept), a one-off project or a false match is rejected with a note, not
+   shown to the user.
 3. Turn the real ones into a concrete design: which function or command, its signature and inputs, where it lives,
    what it replaces, how it is tested. `cad4ai self-enhance refine KEY --proposal ".." --effort S|M|L`.
    Think wider than the miner's text: what would make the whole class of work cheaper, not just this instance.

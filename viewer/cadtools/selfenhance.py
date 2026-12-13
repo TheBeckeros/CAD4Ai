@@ -10,6 +10,12 @@ happens again. Lives in ~/.CAD4Ai/self-enhance/log.jsonl (user level, shared by 
     cad4ai self-enhance review [--days 90]  # recurrences + open proposals, ranked; hook-log doctor failures included
     cad4ai self-enhance done ID [--note ..] # proposal implemented (or --rejected)
 
+Lessons: what a session learned (a technique that works, a limit, a measured number, what failed and why), kept in
+the plugin where the next session reads it when it needs it.
+    cad4ai self-enhance learn --what "lesson" --area slug --into skills/<area>/<topic>.md --when "situation"
+                       [--tool benchmark/<topic>/] [--evidence "numbers, how measured"]
+    cad4ai self-enhance lessons [--area slug] [--open]   # each with kept / todo, checked against the plugin now
+
 Ideas (self-enhance 2): the miners in selfmine.py read what the work leaves behind (Claude Code transcripts, the
 CadQuery script corpus, the hook log) and propose library / know-how improvements, new tools, automation and
 computations to hand over to the PC. Stored in ~/.CAD4Ai/self-enhance/insights.json.
@@ -178,6 +184,89 @@ def done(nid, note="", rejected=False):
     return {"ok": False, "error": f"no entry {nid}"}
 
 
+# ---------------------------------------------------------------- lessons: what we learned, kept where it is found
+# A friction says what went wrong; a lesson says what we now know (a technique that works, a limit of a tool, a number
+# measured, what did not work and why). It counts as kept only when it is written into the plugin where the next
+# session reads it at the moment it needs it: a file of a skill that its SKILL.md points to (with when to read it), or a
+# doc that a SKILL.md or CLAUDE.md points to; the scripts that measured it in the plugin too, never in a scratch folder.
+
+PLUGIN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_SCRATCH = re.compile(r"scratchpad|[\\/]te?mp[\\/]|AppData[\\/]Local[\\/]Temp", re.I)
+
+
+def _pointers():
+    """{pointing file: its text}: what a session reads by itself (every SKILL.md, CLAUDE.md, the working style)."""
+    out = {}
+    for p in [os.path.join(PLUGIN, "CLAUDE.md"), os.path.join(PLUGIN, "docs", "working-style.md")] + [
+            os.path.join(PLUGIN, "skills", d, "SKILL.md") for d in sorted(os.listdir(os.path.join(PLUGIN, "skills")))
+            if os.path.isdir(os.path.join(PLUGIN, "skills", d))]:
+        try:
+            with open(p, encoding="utf-8") as f:
+                out[os.path.relpath(p, PLUGIN).replace("\\", "/")] = f.read()
+        except OSError:
+            pass
+    return out
+
+
+def lesson_state(row, pointers=None):
+    """{"kept": bool, "todo": [what is still missing]} of a lesson, checked against the plugin as it is now."""
+    todo = []
+    into = (row.get("into") or "").replace("\\", "/").strip("/")
+    path = os.path.join(PLUGIN, into) if into else ""
+    if not into or _SCRATCH.search(into) or os.path.isabs(into):
+        todo.append("write it into a file of the plugin (--into skills/<area>/<topic>.md or docs/...)")
+    elif not os.path.isfile(path):
+        todo.append(f"{into} does not exist")
+    else:
+        pointers = _pointers() if pointers is None else pointers
+        name = os.path.basename(into)
+        if os.path.basename(into) != "SKILL.md" and into not in pointers:
+            own = f"skills/{into.split('/')[1]}/SKILL.md" if into.startswith("skills/") else None
+            pointed = [p for p, t in pointers.items() if name in t or into in t]
+            if own and own not in pointed:
+                todo.append(f"{own} does not point to {name}: name it there with when to read it")
+            elif not own and not pointed:
+                todo.append(f"nothing a session reads points to {into}: name it in the SKILL.md of that area or CLAUDE.md")
+    tool = (row.get("tool") or "").replace("\\", "/").strip("/")
+    if tool and (_SCRATCH.search(tool) or os.path.isabs(tool) or not os.path.exists(os.path.join(PLUGIN, tool))):
+        todo.append(f"the tool {tool} is not in the plugin: move it to benchmark/<topic>/ or cadtools with a README")
+    if not row.get("when"):
+        todo.append("--when: the situation in which a session must know it")
+    return {"kept": not todo, "todo": todo}
+
+
+@fsutil.locking(lambda *a, **k: LOG)
+def learn(what, area, into="", tool="", evidence="", when="", project=None):
+    """Log a lesson; the answer says what is missing until the next session finds it by itself."""
+    rows = _read(LOG)
+    nid = max([r.get("id", 0) for r in rows] + [0]) + 1
+    row = {"id": nid, "t": time.time(), "project": project or os.path.basename(os.getcwd()), "cat": "knowledge",
+           "kind": "lesson", "what": what, "theme": area, "target": "skill", "into": into, "tool": tool,
+           "evidence": evidence, "when": when, "status": "lesson", "cost": 1}
+    os.makedirs(DIR, exist_ok=True)
+    with open(LOG, "a", encoding="utf-8") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    st = lesson_state(row)
+    out = {"ok": True, "id": nid, **st}
+    if not st["kept"]:
+        out["hint"] = "the lesson is lost for the next session until every todo is done; `self-enhance lessons` checks again"
+    return out
+
+
+def lessons(area="", missing_only=False):
+    """Every lesson with whether it is kept in the plugin now (checked live: write the file, the todo goes)."""
+    ptr = _pointers()
+    out = []
+    for r in _read(LOG):
+        if r.get("kind") != "lesson" or (area and r.get("theme") != area):
+            continue
+        st = lesson_state(r, ptr)
+        if missing_only and st["kept"]:
+            continue
+        out.append({k: r.get(k) for k in ("id", "project", "theme", "what", "into", "tool", "when")} | st)
+    return out
+
+
 def review(days=90):
     since = time.time() - days * 86400
     rows = [r for r in _read(LOG) if r.get("t", 0) >= since]
@@ -202,7 +291,9 @@ def review(days=90):
     new = sorted((i for i in ins["ideas"].values() if i.get("status") == "new" and not i.get("stale")),
                  key=lambda i: -i.get("score", 0))
     last = (ins["runs"] or [{}])[-1].get("t")
-    return {"entries": len(rows), "open_proposals": sum(1 for r in live if r.get("status") == "open"),
+    lost = lessons(missing_only=True)
+    return {"lessons_not_kept": [{"id": x["id"], "what": x["what"][:120], "todo": x["todo"]} for x in lost[:6]],
+            "entries": len(rows), "open_proposals": sum(1 for r in live if r.get("status") == "open"),
             "ranked": ranked[:8], "doctor_failures_by_project": dict(sorted(hook.items(), key=lambda x: -x[1])[:6]),
             "ideas": {"new": len(new), "top": [f"{i['key']}: {i['title']}" for i in new[:5]],
                       "last_analyze_days": round((time.time() - last) / 86400, 1) if last else None,

@@ -29,7 +29,10 @@ PLUGIN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 VIEWER = os.path.join(PLUGIN, "viewer")
 CLAUDE_PROJECTS = os.environ.get("CAD4AI_TRANSCRIPTS") or os.path.join(os.path.expanduser("~"), ".claude", "projects")
 CACHE = os.path.join(core.APP_HOME, "self-enhance", "mine-cache")
-FEAT_VERSION = 7       # bump when the per-session features change: the cache is rebuilt
+FEAT_VERSION = 8       # bump when the per-session features change: the cache is rebuilt
+SCRATCH = re.compile(r"scratchpad|[\\/]te?mp[\\/]|AppData[\\/]Local[\\/]Temp", re.I)   # where probe scripts are lost
+# where a lesson is kept: a reference file of a skill (not a line in SKILL.md), a benchmark with its README
+KEPT = re.compile(r"[\\/](skills[\\/][^\\/]+[\\/](?!SKILL\.md)[^\\/]+\.md|benchmark[\\/][^\\/]+[\\/]README\.md)$", re.I)
 SNIP = 160
 
 # ---------------------------------------------------------------- topics of throwaway scripts
@@ -192,7 +195,8 @@ def _parse(path):
     calls = {}           # tool_use id -> (name, cad subcommand, script)
     f = {"t0": 0.0, "t1": 0.0, "project": "", "cad": False, "dev": False, "tools": 0, "users": 0,
          "cad_cmds": Counter(), "cad_errs": Counter(), "inline": [], "errors": Counter(), "runs": Counter(),
-         "corrections": [], "edit_fail": 0, "edits_plugin": 0, "edits_model": 0, "slow": []}
+         "corrections": [], "edit_fail": 0, "edits_plugin": 0, "edits_model": 0, "slow": [],
+         "scratch": set(), "learned": 0, "kept": 0, "ask": ""}
     last_files, cwd = [], ""
     # the user's request being worked on: start, prompt, last event, tool calls, busy seconds, seconds per kind of
     # step, the step running now. Gaps over IDLE_S are waiting (for the user, a permission), not work.
@@ -242,6 +246,7 @@ def _parse(path):
                     turn = {"t0": t, "text": " ".join(txt.split()), "last": t, "calls": 0, "busy": 0.0, "by": {},
                             "step": "thinking / writing"} if t else None
                     f["users"] += 1
+                    f["ask"] = f["ask"] or " ".join(txt.split())[:SNIP]
                     if len(txt) < 700 and CORRECTION.search(txt):
                         f["corrections"].append({"t": t, "text": " ".join(txt.split())[:SNIP], "after": last_files[-3:]})
             if not isinstance(c, list):
@@ -260,7 +265,12 @@ def _parse(path):
                         f["cad_cmds"][sub] += 1
                         f["cad"] = True
                     script = None
+                    if "self-enhance learn" in cmd:
+                        f["learned"] += 1
                     for mm in re.finditer(r"python[0-9.]*(?:\.exe)?\"?\s+(?:-\w+\s+)*\"?([^\s\"']+\.py)\b", cmd, re.I):
+                        if SCRATCH.search(mm.group(1)) or (SCRATCH.search(cmd) and "/" not in mm.group(1)
+                                                           and "\\" not in mm.group(1)):
+                            f["scratch"].add(os.path.basename(mm.group(1)))
                         s = os.path.basename(mm.group(1))
                         if not s.startswith(("cad4ai", "cc_hook", "test_", "run_")):
                             script = s
@@ -276,6 +286,10 @@ def _parse(path):
                             f["inline"].append({"t": t, "topics": tps, "sig": _sig(code), "cad": cad,
                                                 "lines": code.count("\n") + 1, "first": first[:SNIP]})
                     fp = str(inp.get("file_path", ""))
+                    if fp and name == "Write" and fp.lower().endswith(".py") and SCRATCH.search(fp):
+                        f["scratch"].add(os.path.basename(fp))
+                    if fp and name in ("Edit", "Write") and KEPT.search(fp) and not SCRATCH.search(fp):
+                        f["kept"] += 1
                     if fp and name in ("Edit", "Write"):
                         if re.search(r"[\\/](viewer|skills|hooks|agents)[\\/]|claude-plugins", fp, re.I):
                             f["edits_plugin"] += 1
@@ -312,6 +326,7 @@ def _parse(path):
     f["cad"] = f["cad"] or in_plugin
     for k in ("cad_cmds", "cad_errs", "errors", "runs"):
         f[k] = dict(f[k])
+    f["scratch"] = sorted(f["scratch"])[:20]
     f["file"] = os.path.basename(path)
     return f
 
@@ -840,6 +855,26 @@ CHECK_ADVICE = {
 
 
 # ---------------------------------------------------------------- all together
+LESSON_SCRIPTS = 3   # probe / measuring scripts in a scratch folder that make a session one that learned something
+
+
+def mine_lessons(ss):
+    """Sessions that probed, tried or measured with scripts in a scratch folder and wrote no lesson into the plugin
+    (no `self-enhance learn`, no skill / doc / benchmark file): what they learned is lost for the next session. Plugin
+    development counts too: that is where most of the know-how about the tools is found."""
+    items = [(f["file"], f["project"], f["t1"], f"{f['ask'][:90]} ({len(f['scratch'])} scratch scripts: "
+              f"{', '.join(f['scratch'][:4])})") for f in ss
+             if f["cad"] and len(f.get("scratch") or []) >= LESSON_SCRIPTS and not f.get("learned") and not f.get("kept")]
+    if not items:
+        return []
+    ev = _ev(items, [i[3] for i in items])
+    return [_idea("knowhow:lessons-not-kept", "knowhow", "Lessons of probing / measuring sessions were not kept",
+                  f"{ev['sessions']} session(s) ran {LESSON_SCRIPTS}+ probe or measuring scripts in a scratch folder and "
+                  "kept nothing in the plugin: for each, write what it learned into the skill of that area "
+                  "(`self-enhance learn --into ... --when ...`) and move the scripts that measured it to benchmark/",
+                  "skill", ev, "cad4ai self-enhance learn", 2.0)]
+
+
 def mine(days=90, folders=None, transcripts=True, scripts=True):
     t0 = time.time()
     ss = sessions(days) if transcripts else []
@@ -850,7 +885,7 @@ def mine(days=90, folders=None, transcripts=True, scripts=True):
     sources = []
     if transcripts:
         sources.append("transcripts")
-        for fn in (mine_inline, mine_cli, mine_errors, mine_churn, mine_corrections, mine_slow):
+        for fn in (mine_inline, mine_cli, mine_errors, mine_churn, mine_corrections, mine_slow, mine_lessons):
             try:
                 ideas += [dict(i, src="transcripts") for i in fn(ss)] if ss else []
             except Exception as ex:  # noqa: BLE001 - one broken miner must not stop the others

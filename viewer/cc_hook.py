@@ -118,9 +118,13 @@ def _self_enhance_hint():
         n = sum(1 for r in selfenhance._read(selfenhance.LOG) if r.get("status") == "open")
         ideas = selfenhance._load_insights()["ideas"].values()
         k = sum(1 for i in ideas if i.get("status") == "new" and not i.get("stale") and i.get("score", 0) >= 20)
+        lost = len(selfenhance.lessons(missing_only=True))
     except Exception:  # noqa: BLE001
         return ""
-    s = ' Self-enhance (skill cad-self-enhance): log every friction with `cad4ai self-enhance add` (cause + proposal)'
+    s = (' Self-enhance (skill cad-self-enhance): log every friction with `cad4ai self-enhance add` (cause + proposal),'
+         ' every lesson learned (a technique, a limit, a measurement) with `self-enhance learn` into the plugin')
+    if lost:
+        s += f'; {lost} lesson(s) not yet kept where a session finds them (`self-enhance lessons --open`, finish them first)'
     if n:
         s += f'; {n} open proposal(s)'
     if k:

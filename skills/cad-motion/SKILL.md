@@ -20,6 +20,9 @@ rebuild (`cad4ai motion M.cad4ai` runs it at once). A door that moves with its h
 the axis comes from the knuckle bore on the fixed pin, `"pin": "<prefix>"` forces it). Press goes on the
 button cap. Write joints by hand below only for linkages, gears, closed loops or where the generated joint is
 wrong; a hand-written file (no `"generated"` key) is never overwritten.
+A motion whose parts do not move rigidly with one joint (energy chains, cables, belts, hoses, telescopic covers) must
+also work in SolidCraft, where nothing bends and joints couple only linearly: before inventing a new kind, read
+`../cad-solidcraft/mechanisms.md` (what is possible there, the recipe, the costs, how energy chains were done).
 
 Start with the geometry dump instead of writing your own inspection code:
 ```

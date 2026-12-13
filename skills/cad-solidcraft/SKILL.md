@@ -34,7 +34,9 @@ overwrite it.
   components and drag slowly). The links of an energy chain roll round its bend as the axis moves
   (each on a slider and a planar joint with clamped motion links, bodiless helper components under "CAD4Ai energy
   chain helpers", out of the BOM; a rigid link deviates up to ~2-3 mm from the exact chain the viewer shows); its
-  cables do not bend yet and ride on the carrier. After editing a motion.json or explode.json by hand run
+  cables do not bend yet and ride on the carrier. **A kind of motion that is not one joint (flexible parts, belts,
+  hoses, covers) or a change of the joint transfer: read `mechanisms.md` beside this file first** (what SolidCraft's
+  joints can do, the clamped-link recipe, the measured costs, how to test). After editing a motion.json or explode.json by hand run
   `cad4ai sc sync M.cad4ai`; its `not_moving` names joints that could not be made. `explode.json` is the exploded view
   "CAD4Ai disassembly".
 - A lead screw turns with its slide only when parts.json says so: on the screw `"motion": {"type": "rotate",

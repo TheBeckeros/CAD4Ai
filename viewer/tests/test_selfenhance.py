@@ -43,4 +43,40 @@ js = urllib.request.urlopen(base + "/appjs.js").read().decode("utf-8")
 assert "function renderSelfEnhanceWin" in js and "selfenhance: renderSelfEnhanceWin" in js
 assert 'data-win="selfenhance"' in urllib.request.urlopen(base + "/").read().decode("utf-8")
 srv.shutdown()
+
+# lessons: kept only when written into the plugin where a session finds it (checked live against the files)
+P = tempfile.mkdtemp()
+L.PLUGIN = P
+os.makedirs(os.path.join(P, "skills", "area"))
+os.makedirs(os.path.join(P, "benchmark", "topic"))
+
+
+def put(rel, text):
+    with open(os.path.join(P, rel), "w", encoding="utf-8") as fh:
+        fh.write(text)
+
+
+put("skills/area/SKILL.md", "# area\n")
+put("CLAUDE.md", "# rules\n")
+r = L.learn("clamped links make piecewise motion", "sc-mechanisms", "C:/Users/u/AppData/Local/Temp/scratchpad/notes.md")
+assert not r["kept"] and "write it into a file of the plugin" in r["todo"][0] and "--when" in r["todo"][-1], r
+r = L.learn("clamped links make piecewise motion", "sc-mechanisms", "skills/area/topic.md",
+            tool="C:/x/scratchpad/bench.py", when="a motion that is not one joint")
+assert r["todo"] == ["skills/area/topic.md does not exist",
+                     "the tool C:/x/scratchpad/bench.py is not in the plugin: move it to benchmark/<topic>/ or cadtools with a README"], r
+put("skills/area/topic.md", "the recipe\n")
+L.learn("x", "sc-mechanisms", "skills/area/topic.md", tool="benchmark/topic", when="w")
+st = {x["id"]: x for x in L.lessons()}
+assert any("does not point to topic.md" in t for x in st.values() for t in x["todo"]), st   # unreachable
+put("skills/area/SKILL.md", "# area\nA motion that is not one joint: read topic.md first.\n")
+st = L.lessons("sc-mechanisms")
+assert [x["kept"] for x in st] == [False, False, True], st   # the second still has its tool in a scratch folder
+os.makedirs(os.path.join(P, "docs"))
+put("docs/far.md", "x")
+far = L.lesson_state({"into": "docs/far.md", "when": "w"})
+assert not far["kept"] and "nothing a session reads points to docs/far.md" in far["todo"][0], far
+put("CLAUDE.md", "see docs/far.md\n")
+assert L.lesson_state({"into": "docs/far.md", "when": "w"})["kept"]
+assert [x["id"] for x in L.lessons(missing_only=True)] == [st[0]["id"], st[1]["id"]]
+assert len(L.review()["lessons_not_kept"]) == 2
 print("OK")
