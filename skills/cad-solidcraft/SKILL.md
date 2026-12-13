@@ -31,7 +31,10 @@ overwrite it.
   set the selection mode to Parts (a click then takes the part: 14 ms a frame on a milling machine, Faces 465, Bodies 37).
   A design an older version linked is changed over when the panel's process starts; `cad4ai sc sync M` does it at once. SolidCraft then redraws the whole model at every frame; nothing on our side helps.
   What moves is linked as one component, its parts are bodies in it (files an exploded view takes apart keep them as
-  components and drag slowly). An energy chain rides on its carrier without bending. After editing a motion.json or explode.json by hand run
+  components and drag slowly). The links of an energy chain roll round its bend as the axis moves
+  (each on a slider and a planar joint with clamped motion links, bodiless helper components under "CAD4Ai energy
+  chain helpers", out of the BOM; a rigid link deviates up to ~2-3 mm from the exact chain the viewer shows); its
+  cables do not bend yet and ride on the carrier. After editing a motion.json or explode.json by hand run
   `cad4ai sc sync M.cad4ai`; its `not_moving` names joints that could not be made. `explode.json` is the exploded view
   "CAD4Ai disassembly".
 - A lead screw turns with its slide only when parts.json says so: on the screw `"motion": {"type": "rotate",

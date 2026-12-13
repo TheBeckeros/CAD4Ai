@@ -75,7 +75,9 @@ exportu by měly platit hned (ověřit prvním exportem, kopie v `~/.claude/plug
 - Ruční úpravy na telefonu / tabletu a konstrukční plátno zůstávají v našem vieweru.
 - Barvy jednotlivých ploch jdou přes STEP (pomalejší čtečka), vzhled v okně neověřen.
 - Pohyb (od 3.4.0 u modelu libovolné velikosti): co se hýbe společně, má vlastní soubory (`writer.chunks(group)`), klouby
-  jsou v návrhu mezi soubory (`bridge._release` / `_join`), značka v `document.metadata`. Řetězy se neohýbají.
+  jsou v návrhu mezi soubory (`bridge._release` / `_join`), značka v `document.metadata`. Články řetězů
+  se od 3.8.0 odvalují (`motion._chain_rows`: posuvný kloub na pomocné komponentě bez těles + rovinný kloub, vazby
+  na hnací osu ořezané mezemi kloubů); kabely v řetězu se zatím neohýbají (návrh: rozřezat je při převodu po článcích).
 - Plynulé tažení (3.6.1): pohyblivé soubory jsou propojené bez struktury (`bridge._whole`), jinak SC počítá celý návrh
   v každém snímku. Měří se jen v okně: `--new-instance --control 19555`, `SOLIDCRAFT_PROFILE_FRAMES=1`, po kanálu `ui.drag`
   a `control.joint_pose` (čas mezi `generation`). Čas `joint.drive` bez okna o plynulosti nic neříká.

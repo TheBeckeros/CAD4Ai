@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-12-13
+
+### Added
+- **Energy chains move in SolidCraft.** SolidCraft bends no body and couples joints only linearly, but it clamps a
+  coupled value to the joint's limits, and that is enough for a chain: every link gets a slider on a bodiless helper
+  component (the moving run, 2 * max(t - pi R, 0)) and a planar joint on it (rolling round the bend: x and angle
+  clamped to the half circle), all coupled to the axis that drives the chain's moving end. Dragging the gantry, the Y
+  carriage or the Z plate of the milling machine rolls all three chains, 59 links, at 35-42 ms a step; a link stays
+  within 1.8-3.5 mm of the exact chain the viewer lays out (a rigid link cannot follow the chord exactly). The helpers
+  are under one component "CAD4Ai energy chain helpers", count in no bill of materials and go with the motion.
+  The cables inside a chain do not bend yet: they ride on the chain's carrier as before.
+
 ## [3.7.1] - 2026-12-13
 
 ### Changed

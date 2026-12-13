@@ -142,6 +142,7 @@ def _mark(r):
 
 # ---------------------------------------------------------------- joints
 
+HELPERS = "CAD4Ai energy chain helpers"   # the bodiless components the links of energy chains roll on
 MOTION = "io.github.cad4ai.motion"   # document.metadata key: which joints in the design are ours and what they say.
 # It is kept in the design, not beside it: a design closed without saving goes back to its old joints and its old mark
 
@@ -171,6 +172,10 @@ def _release(c, r, doc=None):
                  reversed(list(enumerate(at["links"]))) if x["a"] in gone or x["b"] in gone]
         steps += [{"command": "joint.delete", "params": {"joint": j["id"], "quiet": True}} for j in ours]
         _batch(c, steps, doc)
+    if had.get("helpers"):   # the bodiless components the links of energy chains roll on
+        known = {k["id"] for k in c.call("component.list", {"compact": True}, doc)["components"]}
+        if had["helpers"] in known:
+            c.call("component.delete", {"component": had["helpers"]}, doc)
     return {"mark": mark, "pose": pose}
 
 
@@ -223,7 +228,19 @@ def _join(c, r, was, doc=None):
     def joint(name, kind, a, b, frame, limits=None):
         return {"command": "joint.as_built", "params": {"type": kind, "a": a, "b": b, "name": name, "quiet": True,
                                                         "at": {"occurrence": a, "frame": frame},
-                                                        **({"limits": [limits]} if limits else {})}}
+                                                        **({"limits": limits if isinstance(limits[0], list) else [limits]}
+                                                           if limits else {})}}
+    helpers = None
+    virtual = [j["group"] for j in r["joints"] if j.get("virtual")]
+    if virtual:   # bodiless components under one of their own, made in one batch
+        top = c.call("component.create", {"name": HELPERS, "parent": "root", "activate": False}, doc)
+        helpers = top.get("component", top.get("id"))
+        made_v = _batch(c, [{"command": "component.create", "params": {"name": g, "parent": helpers, "activate": False}}
+                            for g in virtual], doc)
+        for g, x in zip(virtual, made_v):
+            files[g] = [x.get("occurrence") or f"{g}:1"]
+        _batch(c, [{"command": "occurrence.bom_type", "params": {"occurrence": files[g][0], "bom_type": "reference"}}
+                   for g in virtual], doc)   # in no bill of materials
     made = []
     for j in r["joints"]:
         own = files[j["group"]]
@@ -236,15 +253,19 @@ def _join(c, r, was, doc=None):
     links = [{"command": "joint.motion_link", "params": {"a": j["link"][0], "b": j["name"], "ratio": j["link"][1],
                                                          "offset": j["link"][2], "quiet": True}}
              for j in r["joints"] if j.get("link")]
+    links += [{"command": "joint.motion_link", "params": {"a": a, "b": j["name"], "ratio": k, "offset": o, "ib": i,
+                                                          "quiet": True}}
+              for j in r["joints"] for a, k, o, i in j.get("links") or []]
     ids = [x["joint"] for x in _batch(c, steps + made, doc)[len(steps):]]
     if links:   # by id: the person may have a joint of the same name
         by = {s["params"]["name"]: i for s, i in zip(made, ids)}
         for s in links:
             s["params"].update(a=by[s["params"]["a"]], b=by[s["params"]["b"]])
         _batch(c, links, doc)
-    out = {"joints": sum(j["kind"] != "pin" for j in r["joints"]), "problems": []}
+    out = {"joints": sum(j["kind"] != "pin" and not j.get("virtual") for j in r["joints"]), "problems": []}
     free = [n for n, v in r["chunks"].items() if v["group"] in {j["name"] for j in r["joints"] if j["kind"] == "free"}]
-    own = {j["name"] for j in r["joints"] if j["kind"] not in ("pin", "free") and not j.get("loop") and not j.get("link")}
+    own = {j["name"] for j in r["joints"] if j["kind"] not in ("pin", "free") and not j.get("loop") and not j.get("link")
+           and not j.get("links")}
     back = [{"command": "joint.drive", "params": {"joint": i, "values": was["pose"][s["params"]["name"]], "quiet": True}}
             for s, i in zip(made, ids) if s["params"]["name"] in own & set(was["pose"])]
     back += [{"command": "occurrence.move", "params": {"occurrence": at[n]["occurrence"], "to_matrix": was["pose"]["free " + n]}}
@@ -253,7 +274,8 @@ def _join(c, r, was, doc=None):
         _batch(c, back, doc)
     except client.ScError as e:   # the motion is another one now: the model stands in its saved pose
         out["problems"] = [f"pose not restored: {str(e)[:200]}"]
-    c.call("document.metadata.set", {"key": MOTION, "value": {"mark": was["mark"], "ids": ids, "free": free}}, doc)
+    c.call("document.metadata.set", {"key": MOTION, "value": {"mark": was["mark"], "ids": ids, "free": free,
+                                                              **({"helpers": helpers} if helpers is not None else {})}}, doc)
     bad = c.call("joint.list", {"quiet": True, "moving_only": True}, doc)
     if bad.get("conflicts") or bad.get("errors"):
         out["problems"] += [f"joints: {json.dumps((bad['conflicts'] + bad['errors'])[:3])[:400]}"]
@@ -505,7 +527,7 @@ def sync(model, serve=True):
         if r["removed"] and writer.read_state(r["folder"]).get("linked") == _structure(r):
             _drop_files(r)   # no design links them any more
     if r["joints"]:
-        res["joints"] = sum(j["kind"] != "pin" for j in r["joints"])
+        res["joints"] = sum(j["kind"] != "pin" and not j.get("virtual") for j in r["joints"])
     if r["still"]:
         res["not_moving"] = r["still"]
     if serve and not res["open"]:

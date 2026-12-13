@@ -594,8 +594,81 @@ def test_plan():
     assert by["a"]["limits"] == [0, 20], "the saved pose is inside the limits"
     assert "link" not in by["b"] and "link" not in by["c"] and by["d"]["link"] == ["a", -2.0, 4.0] and by["d"]["limits"] is None
     g, js, no = plan([J("a", "A")], ["F", "A", "L1", "K"], chains=[{"drive": "a", "carrier": "a", "links": [["L1"]], "cables": ["K"]}])
-    assert g == {"A": "a", "L1": "a", "K": "a"}, "an energy chain rides on its carrier"
+    assert g == {"A": "a", "L1": "a", "K": "a"}, "a chain the PC cannot lay out rides on its carrier"
+    P = lambda n, *parts, **k: J(n, *parts, type="prismatic", axis=[-1, 0, 0], min=-50, max=50, **k)  # noqa: E731
+    ch = dict(CHAIN, drive="car", carrier="a")
+    g, js, no = plan([J("a", "A"), P("car", "CAR", parent="a")], ["F", "A", "CAR", "K"] + [p for x in ch["links"] for p in x],
+                     chains=[ch])
+    assert g["L01a"] == g["L01b"] == "C 01" and g["L10a"] == "C 10" and g["K"] == "a", "every link on its own joints"
+    by = {j["name"]: j for j in js}
+    assert [j["name"] for j in js][:2] == ["a", "car"] and by["C 01 roll"]["parent"] == "a" and by["C 01"]["parent"] == "C 01 roll"
+    assert by["C 01 roll"]["virtual"] and by["C 01"]["kind"] == "planar" and "C 01 roll" not in g.values()
+    # drive axis -X against U +X: k = -1/2; link 1 lies in the fixed run, link 10 in the moving one
+    first, last = by["C 01"], by["C 10"]
+    assert first["limits"][0] == [0.0, math.pi * 30] and first["limits"][2] == [0.0, 180.0] and first["limits"][1] == [0, 0]
+    assert last["limits"][2] == [-180.0, 0.0] and by["C 10 roll"]["limits"][0] < 0 < by["C 10 roll"]["limits"][1]
+    assert [x[1] for x in first["links"]] == [-0.5, -0.5 * 180 / (math.pi * 30)] and [x[3] for x in first["links"]] == [0, 2]
     assert plan([J("a", "A")], ["A"])[:2] == ({}, []), "nothing stands still"
+
+
+def _chain(n=10):
+    """An energy chain of n links of pitch 20 round a bend of R 30, fixed end and moving end at u 60."""
+    links = [[f"L{i + 1:02d}a", f"L{i + 1:02d}b"] for i in range(n)]
+    return {"name": "C", "O": [0, 0, 0], "U": [1, 0, 0], "W": [0, 0, 1], "R": 30.0, "pitch": 20.0, "n": n, "u_f": 60.0,
+            "u_m": 60.0, "links": links, "cables": ["K"]}
+
+
+CHAIN = _chain()
+
+
+def test_chain():
+    """The links of an energy chain roll round its bend as the moving end travels, within the ~2 mm a rigid link
+    leaves; the helpers stay out of the bill of materials and go when the motion goes."""
+    if not client.find_cli():
+        print("  chain: skipped (SolidCraft is not installed)")
+        return
+    m = os.path.join(TMP, "retez.cad4ai")
+    ch = dict(CHAIN, drive="car", carrier=None)
+    _, pv = motion.chain_home(ch)
+    a = cq.Assembly(name="T")
+    a.add(cq.Workplane("XY").box(20, 20, 20), name="FRAME", loc=cq.Location(cq.Vector(0, 80, 0)))
+    a.add(cq.Workplane("XY").box(10, 10, 10), name="CAR", loc=cq.Location(cq.Vector(60, 0, 60)))
+    for i, (p, q) in enumerate(zip(pv, pv[1:])):
+        mid, ang = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2), math.degrees(math.atan2(-(q[1] - p[1]), q[0] - p[0]))
+        for k, y in enumerate((-4, 4)):
+            a.add(cq.Workplane("XY").box(18, 2, 6), name=ch["links"][i][k],
+                  loc=cq.Location(cq.Vector(mid[0], y, mid[1])) * cq.Location(cq.Vector(), cq.Vector(0, 1, 0), ang))
+    native.save(a, m)
+    with open(m.replace(".cad4ai", ".motion.json"), "w") as f:
+        json.dump({"joints": [{"name": "car", "type": "prismatic", "parts": ["CAR"], "origin": [60, 0, 60], "axis": [1, 0, 0],
+                               "min": -40, "max": 40}], "chains": [ch]}, f)
+    r = writer.write_parts(m)
+    assert bridge._create(r, bridge.design_path(m))["joints"] == 11
+    with client.Client(headless=True, allow=[r["folder"]]) as c:
+        c.tool("open", {"path": bridge.design_path(m)})
+
+        def mids():   # the middle of every link: of its two plates' boxes
+            b = {x["name"]: x["bbox"] for x in c.call("inspect.measure")["bodies"]}
+            return [[sum(b[n]["min"][j] + b[n]["max"][j] for n in link) / 4 for j in range(3)] for link in ch["links"]]
+        home = mids()
+        for v in (35, -35, 0):
+            c.call("joint.drive", {"joint": "car", "value": v, "quiet": True})
+            _, now = motion.chain_home(dict(ch, u_m=60 + v))
+            _, was = motion.chain_home(ch)
+            got = mids()
+            for i in range(ch["n"]):
+                want = [(now[i][0] + now[i + 1][0] - was[i][0] - was[i + 1][0]) / 2, 0,
+                        (now[i][1] + now[i + 1][1] - was[i][1] - was[i + 1][1]) / 2]
+                off = max(abs(got[i][j] - home[i][j] - want[j]) for j in range(3))
+                assert off < 2.5, (v, i, off)
+        assert abs(got[-1][0] - home[-1][0]) < 1e-6, "back home"
+        bom = json.dumps(c.call("assembly.bom", {}))
+        assert "roll" not in bom and bridge.HELPERS not in bom
+        os.remove(m.replace(".cad4ai", ".motion.json"))
+        done = bridge._reconcile(c, writer.write_parts(m))
+        assert not done["problems"], done
+        left = [k["name"] for k in c.call("component.list", {"compact": True})["components"]]
+        assert not any("roll" in n or n == bridge.HELPERS for n in left), left
 
 
 def test_crank():
