@@ -744,6 +744,26 @@ def _props(shape):
         return 0.0, a.Mass(), [c.X(), c.Y(), c.Z()]
     g = GProp_GProps()
     BRepGProp.VolumeProperties_s(shape, g)
+    if _freeform(shape):
+        # OCCT's default (fixed Gauss) integration read a freeform shell 2.1 % low (remote control 31752 instead of
+        # 32427 mm3), while adaptive integration (eps) and a fine mesh agree. Adaptive integration costs 4-9 s per such
+        # part, so it runs only when the default disagrees with the volume of the triangulation bbox() keeps anyway
+        # (that mesh alone is 0.1-0.3 % low, and the default is often better than it). benchmark/mass_accuracy/
+        from OCP.Bnd import Bnd_Box
+        from OCP.BRepBndLib import BRepBndLib
+        from OCP.BRepMesh import BRepMesh_IncrementalMesh
+        b = Bnd_Box()
+        BRepBndLib.Add_s(shape, b, False)
+        x0, y0, z0, x1, y1, z1 = b.Get()
+        BRepMesh_IncrementalMesh(shape, max(0.005, 0.001 * (max(x1 - x0, y1 - y0, z1 - z0) or 1.0)), False, 0.3, True)
+        gt = GProp_GProps()
+        BRepGProp.VolumeProperties_s(shape, gt, False, False, True)
+        vt = abs(gt.Mass())
+        if vt > 0 and abs(abs(g.Mass()) - vt) / vt > 0.01:
+            ge = GProp_GProps()
+            BRepGProp.VolumeProperties_s(shape, ge, 1e-6, False)
+            if ge.Mass() and abs(abs(ge.Mass()) - vt) / vt < abs(abs(g.Mass()) - vt) / vt:
+                g = ge
     c = g.CentreOfMass()
     return abs(g.Mass()), a.Mass(), [c.X(), c.Y(), c.Z()]
 

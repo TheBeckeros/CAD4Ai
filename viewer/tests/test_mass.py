@@ -49,6 +49,23 @@ check("BOX_A" in w and "unobtainium" in w and "BOX_B" not in w, f"mass_table war
 a = next(r for r in t["parts"] if r["part"] == "BOX_A")
 check(a.get("density_unknown") is True, f"the row of an unknown material is not marked: {a}")
 
+# volume of a freeform shell: OCCT's default integration read the remote-control shell 2.1 % low (31752 instead of
+# 32427 mm3; adaptive integration eps 1e-6 and a fine mesh agree on 32427/32428). A box stays exact and fast.
+import time  # noqa: E402
+from cadtools import form as F  # noqa: E402
+LEN, hw, ww, hh, N = 150.0, 23.0, 20.5, 11.0, 3.0
+st = [F.St(0, .8 * ww, .78 * hh, N), F.St(.25 * LEN, hw, hh, N), F.St(.58 * LEN, ww, .96 * hh, N),
+      F.St(.86 * LEN, .98 * hw, .98 * hh, N), F.St(LEN, .82 * hw, .8 * hh, N)]
+solid = F.Loft(st, axis="x").solid
+ends = [f for f in solid.Faces() if f.geomType() == "PLANE"]
+solid, _ = F.soft_fillet(solid, [e for f in ends for e in f.Edges()], 5.0)
+hollow = F.shell(solid, 2.0).solid
+v = core.props(hollow.wrapped)[0]
+check(abs(v - 32427) / 32427 < 0.003, f"freeform shell volume {v:.0f}, expected 32427 within 0.3 %")
+t0 = time.perf_counter()
+vb = core.props(cq.Workplane().box(10, 20, 30).val().wrapped)[0]
+check(abs(vb - 6000) < 1e-6 and time.perf_counter() - t0 < 0.5, f"a box: {vb} in {time.perf_counter() - t0:.2f} s")
+
 # the report after an export (what the hook shows) says it too
 import subprocess  # noqa: E402
 out = subprocess.run([sys.executable, "-B", os.path.join(HERE, "cad4ai.py"), "after", m], capture_output=True, text=True,

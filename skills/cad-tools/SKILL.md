@@ -223,7 +223,10 @@ Results are cached per file version, so repeating a call is free.
 
 Reach for these at the moment they fit (they were never called in 38 CAD sessions, while throwaway scripts did their job):
 - About to `place()` a part in a script just to see its size: `std CODE` gives `envelope` (box in the place() frame).
-- The user asks for weight, centre of gravity or "how heavy": `mass M.cad4ai` (materials from parts.json).
+- The user asks for weight, centre of gravity or "how heavy": `mass M.cad4ai` (materials from parts.json). Its
+  `warnings` name parts whose material the density table lacks (counted as steel: fix the name). Freeform volumes
+  are checked against the mesh and integrated exactly when OCCT's default is off by 1 %+; errors under ~1 % remain -
+  how exact it is and why: `benchmark/mass_accuracy/README.md`.
 - A part will be printed, milled or moulded: `dfm M.cad4ai PART --process ...` before saying done.
 - You are trying values of a parameter by hand (rebuild, look, change): `optimize S.py --vary P=a..b ...`.
 - A vendor sent a STEP (motor, rail, gearbox): `vendor V.step` for its envelope, mounting holes and shafts;
