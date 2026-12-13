@@ -36,6 +36,8 @@ def _ordered_selectors():
 
 def _install():
     _ordered_selectors()
+    from . import speed
+    speed.install()
     try:
         from .insight import record
         record.install()   # notes the script line that adds each part (findings point at the place to fix)

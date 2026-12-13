@@ -332,7 +332,9 @@ def prune_cache(max_mb=2000, max_days=60):
     """Delete cache files older than max_days, then the oldest until the cache is under max_mb.
     The search index and standard parts are kept (rebuilt only on request). A converted STEP (native/<key>/) is one
     item, dated by its newest file and removed whole."""
-    keep = {"index", "std", "hook"}
+    keep = {"index", "std", "hook", "ops"}   # ops: one database, it trims itself (below)
+    from . import speed
+    speed.STORE.prune(0 if max_mb <= 0 else speed.MAX_MB)
     items = []
     for root, dirs, fs in os.walk(CACHE):
         rel = os.path.relpath(root, CACHE).split(os.sep)
@@ -555,23 +557,60 @@ def find(model, names):
 
 # ---------------------------------------------------------------- geometry helpers
 
-PART_BREP = {}   # id(part object) -> (object, compound of its shapes, BREP v1 bytes): colours and save hash it once
+PART_BREP = {}   # id(part object) -> PartBrep: colours and save write its text once
+_COMPOUNDS = {}  # id(compound) -> PartBrep
+
+
+class PartBrep:
+    """The compound of a part object's shapes, its BREP v1 text (written when somebody needs it) and the digest of
+    that text (remembered over runs by the geometry: a save of an unchanged part writes nothing)."""
+
+    def __init__(self, obj, shapes):
+        import cadquery as cq
+        from . import speed
+        self.obj, self.comp, self._data = obj, cq.Compound.makeCompound(shapes).wrapped, None
+        self.memo = speed.text_memo(shapes)
+
+    @property
+    def data(self):
+        if self._data is None:
+            self._data = brep_text(self.comp)
+        return self._data
+
+    @property
+    def sha1(self):
+        h = self.memo.get()
+        if h is None:
+            import hashlib
+            h = hashlib.sha1(self.data).hexdigest()
+            self.memo.put(h)
+        return h
+
+
+def brep_text(shape):
+    """BREP version 1 without triangles: read by every OCC version, and its text does not change when the shape has been
+    meshed (version 3 text does)."""
+    import io
+    from OCP.BRepTools import BRepTools
+    from OCP.TopTools import TopTools_FormatVersion
+    buf = io.BytesIO()
+    BRepTools.Write_s(shape, buf, False, False, TopTools_FormatVersion.TopTools_FormatVersion_VERSION_1)
+    return buf.getvalue()
 
 
 def part_brep(obj, shapes):
-    """(compound, BREP bytes) of a part object's shapes, made once per object for apply_colors and the save."""
+    """PartBrep of a part object, made once per object for apply_colors and the save."""
     hit = PART_BREP.get(id(obj))
-    if hit is not None and hit[0] is obj:
-        return hit[1], hit[2]
-    import io
-    import cadquery as cq
-    from OCP.BRepTools import BRepTools
-    from OCP.TopTools import TopTools_FormatVersion
-    comp = cq.Compound.makeCompound(shapes).wrapped
-    buf = io.BytesIO()
-    BRepTools.Write_s(comp, buf, False, False, TopTools_FormatVersion.TopTools_FormatVersion_VERSION_1)
-    PART_BREP[id(obj)] = (obj, comp, buf.getvalue())
-    return comp, PART_BREP[id(obj)][2]
+    if hit is None or hit.obj is not obj:
+        hit = PART_BREP[id(obj)] = PartBrep(obj, shapes)
+        _COMPOUNDS[id(hit.comp)] = hit
+    return hit
+
+
+def compound_brep(shape):
+    """The PartBrep whose compound is this very shape, or None."""
+    hit = _COMPOUNDS.get(id(shape))
+    return hit if hit is not None and hit.comp is shape else None
 
 
 _LOCAL = {}   # (TShape hash, kind) -> (TShape handle, value in the TShape's own frame): placed copies share it

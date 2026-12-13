@@ -1193,4 +1193,6 @@ if __name__ == "__main__":
             t0 = time.time()
             TESTS[n](tmp)
             print(f"{n} ok ({time.time() - t0:.1f} s)")
+        from cadtools import speed
+        speed.STORE.close()   # Windows: an open database keeps the folder
     print("OK")

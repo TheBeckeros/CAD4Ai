@@ -1,0 +1,43 @@
+---
+name: cad-solidcraft
+description: Use when the user wants to see or work with a CAD4Ai model in SolidCraft ("ukaž to v SolidCraftu", "otevři v SC", "show it in SolidCraft"), refers to something they selected or noted there, when a message starts with "From SolidCraft", or when a model has a <name>_sc folder beside it.
+---
+
+# A CAD4Ai model in SolidCraft
+
+You keep modelling as always: a CadQuery script that exports `<name>.cad4ai`. SolidCraft is a window onto that model,
+never a second place to model in. Do not change the geometry through SolidCraft's MCP tools: the next export would
+overwrite it.
+
+| | |
+|---|---|
+| `cad4ai sc show M.cad4ai` | open the model in SolidCraft (starts the app when needed). Only when the user asks. |
+| (nothing) | after that every export updates the open design by itself, in the background: on screen 3..4 s after the save, also on a house; the design is saved after 15 s of quiet |
+| `cad4ai sc notes M.cad4ai [--all]` | the review notes pinned in SolidCraft: text, part, point `at` in model coordinates |
+| `cad4ai sc selection M.cad4ai` | what is selected there now: "this part", "this face" |
+| `cad4ai sc resolve M.cad4ai ID --reason "wall now 4 mm"` | close a note once the change is exported |
+
+## What the person has there
+- `<name>_sc/<name>.sc` is their design: hidden parts, looks, notes, sections, views, exploded views and joint positions
+  stay in it across your changes. `<name>_sc/parts/` is ours and is rewritten; never edit either by hand.
+  A cut the person made with Edit in Place is saved there and is lost at the next change of that file: read it
+  (`inspect_design`), say so, and offer to put it into the script.
+- Parts are recognised by **name and sub-assembly path**. Keep names stable: a renamed part is a new part there and loses
+  its notes and looks.
+- `motion.json` arrives as joints (revolute, prismatic, parent, limits), `explode.json` as the exploded view "CAD4Ai
+  disassembly". Gear ratios, crank linkages and `free` parts do not arrive yet.
+- The **CAD4Ai panel** (plugin in `solidcraft-plugin/`) changes script parameters itself: read the script again before
+  you edit it. Its **Message** button puts a draft "From SolidCraft, model ..." with the selection and the open notes
+  into this chat.
+
+## Working on notes
+1. `cad4ai sc notes M` and, for "this", `cad4ai sc selection M`.
+2. Find the feature from part + point (`cad4ai query M "at x,y,z"`), change the script, run it.
+3. `cad4ai sc resolve M ID --reason "..."` with one short sentence (280 characters at most) on what changed.
+
+## When it does not show
+- "not running, or ... 'Let AI agents connect' is off": the user turns it on in SolidCraft, Preferences > AI.
+- A freeform shell takes its time once (tens of seconds) while SolidCraft's reader converts it; unchanged shapes are
+  cached. Say so instead of retrying.
+- The panel is empty: the plugin is not installed. The user installs `solidcraft-plugin/cad4ai.zip` in Preferences >
+  Plugins > Install plugin and gives it the folder `~/.CAD4Ai/sc-bridge`. Never install it without their yes.

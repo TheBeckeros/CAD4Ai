@@ -4,6 +4,38 @@ All notable changes to CAD4Ai are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/) (0.x: the plugin is still evolving, minor versions may change behaviour).
 
+## [Unreleased]
+
+## [3.0.0] - 2026-12-13
+
+CAD4Ai + SolidCraft: Claude writes the script, SolidCraft can be the main window. The model opens there as a design,
+follows every export, and notes, the selection and parameter changes come back. Rebuilds of large models compute only
+what changed. Existing scripts and models keep working; the viewer stays, SolidCraft is optional (0.62 or newer).
+
+### Added
+- **Models in SolidCraft** (`cad4ai sc show M.cad4ai`, skill `cad-solidcraft`, plan
+  `docs/plans/2026-12-12-solidcraft-most.md`): the model opens as a SolidCraft design and every export updates it there.
+  The person's own looks, hidden parts, notes, views, exploded views and joint positions stay. `cad4ai sc notes`,
+  `selection` and `resolve` bring the notes and the selection back. `motion.json` arrives as joints, `explode.json` as an
+  exploded view.
+- **SolidCraft plugin** (`solidcraft-plugin/`): a panel with the script's parameters, variants, checks and a message to
+  Claude.
+- **Rebuilds compute only what changed** (`cadtools.speed`): cuts, fuses, sweeps, fillets, chamfers, shells and bounding
+  boxes are remembered by the full geometry of their inputs. Nothing to mark in the script, only `import cadtools` at the
+  top (lint says so when it comes late). One box added to a house of 3646 parts: 168 s before, 18..28 s now. Off:
+  `CAD4AI_NOCACHE=1`.
+
+### Changed
+- SolidCraft shows a change 3..4 s after the model is saved (a house; before: 46 s): the save itself starts the update,
+  a parts file holds at most 40 parts and a part never moves to another one, only new shapes are converted, the design is
+  saved after 15 s of quiet (plan `docs/plans/2026-12-13-rychlost-zmen.md`).
+- The live view stays out of the first minute of a rebuild: the saved model remains on screen instead of its first parts.
+
+### Fixed
+- The same script gave a few parts another shape hash on every run (parallel booleans number faces as they finish).
+- The agents `design-explainer` and `life-simulator` lost their description, tools and model at load (a colon in the
+  header broke its YAML).
+
 ## [2.1.1] - 2026-12-12
 
 ### Fixed
@@ -829,6 +861,8 @@ Own model format `<name>.cad4ai/` (PLAN.md phase F1) and a faster edit cycle of 
   navigation, measurement and a marketplace manifest.
 
 [Unreleased]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.9.0...HEAD
+[3.0.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v2.1.1...v3.0.0
+[2.1.1]: https://github.com/TheBeckeros/CAD4Ai/compare/v2.1.0...v2.1.1
 [1.9.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/TheBeckeros/CAD4Ai/compare/v1.6.0...v1.7.0

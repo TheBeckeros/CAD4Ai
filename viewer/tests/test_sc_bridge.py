@@ -1,0 +1,373 @@
+"""python viewer/tests/test_sc_bridge.py : a model in SolidCraft (cadtools.sc.bridge, .serve), without the app's window.
+
+panel     a panel request changes the script's parameter, rebuilds and writes the parts; a value outside the range, an
+          unknown name and a script that fails are refused with the old value back; undo; a key nobody registered does
+          nothing
+state     state.json: parameters with group, unit and range, variants, status
+ask       the message lands in the inbox of the chat that works on the model, with the open notes
+hook      only a model once shown is synced after an export
+settle    (with SolidCraft) a change is shown at once and saved later, never together with the person's unsaved work
+save      the save of a shown model starts the update
+keep      (with SolidCraft) colours, hidden parts, notes and an exploded view outlive a part moved, removed and added,
+          and a model that splits into several parts files
+"""
+import json
+import os
+import shutil
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, HERE)
+os.environ["CAD4AI_HOME"] = tempfile.mkdtemp()
+os.environ["CAD4AI_SC_SERVE"] = "0"      # no background process from a test
+os.environ["CAD4AI_SC_SYNC"] = "0"
+
+import cadquery as cq  # noqa: E402
+from cadtools import native  # noqa: E402
+from cadtools.sc import bridge, client, serve, writer  # noqa: E402
+
+TMP = tempfile.mkdtemp()
+SCRIPT = '''import os, sys
+import cadquery as cq
+sys.path.insert(0, {here!r})
+import cadtools
+# --- Lid ---
+LID_T = 3.0  # lid thickness [mm] 2..10
+HOLES = 2  # holes in the lid 0..6
+KNOB = True  # a knob
+if LID_T == 9:
+    raise RuntimeError("too thick for this box")
+a = cq.Assembly(name="BOX")
+a.add(cq.Workplane("XY").box(40, 30, LID_T), name="LID")
+if KNOB:
+    a.add(cq.Workplane("XY").box(5, 5, 5), name="KNOB", loc=cq.Location(cq.Vector(0, 0, 20)))
+a.export(os.path.join(os.path.dirname(os.path.abspath(__file__)), "krabice.cad4ai"))
+'''
+
+
+def _no_window(_folder):
+    raise client.Unavailable("no window in a test")
+
+
+def _box():
+    d = tempfile.mkdtemp(dir=TMP)
+    s = os.path.join(d, "krabice.py")
+    with open(s, "w", encoding="utf-8") as f:
+        f.write(SCRIPT.format(here=HERE))
+    import srv_runner
+    r = srv_runner.run_script(s)
+    assert r["ok"], r
+    m = os.path.join(d, "krabice.cad4ai")
+    bridge._connect = _no_window
+    r = writer.write_parts(m)
+    key = bridge.key_of(r["folder"])
+    serve.register(key, m)
+    serve.publish(key, m, status="")
+    return s, m, key
+
+
+def _state(key):
+    with open(os.path.join(serve.ROOT, key, "state.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _ask(key, **req):
+    with open(os.path.join(serve.ROOT, key, "request-1.json"), "w", encoding="utf-8") as f:
+        json.dump(req, f)
+    assert serve.step() == 1 and not serve.pending()
+    return _state(key)["status"]
+
+
+def test_panel():
+    s, m, key = _box()
+    src = lambda: open(s, encoding="utf-8").read()  # noqa: E731
+    mark = lambda: writer.read_state(writer.sc_folder(m))["chunks"]["krabice"]["mark"]  # noqa: E731
+    a = mark()
+    assert _ask(key, do="set", name="LID_T", value=5).startswith("LID_T 3.0→5.0"), _state(key)["status"]
+    assert "LID_T = 5.0  # lid" in src() and mark() != a
+    assert _ask(key, do="set", name="LID_T", value=50).startswith("refused: LID_T = 50 is outside 2 .. 10")
+    assert _ask(key, do="set", name="os", value=5).startswith("refused: the script has no parameter os")
+    assert _ask(key, do="set", name="LID_T", value="1; import os").startswith("refused"), _state(key)
+    st = _ask(key, do="set", name="LID_T", value=9)
+    assert "too thick for this box" in st and "LID_T = 5.0" in src(), st
+    assert _ask(key, do="undo").startswith("LID_T 5.0→3.0") and mark() == a
+    assert _ask(key, do="undo") == "nothing to undo"
+    assert _ask(key, do="set", name="KNOB", value=False).startswith("KNOB True→False")
+    assert len(native.read_manifest(m)["instances"]) == 1
+    assert _ask(key, do="format c:").startswith("unknown request")
+    os.makedirs(os.path.join(serve.ROOT, "nobody"), exist_ok=True)
+    with open(os.path.join(serve.ROOT, "nobody", "request-1.json"), "w") as f:
+        f.write('{"do": "set", "name": "LID_T", "value": 4}')
+    assert serve.step() == 1 and not os.path.exists(os.path.join(serve.ROOT, "nobody", "state.json"))
+
+
+def test_state():
+    s, m, key = _box()
+    shutil.copytree(m, m.replace("krabice", "krabice@B-light"))
+    d = serve.publish(key, m)
+    b = m.replace("krabice", "krabice@B-light")   # the script saves krabice.cad4ai only: B must not seem changed
+    kb = bridge.key_of(writer.write_parts(b)["folder"])
+    serve.register(kb, b)
+    serve.publish(kb, b)
+    st = _ask(kb, do="set", name="LID_T", value=7)
+    assert st.startswith("refused: the script saves another variant") and "LID_T = 3.0" in open(s, encoding="utf-8").read(), st
+    assert d["params"][0] == {"name": "LID_T", "value": 3, "type": "float", "unit": "mm", "group": "Lid",
+                              "comment": "lid thickness", "range": "2 .. 10"}, d["params"][0]
+    assert [(v["name"], v["active"]) for v in d["variants"]] == [("base", True), ("B-light", False)]
+
+
+def test_relative():
+    """`cad4ai sc show krabice.cad4ai`: SolidCraft and the panel's process run in other folders."""
+    s, m, key = _box()
+    here = os.getcwd()
+    os.chdir(os.path.dirname(m))
+    try:
+        assert os.path.isabs(bridge.design_path("krabice.cad4ai")) and bridge.enabled("krabice.cad4ai")
+        assert writer.write_parts("krabice.cad4ai")["folder"] == writer.sc_folder(m)
+        bridge._publish("krabice.cad4ai", writer.sc_folder(m))
+        assert serve.model_of(key) == m, serve.model_of(key)
+        assert writer.read_state(writer.sc_folder(m))["model"] == m
+    finally:
+        os.chdir(here)
+
+
+def test_ask():
+    s, m, key = _box()
+    assert "no Claude chat" in _ask(key, do="ask", text="kulatější"), _state(key)
+    box = os.path.join(os.path.dirname(m), ".CAD4Ai", "s-abc123")
+    os.makedirs(box)
+    with open(bridge.design_path(m) + ".markups.json", "w", encoding="utf-8") as f:
+        json.dump({"format": 1, "next_id": 3, "markups": [
+            {"id": 1, "status": "open", "anchor": {"kind": "face", "body": "LID", "at": [1, 2, 3]},
+             "thread": [{"text": "tady díru"}]},
+            {"id": 2, "status": "resolved", "anchor": {"kind": "body", "body": "KNOB"}, "thread": [{"text": "x"}]}]}, f)
+    assert _ask(key, do="ask", text="kulatější") == "sent to the chat as a draft"
+    files = os.listdir(os.path.join(box, "inbox"))
+    with open(os.path.join(box, "inbox", files[0]), encoding="utf-8") as f:
+        d = json.load(f)
+    assert len(files) == 1 and d["kind"] == "ask" and "kulatější" in d["comment"]
+    assert "note 1 on LID at 1.00, 2.00, 3.00: tady díru" in d["comment"] and "KNOB" not in d["comment"]
+    assert [n["id"] for n in bridge.notes(m)] == [1] and len(bridge.notes(m, None)) == 2
+
+
+def test_hook():
+    import cc_hook
+    s, m, key = _box()
+    other = os.path.join(TMP, "jiny.cad4ai")
+    started = []
+    keep, cc_hook.subprocess.Popen = cc_hook.subprocess.Popen, lambda a, **k: started.append(a)
+    try:
+        cc_hook._sc_sync([m, other, os.path.join(TMP, "x.step")])
+    finally:
+        cc_hook.subprocess.Popen = keep
+    assert [a[-3:] for a in started] == [["sc", "sync", m]], started
+    assert bridge.enabled(m) and not bridge.enabled(other)
+
+
+def test_keep():
+    if not client.find_cli():
+        print("  keep: skipped (SolidCraft is not installed)")
+        return
+    m = os.path.join(TMP, "drz.cad4ai")
+
+    def save(dx=0, new=False, gone=False):
+        a = cq.Assembly(name="TOP")
+        for g in ("A", "B"):
+            s = cq.Assembly(name=g)
+            for k in range(3):
+                if gone and (g, k) == ("B", 2):
+                    continue
+                s.add(cq.Workplane("XY").box(8, 8, 8 + k), name=f"{g}{k}",
+                      loc=cq.Location(cq.Vector(20 * k + (dx if (g, k) == ("A", 1) else 0), 30 * (g == "B"), 0)))
+            if new and g == "A":
+                s.add(cq.Workplane("XY").cylinder(9, 4), name="NOVY", loc=cq.Location(cq.Vector(0, 0, 30)))
+            a.add(s)
+        return native.save(a, m)
+    r = writer.write_parts(save())
+    path = bridge.design_path(m)
+    assert bridge._create(r, path)["inserted"] == ["drz"]
+    keep = writer.CHUNK_PARTS
+    with client.Client(headless=True, allow=[r["folder"]]) as c:
+        c.tool("open", {"path": path})
+        assert c.call("document.metadata")["metadata"][bridge.META]["key"] == bridge.key_of(r["folder"])
+        occ = lambda: {o["name"].split(":")[0]: o["id"] for k in c.call("component.list", {"compact": True})  # noqa: E731
+                       ["components"] for o in k["occurrences"]}
+        c.call("browser.visibility", {"visible": False, "items": ["A0"]})
+        c.call("appearance.assign", {"bodies": ["A1"], "color": "#ff0000"})
+        c.call("markup.add", {"text": "tady", "body": "A1", "face": c.call("model.faces", {"body": "A1"})["faces"][0]["name"]})
+        c.call("explode.create", {"name": "E", "moves": [{"occurrence": occ()["A1"], "translate": [0, 0, 50]}]})
+        before = occ()
+        r = writer.write_parts(save(dx=5, new=True, gone=True))
+        assert bridge._reconcile(c, r)["updated"] == ["drz"]
+        after = occ()
+        assert "NOVY" in after and "B2" not in after
+        assert all(after[k] == v for k, v in before.items() if k != "B2"), (before, after)
+        look = lambda: (c.call("browser.visibility", {"visible": True, "items": ["XY"]})["visibility"]  # noqa: E731
+                        ["hidden_bodies"], c.call("appearance.list")["bodies"]["A1"]["color"])
+        assert look() == (["A0"], "#ff0000"), look()
+        n = c.call("markup.list")["markups"][0]
+        assert n["found"]["state"] in ("moved", "anchored") and n["found"]["at"][0] > 17, n["found"]
+        assert c.call("explode.list")["views"][0]["moves"], "the exploded view lost its part"
+        try:   # the model grows over the limit: one parts file becomes two
+            writer.CHUNK_PARTS = 4
+            r = writer.write_parts(m)
+            done = bridge._reconcile(c, r)
+            assert done["inserted"] == ["A"] and done["updated"] == ["drz"], done   # the small B stays in the model's own file
+        finally:
+            writer.CHUNK_PARTS = keep
+        names = {b["name"] for b in c.call("inspect.measure")["bodies"]}
+        assert names == {"A0", "A1", "A2", "NOVY", "B0", "B1"}, names
+
+
+def test_settle():
+    """The change is shown first and saved later; work the person did in between is left for them to save."""
+    if not client.find_cli():
+        print("  settle: skipped (SolidCraft is not installed)")
+        return
+    m = os.path.join(TMP, "klid.cad4ai")
+
+    def save(h):
+        a = cq.Assembly(name="TOP")
+        a.add(cq.Workplane("XY").box(8, 8, h), name="K")
+        return native.save(a, m)
+    r = writer.write_parts(save(1))
+    path = bridge.design_path(m)
+    bridge._create(r, path)
+    keep = bridge._connect
+    with client.Client(headless=True, allow=[r["folder"]]) as c:
+        c.tool("open", {"path": path})
+
+        class Same:   # the one headless session stands for the window
+            def __enter__(self):
+                return c
+
+            def __exit__(self, *_):
+                pass
+        bridge._connect = lambda _folder: Same()
+        state = lambda: writer.read_state(r["folder"]).get("unsaved")  # noqa: E731
+        try:
+            tab = lambda: bridge._tab(c, path)  # noqa: E731
+            assert not bridge.settle(m, 0), "nothing to save"
+            for h in (2, 3):      # the second change finds the first one unsaved: still only ours
+                save(h)
+                assert bridge.sync(m, serve=False)["updated"] == ["klid"] and state() is not None and tab()["dirty"]
+            assert bridge.settle(m, 0) and not tab()["dirty"] and state() is None
+            save(4)
+            bridge.sync(m, serve=False)
+            c.call("appearance.assign", {"bodies": ["K"], "color": "#ff0000"})      # the person works on
+            assert not bridge.settle(m, 0) and tab()["dirty"], "their unsaved work is theirs to save"
+            save(5)
+            bridge.sync(m, serve=False)
+            assert state() is None and not bridge.settle(m, 0) and tab()["dirty"]
+        finally:
+            bridge._connect = keep
+
+
+def test_save_starts_it():
+    """The save of a shown model starts the update itself, also from the copy of cadtools model scripts use."""
+    s, m, key = _box()
+    started = []
+    keep, bridge.start_sync = bridge.start_sync, started.append
+    env = os.environ.pop("CAD4AI_SC_SYNC", None)
+    try:
+        a = cq.Assembly(name="BOX")
+        a.add(cq.Workplane("XY").box(3, 3, 3), name="LID")
+        native.save(a, m)
+        native.save(a, os.path.join(TMP, "nikdy.cad4ai"))     # never shown
+        os.environ["CAD4AI_SC_SYNC"] = "0"                    # the panel's process does it itself
+        native.save(a, m)
+    finally:
+        bridge.start_sync = keep
+        os.environ["CAD4AI_SC_SYNC"] = env or "0"
+    assert started == [m], started
+    lib = tempfile.mkdtemp(dir=TMP)
+    shutil.copytree(os.path.join(HERE, "cadtools"), os.path.join(lib, "cadtools"), ignore=shutil.ignore_patterns("__pycache__"))
+    with open(os.path.join(lib, "SOURCE"), "w", encoding="utf-8") as f:
+        f.write(os.path.join(HERE, "cadtools"))
+    import subprocess
+    r = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); from cadtools.sc import serve; "
+                        "print(serve.VIEWER)", lib], capture_output=True, text=True)
+    assert os.path.normcase(r.stdout.strip()) == os.path.normcase(HERE), r
+
+
+def test_motion():
+    """motion.json -> joints that move the right way round, to the limits, also from a home pose that is not 0, carried
+    by another joint, several parts together; explode.json -> an exploded view. The design keeps them over a change."""
+    if not client.find_cli():
+        print("  motion: skipped (SolidCraft is not installed)")
+        return
+    m = os.path.join(TMP, "pohyb.cad4ai")
+
+    def save(h=10):
+        a = cq.Assembly(name="T")
+        a.add(cq.Workplane("XY").box(100, 100, h), name="BASE")
+        a.add(cq.Workplane("XY").box(40, 4, 4), name="ARM", loc=cq.Location(cq.Vector(20, 0, 20), cq.Vector(0, 0, 1), 0))
+        a.add(cq.Workplane("XY").box(4, 4, 4), name="TIP", loc=cq.Location(cq.Vector(40, 0, 24), cq.Vector(1, 0, 0), 90))
+        a.add(cq.Workplane("XY").box(6, 6, 6), name="BTN", loc=cq.Location(cq.Vector(-30, 0, 20), cq.Vector(0, 1, 0), 90))
+        a.add(cq.Workplane("XY").box(2, 2, 2), name="BTN_CAP", loc=cq.Location(cq.Vector(-30, 0, 24)))
+        a.add(cq.Workplane("XY").box(3, 3, 3), name="GEAR", loc=cq.Location(cq.Vector(0, 40, 20)))
+        return native.save(a, m)
+    save()
+    with open(m.replace(".cad4ai", ".motion.json"), "w") as f:
+        json.dump({"joints": [
+            {"name": "arm", "type": "revolute", "parts": ["ARM"], "origin": [0, 0, 20], "axis": [0, 0, 1], "min": 0, "max": 120, "home": 30},
+            {"name": "tip", "type": "prismatic", "parent": "arm", "parts": ["TIP"], "origin": [40, 0, 24], "axis": [0, 0, 1], "min": 0, "max": 9},
+            {"name": "btn", "type": "prismatic", "parts": ["BTN", "BTN_CAP"], "origin": [-30, 0, 20], "axis": [0, 0, -1], "min": 0, "max": 5},
+            {"name": "gear", "type": "revolute", "parts": ["GEAR"], "origin": [0, 40, 20], "axis": [0, 0, 1], "drive": {"joint": "arm", "ratio": 2}}]}, f)
+    with open(m.replace(".cad4ai", ".explode.json"), "w") as f:
+        json.dump({"steps": [{"name": "cap", "parts": ["BTN_CAP"], "direction": [0, 0, 2], "distance": 30},
+                             {"name": "both", "parts": ["BTN", "BTN_CAP"], "direction": [0, 0, 1], "distance": 10}]}, f)
+    r = writer.write_parts(m)
+    assert r["chunks"]["pohyb"]["joints"] == 4   # three, and a rigid one that holds BTN_CAP on BTN
+    bridge._create(r, bridge.design_path(m))
+    with client.Client(headless=True, allow=[r["folder"]]) as c:
+        c.tool("open", {"path": bridge.design_path(m)})
+
+        def mid(b):
+            x = next(x for x in c.call("inspect.measure")["bodies"] if x["name"] == b)["bbox"]
+            return [round((p + q) / 2, 3) for p, q in zip(x["min"], x["max"])]
+
+        def drive(j, v):
+            c.call("joint.drive", {"joint": j, "value": v, "quiet": True})
+
+        def check():
+            home = {b: mid(b) for b in ("ARM", "TIP", "BTN", "BTN_CAP")}
+            assert home == {"ARM": [20, 0, 20], "TIP": [40, 0, 24], "BTN": [-30, 0, 20], "BTN_CAP": [-30, 0, 24]}, home
+            drive("arm", 90)   # = 120 of ours, the saved pose being 30
+            assert mid("ARM") == [0, 20, 20] and mid("TIP") == [0, 40, 24], (mid("ARM"), mid("TIP"))
+            drive("arm", 500)
+            assert mid("ARM") == [0, 20, 20], "past the limit"
+            drive("arm", 0)
+            drive("tip", 5)
+            assert mid("TIP") == [40, 0, 29], mid("TIP")
+            drive("tip", 0)
+            drive("btn", 3)
+            assert mid("BTN") == [-30, 0, 17] and mid("BTN_CAP") == [-30, 0, 21], (mid("BTN"), mid("BTN_CAP"))
+            drive("btn", 0)
+        check()
+        v = c.call("explode.list")["views"]
+        occ = {o["id"]: k["name"] for k in c.call("component.list", {"compact": True})["components"] for o in k["occurrences"]}
+        assert v[0]["name"] == "CAD4Ai disassembly"
+        assert {occ[o]: t for o, t in v[0]["moves"]} == {"BTN_CAP": [0, 0, 40], "BTN": [0, 0, 10]}, v
+        drive("btn", 2)
+        save(h=12)
+        assert bridge._reconcile(c, writer.write_parts(m))["updated"] == ["pohyb"]
+        assert len(c.call("joint.list")["joints"]) == 4 and len(c.call("explode.list")["views"]) == 1
+        assert mid("BTN") == [-30, 0, 18], "the pose the person left it in"
+        drive("btn", 0)
+        check()
+
+
+if __name__ == "__main__":
+    want = sys.argv[1:]
+    try:
+        for n, f in list(globals().items()):
+            if n.startswith("test_") and (not want or n[5:] in want):
+                f()
+                print(n[5:] + ": ok", flush=True)
+        print("OK")
+    finally:
+        import srv_runner
+        srv_runner.RUNNER.stop()

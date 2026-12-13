@@ -1,0 +1,316 @@
+{
+  "id": "cad4ai",
+  "name": "CAD4Ai",
+  "version": "0.1.0",
+  "description": "Parameters, variants and checks of a model Claude wrote with CAD4Ai, and messages back to the chat.",
+  "min_host_version": "0.62.0",
+  "capabilities": [
+    "commands@0.2",
+    "ui@0.1",
+    "forms@0.1"
+  ],
+  "runtime": {
+    "module": "cad4ai.wasm",
+    "commands": [
+      "document.inspect"
+    ],
+    "entries": [
+      {
+        "name": "refresh",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "edit",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "message",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "open-variant",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "undo",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "checks",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "set-parameter",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Set parameter",
+          "required": [
+            "name",
+            "value"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "title": "Parameter",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "value": {
+              "type": "number",
+              "title": "Value"
+            }
+          }
+        },
+        "host_ui": false
+      },
+      {
+        "name": "set-switch",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Set switch",
+          "required": [
+            "name",
+            "value"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "title": "Parameter",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "value": {
+              "type": "boolean",
+              "title": "On"
+            }
+          }
+        },
+        "host_ui": false
+      },
+      {
+        "name": "ask",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Message to Claude",
+          "required": [
+            "text"
+          ],
+          "properties": {
+            "text": {
+              "type": "string",
+              "title": "What to change",
+              "minLength": 1,
+              "maxLength": 4000
+            }
+          }
+        }
+      }
+    ],
+    "permissions": {
+      "files": [
+        {
+          "name": "bridge",
+          "read": true,
+          "write": true
+        }
+      ],
+      "clock": true
+    },
+    "ui": {
+      "ui_version": 1,
+      "panels": [
+        {
+          "id": "model",
+          "title": "CAD4Ai",
+          "zones": [
+            "right",
+            "left",
+            "bottom"
+          ],
+          "layout": {
+            "root": 0,
+            "nodes": [
+              {
+                "widget": {
+                  "group": [
+                    1,
+                    2,
+                    3
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "form": {
+                    "bind": "/status",
+                    "fields": [
+                      {
+                        "key": "text",
+                        "label": "Status",
+                        "kind": "text",
+                        "choices": [],
+                        "on_change": null
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Message",
+                      "icon": null,
+                      "entry": "message"
+                    },
+                    {
+                      "label": "Undo",
+                      "icon": null,
+                      "entry": "undo"
+                    },
+                    {
+                      "label": "Check",
+                      "icon": null,
+                      "entry": "checks"
+                    },
+                    {
+                      "label": "Refresh",
+                      "icon": null,
+                      "entry": "refresh"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "tabs": [
+                    {
+                      "label": "Parameters",
+                      "child": 4
+                    },
+                    {
+                      "label": "Variants",
+                      "child": 5
+                    },
+                    {
+                      "label": "Checks",
+                      "child": 6
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/params",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "name",
+                        "label": "Parameter",
+                        "unit": null
+                      },
+                      {
+                        "key": "value",
+                        "label": "Value",
+                        "unit": null
+                      },
+                      {
+                        "key": "range",
+                        "label": "Range",
+                        "unit": null
+                      },
+                      {
+                        "key": "comment",
+                        "label": "Meaning",
+                        "unit": null
+                      }
+                    ],
+                    "select": "single",
+                    "on_select": null,
+                    "on_edit": "edit"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/variants",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "name",
+                        "label": "Variant",
+                        "unit": null
+                      },
+                      {
+                        "key": "shown",
+                        "label": "Shown",
+                        "unit": null
+                      }
+                    ],
+                    "select": "single",
+                    "on_select": null,
+                    "on_edit": "open-variant"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/checks",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "line",
+                        "label": "Result",
+                        "unit": null
+                      }
+                    ],
+                    "select": "none",
+                    "on_select": null,
+                    "on_edit": null
+                  }
+                }
+              }
+            ]
+          },
+          "default_height": 480
+        }
+      ],
+      "workspaces": []
+    },
+    "limits": {
+      "fuel": 200000000,
+      "memory_mib": 32,
+      "deadline_ms": 5000
+    }
+  }
+}

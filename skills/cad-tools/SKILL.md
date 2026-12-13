@@ -72,6 +72,10 @@ before the script. Sections:
   even though the script ran. Size/hole/mass/clearance rules run at the end of the script (only the named
   parts are measured); `no_collisions()` is checked by the hook after the export (all cores, incremental).
   A name that is not an exact part name reports the parts it caught (`[3 parts: ...]`): check that list.
+- `import cadtools` at the top, beside cadquery: from then on every cut, fuse, sweep, fillet, chamfer, shell and bounding
+  box is remembered by the geometry of its inputs, so a rebuild computes only what the change touches (a house of 3646
+  parts: 168 s -> ~25 s). Imported late, it remembers nothing of what was built before. A rebuild is still slow: look for
+  the script's own Python loops over all parts or routes (compare boxes first), not for another cache.
 - `@cached_part` (from cadtools.cache) on functions that build a finished part: unchanged parts load from
   disk in milliseconds on the next run (key = source + arguments + every global/parameter they use, and the
   content of files the part reads: an imported STEP / BREP / DXF or a parameter file opened with open()).

@@ -1,0 +1,20 @@
+{
+ "entry": "set-parameter",
+ "params": {
+  "name": "LID_T",
+  "value": 5
+ },
+ "grants": {
+  "folders": [
+   {
+    "name": "bridge",
+    "read": true,
+    "write": true,
+    "from": "bridge"
+   }
+  ]
+ },
+ "expect": {
+  "error": "unsupported"
+ }
+}

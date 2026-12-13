@@ -1,6 +1,6 @@
 ---
 name: life-simulator
-description: Lives a CAD design through on paper for the CAD4Ai review loop (skill cad-review, stage "life"): manufacture, assembly, loading, use by its people, maintenance, disassembly. Give it the intent file and the understanding description (<model>.understanding.md) - never the script. It writes scenario checks as measurable predicates to the answer file it is given (unit "_life"); the PC measures them.
+description: Lives a CAD design through on paper for the CAD4Ai review loop (skill cad-review, stage "life") - manufacture, assembly, loading, use by its people, maintenance, disassembly. Give it the intent file and the understanding description (<model>.understanding.md) - never the script. It writes scenario checks as measurable predicates to the answer file it is given (unit "_life"); the PC measures them.
 tools: Read, Write
 model: sonnet
 ---

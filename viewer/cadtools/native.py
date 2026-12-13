@@ -88,17 +88,38 @@ def save(obj, path):
     elif out := os.environ.get("CAD4AI_OUT"):
         folder = os.path.join(out, os.path.basename(folder))
     stem = os.path.splitext(os.path.basename(folder))[0]
-    _write(folder, stem, _leaves(obj, stem), source=source)
+    shapes = _write(folder, stem, _leaves(obj, stem), source=source)
     lv = sys.modules.get(__package__ + ".live")
     if lv is not None:
         lv.finish()
     ex = sys.modules.get(__package__ + ".expect")
     if ex is not None:
         ex.record_export(folder)
+        if ex._RULES:   # checked when the script ends: on the shapes just written, not read back (4 s on 3600 parts)
+            _FRESH.clear()
+            _FRESH[folder_of(os.path.abspath(folder))] = shapes
+    if _PREVIEW_DEST is None and not os.environ.get("CAD4AI_OUT"):
+        _to_solidcraft(folder)
     rc = sys.modules.get(__package__ + ".insight.record")
     if rc is not None:   # safe_cut log and part origins of this build -> <model>.build.json
         rc.flush(folder)
+    from . import speed
+    speed.STORE.close()   # the build is done: its operations are kept for the next run, the file is let go
     return folder
+
+
+def _to_solidcraft(folder):
+    """A model once shown in SolidCraft is brought up to date there as soon as it is saved: the script's checks, its
+    end and the hook come later (12 s on a house). Nothing is waited for, and a failure never reaches the script."""
+    if os.environ.get("CAD4AI_SC_SYNC") == "0" or not os.path.isfile(
+            os.path.join(os.path.splitext(os.path.abspath(folder))[0] + "_sc", "bridge.json")):
+        return
+    try:
+        from .sc import bridge, writer
+        writer.prepare(os.path.abspath(folder))
+        bridge.start_sync(folder)
+    except Exception:  # noqa: BLE001 - see above
+        pass
 
 
 TRANSLATOR = __import__("re").compile(r"^(NAUO\d*|Open CASCADE STEP translator.*|\s*)$")  # never a user's name
@@ -137,7 +158,7 @@ def _leaves(obj, stem):
         if node.obj is not None and node.shapes:
             k = id(node.obj)
             if k not in comps:  # one compound per part object: its copies share the shape (and its hash)
-                c = core.part_brep(node.obj, node.shapes)[0]
+                c = core.part_brep(node.obj, node.shapes).comp
                 comps[k] = (node.obj, c, len(core.solids_of(c)))
             out.append({"name": f"{node.name}_part" if node.children else nm, "shape": comps[k][1],
                         "loc": loc.wrapped, "color": node.color,
@@ -190,19 +211,13 @@ def _face_colors(fmap, subs):
 
 
 def _put_shape(sdir, shape):
-    """Write the shape as shapes/<h>.brep unless that file exists; returns h. BREP version 1 without triangles: read
-    by every OCC version, and its text does not change when the shape has been meshed (version 3 text does)."""
-    from OCP.BRepTools import BRepTools
-    from OCP.TopTools import TopTools_FormatVersion
-    data = next((b for _, c, b in core.PART_BREP.values() if c is shape), None)   # hashed already (apply_colors)
-    if data is None:
-        buf = io.BytesIO()
-        BRepTools.Write_s(shape, buf, False, False, TopTools_FormatVersion.TopTools_FormatVersion_VERSION_1)
-        data = buf.getvalue()
-    h = hashlib.sha1(data).hexdigest()[:16]
+    """Write the shape as shapes/<h>.brep (core.brep_text) unless that file exists; returns h."""
+    part = core.compound_brep(shape)   # its digest may be known from an earlier run: then nothing is written out
+    data = None if part is not None else core.brep_text(shape)
+    h = (part.sha1 if part is not None else hashlib.sha1(data).hexdigest())[:16]
     p = os.path.join(sdir, h + ".brep")
     if not os.path.isfile(p):
-        fsutil.atomic_write(p, data)
+        fsutil.atomic_write(p, data if part is None else part.data)
     return h
 
 

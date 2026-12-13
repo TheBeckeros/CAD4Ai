@@ -35,6 +35,8 @@
                   form numbers (skill cad-form); form silhouette M --ref IMG [--view front]; form sections MESH.stl
   cad4ai export   M.cad4ai [--format step|step-merged|glb|stl|..] [--out P]   STEP etc. from a native model folder
   cad4ai convert  X.step [--out X.cad4ai] [--force]   a STEP as a native model folder
+  cad4ai sc       show M.cad4ai               the model in SolidCraft (its exports then keep the open design up to date)
+  cad4ai sc       notes|selection M.cad4ai    what the person noted / selected there;  resolve M ID --reason "..."
   cad4ai index    [folders..]  /  cad4ai find "text"      search your own CadQuery scripts
 Results are cached (~/.CAD4Ai/cache); a second call on an unchanged file is instant.
 """
@@ -187,6 +189,9 @@ def cmd_after(a):
                      "editing) -> " + "; ".join(r["notes"][:8]))
         elif r and r.get("error"):
             L.append(f"  motion: not generated ({r['error']})")
+        from cadtools.sc import bridge
+        if r and r.get("ok") and bridge.enabled(a.step):
+            bridge.start_sync(a.step)   # the save's own sync ran before these joints were derived
     except Exception:  # noqa: BLE001
         pass
     if 1 < d["parts_n"] <= a.max_parts:
@@ -621,6 +626,36 @@ def cmd_export(a):
     print(f"exported {out}")
 
 
+def cmd_sc(a):
+    """The model in SolidCraft (cadtools.sc)."""
+    from cadtools import native
+    from cadtools.sc import bridge, client
+    try:
+        if a.action == "serve":
+            from cadtools.sc import serve
+            return serve.main()
+        if not a.model or not native.is_native(a.model):
+            raise ValueError(f"cad4ai sc {a.action} needs a {native.EXT} model folder")
+        if a.action == "show":
+            res = bridge.show(a.model)
+        elif a.action == "sync":
+            core.emit({"ok": True, **bridge.sync(a.model)})
+            bridge.settle(a.model)
+            return
+        elif a.action == "notes":
+            res = {"notes": bridge.notes(a.model, None if a.all else "open")}
+        elif a.action == "resolve":
+            if not a.note:
+                raise ValueError("cad4ai sc resolve M.cad4ai NOTE_ID --reason \"what was done\"")
+            res = bridge.resolve(a.model, a.note, a.reason)
+        else:
+            res = {"selection": bridge.selection(a.model)}
+        core.emit({"ok": True, **res})
+    except client.ScError as e:
+        core.emit({"ok": False, "error": str(e)})
+        sys.exit(1)
+
+
 def cmd_convert(a):
     import shutil
     from cadtools import native
@@ -718,6 +753,12 @@ def main(argv=None):
     s = add("new", cmd_new, "script")
     s.add_argument("--title")
     add("partsjson", cmd_partsjson, "step")
+    s = add("sc", cmd_sc)
+    s.add_argument("action", choices=("show", "sync", "notes", "resolve", "selection", "serve"))
+    s.add_argument("model", nargs="?")
+    s.add_argument("note", nargs="?")
+    s.add_argument("--reason", default="done")
+    s.add_argument("--all", action="store_true", help="notes: closed ones too")
     s = add("pdf", cmd_pdf, "path")
     s.add_argument("--pages", default="1-5", help="e.g. 1-3 or 2,4")
     s.add_argument("--dpi", type=int, default=110)

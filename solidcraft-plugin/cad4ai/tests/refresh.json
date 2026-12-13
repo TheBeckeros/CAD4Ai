@@ -1,0 +1,23 @@
+{
+ "entry": "refresh",
+ "params": {},
+ "grants": {
+  "folders": [
+   {
+    "name": "bridge",
+    "read": true,
+    "write": true,
+    "from": "bridge"
+   }
+  ]
+ },
+ "expect": {
+  "reply": {
+   "result": {
+    "model": "box.cad4ai",
+    "params": 3
+   }
+  }
+ },
+ "design": "model.sc"
+}

@@ -1,0 +1,22 @@
+{
+ "entry": "edit",
+ "params": {
+  "row": "# Lid"
+ },
+ "grants": {
+  "folders": [
+   {
+    "name": "bridge",
+    "read": true,
+    "write": true,
+    "from": "bridge"
+   }
+  ]
+ },
+ "expect": {
+  "reply": {
+   "result": {}
+  }
+ },
+ "design": "model.sc"
+}

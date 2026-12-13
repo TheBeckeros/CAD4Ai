@@ -6,7 +6,7 @@
 Claude writes parametric CadQuery models; you inspect, measure, cut, tweak and annotate them in a real B-rep viewer
 next to the chat, and your notes go straight back to Claude with the exact geometry attached.
 
-[![Version](https://img.shields.io/badge/version-0.40.0-d97757)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-3.0.0-d97757)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-8a63d2)
 ![CadQuery](https://img.shields.io/badge/CadQuery-.cad4ai-4c8bf5)
@@ -26,6 +26,7 @@ next to the chat, and your notes go straight back to Claude with the exact geome
   - [Talking to Claude about geometry](#talking-to-claude-about-geometry)
   - [Parameters, versions and variants](#parameters-versions-and-variants)
   - [Assemblies, motion and exploded views](#assemblies-motion-and-exploded-views)
+  - [Models in SolidCraft](#models-in-solidcraft)
   - [Checks and computations on your PC](#checks-and-computations-on-your-pc)
   - [Standard-part library](#standard-part-library)
   - [Construction canvas](#construction-canvas)
@@ -121,6 +122,14 @@ The browser renders the meshes with three.js and preserves the B-rep face bounda
   can actually follow, with step list, trail lines and a clear verdict on what cannot come out.
 
 <img src="docs/images/exploded.png" alt="Exploded view with the motion panel" width="100%">
+
+### Models in SolidCraft
+
+Prefer a full CAD window? `cad4ai sc show <model>.cad4ai` opens the model in
+[SolidCraft](https://github.com/tangency-labs/solidcraft) (0.62 or newer). Claude keeps writing the script; every export
+updates the open design while your hidden parts, colours, notes, sections, exploded views and joint positions stay.
+Notes pinned there and the current selection go back to Claude. The optional panel (`solidcraft-plugin/`) changes the
+script's parameters from SolidCraft, opens variants, runs the checks and sends Claude a message.
 
 ### Checks and computations on your PC
 
@@ -325,7 +334,7 @@ session data aimed here is redirected to `~/.CAD4Ai/sessions`, leftovers are mov
 ```
 .claude-plugin/   plugin and marketplace manifests
 hooks/            Claude Code hooks and the viewer pane mod (register.tsx)
-skills/           cad-annotate, cad-tools, cad-form, cad-motion, cad-explode, cad-canvas, cad-review
+skills/           cad-annotate, cad-tools, cad-form, cad-motion, cad-explode, cad-canvas, cad-review, cad-solidcraft
 agents/           form-critic (skill cad-form); design-explainer, life-simulator, visual-critic, devils-advocate,
                   verifier, teacher (skill cad-review)
 commands/         /cad-open and /canvas-open: open the viewer or the canvas in the browser pane, with the tablet address
@@ -333,6 +342,7 @@ viewer/           viewer server (server.py), web app (viewer.html, app.js), cons
                   cad4ai.py CLI, the warm check process (checkd.py) and the cadtools package
                   (checks, FEM, library, motion…)
 viewer/tests/     the Python and JavaScript tests (run from CI)
+solidcraft-plugin/ the CAD4Ai panel for SolidCraft (Rust source, package, cad4ai.zip to install)
 types/            TypeScript types for the mod
 docs/             conventions.md (the conventions for model scripts and files, in full), design-rules.md (rules for
                   detailed models), images/ (screenshots used in this README),

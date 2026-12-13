@@ -1,6 +1,6 @@
 ---
 name: design-explainer
-description: Explains units of a CAD design for the CAD4Ai understanding core (skill cad-review, stage "understand"). Give it only the packet files written by `cad4ai understand M --prepare` (paths). It reads each packet and writes one JSON answer per packet to the path the packet names: what the unit is, its function, roles, flows, why every part exists, what cannot be explained, and expectations as measurable predicates. Never give it the model script or the author's reasoning.
+description: Explains units of a CAD design for the CAD4Ai understanding core (skill cad-review, stage "understand"). Give it only the packet files written by `cad4ai understand M --prepare` (paths). It reads each packet and writes one JSON answer per packet to the path the packet names - what the unit is, its function, roles, flows, why every part exists, what cannot be explained, and expectations as measurable predicates. Never give it the model script or the author's reasoning.
 tools: Read, Write
 model: sonnet
 ---

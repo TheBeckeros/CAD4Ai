@@ -10,6 +10,7 @@ first and adds it at the end pays almost nothing. Off: CAD4AI_LIVE=0, sandbox ru
 tools, the warm runner.
 """
 import atexit
+import glob
 import json
 import math
 import os
@@ -20,8 +21,10 @@ import time
 from . import fsutil, install
 
 GAP = 0.7       # [s] shortest time between two writes
-SHARE = 0.25    # part of the run the live view may use
-HEAVY = 3000    # [faces] a part with more is not computed for the live view
+SHARE = 0.08    # part of the run the live view may use (0.25 cost a 30 s rebuild 8 s)
+WAIT = 60.0     # [s] a script that has a saved model (a rebuild) shows nothing live before this: the whole model stays on
+                # screen instead of its first 80 parts, and most rebuilds are done by then
+HEAVY = 3000   # [faces] a part with more is not computed for the live view
 KEEP = 1800    # [s] a left-over folder of an ended run is removed after this long; an older state is not shown
 
 
@@ -97,6 +100,8 @@ class Live:
         self.dir = os.path.join(root(), str(os.getpid()))
         self.model = os.path.join(self.dir, "live.cad4ai")
         self.started = time.time()
+        stem = glob.escape(os.path.splitext(os.path.abspath(script))[0])   # its own model or its variants (<stem>@<label>)
+        self.wait = WAIT if glob.glob(stem + ".cad4ai") or glob.glob(stem + "@*.cad4ai") else 0.0
         self.spent = 0.0
         self.last = 0.0
         self.shown = False
@@ -122,7 +127,7 @@ class Live:
 
     def tick(self):
         now = time.time()
-        if now - self.last >= GAP and self.spent <= SHARE * (now - self.started):
+        if now - self.last >= GAP and now - self.started >= self.wait and self.spent <= SHARE * (now - self.started):
             _DEPTH[0] += 1
             try:
                 self.flush()
@@ -142,8 +147,12 @@ class Live:
                 continue
             todo += entries
         names = {e["args"][1].get("name") for e in todo}
+        # what does not fit into this write's time comes with a later one: after a quick stretch thousands of parts wait
+        until = t0 + max(GAP, SHARE * (t0 - self.started) - self.spent)
         for e in todo + [e for n, e in self.drafts.items() if n not in names]:
             if e["leaves"] is None:
+                if ins and time.time() > until:
+                    continue
                 tmp = cq.Assembly(name="live")
                 a, k = e["args"]
                 heavy = self._heavy(native, *a[:1])

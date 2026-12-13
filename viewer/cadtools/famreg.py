@@ -344,13 +344,13 @@ def _color_version():
 
 
 def _color_key(obj, shapes):
-    """(cache key, face maps) of a part's shapes: sha1 of their compound's BREP text (the same bytes the save hashes)."""
+    """(cache key, face maps) of a part's shapes, by the digest of their compound's BREP text (the one the save uses)."""
     from OCP.TopAbs import TopAbs_FACE
     from OCP.TopExp import TopExp
     from OCP.TopTools import TopTools_IndexedMapOfShape
     from .core import part_brep
     h = hashlib.sha1(_color_version().encode())
-    h.update(part_brep(obj, shapes)[1])
+    h.update(part_brep(obj, shapes).sha1.encode())
     maps = []
     for s in shapes:
         m = TopTools_IndexedMapOfShape()

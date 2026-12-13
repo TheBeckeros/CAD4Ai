@@ -378,6 +378,19 @@ def _start_job(cwd, step):
     return jp
 
 
+def _sc_sync(models):
+    """A model once shown in SolidCraft (`cad4ai sc show`, <model>_sc/bridge.json) is brought up to date there after
+    every export: in the background, nothing is waited for or reported."""
+    flags = (0x00000008 | NO_WINDOW) if os.name == "nt" else 0
+    for p in models:
+        if p.lower().endswith(NATIVE) and os.path.isfile(os.path.join(p[:-len(NATIVE)] + "_sc", "bridge.json")):
+            try:
+                subprocess.Popen([sys.executable, "-B", CLI, "sc", "sync", p], creationflags=flags, close_fds=True,
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except OSError:
+                pass
+
+
 def _kill_tree(p):
     try:
         if os.name == "nt":
@@ -695,6 +708,7 @@ def post(ev):
     with open(sf, "w", encoding="utf-8") as f:
         json.dump({"t": now}, f)
     reports += _deliver(cwd, {os.path.normcase(p) for p in steps})
+    _sc_sync(steps)
     jobs = [(p, _start_job(cwd, p)) for p in steps[:2]]
     try:
         wait = float(os.environ.get("CAD4AI_HOOK_WAIT", "25"))

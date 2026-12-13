@@ -59,6 +59,10 @@ with tempfile.TemporaryDirectory() as d:
     assert any("spans the full D x H" in m for _, _, m in lint.lint(f)), lint.lint(f)
     open(f, "w", encoding="utf-8").write(src.format("T, H - 8"))
     assert not any("spans the full" in m for _, _, m in lint.lint(f)), lint.lint(f)
+    # cadtools imported after the model is built: nothing of it is remembered (a house: 168 s instead of 20 s per run)
+    for top, warned in (("", True), ("import cadtools\n", False)):
+        open(f, "w", encoding="utf-8").write(top + "import cadquery as cq\ndef main():\n    from cadtools.expect import expect\n")
+        assert any("only inside a function" in m for _, _, m in lint.lint(f)) == warned, lint.lint(f)
 print("lint ok")
 
 # 4. retain: a part whose joint moves it along the axis it slides on (piston, button) is not "loose";

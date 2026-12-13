@@ -174,4 +174,6 @@ if __name__ == "__main__":
         test_echain_both_ends_fixed()
         test_attach_and_access(home)
         test_retain(home)
+        from cadtools import speed
+        speed.STORE.close()   # Windows: an open database keeps the folder
     print("OK")

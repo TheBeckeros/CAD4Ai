@@ -1,0 +1,51 @@
+{
+ "v": 1,
+ "model": "box.cad4ai",
+ "script": "box.py",
+ "status": "LID_T 3 -> 4 in 0.9 s",
+ "undo": {
+  "LID_T": 3
+ },
+ "params": [
+  {
+   "name": "LID_T",
+   "value": 4,
+   "type": "float",
+   "unit": "mm",
+   "group": "Lid",
+   "comment": "lid thickness",
+   "range": "1 .. 10"
+  },
+  {
+   "name": "HOLES",
+   "value": 6,
+   "type": "int",
+   "unit": "",
+   "group": "Lid",
+   "comment": "number of holes",
+   "range": "2 .. 12"
+  },
+  {
+   "name": "RIB",
+   "value": 1,
+   "type": "bool",
+   "unit": "",
+   "group": "Body",
+   "comment": "a rib inside",
+   "range": ""
+  }
+ ],
+ "variants": [
+  {
+   "name": "base",
+   "active": true
+  },
+  {
+   "name": "A-light",
+   "active": false
+  }
+ ],
+ "checks": [
+  "2 parts, no collisions"
+ ]
+}

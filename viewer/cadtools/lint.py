@@ -98,6 +98,12 @@ def lint(script):
     except SyntaxError as e:
         return [(e.lineno or 0, "error", f"syntax: {e.msg}")]
 
+    late = [n for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) and "cadtools" in (
+        (getattr(n, "module", None) or "").split(".")[0], *(a.name.split(".")[0] for a in n.names))]
+    if late and not any(n in tree.body for n in late):
+        add(min(n.lineno for n in late), "warn", "cadtools is imported only inside a function: what is built before that "
+            "is not remembered, every run computes it all again - `import cadtools` at the top, beside cadquery")
+
     # parameters
     params = {}
     first_def = next((n.lineno for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))), 10 ** 9)

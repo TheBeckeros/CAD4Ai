@@ -1,0 +1,27 @@
+{
+ "entry": "open-variant",
+ "params": {
+  "row": "A-light"
+ },
+ "grants": {
+  "folders": [
+   {
+    "name": "bridge",
+    "read": true,
+    "write": true,
+    "from": "bridge"
+   }
+  ]
+ },
+ "expect": {
+  "reply": {
+   "result": {
+    "sent": {
+     "do": "variant",
+     "name": "A-light"
+    }
+   }
+  }
+ },
+ "design": "model.sc"
+}

@@ -21,7 +21,7 @@ sys.path.insert(0, {V!r})
 import cadtools
 import cadquery as cq
 from cadtools import live
-live.GAP = 0; live.SHARE = 1e9
+live.GAP = 0; live.SHARE = 1e9; live._LIVE and setattr(live._LIVE, "wait", 0)
 def step(n):
     open({go!r} + f".at{{n}}", "w").close()
     while not os.path.exists({go!r} + str(n)): time.sleep(.02)

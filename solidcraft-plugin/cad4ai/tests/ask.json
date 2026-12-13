@@ -1,0 +1,27 @@
+{
+ "entry": "ask",
+ "params": {
+  "text": "make the lid rounder"
+ },
+ "grants": {
+  "folders": [
+   {
+    "name": "bridge",
+    "read": true,
+    "write": true,
+    "from": "bridge"
+   }
+  ]
+ },
+ "expect": {
+  "reply": {
+   "result": {
+    "sent": {
+     "do": "ask",
+     "text": "make the lid rounder"
+    }
+   }
+  }
+ },
+ "design": "model.sc"
+}

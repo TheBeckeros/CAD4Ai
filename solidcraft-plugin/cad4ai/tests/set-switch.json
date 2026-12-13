@@ -1,0 +1,29 @@
+{
+ "entry": "set-switch",
+ "params": {
+  "name": "RIB",
+  "value": false
+ },
+ "grants": {
+  "folders": [
+   {
+    "name": "bridge",
+    "read": true,
+    "write": true,
+    "from": "bridge"
+   }
+  ]
+ },
+ "expect": {
+  "reply": {
+   "result": {
+    "sent": {
+     "do": "set",
+     "name": "RIB",
+     "value": false
+    }
+   }
+  }
+ },
+ "design": "model.sc"
+}
