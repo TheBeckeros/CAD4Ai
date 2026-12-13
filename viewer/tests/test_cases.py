@@ -241,6 +241,58 @@ rc, t = hook("post", run_ev("f4", "python z.py", "Traceback\nRuntimeError: stuck
 check(rc == 0 and _t.time() - t0 < 6, f"a held store lock stalled the hook for {_t.time() - t0:.1f} s")
 os.remove(lf)
 
+# --- Deferred minors of the review
+# m1: an error line printed after the traceback (a handled retry message) is not the failure
+pm = cases.parse("Traceback (most recent call last):\n  File x\nValueError: real cause here\nRuntimeError handled, retrying",
+                 "python m1.py", MODEL_DIR)["failures"]
+check(pm and "real cause" in pm[0]["sig"], f"the handled line after the traceback became the case: {pm}")
+# m2: every pass of a long runner output is checked, not only the first 20
+many = "\n".join(f"ok   test_{i:03d}.py (1 s)" for i in range(150))
+check(len(cases.parse(many, "python viewer/tests/run_all.py", ROOT)["passes"]) == 150, "runner passes are cut")
+lt = cases.observe({"sig": "test:test_140.py|assertionerror: late", "subject": "test:test_140.py", "kind": "test",
+                    "symptom": "x"}, ROOT)
+rc, t = hook("post", {"session_id": "m2", "cwd": ROOT, "hook_event_name": "PostToolUse", "tool_name": "Bash",
+                      "tool_input": {"command": "python viewer/tests/run_all.py"}, "tool_response": {"stdout": many}})
+check(f"self-enhance solved {lt['id']}" in t, "a pass after the 20th runner line was not noticed")
+# m3: pruning - open model cases unseen for 90 days and dismissed ones after 30 days go
+old = cases.observe({"sig": "old|ancient failure of nothing", "subject": "script:old.py", "kind": "error",
+                     "symptom": "x"}, MODEL_DIR)
+rows = cases._read()
+for r in rows:
+    if r["id"] == old["id"]:
+        r["last"] = r["first"] = 1.0
+cases._write(rows)
+removed = cases.prune()
+check(removed >= 1 and cases.get(old["id"]) is None, f"prune kept an ancient open case ({removed})")
+check(cases.get(rp["id"]) is not None, "prune removed a recipe")
+# m4 + m5: the Stop hook reads only new transcript lines (byte offset) and 'recorded' means --tool <family>
+TR3 = os.path.join(HOME, "t3.jsonl")
+transcript(TR3)
+with open(TR3, "a", encoding="utf-8") as fh:
+    fh.write(json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "r", "name": "Bash",
+             "input": {"command": "python cad4ai.py self-enhance recipe --title x --tool check --step y"}}]}}) + "\n")
+o = hook_raw("stop", {"session_id": "m5", "transcript_path": TR3, "stop_hook_active": False, "cwd": ROOT})
+check(o.get("decision") == "block", f"a recipe for another family counted as recorded for solidcraft: {o}")
+counts, off, rec = cases.exploration(TR3, 0)
+counts2, off2, _ = cases.exploration(TR3, off, counts)
+check(off2 == off and counts2["solidcraft"]["calls"] == counts["solidcraft"]["calls"], "re-reading counted twice")
+check(rec == {"check"}, f"recorded families are not taken from --tool: {rec}")
+# m6: in the plugin repository a non-CAD tool family is not asked about
+TR4 = os.path.join(HOME, "t4.jsonl")
+transcript(TR4)
+txt = open(TR4, encoding="utf-8").read().replace("mcp__solidcraft__", "mcp__computer-use__")
+open(TR4, "w", encoding="utf-8").write(txt)
+check(hook_raw("stop", {"session_id": "m6", "transcript_path": TR4, "stop_hook_active": False, "cwd": ROOT}) == {},
+      "the plugin repo asked for a recipe of a non-CAD tool family")
+# m7: solved entries are found even when many open ones match first
+for i in range(12):
+    cases.observe({"sig": f"open|widget failure number {i}", "subject": "script:w.py", "kind": "error",
+                   "symptom": "widget"}, MODEL_DIR)
+ws = cases.observe({"sig": "solved|widget failure solved", "subject": "script:w.py", "kind": "error",
+                    "symptom": "widget"}, MODEL_DIR)
+cases.solve(ws["id"], "widget cause", "widget fix")
+check(any("widget fix" in s for s in orient.search(["widget"]).get("cases", [])), "open cases crowd out the solved one")
+
 if bad:
     print("FAIL\n  " + "\n  ".join(bad))
     sys.exit(1)

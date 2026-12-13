@@ -101,8 +101,8 @@ def _daily():
     with open(stamp, "w") as f:
         f.write(str(time.time()))
     flags = (0x00000008 | 0x08000000) if os.name == "nt" else 0  # DETACHED_PROCESS | CREATE_NO_WINDOW
-    code = ("import sys; sys.path.insert(0, r'%s'); from cadtools import index, core, install, selfenhance; "
-            "install.sync(); core.prune_cache(); index.build(); selfenhance.analyze()") % HERE   # analyze: the ideas
+    code = ("import sys; sys.path.insert(0, r'%s'); from cadtools import index, core, install, selfenhance, cases; "
+            "install.sync(); core.prune_cache(); cases.prune(); index.build(); selfenhance.analyze()") % HERE
     try:
         subprocess.Popen([sys.executable, "-B", "-c", code], creationflags=flags, stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
@@ -265,31 +265,32 @@ def stop(ev):
         sys.path.insert(0, HERE)
         from cadtools import cases
         p, st = _session_state(ev, "explore")
-        counts, line, recorded = cases.exploration(ev["transcript_path"], st.get("line", 0), st.get("counts"))
-        st.update(line=line, counts=counts)
-        done = set(st.get("asked", [])) | {f for f in counts if any(f.split(":")[-1] in r for r in recorded)}
-        if recorded:
-            st["recorded"] = sorted(set(st.get("recorded", [])) | {f for f in counts if any(f.split(":")[-1] in r
-                                                                                          for r in recorded)})
-        done |= set(st.get("recorded", []))
+        counts, offset, recorded = cases.exploration(ev["transcript_path"], st.get("offset", 0), st.get("counts"))
+        st.update(offset=offset, counts=counts)
+        st["recorded"] = sorted(set(st.get("recorded", [])) | recorded)
+        done = set(st.get("asked", [])) | set(st["recorded"])
+        cwd = ev.get("cwd") or os.getcwd()
+        cad = lambda f: f.startswith(("solidcraft", "mitcad", "cad4ai:", "probe scripts"))  # noqa: E731
         todo = [f for f in cases.explored(counts) if f not in done]
+        if todo and not all(cad(f) for f in todo):
+            # another tool family (a browser, desktop control) is CAD know-how only in a CAD project folder,
+            # not in the plugin repository and not elsewhere
+            if "cad_project" not in st:
+                st["cad_project"] = bool(_is_cad_folder(cwd)) and not _is_plugin_repo(cwd)
+            if not st["cad_project"]:
+                todo = [f for f in todo if cad(f)]
         if todo:
-            cwd = ev.get("cwd") or os.getcwd()
-            if "cad" not in st:
-                st["cad"] = bool(_is_cad_folder(cwd) or _is_plugin_repo(cwd))
-            cad_family = any(f.startswith(("solidcraft", "mitcad", "cad4ai:")) for f in todo)
-            if st["cad"] or cad_family:
-                st["asked"] = sorted(set(st.get("asked", [])) | set(todo))
-                _save_state(p, st)
-                desc = "; ".join(f"{f}: {counts[f]['calls']} calls, {counts[f]['failed']} failed, "
-                                 f"{counts[f]['lookups']} look-ups" for f in todo)
-                out({"decision": "block", "reason":
-                     f"[CAD4Ai memory] This session worked out how something is done ({desc}). Before you finish, keep "
-                     "the procedure so the next session knows it at once: python \"" + CLI + "\" self-enhance recipe "
-                     "--title \"what it does\" --when \"the situation, Czech and English words\" --tool <family> "
-                     "--step \"..\" --step \"..\" [--pitfall \"..\"] [--evidence \"..\"]. If nothing general was learned, "
-                     "say so in one line and finish."})
-                return
+            st["asked"] = sorted(set(st.get("asked", [])) | set(todo))
+            _save_state(p, st)
+            desc = "; ".join(f"{f}: {counts[f]['calls']} calls, {counts[f]['failed']} failed, "
+                             f"{counts[f]['lookups']} look-ups" for f in todo)
+            out({"decision": "block", "reason":
+                 f"[CAD4Ai memory] This session worked out how something is done ({desc}). Before you finish, keep "
+                 "the procedure so the next session knows it at once: python \"" + CLI + "\" self-enhance recipe "
+                 "--title \"what it does\" --when \"the situation, Czech and English words\" --tool <family> "
+                 "--step \"..\" --step \"..\" [--pitfall \"..\"] [--evidence \"..\"]. If nothing general was learned, "
+                 "say so in one line and finish."})
+            return
         _save_state(p, st)
     except Exception:  # noqa: BLE001 - never block a stop by a fault of this hook
         return
@@ -925,15 +926,14 @@ def _memory(ev, cwd):
                                  f"not an order; if it does not hold: cad4ai self-enhance solved {k['id']} --failed")
             if c.get("status") == "solved":
                 hinted.add(c["id"])
-        for subject in r["passes"][:20]:
-            for c in cases.open_for(subject, cwd):
-                if c["id"] not in asked:
-                    asked.add(c["id"])
-                    sig = c["sig"].split("|")[-1][:120]
-                    test = " --test <path of the regression test>" if c.get("scope") == "plugin" else ""
-                    lines.append(f'[CAD4Ai memory] {subject} failed with "{sig}" and now passes: record it - '
-                                 f'cad4ai self-enhance solved {c["id"]} --cause ".." --fix ".." [--tried ".."]{test} '
-                                 f'(not a real problem, e.g. a planned failing test step: --dismiss)')
+        for subject, c in cases.open_for_many(r["passes"], cwd):
+            if c["id"] not in asked:
+                asked.add(c["id"])
+                sig = c["sig"].split("|")[-1][:120]
+                test = " --test <path of the regression test>" if c.get("scope") == "plugin" else ""
+                lines.append(f'[CAD4Ai memory] {subject} failed with "{sig}" and now passes: record it - '
+                             f'cad4ai self-enhance solved {c["id"]} --cause ".." --fix ".." [--tried ".."]{test} '
+                             f'(not a real problem, e.g. a planned failing test step: --dismiss)')
         os.makedirs(MEMORY, exist_ok=True)
         with open(sf, "w", encoding="utf-8") as f:
             json.dump({"hinted": sorted(hinted), "asked": sorted(asked), "t": time.time()}, f)

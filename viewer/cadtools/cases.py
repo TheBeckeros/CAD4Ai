@@ -84,6 +84,16 @@ def _symptom(lines, i):
     return "\n".join(x.rstrip() for x in lines[max(0, i - 2):i + 1])[-SYMPTOM:]
 
 
+def _traceback_error(lines):
+    """The exception line that ends the last traceback (the first not indented error line after it), not a handled
+    message the program printed later."""
+    start = max((i for i, ln in enumerate(lines) if ln.startswith("Traceback")), default=-1)
+    for i in range(start + 1, len(lines)):
+        if lines[i][:1] not in (" ", "\t") and ERR.match(lines[i]):
+            return lines[i].strip(), i
+    return _last_error(lines)
+
+
 def _last_error(lines):
     for i in range(len(lines) - 1, -1, -1):
         m = ERR.match(lines[i])
@@ -128,7 +138,7 @@ def _parse(output, command, cwd):
                           "symptom": line[:SYMPTOM]})
             return {"failures": fails, "passes": passes}
     if "Traceback" in text:
-        err, i = _last_error(lines)
+        err, i = _traceback_error(lines)
         if err:
             fails.append({"sig": _sig(err, subject or "command"), "subject": subject or "command", "kind": "error",
                           "symptom": _symptom(lines, i)})
@@ -231,11 +241,45 @@ def recall(sig, limit=2):
     return (exact + [r for r, s in near if s > SIMILAR])[:limit]
 
 
-def open_for(subject, cwd, days=7):
+def open_for(subject, cwd, days=7, rows=None):
     """Open cases of this subject seen within `days` in this folder (or anywhere in the plugin)."""
     since, scope, proj = time.time() - days * 86400, _scope(cwd), os.path.basename(os.path.normpath(cwd or ""))
-    return [r for r in _read() if r.get("status") == "open" and subject in r.get("subjects", [])
-            and r.get("last", 0) >= since and (r.get("project") == proj or (scope == "plugin" == r.get("scope")))]
+    return [r for r in (rows if rows is not None else _read()) if r.get("status") == "open"
+            and subject in r.get("subjects", []) and r.get("last", 0) >= since
+            and (r.get("project") == proj or (scope == "plugin" == r.get("scope")))]
+
+
+def open_for_many(subjects, cwd, days=7):
+    """open_for for many subjects with one read of the store (a test runner reports 100+ passes)."""
+    rows = [r for r in _read() if r.get("status") == "open"]
+    out, seen = [], set()
+    for s in subjects:
+        for r in open_for(s, cwd, days, rows):
+            if r["id"] not in seen:
+                seen.add(r["id"])
+                out.append((s, r))
+    return out[:50]
+
+
+@_store_lock
+def prune(open_days=90, dismissed_days=30, state_days=14):
+    """Drop open cases unseen for `open_days`, dismissed ones after `dismissed_days` (solved cases, measures and
+    recipes stay), and per-session hook state files older than `state_days`. -> number of cases removed."""
+    now, rows = time.time(), _read()
+    keep = [r for r in rows if not (
+        (r.get("status") == "open" and r.get("last", now) < now - open_days * 86400)
+        or (r.get("status") == "dismissed" and r.get("last", now) < now - dismissed_days * 86400))]
+    if len(keep) != len(rows):
+        _write(keep)
+    for kind in ("memory", "explore", "recipes", "oriented"):
+        d = os.path.join(APP_HOME, "cache", "hook", kind)
+        try:
+            for e in os.scandir(d):
+                if e.stat().st_mtime < now - state_days * 86400:
+                    os.remove(e.path)
+        except OSError:
+            pass
+    return len(rows) - len(keep)
 
 
 @_store_lock
@@ -290,15 +334,16 @@ def _stems(words):
     return orient._stems(words)
 
 
-def search(words, limit=8, kinds=None):
-    """Cases, measures and recipes that mention the words (accents folded, stems), best first."""
+def search(words, limit=8, kinds=None, status=None):
+    """Cases, measures and recipes that mention the words (accents folded, stems), best first; `status` filters before
+    the limit (open cases must not crowd the solved ones out)."""
     from . import orient
     ws = _stems(words)
     if not ws:
         return []
     scored = []
     for r in _read():
-        if kinds and r.get("kind") not in kinds:
+        if (kinds and r.get("kind") not in kinds) or (status and r.get("status") != status):
             continue
         hay = orient.fold(_text(r))
         n = sum(1 for w in ws if w in hay)
@@ -409,21 +454,26 @@ def recipe_text(r):
             f". After following it: cad4ai self-enhance recipe {r['id']} --worked (or --failed --evidence 'which step')")
 
 
-def exploration(path, since_line=0, counts=None):
-    """Per tool family since `since_line` of a transcript: calls, failed, lookups; plus probe scripts.
-    -> (counts, lines read so far, families recorded with `self-enhance recipe|learn`)"""
+TOOL_ARG = re.compile(r"--tool[ =][\"']?([\w:.\-]+)")
+
+
+def exploration(path, offset=0, counts=None):
+    """Per tool family from byte `offset` of a transcript: calls, failed, lookups; plus probe scripts. Only complete
+    lines are read (the last one may still be written). -> (counts, offset after the last complete line, families
+    recorded with `self-enhance recipe|learn --tool <family>`)"""
     counts = counts or {}
-    ids, recorded, n = {}, set(), since_line
+    ids, recorded, end = {}, set(), offset
     try:
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            for i, ln in enumerate(fh):
-                if i < since_line:
-                    continue
-                n = i + 1
-                if '"tool_use"' not in ln and '"tool_result"' not in ln:
+        with open(path, "rb") as fh:
+            fh.seek(offset)
+            for raw in fh:
+                if not raw.endswith(b"\n"):
+                    break
+                end += len(raw)
+                if b'"tool_use"' not in raw and b'"tool_result"' not in raw:
                     continue
                 try:
-                    e = json.loads(ln)
+                    e = json.loads(raw.decode("utf-8", "replace"))
                 except ValueError:
                     continue
                 for b in ((e.get("message") or {}).get("content") or []):
@@ -433,7 +483,7 @@ def exploration(path, since_line=0, counts=None):
                         name, inp = b.get("name") or "", b.get("input") or {}
                         cmd = str(inp.get("command", ""))
                         if "self-enhance recipe" in cmd or "self-enhance learn" in cmd:
-                            recorded.add(cmd)
+                            recorded |= {m.group(1).lower() for m in TOOL_ARG.finditer(cmd)}
                             continue
                         if any(SCRATCH.search(m.group(1)) for m in PYFILE.finditer(cmd)):
                             c = counts.setdefault("probe scripts", {"calls": 0, "failed": 0, "lookups": 0})
@@ -450,7 +500,7 @@ def exploration(path, since_line=0, counts=None):
                         counts[ids[b["tool_use_id"]]]["failed"] += 1
     except OSError:
         pass
-    return counts, n, recorded
+    return counts, end, recorded
 
 
 def explored(counts):

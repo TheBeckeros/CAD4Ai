@@ -262,7 +262,7 @@ def search(words, limit=12, min_hits=1):
                      top(fams, lambda f: [f["id"], f["title"], f["path"], f["words"]])]}
     try:   # the solution memory: solved cases, measures and recipes this PC has kept (cadtools/cases.py)
         from . import cases
-        mem = [r for r in cases.search(words, limit=limit) if r.get("status") == "solved"]
+        mem = cases.search(words, limit=limit, status="solved")
         out["recipes"] = [cases.recipe_text(r) for r in mem if r.get("kind") == "recipe"][:4]
         out["cases"] = [f"{r.get('sig', '')[:90]} -> {cases.hint(r)}" if r.get("kind") != "measure"
                         else f"{r['subjects'][0]}: {r.get('symptom', '')}" for r in mem if r.get("kind") != "recipe"][:4]
