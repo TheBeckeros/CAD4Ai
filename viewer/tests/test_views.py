@@ -32,6 +32,13 @@ def main():
         red = [c for c in Image.open(views.render(p, size=600, highlight=["TOP"])["image"]).convert("RGB").getcolors(10 ** 6)
                if c[1][0] > 120 and c[1][0] > 2 * c[1][1]]
         assert red, "the highlighted part is red"
+        # a computer without a graphics driver: the same names on the same places, drawn by matplotlib
+        from cadtools.insight import render
+        first, render._can = render.can_vtk(), False
+        r = views.render(p, size=600, out=os.path.join(tmp, "plain.png"))
+        assert r["labels"] == 6, r
+        assert views.render(p, size=600, highlight=["INSIDE"], out=os.path.join(tmp, "plain2.png"))["not_visible"] == ["INSIDE"]
+        render._can = first
         from cadtools import speed
         speed.STORE.close()   # Windows: an open database keeps the folder
     print("OK")

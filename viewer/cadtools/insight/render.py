@@ -10,13 +10,17 @@ scan(step, folder)                           the full visual scan: gestalt views
                                              each image's grid cells to the solids seen there
 Pictures carry a scale bar, an up arrow and (for the critic) a lettered grid; no part labels.
 """
+import hashlib
 import json
 import math
 import os
+import subprocess
+import sys
+import time
 
 import numpy as np
 
-from .. import core
+from .. import core, fsutil
 from . import graph
 
 GRID = (8, 6)   # columns A..H, rows 1..6 of the critic's grid
@@ -31,9 +35,69 @@ def _unit(v):
     return v / (np.linalg.norm(v) or 1)
 
 
+_PROBE = "import vtk; w = vtk.vtkRenderWindow(); w.SetOffScreenRendering(1); w.Render(); w.Finalize()"
+_can = None
+
+
+def can_vtk():
+    """VTK can draw on this computer. Without a graphics driver (a server, a bare virtual machine) it does not raise but
+    takes the whole process down, so it is tried in a process of its own; a yes is remembered, a no for a day."""
+    global _can
+    if _can is None:
+        mark = os.path.join(core.CACHE, "vtk-" + hashlib.sha1(sys.executable.encode()).hexdigest()[:8])
+        try:
+            with open(mark, encoding="utf-8") as f:
+                said = f.read()
+            _can = said == "yes" or (None if time.time() - os.path.getmtime(mark) > 86400 else False)
+        except OSError:
+            pass
+        if _can is None:
+            try:
+                _can = subprocess.run([sys.executable, "-c", _PROBE], capture_output=True, timeout=120,
+                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode == 0
+            except (OSError, subprocess.TimeoutExpired):
+                _can = False
+            fsutil.atomic_write(mark, "yes" if _can else "no")
+    return _can
+
+
+def _draw_plain(items, cams, size, flat=False):
+    """`draw` without a graphics driver: matplotlib paints the triangles from the back to the front (slow on a big
+    model, no edges)."""
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.collections import PolyCollection
+    from matplotlib.figure import Figure
+    W, H = size
+    tri = [p[t] for p, t, _ in items if len(t)]
+    tri = np.vstack(tri).astype(float) if tri else np.zeros((0, 3, 3))
+    rgb = np.vstack([np.tile(np.array(c, float) / 255, (len(t), 1)) for _, t, c in items if len(t)] or [np.zeros((0, 3))])
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
+    out = []
+    for cam in cams:
+        d, u = _unit(cam["dir"]), _unit(cam["up"])
+        r, ctr, hh = np.cross(u, d), np.asarray(cam["center"], float), cam["half_h"]
+        order = np.argsort((tri @ d).max(1))
+        order = order[np.abs(n[order] @ d) > 1e-6]
+        c = rgb[order] if flat else rgb[order] * (0.35 + 0.65 * np.abs(n[order] @ d))[:, None]
+        fig = Figure(figsize=(W / 100, H / 100), dpi=100, facecolor="black" if flat else "white")
+        canvas = FigureCanvasAgg(fig)
+        ax = fig.add_axes((0, 0, 1, 1))
+        ax.axis("off")
+        ax.set_xlim(-hh * W / H, hh * W / H)
+        ax.set_ylim(-hh, hh)
+        q = tri[order] - ctr
+        ax.add_collection(PolyCollection(np.stack([q @ r, q @ u], -1), facecolors=c, edgecolors="none", antialiased=False))
+        canvas.draw()
+        out.append(np.asarray(canvas.buffer_rgba())[..., :3].copy())
+    return out
+
+
 def draw(items, cams, size, flat=False):
     """One picture (numpy HxWx3) per camera of `items` [(points Nx3, triangles Mx3, rgb)]. `flat`: the exact colours on
     black, no light and no edges (an ID picture)."""
+    if not can_vtk():
+        return _draw_plain(items, cams, size, flat)
     import vtk
     from vtk.util import numpy_support as ns
     pts_all, tri_all, col_all, off = [], [], [], 0
