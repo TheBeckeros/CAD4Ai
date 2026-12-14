@@ -148,10 +148,12 @@ def scan(step, model=None):
                                        "examples": [], "models": [], "count": 0, "status": "watch",
                                        "dims": dims, "first": time.time()})
         elif c is None:
+            # design rule 21: a shape repeated in ONE model is that project's part (watched until a second model
+            # uses it); a long prismatic part is likely a catalogue profile and a candidate at once
             c = cands.setdefault(cid, {"id": cid, "kind": "profile" if long else "repeated",
                                        "title": (_stem(s["names"][0]) or "part") + (" (long prismatic)" if long else ""),
-                                       "examples": [], "models": [], "count": 0, "status": "new", "dims": dims,
-                                       "first": time.time()})
+                                       "examples": [], "models": [], "count": 0, "status": "new" if long else "watch",
+                                       "dims": dims, "first": time.time()})
         c["count"] = max(c.get("count", 0), n)
         for nm in s["names"][:8]:
             if nm not in c["examples"] and len(c["examples"]) < 8:
@@ -184,8 +186,10 @@ def text(report):
     for c in report:
         why = {"keyword": f"{c['count']}x in {len(c['models'])} model(s)", "repeated": f"{c['count']} copies",
                "profile": "long prismatic part", "reused": f"same shape in {len(c['models'])} models"}.get(c["kind"], "")
-        out.append(f"[library] candidate '{c['title']}' ({why}; e.g. {', '.join(c['examples'][:3])}): "
-                   f"ask the user once whether to create a library family (cad4ai lib accept \"{c['id']}\" | dismiss)")
+        out.append(f"[library] candidate '{c['title']}' ({why}; e.g. {', '.join(c['examples'][:3])}): a family only if "
+                   "it is a standard (ISO/DIN/ČSN/EN) or a real maker's catalogue part, used widely, with a source for "
+                   "its sizes (design rules, rule 21) - else it stays in the project. If it qualifies, ask the user once "
+                   f"(cad4ai lib accept \"{c['id']}\" | dismiss)")
     return out
 
 

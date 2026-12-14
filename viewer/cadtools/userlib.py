@@ -148,6 +148,8 @@ def part(code):
 TEMPLATE = '''"""{title}
 
 Own part family of the CAD4Ai library. Fill in the table (with the source of the values) and part().
+A family belongs in the library only when it is a standard part (ISO / DIN / CSN / EN) or a real maker's catalogue
+part that is used widely (design rules, rule 21): a part of one project stays in that project.
 """
 import re
 
@@ -158,6 +160,7 @@ FAMILY = {{
     "title": "{title}",
     "aliases": "{aliases}",
     "pattern": r"{pattern}",              # codes of this family, e.g. "{pattern} x500"
+    "standard": "TODO: ISO / DIN / CSN number or the maker and catalogue series (rule 21)",
     "source": "TODO: catalogue / drawing the values come from",
     "status": "unverified",               # unverified | verified (after checking against the source)
     "columns": ["size", "a", "b"],
@@ -192,5 +195,6 @@ def new_family(fid, title=None, aliases="", note=""):
         f.write(TEMPLATE.format(fid=fid, title=title or fid, aliases=aliases.replace('"', "'"),
                                 pattern=fid.upper(), note=note.replace('"', "'")))
     _CACHE["stamp"] = None
+    _CACHE["checked"] = -1e9   # look at the folders again now (not after the 2 s throttle)
     return p
 

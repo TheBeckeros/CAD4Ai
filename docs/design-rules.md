@@ -144,7 +144,8 @@ the Z axis: an edge at each end of the threaded length (`revolve(..., clean=Fals
 
 ## 14. Tables, measurements, then "done"
 
-- Sizes from `cadtools.strojtab` (holes, counterbores, tapped depths, grooves, shoulders, keys), not from memory.
+- Sizes from `cadtools.strojtab` (holes, counterbores, tapped depths, grooves, shoulders, keys), not from memory
+  (why and in which order: rule 21).
 - Never write "OK" / "in order" into a note without a measurement (`stack`, `dist`, `holes`, an overlap) - a
   groove read off the code looked right and had no outer wall. In notes, keep "measured" apart from "assumed".
 - Verify every fix with the same measurement that found the fault, then call it fixed (a fix applied to the
@@ -281,3 +282,39 @@ when the solid is built (`[sheet] ...` lines in the script output). Data and sou
   open, take apart) are checked against the geometry.
   *Why:* a large building model with 0 collisions still had floating railings, a drain trap far too high above the
   floor, unconnected drains, a pipe 1 mm short of its manifold and cables drawn as one solid - found by these checks.
+
+## 21. Standard first: parts, features and sizes someone already worked out
+
+The library and the engineering tables are not a modelling shortcut first. They hold what the trade has worked out
+and uses every day, and a product built from it is cheaper and better:
+- **bought, not made**: a washer costs cents and is in every store; a custom ring needs a drawing, a machine, a week;
+- **proven**: strength, tolerances and fits of an ISO screw or a DIN circlip groove were tested for decades;
+- **tools and counterparts exist**: a wrench for every hex, a drill for every hole, pliers for every circlip, a
+  standard keyway cutter; a 13.7 mm hex or a 7.3 mm hole needs a special tool;
+- **interchangeable and serviceable**: a spare from any supplier fits; a custom part is lost with its drawing;
+- **documented**: the drawing says "ISO 7089 - 8" instead of a dimensioned detail; everyone reads it the same way.
+
+The order of choice, for parts AND for features and sizes:
+1. **A library part as it is** (`place`, `cut`: screws, nuts, washers, pins, keys, circlips, seals, bearings,
+   profiles, rails, motors ...), a table feature as it is (`cadtools.strojtab`: circlip groove, keyseat, undercut,
+   bearing seat and shoulder, thread runout, tapped hole depth, counterbore, pulley groove, gear pair).
+2. **A library part, and the design around it adapted to its nearest standard size**: change the plate, the bore,
+   the spacing - not the part. Needed a 8.5 x 15 x 1.2 washer? Use ISO 7089 M8 (8.4 x 16 x 1.6) and give it room.
+   Sizes too: sheet thickness from `st.sheet(t)`, a hole a real drill (`std hole M8`, `tap_drill`), a profile
+   from the series (`st.profile`), preferred numbers instead of 23.7.
+3. **A standard part modified** (a screw cut short, a washer drilled out), said so in the part's name or note.
+4. **A custom part only with a reason**: `"custom_reason": "..."` in parts.json (no standard exists for the
+   function, the shape is the product itself, a casting) - the check after the export asks for it.
+
+The check after the export (`standard` line of the report, `cad4ai standard M`) compares every custom part by its
+SHAPE (a ring, a pin, a hex, a plate, holes, shaft grooves) with the library and the tables and names the nearest
+standard code; a part with a `custom_reason` is left alone.
+
+*Why:* 0 of 102 model scripts used the engineering tables (2026-12-14); grooves, keyseats and washers were typed
+from memory or invented in odd sizes, and a web search went out for a washer the library had.
+
+**Growing the library** follows the same reason: a family belongs there only when it is standardised (ISO, DIN, ČSN,
+EN) or a real maker's catalogue part, used widely, and its sizes have a source (`FAMILY["source"]`, status
+"unverified" until checked). A part of one project stays in that project; a shape repeated across projects is a
+candidate only when it matches a standard or a catalogue. Prefer extending a standard family (more sizes) over a
+new one.

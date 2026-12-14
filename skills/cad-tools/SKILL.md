@@ -187,10 +187,19 @@ tool `tap`) and carriages `HGH20CA/HA`, `HGL25CA`, `HGW25CC/CA/CB/HC` (placed in
 whole chains with `cadtools.echain.lay_chain`); sensors `SENSOR M12x60`; motors `NEMA23 x76` (flange relief
 for the screw heads).
 
-## Growing the library
+## Standard first (design rules, rule 21) and growing the library
+- Why the library exists: standard and catalogue parts are bought not made, proven, have tools and spares and read
+  the same on every drawing. Order: library part as is -> adapt the design to its nearest standard size (never an
+  invented 8.5 x 15 washer) -> standard part modified -> custom part only with `"custom_reason"` in parts.json.
+  The same for features and sizes: `strojtab` grooves, keyseats, undercuts, bearing seats, thread runouts, tapped
+  depths; sheet thickness `st.sheet`, real drills, profile series. The `standard` check after an export names custom
+  parts and hand-typed features that match a standard.
+- A family belongs in the library only when it is standardised or a real maker's catalogue part, used widely, with a
+  source for its sizes; a part of one project stays in that project (a shape repeated in one model is not a
+  candidate until a second model uses it). Prefer more sizes in a standard family over a new family.
 - After an export the hook may report `[library] candidate '<title>' ...`: parts the library lacks (profiles,
-  rails, hinges, springs...) or a custom shape repeated 8x / used in 2 models. Ask the user ONCE, in one
-  short question, whether to create that library family; then `cad4ai lib accept "<id>"` (writes a skeleton
+  rails, hinges, springs...) or a custom shape used in 2 models. If it qualifies by the rule above, ask the user ONCE,
+  in one short question, whether to create that library family; then `cad4ai lib accept "<id>"` (writes a skeleton
   ~/.CAD4Ai/library/families/<id>.py) or `cad4ai lib dismiss "<id>"`. Do not ask again for the same id.
 - Filling a family: put the sizes the user uses into FAMILY["rows"] with the real source of the values
   (catalogue, drawing; status "unverified" until checked), write dims() and part() in the library

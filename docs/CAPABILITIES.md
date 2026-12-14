@@ -26,6 +26,10 @@ CAD4Ai ORIENTATION - what this plugin is and how to work with it (know this befo
   CadQuery script, never reading model files, never screenshots to measure.
 - HOOKS CHECK AUTOMATICALLY: a failing script -> doctor; every export -> diff, validity, expect(), collisions,
   attach (what holds each part), access (can screws come out), motion; every script write -> lint. Read their report.
+- STANDARD FIRST (docs/design-rules.md rule 21): a standard part or table feature is bought not made, proven, has
+  tools and spares, reads the same on every drawing. Order: library part as is -> adapt the design to its nearest
+  standard size (never invent an 8.5 x 15 washer) -> standard part modified -> custom part only with
+  "custom_reason" in parts.json. Sizes too: sheet thickness, drill sizes, profiles, preferred numbers.
 - NEVER MODEL BY HAND what the library has: standard parts (`cadtools.parts` place / cut / bolt_joint: screws,
   nuts, washers, pins, keys, circlips, seals, bearings, gears, profiles, HIWIN rails, ball screws, motors, energy
   chains), engineering-table features (`cadtools.strojtab.light`: grooves, keyseats, undercuts, bearing seats,
