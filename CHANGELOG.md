@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.16.0] - 2026-12-14
+
+### Added
+- **`cad4ai views --focus PART_ [--margin]`**: a detail view framed on those parts, the others cut exactly to the frame
+  and drawn grey; **`--clip "x<=120"`** cuts the model by a plane (a cutaway). No more own matplotlib renders for
+  detail checks.
+- Inspector: `"pieces"` in parts.json may be a list of counts or `{variant: count}` (variants share one parts.json).
+
+### Fixed
+- **The motion search jumped over thin parts**: a door opened 180 deg through a 1 mm rod (truth 43 deg). Parts thinner
+  than a step's travel that meet the sweep are tested again in fine steps (benchmark round 2: every other answer the
+  same, `benchmark/motion_speed/README.md`).
+
 ## [3.15.0] - 2026-12-14
 
 ### Added
