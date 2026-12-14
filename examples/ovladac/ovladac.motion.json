@@ -1,6 +1,6 @@
 {
  "generated": "cad4ai motion (from parts.json motion keys; regenerated on every rebuild)",
- "source_key": "c:\\users\\alber\\documents\\cad4ai\\examples\\form_ovladac\\ovladac.cad4ai\\manifest.json|1796724205486868100|2428|1796724205417726800:338:1796724205:b9c87766608afe38",
+ "source_key": "c:\\users\\alber\\documents\\cad4ai\\examples\\ovladac\\ovladac.cad4ai\\manifest.json|1797241990381221000|2430|1797241987899087500:338:1797241988:0e2052e2783f2bb5",
  "joints": [
   {
    "name": "BTN_1",
@@ -19,9 +19,9 @@
     -1.0
    ],
    "min": 0.0,
-   "max": 1.53,
+   "max": 1.1,
    "home": 0.0,
-   "note": "auto (press): stroke 1.53 mm (free, capped)"
+   "note": "auto (press): stroke 1.10 mm to time budget 60 s (CAD4AI_MOTION_BUDGET)"
   },
   {
    "name": "BTN_2",
@@ -40,9 +40,9 @@
     -1.0
    ],
    "min": 0.0,
-   "max": 2.41,
+   "max": 1.1,
    "home": 0.0,
-   "note": "auto (press): stroke 2.41 mm (free, capped)"
+   "note": "auto (press): stroke 1.10 mm to time budget 60 s (CAD4AI_MOTION_BUDGET)"
   },
   {
    "name": "BTN_3",
@@ -61,9 +61,9 @@
     -1.0
    ],
    "min": 0.0,
-   "max": 2.41,
+   "max": 1.1,
    "home": 0.0,
-   "note": "auto (press): stroke 2.41 mm (free, capped)"
+   "note": "auto (press): stroke 1.10 mm to time budget 60 s (CAD4AI_MOTION_BUDGET)"
   },
   {
    "name": "BTN_4",
@@ -95,7 +95,7 @@
    "origin": [
     45.0,
     0.0,
-    9.952
+    9.951
    ],
    "axis": [
     0.0,
@@ -103,9 +103,9 @@
     -1.0
    ],
    "min": 0.0,
-   "max": 1.49,
+   "max": 1.1,
    "home": 0.0,
-   "note": "auto (press): stroke 1.49 mm (free, capped)"
+   "note": "auto (press): stroke 1.10 mm to time budget 60 s (CAD4AI_MOTION_BUDGET)"
   }
  ]
 }
