@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.20.0] - 2026-12-14
+
+### Added
+- `cad4ai standard` checks more features against the engineering tables: **keyseats** in shafts (width and depth vs
+  `st.key`), **undercuts** at shoulders (depth and width vs `st.undercut`), and the **shaft and housing shoulders beside
+  library bearings** (vs `st.bearing`: the inner ring must rest on at least the table's shoulder, the outer ring on at
+  most the table's housing shoulder). Circlip grooves are now told from undercuts by their neighbours on the axis
+  (same diameter both sides = circlip groove, a shoulder on one side = undercut), on stepped shafts too.
+
+### Fixed
+- A long round shaft with a keyseat or a flat was reported as a dowel pin; a short part with pockets (a piston) as a
+  shaft with keyseats.
+
 ## [3.19.0] - 2026-12-14
 
 ### Added

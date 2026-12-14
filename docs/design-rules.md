@@ -307,8 +307,10 @@ The order of choice, for parts AND for features and sizes:
    function, the shape is the product itself, a casting) - the check after the export asks for it.
 
 The check after the export (`standard` line of the report, `cad4ai standard M`) compares every custom part by its
-SHAPE (a ring, a pin, a hex, a plate, holes, shaft grooves) with the library and the tables and names the nearest
-standard code; a part with a `custom_reason` is left alone.
+SHAPE (a ring, a pin, a hex, a metal plate) with the library and names the nearest standard code; it checks the
+features against the tables too: circlip grooves (shaft and bore), keyseats, undercuts at shoulders and the shaft /
+housing shoulders beside library bearings. A part with a `custom_reason` is left alone (its features are still
+checked).
 
 *Why:* 0 of 102 model scripts used the engineering tables (2026-12-14); grooves, keyseats and washers were typed
 from memory or invented in odd sizes, and a web search went out for a washer the library had.

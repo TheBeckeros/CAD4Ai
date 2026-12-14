@@ -72,6 +72,41 @@ lg = [x["text"] for x in standard.check(m3)["findings"]]
 if lg:
     bad.append("grooves cut with the library tool disagree with the table check:\n    " + "\n    ".join(lg))
 
+# keyseats, undercuts and bearing seats by the tables
+from cadtools.strojtab import light as st  # noqa: E402
+e = cq.Assembly()
+k_ok = cq.Workplane().circle(15).extrude(100).cut(st.keyseat_cutter(30, 40, 30))
+k_bad = cq.Workplane().circle(15).extrude(100).cut(cq.Workplane().box(8, 12, 40).translate((0, 15 + 6 - 5.0, 50)))
+e.add(k_ok.translate((0, 700, 0)), name="KEY_OK")
+e.add(k_bad.translate((60, 700, 0)), name="KEY_BAD")
+step_shaft = cq.Workplane().circle(20).extrude(40).faces(">Z").workplane().circle(15).extrude(60)   # shoulder at z 40
+u_ok = step_shaft.cut(st.undercut_cutter(30, 40, toward=1))
+u_bad = step_shaft.cut(cq.Workplane().workplane(offset=40).circle(16).circle(14.2).extrude(1.5))
+e.add(u_ok.translate((120, 700, 0)), name="UNDERCUT_OK")
+e.add(u_bad.translate((180, 700, 0)), name="UNDERCUT_BAD")
+for k, sd in enumerate((22, 26)):
+    x = 240 + k * 80
+    sh = cq.Workplane().circle(sd / 2).extrude(50).faces(">Z").workplane().circle(10).extrude(40)
+    e.add(sh.translate((x, 700, 0)), name=f"SHAFT_SH{sd}")
+    e.add(place("6204-2RS", at=(x, 700, 50)), name=f"BRG_{sd}")
+piston = cq.Workplane().circle(28).extrude(60).cut(cq.Workplane().box(21, 30, 20).translate((0, 28, 30)))
+e.add(piston.translate((400, 700, 0)), name="PISTON_LIKE")   # a short part with a pocket: no keyseat (crank PIST)
+m4 = native.save(e, os.path.join(d, "features.cad4ai"))
+with open(os.path.join(d, "features.parts.json"), "w", encoding="utf-8") as f:
+    json.dump({"parts": {"BRG_22": {"type": "bearing", "standard": "6204-2RS"},
+                         "BRG_26": {"type": "bearing", "standard": "6204-2RS"}}}, f)
+ff = {}
+for x in standard.check(m4)["findings"]:
+    ff.setdefault(x["part"], []).append(x)
+for part, word in (("KEY_BAD", "key"), ("UNDERCUT_BAD", "undercut"), ("SHAFT_SH22", "26")):
+    if part not in ff or not any(word in x["text"] for x in ff[part]):
+        bad.append(f"{part}: expected a finding with {word!r}: {ff.get(part)}")
+for part in ("KEY_OK", "UNDERCUT_OK", "SHAFT_SH26", "PISTON_LIKE"):
+    if part in ff:
+        bad.append(f"{part} is made by the table and must not be reported: {ff[part]}")
+if any("circlip" in x["text"] for x in ff.get("UNDERCUT_BAD", []) + ff.get("UNDERCUT_OK", [])):
+    bad.append("an undercut was read as a circlip groove")
+
 if bad:
     print("FAIL\n  " + "\n  ".join(bad))
     sys.exit(1)

@@ -83,7 +83,8 @@ def _classify(shape):
             if L <= 0.4 * D:
                 return "ring", {"D": D, "d": d, "h": L}
             return None   # a thick ring / bushing: no table here yet
-        if not concave and L >= 1.5 * D and D <= 50:
+        # a pin has flat faces only at its ends (a shaft with a keyseat or a flat is no pin)
+        if not concave and L >= 1.5 * D and D <= 50 and all(abs(abs(np.dot(n, ax)) - 1) < 1e-3 for n in planes):
             return "pin", {"d": D, "L": L}
         return None
     # hex: six side planes round one axis (+ two caps), maybe one bore
@@ -153,39 +154,218 @@ def _finding(name, kind, z):
     return None
 
 
-def _grooves(shape):
-    """Circlip-like grooves: a short coaxial cylinder of smaller (shaft) / larger (bore) radius next to the main one.
-    -> [(bore, d, groove_d, groove_w)]"""
-    from .digest import _cyl_features
-    feats = _cyl_features(shape)
+def _axis_groups(feats, concave=None):
+    """Cylinder features grouped by axis line; each with its interval [s0, s1] along the group's direction."""
     groups = []
     for f in feats:
+        if concave is not None and f["concave"] != concave:
+            continue
         d_, o_ = np.array(f["dir"], float), np.array(f["foot"], float)
         for g in groups:
-            if g["concave"] == f["concave"] and abs(abs(np.dot(g["dir"], d_)) - 1) < 1e-4 and \
-                    np.linalg.norm(np.cross(o_ - g["foot"], g["dir"])) < 0.01:
-                g["cyl"].append(f)
+            if abs(abs(np.dot(g["dir"], d_)) - 1) < 1e-4 and np.linalg.norm(np.cross(o_ - g["foot"], g["dir"])) < 0.01:
                 break
         else:
-            groups.append({"dir": d_, "foot": o_, "concave": f["concave"], "cyl": [f]})
+            g = {"dir": d_ / np.linalg.norm(d_), "foot": o_, "cyl": []}
+            groups.append(g)
+        base = float(np.dot(o_ - g["foot"], g["dir"]))
+        sg = 1.0 if np.dot(d_, g["dir"]) > 0 else -1.0
+        a, b = base + sg * f["t0"], base + sg * f["t1"]
+        g["cyl"].append(dict(f, s0=min(a, b), s1=max(a, b)))
+    return groups
+
+
+def _grooves(shape):
+    """Short coaxial cylinders cut into a shaft (convex) or a bore (concave), judged by their neighbours on the axis:
+    the same diameter on both sides = a circlip groove; the diameter on one side and a shoulder on the other = an
+    undercut. -> [(kind "circlip" | "undercut", bore, d, groove_d, groove_w)]"""
+    from .digest import _cyl_features
     out = []
-    for g in groups:
-        if len(g["cyl"]) < 2:
+    for g in _axis_groups(_cyl_features(shape)):
+        cyl = g["cyl"]
+        for c in cyl:
+            w = c["s1"] - c["s0"]
+            if w <= 0 or w >= 6:
+                continue
+            bore = c["concave"]
+            # neighbours of the same kind touching its ends
+            nb = {}
+            for side, s in (("lo", c["s0"]), ("hi", c["s1"])):
+                for o in cyl:
+                    if o is not c and o["concave"] == bore and abs((o["s1"] if side == "lo" else o["s0"]) - s) < 0.05:
+                        nb[side] = o
+            deeper = (lambda o: o["r"] > c["r"]) if not bore else (lambda o: o["r"] < c["r"])
+            ends = [o for o in nb.values() if deeper(o)]
+            if len(ends) == 2 and abs(ends[0]["r"] - ends[1]["r"]) < 0.01:
+                R = ends[0]["r"]
+                if abs(R - c["r"]) <= 0.12 * R + 0.2 and w <= max(0.15 * 2 * R, 1.0):
+                    out.append(("circlip", bore, 2 * R, 2 * c["r"], w))
+            elif len(ends) == 2:   # the journal on one side, the shoulder on the other: an undercut
+                R = min(o["r"] for o in ends) if not bore else max(o["r"] for o in ends)
+                if abs(R - c["r"]) <= 1.0:
+                    out.append(("undercut", bore, 2 * R, 2 * c["r"], w))
+            elif len(ends) == 1:
+                R = ends[0]["r"]
+                side = "hi" if nb.get("lo") is ends[0] else "lo"
+                edge = c["s1"] if side == "hi" else c["s0"]
+                # a shoulder beyond the other end: a cylinder of the other size starting within 3 mm
+                shoulder = any(o is not c and o["concave"] == bore and not deeper(o) and o["r"] != c["r"] and
+                               (o["s0"] - edge if side == "hi" else edge - o["s1"]) >= -0.05 and
+                               (o["s0"] - edge if side == "hi" else edge - o["s1"]) <= 3 for o in cyl)
+                if shoulder and abs(R - c["r"]) <= 1.0:
+                    out.append(("undercut", bore, 2 * R, 2 * c["r"], w))
+    return out
+
+
+def _planes(shape):
+    """[(unit normal, point)] of the planar faces."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_Plane
+    out = []
+    for f in core.faces(shape):
+        s = BRepAdaptor_Surface(f)
+        if s.GetType() == GeomAbs_Plane:
+            pl = s.Plane()
+            n, p = pl.Axis().Direction(), pl.Location()
+            out.append((np.array([n.X(), n.Y(), n.Z()]), np.array([p.X(), p.Y(), p.Z()])))
+    return out
+
+
+def _keyseats(shape):
+    """Keyseats in a shaft: two opposite side walls parallel to the axis, symmetric about it, and a bottom plane
+    between them. -> [(d, b, t)] with t measured from the shaft surface (as the table gives it)."""
+    from .digest import _cyl_features
+    convex = [f for f in _cyl_features(shape) if not f["concave"]]
+    if not convex:
+        return []
+    main = max(convex, key=lambda f: f["area"])
+    ax = np.array(main["dir"], float)
+    ax /= np.linalg.norm(ax)
+    o, R = np.array(main["foot"], float), main["r"]
+    if _span(shape, ax) < 3 * R:   # a shaft is long; a piston or a hub with pockets is not
+        return []
+    par = [(n, p) for n, p in _planes(shape) if abs(np.dot(n, ax)) < 1e-4]
+    out = []
+    for i, (n1, p1) in enumerate(par):
+        for n2, p2 in par[i + 1:]:
+            if abs(np.dot(n1, n2)) < 0.9999:   # parallel walls (a plane's normal is not the face's orientation)
+                continue
+            b = abs(float(np.dot(n1, p2 - p1)))
+            if not 0.5 < b < R or abs(float(np.dot(n1, o - (p1 + p2) / 2))) > 0.05:
+                continue
+            for n3, p3 in par:
+                if abs(np.dot(n3, n1)) < 1e-4:
+                    rb = abs(float(np.dot(n3, o - p3)))
+                    if 0.2 < R - rb < 0.6 * R:
+                        out.append((round(2 * R, 3), round(b, 3), round(R - rb, 3)))
+    return sorted(set(out))
+
+
+def _keyseat_findings(name, shape):
+    from .strojtab import light as st
+    out = []
+    for d, b, t in _keyseats(shape):
+        try:
+            k = st.key(d)
+        except Exception:  # noqa: BLE001 - not a table shaft size
             continue
-        main_r = max(c["r"] for c in g["cyl"]) if not g["concave"] else min(c["r"] for c in g["cyl"])
-        d = 2 * main_r
-        for c in g["cyl"]:
-            w = abs(c["t1"] - c["t0"])
-            depth = (main_r - c["r"]) if not g["concave"] else (c["r"] - main_r)
-            if 0 < depth <= 0.12 * main_r + 0.2 and 0 < w <= max(0.15 * d, 1.0) and w < 6:
-                out.append((g["concave"], d, 2 * c["r"], w))
+        if abs(k.b - b) <= 0.05 and abs(k.t - t) <= 0.05:
+            continue
+        if abs(k.b - b) > 0.3 * k.b or not 0.5 * k.t <= t <= 1.6 * k.t:
+            continue   # far from any key of this shaft: a slot or a pocket, not a keyseat in an odd size
+        out.append({"part": name, "kind": "keyseat", "standard": f"key {k.designation}",
+                    "text": f"{name}: a keyseat in the shaft d{d:g} is {b:g} wide x {t:g} deep; the table ({k.designation}) "
+                            f"says b {k.b:g}, t {k.t:g} (hub t1 {k.t1:g}) - cut it with st.keyseat_cutter({d:g}, L, z0) "
+                            f"or parts.cut(.., \"DIN 6885 A {k.b:g}x{k.h:g}x<L>\", \"shaft\")"})
+    return out
+
+
+def _bearing_findings(model):
+    """Shoulders next to library bearings: the shaft shoulder must reach the table's minimum (the inner ring rests on
+    it), the housing shoulder must not open beyond the table's maximum (the outer ring rests on it)."""
+    import re as _re
+    from .digest import _cyl_features
+    from .strojtab import light as st
+    out = []
+    feats = {}
+
+    def cyls(i):
+        if i.name not in feats:
+            try:
+                feats[i.name] = _cyl_features(i.shape)
+            except Exception:  # noqa: BLE001
+                feats[i.name] = []
+        return feats[i.name]
+    brgs = [i for i in model if (i.info or {}).get("type") == "bearing" and (i.info or {}).get("standard")]
+    for bi in brgs:
+        m = _re.search(r"\b(NU|NJ|N)?\s?(\d{3,5})\b", str(bi.info["standard"]))
+        if not m:
+            continue
+        try:
+            t = st.bearing((m.group(1) or "") + m.group(2))
+        except Exception:  # noqa: BLE001
+            continue
+        bore = [f for f in cyls(bi) if f["concave"] and abs(2 * f["r"] - t.d) < 0.1]
+        if not bore:
+            continue
+        ax = np.array(bore[0]["dir"], float)
+        ax /= np.linalg.norm(ax)
+        o = np.array(bore[0]["foot"], float)
+        bb = core.bbox(bi.shape)
+        corners = np.array([[bb[i], bb[j + 1], bb[k + 2]] for i in (0, 3) for j in (0, 3) for k in (0, 3)])
+        s = (corners - o) @ ax
+        b0, b1 = float(s.min()), float(s.max())
+        for oi in model:
+            if oi.owner == bi.owner:
+                continue
+            co = [f for f in cyls(oi) if abs(abs(np.dot(np.array(f["dir"]) / np.linalg.norm(f["dir"]), ax)) - 1) < 1e-4
+                  and np.linalg.norm(np.cross(np.array(f["foot"], float) - o, ax)) < 0.05]
+            if not co:
+                continue
+            for f in co:
+                base = float(np.dot(np.array(f["foot"], float) - o, ax))
+                sg = 1.0 if np.dot(np.array(f["dir"], float), ax) > 0 else -1.0
+                f["_s"] = sorted((base + sg * f["t0"], base + sg * f["t1"]))
+            seat = lambda f, r: abs(2 * f["r"] - r) < 0.1 and f["_s"][1] > b0 + 0.5 and f["_s"][0] < b1 - 0.5  # noqa: E731
+            beside = lambda f: abs(f["_s"][1] - b0) < 1.0 or abs(f["_s"][0] - b1) < 1.0  # noqa: E731
+            if any(not f["concave"] and seat(f, t.d) for f in co):
+                sh = [f for f in co if not f["concave"] and 2 * f["r"] > t.d + 0.1 and beside(f)]
+                if sh and min(2 * f["r"] for f in sh) < t.shaft_shoulder_d - 0.05:
+                    ds = min(2 * f["r"] for f in sh)
+                    out.append({"part": oi.owner, "kind": "bearing seat", "standard": f"shaft shoulder >= {t.shaft_shoulder_d:g}",
+                                "text": f"{oi.owner}: the shoulder beside bearing {bi.owner} ({t.code}) is d{ds:g}; the table "
+                                        f"({t.designation}) wants at least d{t.shaft_shoulder_d:g}, fillet <= {t.fillet_max:g} - "
+                                        "the inner ring is not supported (st.bearing gives the seat)"})
+            if any(f["concave"] and seat(f, t.D) for f in co):
+                sh = [f for f in co if f["concave"] and 2 * f["r"] < t.D - 0.1 and beside(f)]
+                if sh and max(2 * f["r"] for f in sh) > t.housing_shoulder_D + 0.05:
+                    dh = max(2 * f["r"] for f in sh)
+                    out.append({"part": oi.owner, "kind": "bearing seat",
+                                "standard": f"housing shoulder <= {t.housing_shoulder_D:g}",
+                                "text": f"{oi.owner}: the housing shoulder beside bearing {bi.owner} ({t.code}) is D{dh:g}; the "
+                                        f"table ({t.designation}) allows at most D{t.housing_shoulder_D:g} - the outer ring is "
+                                        "not supported"})
     return out
 
 
 def _groove_findings(name, shape):
     from .strojtab import light as st
     out = []
-    for bore, d, gd, gw in _grooves(shape):
+    for kind, bore, d, gd, gw in _grooves(shape):
+        if kind == "undercut":
+            if bore:
+                continue   # undercuts in bores: no table here
+            try:
+                t = st.undercut(round(d, 3))
+            except Exception:  # noqa: BLE001
+                continue
+            h = (d - gd) / 2
+            if abs(h - t.h) <= 0.05 and gw <= t.b + 0.2:
+                continue
+            out.append({"part": name, "kind": "undercut", "standard": f"undercut {t.designation}",
+                        "text": f"{name}: an undercut at the shoulder of d{d:g} is {h:.2g} deep x {gw:.3g} wide; the "
+                                f"table says form {t.form} {t.designation} (depth {t.h:g}, width {t.b:g}, R {t.R:g}) - "
+                                f"cut it with st.undercut_cutter({d:g}, z_shoulder)"})
+            continue
         try:
             t = st.circlip(round(d, 3), bore=bore)
         except Exception:  # noqa: BLE001 - not a table size: not a circlip groove we can judge
@@ -213,10 +393,11 @@ def check(step):
             lib = _is_library(owner, {k: v for k, v in info.items() if k != "custom_reason"})
             if not lib:   # features by the tables: also on a part that is custom for a reason
                 for s in sols:
-                    try:
-                        out += _groove_findings(owner, s.shape)
-                    except Exception:  # noqa: BLE001
-                        pass
+                    for fn in (_groove_findings, _keyseat_findings):
+                        try:
+                            out += fn(owner, s.shape)
+                        except Exception:  # noqa: BLE001
+                            pass
             if len(sols) != 1 or _is_library(owner, info):
                 continue
             n += 1
@@ -233,6 +414,10 @@ def check(step):
             if f and owner not in seen:
                 seen.add(owner)
                 out.append({"part": owner, "kind": c[0], "standard": f[0], "text": f[1]})
+        try:
+            out += _bearing_findings(model)
+        except Exception:  # noqa: BLE001
+            pass
         return {"ok": True, "checked": n, "findings": out}
     import hashlib
     import json
