@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.21.0] - 2026-12-14
+
+### Added
+- **Development compass `docs/DIRECTION.md`**: the north star, six pillars (what serves each, its state and gap), the
+  arc of the stages 0.23-3.21, decisions and dead ends (with the numbers that closed them) and the frontier (next steps,
+  each with a hypothesis and a measure). It names the pattern of the history - every stage built a capability that was
+  then not used until something brought it to the moment of use - so sessions can predict and judge new work by it.
+  CLAUDE.md and the orientation point to it; `tests/test_direction.py` fails when it falls two minor versions behind.
+- `cad4ai self-enhance roadmap` names the pillar of each idea (`selfenhance.pillar_of`).
+
 ## [3.20.0] - 2026-12-14
 
 ### Added

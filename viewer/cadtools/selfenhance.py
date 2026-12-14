@@ -548,6 +548,27 @@ def _idea_follows_log(row):
         pass
 
 
+PILLARS = (   # docs/DIRECTION.md section 2; the first match wins
+    ("P6", r"slow|speed|fast|faster|seconds|time budget|minutes|latency"),
+    ("P4", r"motion|joint|hinge|slide|drag|chain|kinemat|animat"),
+    ("P2", r"librar|standard|strojtab|table|\bstd\b|family|washer|screw|bearing|sheet"),
+    ("P3", r"check|collision|collide|attach|access|retain|review|insight|inspect|float|fault|verify"),
+    ("P5", r"lesson|learn|memory|recipe|orient|self-enhance|know-?how|correction"),
+    ("P1", r"view|picture|measure|query|section|viewer|solidcraft|tool|compute"),
+)
+KIND_PILLAR = {"compute": "P1", "tool": "P1", "library": "P2", "knowhow": "P5", "automation": "P6", "workflow": "P5",
+               "code": "P3"}
+
+
+def pillar_of(idea):
+    """The pillar of docs/DIRECTION.md an idea serves: from its key and title, else from its kind."""
+    text = f"{idea.get('key', '')} {idea.get('title', '')}".lower()
+    for p, rx in PILLARS:
+        if re.search(rx, text):
+            return p
+    return KIND_PILLAR.get(idea.get("kind"), "P5")
+
+
 def roadmap(limit=15):
     """What to build next, in order: accepted ideas first (value per effort), then the strongest new ones; grouped
     by where the change goes (cadtools, cli, skill, design-rules, hook, viewer)."""
@@ -556,7 +577,8 @@ def roadmap(limit=15):
     xs.sort(key=lambda i: (i.get("status") != "accepted", -i.get("score", 0) / EFFORT_W.get(i.get("effort") or "M", 2.0)))
     steps = []
     for n, i in enumerate(xs[:limit], 1):
-        steps.append({"step": n, "key": i["key"], "status": i["status"], "kind": KIND_LABEL.get(i["kind"], i["kind"]),
+        steps.append({"step": n, "key": i["key"], "status": i["status"], "pillar": pillar_of(i),
+                      "kind": KIND_LABEL.get(i["kind"], i["kind"]),
                       "target": i.get("target"), "effort": i.get("effort") or "?", "title": i["title"],
                       "value": round(i.get("score", 0) / EFFORT_W.get(i.get("effort") or "M", 2.0), 1),
                       "proposal": (i.get("refined") or i.get("proposal") or "")[:240]})

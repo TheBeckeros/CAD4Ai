@@ -2,6 +2,13 @@
 
 These rules are for sessions that change the plugin (this repository). Model work in other folders follows the skills.
 
+## Direction first
+`docs/DIRECTION.md` is the development compass: the north star, the six pillars (state and gap), the arc of the
+stages, decisions and dead ends, and the frontier (next steps with hypothesis and measure). Read it before proposing
+or starting work; judge an idea by the pillar it serves and by its pattern ("a capability is not done until something
+brings it to the moment of use and a number shows it is used"). Update it at every minor release (section 6;
+`tests/test_direction.py` fails when it falls two minor versions behind).
+
 ## Edits
 - **Change files with the Edit tool (or Write for a new file), never with a Python or shell script that does
   `s.replace(...)` / `re.sub(...)` and writes the file back.** Scripted edits broke again and again: escapes inside a

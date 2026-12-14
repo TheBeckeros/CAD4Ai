@@ -43,6 +43,7 @@ CAD4Ai ORIENTATION - what this plugin is and how to work with it (know this befo
 - WHERE IS WHAT: `cad4ai can <words>` (Czech or English) answers "does the plugin already do this?" from the
   signpost, the commands, the tables and the part library in one call: ask it BEFORE a web search or a script (a web
   search gets the hits added automatically). `cad4ai can --full` = the whole inventory; signpost: docs/CAPABILITIES.md.
+  Working ON the plugin: docs/DIRECTION.md first (north star, pillars, arc, dead ends, frontier).
 <!-- brief: end -->
 
 ## 1. "I need to know something about a model" -> `cad4ai` CLI (never a throwaway CadQuery script)
