@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.17.0] - 2026-12-14
+
+### Fixed
+- **Automatic motion: all 25 benchmark scenarios right** (`benchmark/motion_speed`, rounds 4-5):
+  - a joint's collision search carries the joints that sit on it (`on`): a knob on a door made the door stop at
+    95.7 deg, the search let it open 104.9 deg;
+  - a slide blocked both ways along its longest side (a drawer wider than deep) slides along the side it is free
+    along, instead of its width.
+
 ## [3.16.0] - 2026-12-14
 
 ### Added
