@@ -80,6 +80,16 @@ What did not work: BRepExtrema_ShapeProximity (mesh-based, would be faster) - it
 Python binding in OCP. A cache keyed by `id(shape.TShape())` - the wrapper is new on every call and ids are reused
 (wrong answers); the flag lives on the instance now.
 
+## Round 7 (2026-12-14, results/R7-obb-filter): the thin-part check made a house 3x slower; now 2x faster than that
+The house (benchmark/models/dum, 3646 parts, 42 joints) has many thin boards in its doors' sweeps: with round 2's fine
+steps its build took 163 s in one process (57 s without them), 59 s with workers. A thin part that the mover's own
+oriented box (`_obb_any`, tight on a door or plate, moved to the pose by a separating-axis test `_Scene.obb_meets`)
+meets at BOTH poses of a step was tested by the boolean at both and is left out of the fine steps; the rod of
+`thin_obstacle` is in neither pose's box and is still found. House: 163 -> 81 s one process, 59 -> 27.5 s with 6
+workers, all 42 joints identical to the full check. Scenarios: all 25 right, 35.8 s. Measure the house:
+`core.load` it, delete the motion cache, `motion.build` (CAD4AI_MOTION_WORKERS=0 = this process only; "0" was read as
+the default before).
+
 ## Found, not fixed yet (the next rounds)
 
 Correctness (old results proved wrong by the scenarios):

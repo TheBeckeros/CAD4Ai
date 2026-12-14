@@ -287,6 +287,19 @@ def _obb(shape):
     return np.array([c.X(), c.Y(), c.Z()]), ax, np.array([b.XHSize(), b.YHSize(), b.ZHSize()], float)
 
 
+def _obb_any(shape):
+    """(centre, axes as rows, half sizes) of a solid's oriented box, aligned with the world or not; None if empty."""
+    from OCP.Bnd import Bnd_OBB
+    from OCP.BRepBndLib import BRepBndLib
+    b = Bnd_OBB()
+    BRepBndLib.AddOBB_s(shape, b, True, True, False)
+    if b.IsVoid():
+        return None
+    c = b.Center()
+    ax = np.array([[d.X(), d.Y(), d.Z()] for d in (b.XDirection(), b.YDirection(), b.ZDirection())], float)
+    return np.array([c.X(), c.Y(), c.Z()]), ax, np.array([b.XHSize(), b.YHSize(), b.ZHSize()], float)
+
+
 def _own_axis(main, hinge=False):
     """Dominant rotation axis of one solid: the cylinder line with most area. Hinges: knuckles need not be full."""
     feats = _cyls(main.shape, 0.9 * math.pi) if hinge else _cyls(main.shape)
@@ -485,6 +498,41 @@ class _Scene:
             lo, hi = self.corners[0] + d, self.corners[-1] + d
         return [float(x) - self.pad for x in lo] + [float(x) + self.pad for x in hi]
 
+    def obb_meets(self, kind, origin, axis, v, box):
+        """Does the mover's own oriented box, moved to joint value v, meet the world box `box`? (separating axis test:
+        the 3 + 3 face axes and their 9 cross products)"""
+        if not hasattr(self, "_obb"):
+            self._obb = _obb_any(self.mover.shape)
+        if self._obb is None:
+            return False
+        c, ax, half = self._obb
+        if kind in ("hinge", "rotate"):
+            a_ = math.radians(v)
+            o, k = np.asarray(origin, float), np.asarray(axis, float) / np.linalg.norm(axis)
+
+            def rot(p, vec=False):
+                q = p if vec else p - o
+                r = q * math.cos(a_) + np.cross(k, q) * math.sin(a_) + k * np.dot(k, q) * (1 - math.cos(a_))
+                return r if vec else r + o
+            c2, ax2 = rot(c), np.array([rot(x, True) for x in ax])
+        else:
+            c2, ax2 = c + np.asarray(axis, float) * v, ax
+        bc = (np.array(box[:3]) + box[3:]) / 2
+        bh = (np.array(box[3:]) - box[:3]) / 2
+        world = np.eye(3)
+        axes = list(ax2) + list(world) + [np.cross(x, y) for x in ax2 for y in world]
+        d = bc - c2
+        for L in axes:
+            n = np.linalg.norm(L)
+            if n < 1e-9:
+                continue
+            L = L / n
+            ra = sum(half[i] * abs(np.dot(ax2[i], L)) for i in range(3))
+            rb = sum(bh[i] * abs(L[i]) for i in range(3))
+            if abs(np.dot(d, L)) > ra + rb + TOL:
+                return False
+        return True
+
     def hits_at(self, kind, origin, axis, v, only=None):
         """hits() of the mover at joint value v. A part whose box meets the moved box by no more than TOL cannot
         overlap it by more (the common volume is at most the box intersection), so most poses need no boolean and
@@ -574,9 +622,12 @@ class _Group:
             ub = [min(x[i] for x in boxes) for i in range(3)] + [max(x[i] for x in boxes) for i in range(3, 6)]
             for e in sc.near:
                 ob = e[1]
-                # (excluding parts whose box meets the mover's box at both poses does NOT work: the box of a turned
-                # door holds a thin rod at both poses, and the door went through it again - measured 2026-12-14)
-                if min(ob[3 + k] - ob[k] for k in range(3)) < gap and _box_common(ub, ob) > TOL:
+                # (excluding parts whose WORLD box meets the mover's world box at both poses does NOT work: the box of
+                # a turned door holds a thin rod at both poses, and the door went through it again - measured
+                # 2026-12-14). The mover's own oriented box is tight on a door or a plate: a thin part it meets at
+                # both poses was tested by the boolean at both (a house of thin boards: 163 -> s, see README R7)
+                if min(ob[3 + k] - ob[k] for k in range(3)) < gap and _box_common(ub, ob) > TOL \
+                        and not (sc.obb_meets(kind, origin, axis, a, ob) and sc.obb_meets(kind, origin, axis, b, ob)):
                     out.add(e[0].name)
         return out   # the names of the thin parts a step could jump over (empty: none)
 
@@ -847,7 +898,8 @@ def _pack(j, note):
     return [json.dumps(j, default=float), note]
 
 
-WORKERS = int(os.environ.get("CAD4AI_MOTION_WORKERS", "0")) or max(1, min(6, (os.cpu_count() or 2) // 2))
+WORKERS = int(os.environ["CAD4AI_MOTION_WORKERS"]) if os.environ.get("CAD4AI_MOTION_WORKERS", "").strip().isdigit() \
+    else max(1, min(6, (os.cpu_count() or 2) // 2))   # CAD4AI_MOTION_WORKERS=0: this process only (it was read as "default")
 
 
 def _parallel(step, todo, local):

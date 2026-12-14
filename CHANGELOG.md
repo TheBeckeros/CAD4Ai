@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.18.1] - 2026-12-14
+
+### Fixed
+- The thin-part check of 3.16 made the motion of a big house 3x slower (many thin boards in the doors' sweeps): a thin
+  part the mover's own oriented box meets at both poses of a step is left out of the fine steps. House 59 -> 27.5 s
+  with workers (163 -> 81 s in one process), every joint the same; scenarios unchanged (benchmark round 7).
+- `CAD4AI_MOTION_WORKERS=0` means "this process only" (it was read as the default).
+
 ## [3.18.0] - 2026-12-14
 
 ### Changed
