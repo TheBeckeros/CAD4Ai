@@ -18,6 +18,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **The motion search jumped over thin parts**: a door opened 180 deg through a 1 mm rod (truth 43 deg). Parts thinner
   than a step's travel that meet the sweep are tested again in fine steps (benchmark round 2: every other answer the
   same, `benchmark/motion_speed/README.md`).
+- **A part turned in the model got a world axis**: a tilted carriage slid along X, a tilted lid without a knuckle
+  swung about a world edge. The slide axis, the press direction and the hinge edge come from the part's own oriented
+  box when it is not aligned with the world (benchmark round 3; aligned parts unchanged).
 
 ## [3.15.0] - 2026-12-14
 

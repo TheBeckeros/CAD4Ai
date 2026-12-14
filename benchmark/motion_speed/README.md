@@ -45,15 +45,21 @@ meets the frame); fixed by the thickness filter. (2) skipping parts whose box me
 box of a turned door holds the rod at both poses, the door went through it again. The extra time left is real fine
 booleans against thin parts in the sweep (rails, thin stops); a cheaper exact test there is the next speed step.
 
+## Round 3 (2026-12-14, results/R3-own-box): a turned part gets its own axes
+`lid_nopin_tilt` and `slide_2m_tilt` are right now. `motion._obb` gives the oriented box (BRepBndLib.AddOBB) of a solid
+whose box axes are not the world's; the slide axis (longest side), the press direction without a cylinder (thinnest
+side) and the hinge edge without a knuckle (the 4 long edges of its own box) come from it. A solid aligned with the world
+returns None there and keeps the old path: every other answer identical. Total one process 32.5 -> 35.7 s
+(slide_2m_tilt 0.7 -> 2.6 s: its true stroke along the tilted axis is measured now). Left: `drawer_wide` (a rule) and
+`nested`.
+
 ## Found, not fixed yet (the next rounds)
 
 Correctness (old results proved wrong by the scenarios):
 - ~~`thin_obstacle`~~ fixed in round 2 (below).
 - `nested`: a knob on a door (`on`) does not move with the door in the door's search: the door opens 104.9 deg,
   truth 95.7 (the knob hits the stop). Proposal: a joint's search carries its children's solids at home.
-- `lid_nopin_tilt`, `slide_2m_tilt`: slide axis / lid edge come from the world box, so a part turned in the model
-  gets a world axis. Proposal: the part's oriented box (BRepBndLib.AddOBB) when it is not world-aligned (aligned
-  parts keep the old path: identical).
+- ~~`lid_nopin_tilt`, `slide_2m_tilt`~~ fixed in round 3.
 - `drawer_wide`: a drawer wider than deep slides along its width (longest extent rule); a rule, not a bug - give
   "axis" or derive it from the rails (open question).
 - freeform door: correct (70.8 vs 70.78 deg); the first answer was a bug of the generator, fixed.
