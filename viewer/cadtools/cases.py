@@ -155,7 +155,8 @@ def _parse(output, command, cwd):
             fails.append({"sig": _sig(err, subject or "command"), "subject": subject or "command", "kind": "error",
                           "symptom": _symptom(lines, i)})
             return {"failures": fails, "passes": passes}
-    if subject:
+    # a traceback whose exception line was cut off is no pass; an inline python is never a subject that "passes"
+    if subject and subject != "inline python" and "Traceback" not in text:
         passes.append(subject)
     return {"failures": fails, "passes": passes}
 

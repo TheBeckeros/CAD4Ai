@@ -265,6 +265,12 @@ pf2 = cases.parse('Traceback (most recent call last):\n  File "C:\\p\\viewer\\ca
                   "'axis_name'", "python cad4ai.py motion m.cad4ai", MODEL_DIR)["failures"]
 check(pf2 and pf2[0]["subject"] == "cad4ai:motion", f"a cad4ai failure inside cadtools lost its subject: {pf2}")
 
+# m1d: a traceback cut before its exception line is not a pass, and inline python never passes
+cutoff = 'Traceback (most recent call last):\n  File "<string>", line 3, in <module>\n    from x import y'
+pr = cases.parse(cutoff, 'python -B -c "from x import y" | head -3', MODEL_DIR)
+check(pr["passes"] == [], f"a cut traceback counted as a pass: {pr}")
+check(cases.parse("all fine", 'python -B - <<EOF', MODEL_DIR)["passes"] == [], "an inline run produced a pass")
+
 # m2: every pass of a long runner output is checked, not only the first 20
 many = "\n".join(f"ok   test_{i:03d}.py (1 s)" for i in range(150))
 check(len(cases.parse(many, "python viewer/tests/run_all.py", ROOT)["passes"]) == 150, "runner passes are cut")

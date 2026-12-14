@@ -56,6 +56,7 @@ CAD4Ai ORIENTATION - what this plugin is and how to work with it (know this befo
 | Script fails, or check before running | `doctor`, `lint` | cad-tools |
 | New script skeleton, picture of a model | `new`, `views` | cad-tools |
 | Stress, printability / millable / mouldable, best parameter | `fem`, `dfm`, `optimize` | cad-tools |
+| Is a custom part really custom? (a washer, pin, nut or sheet in an odd size; design rule 21 "standard first") | `standard` (also in the after-export report; `cadtools/standard.py`; silenced by "custom_reason") | cad-tools |
 | Standard part sizes, holes, keys | `std` (`std find "czech or english words"`, `std info CODE`) | cad-tools |
 | A vendor's STEP (motor, rail) / foreign STEP / STEP out | `vendor`, `convert`, `export` | cad-tools |
 | Built something similar before? | `index`, `find` | cad-tools |

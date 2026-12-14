@@ -40,6 +40,7 @@
   cad4ai sc       notes|selection M.cad4ai    what the person noted / selected there;  resolve M ID --reason "..."
   cad4ai index    [folders..]  /  cad4ai find "text"      search your own CadQuery scripts
   cad4ai can      [WORDS..] [--full]          does the plugin already do this? no words: orientation; --full: everything
+  cad4ai standard M.cad4ai                    custom parts that match a standard one by shape (design rule 21)
 Results are cached (~/.CAD4Ai/cache); a second call on an unchanged file is instant.
 """
 import argparse
@@ -167,6 +168,11 @@ def cmd_after(a):
         if added:
             L.append(f"  parts.json: added {len(added)} parts ({', '.join(added[:6])}{'...' if len(added) > 6 else ''})"
                      " - the file changed on disk: read it again before editing it, or edit it with cad4ai set")
+    except Exception:  # noqa: BLE001
+        pass
+    try:   # design rule 21: custom parts that match a standard one by shape
+        from cadtools import standard
+        L += standard.text(standard.check(a.step))
     except Exception:  # noqa: BLE001
         pass
     try:   # a stated material the density table lacks is counted as steel: say so (a cardboard box weighed 107 kg)
@@ -714,6 +720,12 @@ def cmd_find(a):
     core.emit(index.find(" ".join(a.query), a.k))
 
 
+def cmd_standard(a):
+    """Custom parts that match a standard one by shape (design rule 21)."""
+    from cadtools import standard
+    core.emit(standard.check(a.step))
+
+
 def cmd_can(a):
     """Does the plugin already do this? No words: the orientation; --full: the whole live inventory; words: every
     signpost row, command, table function, module, skill and part family that mentions them (cadtools/orient.py)."""
@@ -938,6 +950,7 @@ def main(argv=None):
     s.add_argument("--force", action="store_true", help="replace an existing target folder")
     s = add("index", cmd_index)
     s.add_argument("folders", nargs="*")
+    add("standard", cmd_standard, "step")
     s = add("can", cmd_can)
     s.add_argument("words", nargs="*")
     s.add_argument("--full", action="store_true", help="the whole live inventory as one page")
