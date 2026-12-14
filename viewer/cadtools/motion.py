@@ -925,7 +925,20 @@ def build(step, only=None):
                     carried += extra
                     why.append(f"subassembly {sub}")
         plan.append((solids, sp, main, carried, why))
-    all_moving = {i.name for s, _, _, c, _ in plan for i in s + c} | taken
+    # riders: the solids of joints that sit on this one ("on": a part of it), and theirs: they move with it, so its
+    # collision search carries them at home (a knob on a door hit the stop 9 deg before the door alone did). They stay
+    # out of the joint's parts (they have their own joint) and out of its axis detection.
+    children = {k: [q for q, (_, sq, _, _, _) in enumerate(plan) if q != k and sq.get("on") and
+                    any(_hit(i.name, [sq["on"]]) for i in s + c)] for k, (s, _, _, c, _) in enumerate(plan)}
+
+    def riders_of(k, seen=()):
+        out = []
+        for q in children[k]:
+            if q not in seen:
+                out += plan[q][0] + plan[q][3] + riders_of(q, seen + (k,))
+        return out
+    plan = [(s, sp, m, c, w, riders_of(k)) for k, (s, sp, m, c, w) in enumerate(plan)]
+    all_moving = {i.name for s, _, _, c, _, _ in plan for i in s + c} | taken
 
     joints, notes = linked, linked_notes
     for o in _DROPPED.get(step, []):
@@ -938,12 +951,13 @@ def build(step, only=None):
         ignore = [sp["ignore"]] if isinstance(sp.get("ignore"), str) else list(sp.get("ignore") or [])
         return ignore, set(all_moving) | {o.name for o in insts if _hit(o.name, ignore)}
 
-    def one(solids, sp, main, carried, why):
+    def one(solids, sp, main, carried, why, riders=()):
         """The joint of one plan entry and its note: the collision searches (the slow part)."""
         kind = sp["type"]
         home = float(sp.get("home", 0) or 0)
         group = solids + carried
         movers = [i for i in group if not i.flexible]
+        search = movers + [i for i in riders if not i.flexible and i not in movers]   # what the searches move
         ignore, exclude = excluded(sp)
         fixed = [o for o in insts if o.name not in all_moving and not o.flexible and not _hit(o.name, ignore)]
         fixed_pins = [o for o in fixed if o.type != "fastener"]
@@ -999,7 +1013,7 @@ def build(step, only=None):
                             edges.append(org)
                 best = None
                 for org in edges:
-                    grp = _Group(geo, movers, exclude, _sweep_reach(geo, org, axis))
+                    grp = _Group(geo, search, exclude, _sweep_reach(geo, org, axis))
                     for sg in (1, -1):
                         v, h = _free(grp, "hinge", org, sg * axis, 120, 10)
                         if best is None or v > best[0] + 1e-6:
@@ -1019,7 +1033,7 @@ def build(step, only=None):
                 if hw:
                     exclude |= set(hw)
                     how.append("hinge hardware not checked: " + ", ".join(sorted({_base(n) for n in hw})[:4]))
-                grp = _Group(geo, movers, exclude, _sweep_reach(geo, origin, axis))
+                grp = _Group(geo, search, exclude, _sweep_reach(geo, origin, axis))
                 top = float(sp.get("max", 180))
                 if abs(home) < 1e-9:
                     a, ha = _free(grp, "hinge", origin, axis, top, 5)
@@ -1075,7 +1089,7 @@ def build(step, only=None):
                 if shank:
                     exclude |= set(shank)
                     how.append("coaxial shank not checked: " + ", ".join(sorted({_base(n) for n in shank})[:3]))
-            grp = _Group(geo, movers, exclude, lambda m: size * (0.6 if kind == "press" else 3))
+            grp = _Group(geo, search, exclude, lambda m: size * (0.6 if kind == "press" else 3))
             if kind == "press":
                 if "axis" not in sp:
                     # press into the assembly: towards the centre of the parts around it
@@ -1120,10 +1134,11 @@ def build(step, only=None):
         _WORKER[step] = lambda k: one(*plan[k])
         return [[k, *_pack(*one(*plan[k]))] for k in only]
     keys, done = [], {}
-    for k, (solids, sp, main, carried, why) in enumerate(plan):
+    for k, (solids, sp, main, carried, why, riders) in enumerate(plan):
         group = solids + carried
         ck = None if sp["type"] == "free" else \
-            cache.key(sp, group, _union_bb([geo.bb(i) for i in group]), excluded(sp)[1], why, float(sp.get("home", 0) or 0))
+            cache.key(sp, group + list(riders), _union_bb([geo.bb(i) for i in group]), excluded(sp)[1],
+                      why + [f"riders {len(riders)}"], float(sp.get("home", 0) or 0))
         keys.append(ck)
         hit = cache.get(ck)
         if hit:

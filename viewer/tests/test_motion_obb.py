@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "benchmark", "motion_spee
 import run as R  # noqa: E402
 
 bad = []
-for name in ("slide_2m_tilt", "lid_nopin_tilt", "slide_2m", "lid_nopin", "press_tilt"):
+for name in ("slide_2m_tilt", "lid_nopin_tilt", "slide_2m", "lid_nopin", "press_tilt", "nested", "knob_drive"):
     path = R.S.build(name, force=True)
     _, joints, _ = R.timed_build(path, cold=True)
     bad += [f"{name}: {b}" for b in R.check(joints, R.answer_of(name))]

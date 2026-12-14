@@ -53,12 +53,17 @@ returns None there and keeps the old path: every other answer identical. Total o
 (slide_2m_tilt 0.7 -> 2.6 s: its true stroke along the tilted axis is measured now). Left: `drawer_wide` (a rule) and
 `nested`.
 
+## Round 4 (2026-12-14, results/R4-riders): a joint's search carries the joints that sit on it
+`nested` is right now (door 95.7 deg: the knob on it hits the stop first). Every plan entry gets "riders": the solids
+of joints whose `on` names one of its parts, and theirs, recursively. The collision searches move them at home with the
+joint; they stay out of its `parts` (they have their own joint) and out of its axis detection (a knob's cylinder is no
+hinge pin); the joint cache key includes them. 24 of 25 scenarios right, total 35.4 s (unchanged). Left: `drawer_wide`.
+
 ## Found, not fixed yet (the next rounds)
 
 Correctness (old results proved wrong by the scenarios):
 - ~~`thin_obstacle`~~ fixed in round 2 (below).
-- `nested`: a knob on a door (`on`) does not move with the door in the door's search: the door opens 104.9 deg,
-  truth 95.7 (the knob hits the stop). Proposal: a joint's search carries its children's solids at home.
+- ~~`nested`~~ fixed in round 4.
 - ~~`lid_nopin_tilt`, `slide_2m_tilt`~~ fixed in round 3.
 - `drawer_wide`: a drawer wider than deep slides along its width (longest extent rule); a rule, not a bug - give
   "axis" or derive it from the rails (open question).
