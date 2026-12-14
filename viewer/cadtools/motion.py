@@ -394,6 +394,37 @@ def _parse_axis(a):
     return v / np.linalg.norm(v)
 
 
+def _is_freeform(inst):
+    """Does the solid have a B-spline / offset / other non-analytic face (where a boolean costs seconds)? Kept on the
+    instance (an id() of OCP's wrapper objects is new on every call and is reused: no cache key)."""
+    ff = getattr(inst, "_cad4ai_freeform", None)
+    if ff is None:
+        try:
+            ff = bool(core._freeform(inst.shape))
+        except Exception:  # noqa: BLE001
+            ff = False
+        try:
+            inst._cad4ai_freeform = ff
+        except AttributeError:
+            pass
+    return ff
+
+
+def _dist(a, b):
+    """Exact distance of two shapes (0 when they touch or overlap)."""
+    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    try:
+        d = BRepExtrema_DistShapeShape(a, b)
+        return float(d.Value()) if d.IsDone() else 0.0
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
+def _box_gap(a, b):
+    """Distance between two boxes [x0,y0,z0,x1,y1,z1] (0 when they meet): a lower bound of the shapes' distance."""
+    return math.sqrt(sum(max(0.0, b[k] - a[k + 3], a[k] - b[k + 3]) ** 2 for k in range(3)))
+
+
 def _box_common(a, b):
     """Volume of the intersection of two boxes: an upper bound of the common volume of what they hold."""
     v = 1.0
@@ -459,18 +490,34 @@ class _Scene:
         overlap it by more (the common volume is at most the box intersection), so most poses need no boolean and
         no moved copy of the shape: a long slide past parts it never reaches, a door whose frame it only touches.
         only: test just these part names (the thin parts a fine step looks for)."""
+        self.clear = 0.0
         if not self.bb:
             return self.hits(_moved(self.mover.shape, kind, origin, axis, v))
         mb = self.moved_box(kind, origin, axis, v)
         cand = [e for e in self.near if _box_common(mb, e[1]) > TOL and (only is None or e[0].name in only)]
-        if not cand:
-            return None
-        shape = _moved(self.mover.shape, kind, origin, axis, v)
-        for e in cand:
-            if e[2] is None:
-                e[2] = self._home(e[0], e[1])
-            if _common(shape, e[0].shape) > e[2] + TOL:
-                return e[0].name
+        slide = kind in ("slide", "press") and only is None
+        clear = math.inf
+        if cand:
+            shape = _moved(self.mover.shape, kind, origin, axis, v)
+            for e in cand:
+                if e[2] is None:
+                    e[2] = self._home(e[0], e[1])
+                if slide and e[2] <= TOL and (_is_freeform(self.mover) or _is_freeform(e[0])):
+                    # no overlap at home: a positive distance proves no overlap now, without the boolean (a button in
+                    # its hole in a freeform shell: 1.8 s instead of 5.4 s), and it is room the mover can travel.
+                    # Freeform only: between planes and cylinders the boolean is cheaper than the distance
+                    d = _dist(shape, e[0].shape)
+                    if d > 1e-6:
+                        clear = min(clear, d)
+                        continue
+                if _common(shape, e[0].shape) > e[2] + TOL:
+                    return e[0].name
+                clear = 0.0
+        if slide:   # the parts whose box the mover's does not meet are at least their box gap away
+            for e in self.near:
+                if e not in cand:
+                    clear = min(clear, _box_gap(mb, e[1]))
+            self.clear = 0.0 if clear == math.inf else clear
         return None
 
 
@@ -537,10 +584,13 @@ class _Group:
         """The first fixed part the movers hit at joint value v (only: test just these part names)."""
         if time.monotonic() > self.deadline:
             raise _Timeout()
+        self.clear = math.inf
         for m, sc in self.sc:
             h = sc.hits_at(kind, origin, axis, v, only)
             if h:
+                self.clear = 0.0
                 return h
+            self.clear = min(self.clear, getattr(sc, "clear", 0.0))
         return None
 
 
@@ -551,10 +601,13 @@ def _free(grp, kind, origin, axis, limit, step0):
     last, v = 0.0, min(step0, limit)
     lo = 0.0
     fine = None
+    proved = False   # the step last -> v is no longer than the clearance measured at last: nothing can be in it
     try:
         while True:
             hit = grp.hits(kind, origin, axis, v)
-            thin = grp.near_between(kind, origin, axis, last, v) if not hit and hasattr(grp, "near_between") else None
+            room = getattr(grp, "clear", 0.0) if not hit else 0.0
+            thin = grp.near_between(kind, origin, axis, last, v) \
+                if not hit and not proved and hasattr(grp, "near_between") else None
             if thin:
                 # a part thinner than this step's travel lies in its sweep: it may sit between the two poses unseen;
                 # look again in fine steps, at those parts only (a thicker one is caught by the coarse poses)
@@ -578,7 +631,11 @@ def _free(grp, kind, origin, axis, limit, step0):
                 return lo, hit
             if v >= limit - 1e-9:
                 return limit, None
-            last, v = v, min(v + step0, limit)
+            # conservative advancement (slides and presses): the mover is `room` away from everything near, so it
+            # can travel that far without a collision - one pose instead of room / step0 poses
+            jump = 0.98 * room if kind in ("slide", "press") and room not in (None, math.inf) else 0.0
+            proved = jump > step0
+            last, v = v, min(v + max(step0, jump), limit)
     except _Timeout:   # keep what is known collision-free; the caller reports it as a capped stroke
         return max(last, lo), f"time budget {JOINT_BUDGET:g} s (CAD4AI_MOTION_BUDGET)"
 

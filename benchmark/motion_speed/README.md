@@ -64,6 +64,22 @@ hinge pin); the joint cache key includes them. 24 of 25 scenarios right, total 3
 cabinet's sides), the other sides of its box are tried, longest first, and it slides along the first it is free along.
 Only parts blocked on their longest side take this path, so every other answer is the same. Total 36.3 s.
 
+## Round 6 (2026-12-14, results/R6-advance): freeform presses and slides by distance, not by boolean
+The remote control (examples/ovladac, 5 cylinder buttons in a lofted shell) took 70 s and every button ran into the
+60 s time budget (stroke guessed): one exact boolean button x shell cost 5.4 s. Now, for a slide or press against a
+**freeform** part with no overlap at home, `_Scene.hits_at` measures the exact distance first (BRepExtrema, 1.8 s):
+a positive distance proves no overlap (no boolean), and `_free` jumps by 0.98 x the distance (conservative
+advancement: nothing is nearer, so nothing can be hit on the way), bounded by the box gap to every other near part.
+Between analytic parts the boolean stays (cheaper than the distance: making it universal slowed plain slides 2-4x).
+| | R5 | R6 |
+|---|---|---|
+| remote control (5 presses, one process) | 70 s, all 5 hit the budget | 37 s, strokes 1.53 / 2.41 / 2.41 / 1.48 / 1.49 mm found |
+| press_freeform | 1.36 s (31 booleans) | 0.73 s (8) |
+| 25 scenarios, total one process | 36.3 s | 36.7 s, all right |
+What did not work: BRepExtrema_ShapeProximity (mesh-based, would be faster) - its result `OverlapSubShapes1` has no
+Python binding in OCP. A cache keyed by `id(shape.TShape())` - the wrapper is new on every call and ids are reused
+(wrong answers); the flag lives on the instance now.
+
 ## Found, not fixed yet (the next rounds)
 
 Correctness (old results proved wrong by the scenarios):
