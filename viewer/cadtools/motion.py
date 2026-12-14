@@ -270,6 +270,23 @@ class _Geo:
                 and self.bb(o) and any(_overlap(mb, self.bb(o), pad) for mb in mbs if mb)]
 
 
+def _obb(shape):
+    """(centre, axes 3x3 as rows, half sizes) of the oriented box of a solid that is NOT aligned with the world, else
+    None: a turned carriage or lid gets its own axes (the world box gave it a world axis); an aligned part keeps the
+    old answers exactly."""
+    from OCP.Bnd import Bnd_OBB
+    from OCP.BRepBndLib import BRepBndLib
+    b = Bnd_OBB()
+    BRepBndLib.AddOBB_s(shape, b, True, True, False)
+    if b.IsVoid():
+        return None
+    ax = np.array([[d.X(), d.Y(), d.Z()] for d in (b.XDirection(), b.YDirection(), b.ZDirection())], float)
+    if all(np.max(np.abs(a)) > 0.9999 for a in ax):
+        return None
+    c = b.Center()
+    return np.array([c.X(), c.Y(), c.Z()]), ax, np.array([b.XHSize(), b.YHSize(), b.ZHSize()], float)
+
+
 def _own_axis(main, hinge=False):
     """Dominant rotation axis of one solid: the cylinder line with most area. Hinges: knuckles need not be full."""
     feats = _cyls(main.shape, 0.9 * math.pi) if hinge else _cyls(main.shape)
@@ -288,6 +305,12 @@ def _own_axis(main, hinge=False):
         g = max(groups, key=lambda g: g["area"])
         tm = (min(g["t"]) + max(g["t"])) / 2
         return g["dir"], g["foot"] + tm * g["dir"], "own largest cylinder"
+    ob = _obb(main.shape)
+    if ob is not None:   # a turned part: its own box axes
+        c, ax, half = ob
+        if not hinge:
+            return ax[int(np.argmin(half))], c, "thinnest direction (own box)"
+        return ax[int(np.argmax(half))], c, "long edge (own box)"
     bb = core.bbox(main.shape)
     size = np.array(bb[3:]) - bb[:3]
     c = (np.array(bb[:3]) + bb[3:]) / 2
@@ -956,20 +979,31 @@ def build(step, only=None):
             axis = np.array(axis, float) / np.linalg.norm(axis)
             if kind == "hinge" and src.startswith("long edge") and "origin" not in sp:
                 # no knuckle: try the 4 long edges of the box, keep the one that opens furthest
-                th = "XYZ".index(src[-1])
-                k = int(np.argmax(np.abs(axis)))
-                o = [a for a in range(3) if a not in (k, th)][0]
+                ob = _obb(main.shape) if src.endswith("(own box)") else None
+                if ob is not None:   # a turned lid: the long edges of its own box
+                    c_, ax_, half_ = ob
+                    k_ = int(np.argmax(half_))
+                    th_ = int(np.argmin(half_))
+                    o_ = [a for a in range(3) if a not in (k_, th_)][0]
+                    edges = [c_ + so * half_[o_] * ax_[o_] + st_ * half_[th_] * ax_[th_] for so in (-1, 1) for st_ in (-1, 1)]
+                else:
+                    th = "XYZ".index(src[-1])
+                    k = int(np.argmax(np.abs(axis)))
+                    o = [a for a in range(3) if a not in (k, th)][0]
+                    edges = []
+                    for so in (0, 1):
+                        for st_ in (0, 1):
+                            org = _center(mbb)
+                            org[o] = mbb[o + 3 * so]
+                            org[th] = mbb[th + 3 * st_]
+                            edges.append(org)
                 best = None
-                for so in (0, 1):
-                    for st_ in (0, 1):
-                        org = _center(mbb)
-                        org[o] = mbb[o + 3 * so]
-                        org[th] = mbb[th + 3 * st_]
-                        grp = _Group(geo, movers, exclude, _sweep_reach(geo, org, axis))
-                        for sg in (1, -1):
-                            v, h = _free(grp, "hinge", org, sg * axis, 120, 10)
-                            if best is None or v > best[0] + 1e-6:
-                                best = (v, org, sg * axis)
+                for org in edges:
+                    grp = _Group(geo, movers, exclude, _sweep_reach(geo, org, axis))
+                    for sg in (1, -1):
+                        v, h = _free(grp, "hinge", org, sg * axis, 120, 10)
+                        if best is None or v > best[0] + 1e-6:
+                            best = (v, org, sg * axis)
                 origin, axis = best[1], best[2]
                 src = "long edge (no knuckle found)"
             if "origin" in sp:
@@ -1013,15 +1047,21 @@ def build(step, only=None):
             elif kind == "press":
                 if _cyls(main.shape):
                     axis, line_o, _ = _own_axis(main)
+                elif _obb(main.shape) is not None:   # a turned cap: its own thinnest direction
+                    axis, line_o, _ = _own_axis(main)
                 else:
                     axis = np.zeros(3)
                     axis[int(np.argmin(np.array(mbb[3:]) - mbb[:3]))] = 1
                     line_o = _center(mbb)
             else:
-                ext = np.array(mbb[3:]) - mbb[:3]
-                axis = np.zeros(3)
-                axis[int(np.argmax(ext))] = 1
-                line_o = _center(mbb)
+                ob = _obb(main.shape)
+                if ob is not None:   # a turned carriage / drawer slides along its own longest side
+                    axis, line_o = ob[1][int(np.argmax(ob[2]))], ob[0]
+                else:
+                    ext = np.array(mbb[3:]) - mbb[:3]
+                    axis = np.zeros(3)
+                    axis[int(np.argmax(ext))] = 1
+                    line_o = _center(mbb)
             axis = np.array(axis, float) / np.linalg.norm(axis)
             if kind == "press":
                 # the cap's own cylinder on the axis: its radius and axial length
