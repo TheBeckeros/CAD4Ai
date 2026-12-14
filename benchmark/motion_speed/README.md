@@ -59,14 +59,18 @@ of joints whose `on` names one of its parts, and theirs, recursively. The collis
 joint; they stay out of its `parts` (they have their own joint) and out of its axis detection (a knob's cylinder is no
 hinge pin); the joint cache key includes them. 24 of 25 scenarios right, total 35.4 s (unchanged). Left: `drawer_wide`.
 
+## Round 5 (2026-12-14, results/R5-free-side): all 25 scenarios right
+`drawer_wide`: when a slide is blocked both ways along its longest side (a drawer wider than deep, between the
+cabinet's sides), the other sides of its box are tried, longest first, and it slides along the first it is free along.
+Only parts blocked on their longest side take this path, so every other answer is the same. Total 36.3 s.
+
 ## Found, not fixed yet (the next rounds)
 
 Correctness (old results proved wrong by the scenarios):
 - ~~`thin_obstacle`~~ fixed in round 2 (below).
 - ~~`nested`~~ fixed in round 4.
 - ~~`lid_nopin_tilt`, `slide_2m_tilt`~~ fixed in round 3.
-- `drawer_wide`: a drawer wider than deep slides along its width (longest extent rule); a rule, not a bug - give
-  "axis" or derive it from the rails (open question).
+- ~~`drawer_wide`~~ fixed in round 5.
 - freeform door: correct (70.8 vs 70.78 deg); the first answer was a bug of the generator, fixed.
 
 Speed:

@@ -1117,6 +1117,24 @@ def build(step, only=None):
                     top = float(sp.get("max", 3 * msize))
                     a, ha = _free(grp, "slide", origin, axis, top, msize / 40)
                     b, hb = _free(grp, "slide", origin, -axis, top, msize / 40)
+                    if "axis" not in sp and a + b < 0.02 * msize:
+                        # the longest side is blocked both ways (a drawer wider than deep, between the cabinet's
+                        # sides): it slides along the side it is free along, longest first
+                        ob = _obb(main.shape)
+                        if ob is not None:
+                            cands = [ob[1][i] for i in np.argsort(-ob[2])]
+                        else:
+                            cands = [np.eye(3)[i] for i in np.argsort(-(np.array(mbb[3:]) - mbb[:3]))]
+                        for c in cands:
+                            c = np.asarray(c, float)
+                            if abs(abs(float(np.dot(c, axis))) - 1) < 1e-6:
+                                continue
+                            a2, ha2 = _free(grp, "slide", origin, c, top, msize / 40)
+                            b2, hb2 = _free(grp, "slide", origin, -c, top, msize / 40)
+                            if a2 + b2 >= 0.02 * msize:
+                                axis, a, ha, b, hb = c, a2, ha2, b2, hb2
+                                how.append("its longest side is blocked both ways: slides along the free side")
+                                break
                     lo, hi = round(home - b, 2), round(home + a, 2)
                     how.append(f"travel {lo}..{hi} mm" + (f" (stops: {ha or '-'} / {hb or '-'})"))
         j.update(origin=[round(float(x), 3) + 0.0 for x in origin], axis=[round(float(x), 6) + 0.0 for x in axis],
