@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.18.0] - 2026-12-14
+
+### Changed
+- **Motion of buttons and slides against freeform parts ~2x faster and complete**: the remote control took 70 s and all
+  5 buttons ran into the time budget (stroke guessed); now 37 s with every stroke found. Against a freeform part the
+  search measures the exact distance first (no boolean when it is positive) and jumps by it (conservative
+  advancement); between analytic parts nothing changed (`benchmark/motion_speed` round 6, all 25 scenarios right).
+
 ## [3.17.0] - 2026-12-14
 
 ### Fixed
