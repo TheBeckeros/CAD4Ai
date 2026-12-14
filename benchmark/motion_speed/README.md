@@ -29,12 +29,26 @@ number for number).
 | many_doors (100 doors, one process) | 18.6 s | 14.0 s |
 | house / frezka / ovladac (cold) | 26.4 / 7.8 / 43.5 s | 26.1 / 5.8 / 44.6 s |
 
+## Round 2 (2026-12-14, results/R2-thin-steps): a step no longer jumps over a thin part
+`thin_obstacle` is right now (door stops at 43.1 deg, was 180 through a 1 mm rod). Rule in `motion._free`: after a
+collision-free coarse step, `_Group.near_between` looks for parts **thinner than the step's travel minus the mover's
+thickness** (smallest box extent < r * step - 2V/A) whose box meets the swept boxes; only then the step is walked
+again in fine steps (no point moves further than the mover is thick), testing only those thin parts. Every other
+answer identical (the same 4 known failures below).
+| | R1 | R2 |
+|---|---|---|
+| one-process total (25 scenarios) | 25.5 s | 32.5 s |
+| sliding_door_hs / freeform_door / many_doors | 0.37 / 1.02 / 14.0 s | 1.09 / 2.52 / 17.5 s |
+| tilted doors (door_tilt, door_mirror, door_home60_tilt) | 0.4 s | 0.4 s (2.8 s with the first version, see below) |
+What did not work: (1) fine steps whenever ANY part meets the sweep - tilted doors 7x slower (their world box always
+meets the frame); fixed by the thickness filter. (2) skipping parts whose box meets the mover's box at both poses - the
+box of a turned door holds the rod at both poses, the door went through it again. The extra time left is real fine
+booleans against thin parts in the sweep (rails, thin stops); a cheaper exact test there is the next speed step.
+
 ## Found, not fixed yet (the next rounds)
 
 Correctness (old results proved wrong by the scenarios):
-- `thin_obstacle`: a door opens 180 deg through a 1 mm rod (truth 43.1 deg): the 5 deg hinge step jumps over it.
-  Proposal: between coarse steps sample at the step where the farthest point moves no more than the mover's
-  thickness (2V/A), only where the box test lets a part near; results stay identical where nothing is skipped.
+- ~~`thin_obstacle`~~ fixed in round 2 (below).
 - `nested`: a knob on a door (`on`) does not move with the door in the door's search: the door opens 104.9 deg,
   truth 95.7 (the knob hits the stop). Proposal: a joint's search carries its children's solids at home.
 - `lid_nopin_tilt`, `slide_2m_tilt`: slide axis / lid edge come from the world box, so a part turned in the model

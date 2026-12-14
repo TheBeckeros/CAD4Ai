@@ -431,14 +431,15 @@ class _Scene:
             lo, hi = self.corners[0] + d, self.corners[-1] + d
         return [float(x) - self.pad for x in lo] + [float(x) + self.pad for x in hi]
 
-    def hits_at(self, kind, origin, axis, v):
+    def hits_at(self, kind, origin, axis, v, only=None):
         """hits() of the mover at joint value v. A part whose box meets the moved box by no more than TOL cannot
         overlap it by more (the common volume is at most the box intersection), so most poses need no boolean and
-        no moved copy of the shape: a long slide past parts it never reaches, a door whose frame it only touches."""
+        no moved copy of the shape: a long slide past parts it never reaches, a door whose frame it only touches.
+        only: test just these part names (the thin parts a fine step looks for)."""
         if not self.bb:
             return self.hits(_moved(self.mover.shape, kind, origin, axis, v))
         mb = self.moved_box(kind, origin, axis, v)
-        cand = [e for e in self.near if _box_common(mb, e[1]) > TOL]
+        cand = [e for e in self.near if _box_common(mb, e[1]) > TOL and (only is None or e[0].name in only)]
         if not cand:
             return None
         shape = _moved(self.mover.shape, kind, origin, axis, v)
@@ -456,12 +457,65 @@ class _Group:
     def __init__(self, geo, movers, exclude, reach):
         self.deadline = time.monotonic() + JOINT_BUDGET
         self.sc = [(m, _Scene(geo, m, exclude, reach(m), lazy=True)) for m in movers]
+        self._thin = None
 
-    def hits(self, kind, origin, axis, v):
+    def _thickness(self):
+        """The thinnest mover's thickness 2V/A (a plate's thickness, a rod's half diameter)."""
+        if self._thin is None:
+            from OCP.BRepGProp import BRepGProp
+            from OCP.GProp import GProp_GProps
+            t = []
+            for m, _ in self.sc:   # OCCT's quick integration: an estimate is enough (core.props refines freeform)
+                gv, ga = GProp_GProps(), GProp_GProps()
+                BRepGProp.VolumeProperties_s(m.shape, gv)
+                BRepGProp.SurfaceProperties_s(m.shape, ga)
+                vol, area = abs(gv.Mass()), ga.Mass()
+                if vol > 0 and area > 0:
+                    t.append(2 * vol / area)
+            self._thin = max(0.2, min(t)) if t else 1.0
+        return self._thin
+
+    def _radius(self, origin, axis):
+        o, ax = np.asarray(origin, float), np.asarray(axis, float)
+        return max((float(np.linalg.norm(np.cross(sc.corners - o, ax), axis=1).max()) for _, sc in self.sc if sc.bb),
+                   default=0.0)
+
+    def fine_step(self, kind, origin, axis):
+        """A step in which no point of any mover travels further than the thinnest mover is thick: a coarse step of
+        5 deg jumped over a 1 mm rod 150 mm from the hinge."""
+        if kind in ("hinge", "rotate"):
+            r = self._radius(origin, axis)
+            return math.degrees(self._thickness() / r) if r > 0 else 1.0
+        return self._thickness()
+
+    def near_between(self, kind, origin, axis, a, b):
+        """Could a step from a to b jump over a part? Only a part thinner than the step's travel minus the mover's
+        thickness can sit between two collision-free poses unseen (a door frame cannot); and only one whose box meets
+        what the movers sweep (the moved boxes at a, between and b). Boxes only, no boolean."""
+        travel = (self._radius(origin, axis) * math.radians(abs(b - a)) if kind in ("hinge", "rotate") else abs(b - a))
+        gap = travel - self._thickness()
+        out = set()
+        if gap <= 0:
+            return out
+        for _, sc in self.sc:
+            if not sc.bb or not sc.near:
+                continue
+            boxes = [sc.moved_box(kind, origin, axis, v) for v in (a, (a + b) / 2, b)]
+            ub = [min(x[i] for x in boxes) for i in range(3)] + [max(x[i] for x in boxes) for i in range(3, 6)]
+            for e in sc.near:
+                ob = e[1]
+                # (excluding parts whose box meets the mover's box at both poses does NOT work: the box of a turned
+                # door holds a thin rod at both poses, and the door went through it again - measured 2026-12-14)
+                if min(ob[3 + k] - ob[k] for k in range(3)) < gap and _box_common(ub, ob) > TOL:
+                    out.add(e[0].name)
+        return out   # the names of the thin parts a step could jump over (empty: none)
+
+    def hits(self, kind, origin, axis, v, only=None):
+        """The first fixed part the movers hit at joint value v (only: test just these part names)."""
         if time.monotonic() > self.deadline:
             raise _Timeout()
         for m, sc in self.sc:
-            h = sc.hits_at(kind, origin, axis, v)
+            h = sc.hits_at(kind, origin, axis, v, only)
             if h:
                 return h
         return None
@@ -473,9 +527,23 @@ def _free(grp, kind, origin, axis, limit, step0):
         return 0.0, None
     last, v = 0.0, min(step0, limit)
     lo = 0.0
+    fine = None
     try:
         while True:
             hit = grp.hits(kind, origin, axis, v)
+            thin = grp.near_between(kind, origin, axis, last, v) if not hit and hasattr(grp, "near_between") else None
+            if thin:
+                # a part thinner than this step's travel lies in its sweep: it may sit between the two poses unseen;
+                # look again in fine steps, at those parts only (a thicker one is caught by the coarse poses)
+                fine = fine or grp.fine_step(kind, origin, axis)
+                u = last + fine
+                while u < v - 1e-9 and not hit:
+                    hit = grp.hits(kind, origin, axis, u, thin)
+                    if hit:
+                        v = u
+                    else:
+                        last = u
+                    u += fine
             if hit:
                 lo, hi = last, v
                 for _ in range(6):
