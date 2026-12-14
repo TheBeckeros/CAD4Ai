@@ -35,6 +35,7 @@ DEFAULTS = {
     "quick.screenshot": False,
     "history.keep": 30,               # versions kept per model
     "work.style": True,               # the working style (docs/working-style.md) in the session hint of CAD folders
+    "ui.skin": "claude",              # claude | solidcraft: the look of the viewer, the dashboard and the canvas (skin.js)
 }
 
 

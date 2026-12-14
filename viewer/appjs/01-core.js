@@ -3,10 +3,12 @@
 'use strict';
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
 const $ = id => document.getElementById(id);
-// Claude dark palette: warm greys with the clay accent
-const BASE_COLOR = 0xa9a49a;
-const PALETTE = [0xa9a49a, 0x8ea3bd, 0xc79b80, 0x9db79a, 0xb79bb8, 0xc9b47f, 0x8fb5b1, 0xbb9090];
-const C_HOVER = 0x7fa7d6, C_SEL = 0xd97757;
+// the look (skin.js: Claude warm greys with the clay accent, or SolidCraft slate with its blue)
+const SKIN3 = (window.CAD4AI_SKIN && window.CAD4AI_SKIN.three) || { bg: 0x262624, grid1: 0x55524b, grid2: 0x33322f,
+  base: 0xa9a49a, hover: 0x7fa7d6, sel: 0xd97757, edge: 0x101210, axes: [0xe5655a, 0x7cbf8a, 0x7fa7d6], hub: 0xc2c0b6, cube: ['#33322f', '#4d4b46', '#faf9f5', 0x8e8c84] };
+const BASE_COLOR = SKIN3.base;
+const PALETTE = [SKIN3.base, 0x8ea3bd, 0xc79b80, 0x9db79a, 0xb79bb8, 0xc9b47f, 0x8fb5b1, 0xbb9090];
+const C_HOVER = SKIN3.hover, C_SEL = SKIN3.sel;
 const WHITE = new THREE.Color(1, 1, 1), ALERT = new THREE.Color(0xe5655a);
 
 // =================================================================== scene
@@ -26,7 +28,7 @@ labelRenderer.domElement.style.cssText = 'position:absolute;inset:0;pointer-even
 view.appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x262624);
+scene.background = new THREE.Color(SKIN3.bg);
 const persp = new THREE.PerspectiveCamera(35, 1, 0.01, 1e7);
 const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -1e6, 1e6);
 for (const c of [persp, ortho]) c.up.set(0, 0, 1);
@@ -55,7 +57,7 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMat
 ground.receiveShadow = true; ground.visible = false;
 scene.add(ground);
 
-const grid = new THREE.GridHelper(1, 20, 0x55524b, 0x33322f);
+const grid = new THREE.GridHelper(1, 20, SKIN3.grid1, SKIN3.grid2);
 grid.rotation.x = Math.PI / 2;
 scene.add(grid);
 const axes = new THREE.AxesHelper(1);

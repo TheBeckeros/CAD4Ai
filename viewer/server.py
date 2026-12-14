@@ -99,7 +99,7 @@ import project as PROJ
 
 STATIC = {"/": "viewer.html", "/index.html": "viewer.html", "/app.js": "app.js", "/geom.js": "geom.js", "/analysis.js": "analysis.js",
           "/ink.js": "ink.js",
-          "/canvas": "canvas.html", "/canvas.js": "canvas.js", "/geo.js": "geo.js", "/lib.js": "lib.js"}
+          "/canvas": "canvas.html", "/canvas.js": "canvas.js", "/geo.js": "geo.js", "/lib.js": "lib.js", "/skin.js": "skin.js"}
 
 
 # ---------------------------------------------------------------- params

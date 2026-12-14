@@ -135,9 +135,9 @@ const cubeMesh = (() => {
   const face = txt => {
     const c = document.createElement('canvas'); c.width = c.height = 128;
     const g = c.getContext('2d');
-    g.fillStyle = '#33322f'; g.fillRect(0, 0, 128, 128);
-    g.strokeStyle = '#4d4b46'; g.lineWidth = 6; g.strokeRect(3, 3, 122, 122);
-    g.fillStyle = '#faf9f5'; g.font = '600 25px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = SKIN3.cube[0]; g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = SKIN3.cube[1]; g.lineWidth = 6; g.strokeRect(3, 3, 122, 122);
+    g.fillStyle = SKIN3.cube[2]; g.font = '600 25px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(txt, 64, 66);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     return new THREE.MeshBasicMaterial({ map: t });
@@ -145,7 +145,7 @@ const cubeMesh = (() => {
   // BoxGeometry is Y-up: turned so that its +Y is world +Z (the model is Z-up)
   const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), ['Right', 'Left', 'Top', 'Bottom', 'Front', 'Back'].map(face));
   m.rotation.x = Math.PI / 2;
-  const e = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0x8e8c84 }));
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: SKIN3.cube[3] }));
   m.add(e);
   return m;
 })();
@@ -181,14 +181,15 @@ const triadCam = new THREE.OrthographicCamera(-1.25, 1.25, 1.25, -1.25, 0.1, 10)
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); s.scale.setScalar(0.42); s.renderOrder = 2;
     return s;
   };
-  for (const [txt, col, dir] of [['X', '#e5655a', [1, 0, 0]], ['Y', '#7cbf8a', [0, 1, 0]], ['Z', '#7fa7d6', [0, 0, 1]]]) {
+  const hx = n => '#' + n.toString(16).padStart(6, '0');
+  for (const [txt, col, dir] of [['X', hx(SKIN3.axes[0]), [1, 0, 0]], ['Y', hx(SKIN3.axes[1]), [0, 1, 0]], ['Z', hx(SKIN3.axes[2]), [0, 0, 1]]]) {
     const d = new THREE.Vector3(...dir);
     const arrow = new THREE.ArrowHelper(d, new THREE.Vector3(), 0.82, col, 0.22, 0.12);
     arrow.line.material.linewidth = 2;
     triadScene.add(arrow);
     const l = label(txt, col); l.position.copy(d).multiplyScalar(1.02); triadScene.add(l);
   }
-  triadScene.add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), new THREE.MeshBasicMaterial({ color: 0xc2c0b6 })));
+  triadScene.add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), new THREE.MeshBasicMaterial({ color: SKIN3.hub })));
 })();
 function renderTriad() {
   if (!display.triad || !model.parts.length) return;

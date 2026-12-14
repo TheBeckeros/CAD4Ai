@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.23.0] - 2026-12-14
+
+### Added
+- **The SolidCraft look for the whole CAD4Ai environment.** A switch "Vzhled: Claude / SolidCraft" in the status bar
+  of every page turns the 3D viewer, the dashboard beside SolidCraft and the construction canvas into SolidCraft's
+  window: its slate panels and viewport, blue accent and active-tab pills, ribbon-style group captions, the flat
+  Browser tree, its HUD boxes, the view cube, the axis colours, the selection colour and the 3D background and grid.
+  The colours were measured pixel by pixel from the SolidCraft window. The choice is the setting `ui.skin`, shared
+  by every page and browser (`viewer/skin.js`, `tests/test_skin.py`).
+
 ## [3.22.1] - 2026-12-14
 
 ### Fixed

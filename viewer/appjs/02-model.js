@@ -116,7 +116,7 @@ function buildPart(src, i, count) {
   for (const e of an.edges) for (let k = 1; k < e.points.length; k++) seg.push(...e.points[k - 1], ...e.points[k]);
   const eg = new THREE.BufferGeometry();
   eg.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3));
-  const edgesObj = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x101210 }));
+  const edgesObj = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: SKIN3.edge }));
   const group = new THREE.Group();
   group.add(mesh, cap, edgesObj);
   group.userData.part = i;
