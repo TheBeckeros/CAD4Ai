@@ -17,6 +17,13 @@ for f in ("setup.ps1", "backup.ps1", "requirements.txt"):
     raw = open(p, "rb").read()
     if f.endswith(".ps1") and any(b > 127 for b in raw):
         bad.append(f"setup/{f} has non-ASCII bytes (PowerShell 5.1 would garble them)")
+    # the scripts must parse in Windows PowerShell 5.1 ("$name:" inside a string is a drive reference, a parse error)
+    if f.endswith(".ps1") and os.name == "nt":
+        ps = ("$e=$null; [void][System.Management.Automation.Language.Parser]::ParseFile('%s',[ref]$null,[ref]$e); "
+              "$e | ForEach-Object { $_.Message + ' line ' + $_.Extent.StartLineNumber }" % p)
+        err = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True).stdout.strip()
+        if err:
+            bad.append(f"setup/{f} does not parse in PowerShell: {err[:300]}")
 req = open(os.path.join(ROOT, "setup", "requirements.txt"), encoding="utf-8").read()
 if "cadquery" not in req:
     bad.append("setup/requirements.txt lacks cadquery")

@@ -7,7 +7,7 @@ $plugin = Split-Path $PSScriptRoot -Parent
 $here = Join-Path $HOME 'Documents\CAD4Ai-zaloha'
 $app = Join-Path $HOME '.CAD4Ai'
 $claude = Join-Path $HOME '.claude'
-if (-not (Test-Path "$here\.git")) { throw "No private backup repository in $here: gh repo clone TheBeckeros/CAD4Ai-zaloha `"$here`"" }
+if (-not (Test-Path "$here\.git")) { throw "No private backup repository in ${here}: gh repo clone TheBeckeros/CAD4Ai-zaloha `"$here`"" }
 
 function Copy-Tree($from, $to, $skip) {
     if (-not (Test-Path $from)) { return }

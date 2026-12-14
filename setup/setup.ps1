@@ -22,7 +22,7 @@ function Need($cmd, $winget) {
     "Installing $winget ..."
     winget install --silent --accept-package-agreements --accept-source-agreements --id $winget
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
-    if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) { throw "'$cmd' still missing after installing $winget: open a new PowerShell and run this again." }
+    if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) { throw "'$cmd' still missing after installing ${winget}: open a new PowerShell and run this again." }
 }
 function Copy-Missing($from, $to) {
     if (-not (Test-Path $from)) { return }

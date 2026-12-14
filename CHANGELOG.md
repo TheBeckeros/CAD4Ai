@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.22.1] - 2026-12-14
+
+### Fixed
+- `setup/setup.ps1` and `setup/backup.ps1` did not parse in Windows PowerShell: `"$name:"` in a string is read as a
+  drive reference. Written as `${name}:`; `tests/test_setup.py` now parses every setup script with PowerShell's parser.
+
 ## [3.22.0] - 2026-12-14
 
 ### Added
