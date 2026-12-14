@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.22.0] - 2026-12-14
+
+### Added
+- **The plugin sets itself up on a new PC.** `setup/setup.ps1` (one line: `irm .../setup/setup.ps1 | iex`) installs
+  Git, Python 3.13 and the GitHub CLI by winget, the Python packages of `setup/requirements.txt`, the plugin in Claude
+  Code and, with access to the private backup repository, restores the person's own data (memory, self-enhance log and
+  solution memory, own part families, history, skills). It never overwrites a file. `setup/backup.ps1` keeps that
+  private backup (moved here from the backup repository, which now only points to it; sources over 95 MB are named,
+  not pushed).
+- `cad4ai setup [--fix]` checks python, packages, app folder, plugin in Claude Code, private data and the SolidCraft
+  panel, each with its fix; SessionStart says first that a PC is not set up (`cadtools/setupcheck.py`,
+  `tests/test_setup.py`).
+
+### Changed
+- Know-how that lived only in memory notes is in the plugin: helper scripts need `if __name__ == "__main__"`, critical
+  things are never deleted on a vague "clean up" (CLAUDE.md), how to extend the engineering tables from the book
+  (strojtab README), reinstalling the SolidCraft panel from code (skill cad-solidcraft).
+
 ## [3.21.0] - 2026-12-14
 
 ### Added

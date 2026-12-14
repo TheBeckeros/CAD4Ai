@@ -219,6 +219,18 @@ them against a catalogue for production.
 
 ## Installation
 
+**A new Windows PC, in one step.** `setup/setup.ps1` installs the tools (Git, Python 3.13, GitHub CLI), the Python
+packages (`setup/requirements.txt`), the plugin in Claude Code and, when you have access to your private backup
+repository, your own data (memory, self-enhance, own part families, history). It never overwrites a file and can run
+again:
+
+```powershell
+irm https://raw.githubusercontent.com/TheBeckeros/CAD4Ai/main/setup/setup.ps1 | iex
+```
+
+`cad4ai setup` checks every piece and names the fix; the first Claude Code session says it when something is missing.
+`setup/backup.ps1` collects what is not in this repository into the private backup and pushes it.
+
 **Requirements**
 
 - [Claude Code](https://claude.com/claude-code) (the desktop app for the viewer pane; the viewer also runs

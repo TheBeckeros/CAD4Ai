@@ -169,6 +169,20 @@ def _orientation():
         return ""
 
 
+def _setup_hint():
+    """A PC where CAD4Ai is not set up yet (no CadQuery or no helpers' copy): the first thing to say."""
+    try:
+        sys.path.insert(0, HERE)
+        from cadtools import setupcheck
+        if setupcheck.needed():
+            return ("CAD4Ai IS NOT SET UP ON THIS PC YET (CadQuery or ~/.CAD4Ai/lib missing). Before any CAD work, offer "
+                    f"to run `{setupcheck.SETUP}` (tools, Python packages, plugin, and the person's private data from "
+                    "their backup) and then `cad4ai setup` to check every piece.\n\n")
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
 ORIENTED = os.path.join(APP_HOME, "cache", "hook", "oriented")
 CAD_WORDS = re.compile(
     r"cad4ai|cadquery|solidcraft|\.step\b|\.stp\b|\.stl\b|\bcad\b|namodel|modelova|model\w* (dílu|dil|sestav|stroj|držák|krytu)|"
@@ -328,12 +342,15 @@ def start(ev):
     except Exception:  # noqa: BLE001
         pass
     _daily()
+    setup = _setup_hint()
     cwd = ev.get("cwd") or os.getcwd()
     if not (_is_cad_folder(cwd) or _is_plugin_repo(cwd)):
+        if setup:   # a new PC: say it wherever the first session starts
+            out({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": setup}})
         return  # no CAD work here: no tokens spent on the hint (a CAD prompt later gets it: prompt())
     _mark_oriented(ev)   # SessionStart runs again after /clear and compaction, so the brief comes back with them
     out({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext":
-         _orientation() +
+         setup + _orientation() +
          f'CAD4Ai local tools (heavy work on this PC, short JSON back): python "{CLI}" <summary|diff|query|collide|holes|'
          'dist|section|mass|set|verify|doctor|lint|new|std|vendor|fem|dfm|optimize|views|find> ... (skill cad-tools). '         'Measure geometry with `cad4ai query M "bbox P" "dist A B" "overlap A B" "faces P >Z" "at x,y,z"` (many '
          'questions, one call), never with importStep in a throwaway script; edit parts.json / motion.json with '

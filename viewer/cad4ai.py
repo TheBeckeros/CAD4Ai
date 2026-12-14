@@ -41,6 +41,7 @@
   cad4ai index    [folders..]  /  cad4ai find "text"      search your own CadQuery scripts
   cad4ai can      [WORDS..] [--full]          does the plugin already do this? no words: orientation; --full: everything
   cad4ai standard M.cad4ai                    custom parts that match a standard one by shape (design rule 21)
+  cad4ai setup    [--fix]                     is CAD4Ai set up on this PC? (a new PC: setup/setup.ps1 does everything)
 Results are cached (~/.CAD4Ai/cache); a second call on an unchanged file is instant.
 """
 import argparse
@@ -726,6 +727,12 @@ def cmd_find(a):
     core.emit(index.find(" ".join(a.query), a.k))
 
 
+def cmd_setup(a):
+    """Is CAD4Ai set up on this PC (packages, app folder, plugin, private data)? --fix does the safe part."""
+    from cadtools import setupcheck
+    core.emit(setupcheck.check(fix=a.fix))
+
+
 def cmd_standard(a):
     """Custom parts that match a standard one by shape (design rule 21)."""
     from cadtools import standard
@@ -957,6 +964,8 @@ def main(argv=None):
     s = add("index", cmd_index)
     s.add_argument("folders", nargs="*")
     add("standard", cmd_standard, "step")
+    s = add("setup", cmd_setup)
+    s.add_argument("--fix", action="store_true", help="install missing packages, create the app folder and its lib copy")
     s = add("can", cmd_can)
     s.add_argument("words", nargs="*")
     s.add_argument("--full", action="store_true", help="the whole live inventory as one page")

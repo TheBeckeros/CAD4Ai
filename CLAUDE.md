@@ -17,6 +17,11 @@ brings it to the moment of use and a number shows it is used"). Update it at eve
   31 sessions (idea `workflow:text-edit`; its count shows whether this rule works).
 - A rename across many files: Grep for the hits, then one Edit per hit (`replace_all` inside one file is fine).
 - Generating a whole new file from code (an HTML preview, a data table) is not an edit: a script may write it.
+- A helper script that calls the tools (collide, motion, run_faults ...) needs `if __name__ == "__main__":`: the tools
+  start worker processes, and without the guard a pool hung (`core.spawn_safe()` now falls back to one process).
+- Things critical to the plugin (memory notes, plans in `docs/design/`, repository files, models, hand-made data) are
+  never deleted on a vague "clean up": list exactly what would go and wait for a yes (docs/working-style.md rule 4).
+  Regenerable caches may go.
 
 ## What a session learns stays in the plugin
 A probe, a benchmark or a measurement is not done until its lesson is written where the next session reads it: what

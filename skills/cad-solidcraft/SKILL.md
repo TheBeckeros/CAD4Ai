@@ -71,3 +71,5 @@ Open it when the user asks for it or misses the viewer's tools in SolidCraft. It
   cached. Say so instead of retrying.
 - The panel is empty: the plugin is not installed. The user installs `solidcraft-plugin/cad4ai.zip` in Preferences >
   Plugins > Install plugin and gives it the folder `~/.CAD4Ai/sc-bridge`. Never install it without their yes.
+  Reinstalling a newer panel from code (`cadtools.sc.client.Client(allow=[...])`) needs the folder
+  `%LOCALAPPDATA%\SolidCraft\plugins\cad4ai` in `allow` and an active design in SolidCraft.

@@ -66,6 +66,7 @@ CAD4Ai ORIENTATION - what this plugin is and how to work with it (know this befo
 | Surface quality, form numbers | `form` (continuity, curvature, fairness, draft, metrics, render) | cad-form |
 | Whole-design review | `inspect`, `review`, `scan`, `understand`, `ask`, `contract`, `hotspots`, `mutate` | cad-review |
 | Friction and lessons | `self-enhance` (add, learn, review, analyze, lessons) | cad-self-enhance |
+| Is CAD4Ai set up on this PC? A new PC, restoring the person's own data (nový počítač, instalace, obnova zálohy) | `setup [--fix]` (`cadtools/setupcheck.py`); a new PC: `setup/setup.ps1` does everything, `setup/backup.ps1` keeps the private backup; SessionStart says it when the setup is missing | - |
 | Was this failure solved before? How is this done (a recipe)? Results of past test runs and optimisations (vyřešené chyby, postupy) | `self-enhance cases <words>`, `self-enhance solved ID`, `self-enhance recipe` (`cadtools/cases.py`; the hooks recall them by themselves) | cad-self-enhance |
 | Show it in SolidCraft, its notes and selection | `sc` (show, check, notes, selection, resolve, sync, dashboard) | cad-solidcraft |
 | Find in this page and the part library | `can` | this page |

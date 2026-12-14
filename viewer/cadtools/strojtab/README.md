@@ -91,6 +91,15 @@ Knihovna dílů `cadtools.std` (lib_*.py) proti knize (kontrola 2026-11-29, vše
   závrtné šrouby DIN 938/939 (b pro L > 125, kniha ČSN L > 150).
   Pozor při míchání: kroužek `std` DIN 471 65 (s 2,5) do drážky z `st.cut_circlip_groove(65)` (m 2,15) nepasuje.
 
+## Rozšiřování z knihy (postup, který se osvědčil)
+- Sken knihy leží mimo repo (autorská práva): `Documents\CAD4Ai-zdroje\STROJNICKÉ TABULKY.pdf`, jen obrázky,
+  strana PDF = strana knihy + 12. Na novém PC ho obnoví soukromá záloha (`setup/setup.ps1`), do pluginu nepatří.
+- Stránky číst vykreslením přes pymupdf (~130 dpi, sloučené buňky přiblížit na 200+ dpi): sloučené buňky jsou hlavní
+  zdroj chyb, `validate.py` chytil 3 špatně přečtené hodnoty. Po každé změně dat `python -m cadtools.strojtab.validate`
+  (0 chyb) a `tests/test_library_tables.py` (knihovna a tabulky musí souhlasit).
+- Oblasti zpracovávat jednu po druhé bez zastavování; `full/defaults.py` (obecné mezery) je návrh čekající na
+  schválení (`APPROVED=False`).
+
 ## Stav oblastí
 Hotovo vše, co ovlivňuje geometrii a sestavu: hřídel, závity, šroubové spoje, šrouby / matice / podložky,
 kolíky / čepy / nýty / pera, ložiska (9 typů) + těsnění, řemeny / řetězy / lana, ozubení, pružiny,
