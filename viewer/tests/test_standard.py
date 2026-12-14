@@ -43,6 +43,35 @@ for part in ("PODLOZKA_M8", "SPECIAL_RING", "BLOCK", "SEAL_RING"):
 if "SPACER_1" in by and "8.4" not in by["SPACER_1"]["text"]:
     bad.append(f"the finding does not give the standard sizes: {by['SPACER_1']['text']}")
 
+# features by the engineering tables: a circlip groove typed from memory on a shaft is named with the table values
+def shaft_with_groove(gd, gw, name, x):
+    s = cq.Workplane().circle(10).extrude(100)
+    ring = cq.Workplane().workplane(offset=50).circle(11).circle(gd / 2).extrude(gw)
+    return s.cut(ring).translate((x, 300, 0))
+
+
+b = cq.Assembly()
+b.add(shaft_with_groove(18.6, 1.0, "W", 0), name="SHAFT_WRONG")
+b.add(shaft_with_groove(19.0, 1.3, "R", 60), name="SHAFT_RIGHT")
+m2 = native.save(b, os.path.join(d, "grooves.cad4ai"))
+g = {x["part"]: x for x in standard.check(m2)["findings"]}
+if "SHAFT_WRONG" not in g or "19" not in g["SHAFT_WRONG"]["text"] or "1.3" not in g["SHAFT_WRONG"]["text"]:
+    bad.append(f"a circlip groove 18.6 x 1.0 on a 20 mm shaft is not named with the table 19.0 x 1.3: {g.get('SHAFT_WRONG')}")
+if "SHAFT_RIGHT" in g:
+    bad.append(f"a groove made by the table was reported: {g['SHAFT_RIGHT']}")
+
+# one source of truth: a groove cut with the LIBRARY tool is never reported as wrong by the TABLE check
+from cadtools.parts import cut  # noqa: E402
+c = cq.Assembly()
+for k, dd in enumerate((12, 20, 25, 30, 40)):
+    sh = cq.Workplane().circle(dd / 2).extrude(120)
+    sh = cut(sh, f"DIN 471 {dd}", "groove", at=(0, 0, 60))
+    c.add(sh.translate((k * 80, 500, 0)), name=f"LIBSHAFT_{dd}")
+m3 = native.save(c, os.path.join(d, "libgrooves.cad4ai"))
+lg = [x["text"] for x in standard.check(m3)["findings"]]
+if lg:
+    bad.append("grooves cut with the library tool disagree with the table check:\n    " + "\n    ".join(lg))
+
 if bad:
     print("FAIL\n  " + "\n  ".join(bad))
     sys.exit(1)

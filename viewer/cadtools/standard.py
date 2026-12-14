@@ -153,6 +153,54 @@ def _finding(name, kind, z):
     return None
 
 
+def _grooves(shape):
+    """Circlip-like grooves: a short coaxial cylinder of smaller (shaft) / larger (bore) radius next to the main one.
+    -> [(bore, d, groove_d, groove_w)]"""
+    from .digest import _cyl_features
+    feats = _cyl_features(shape)
+    groups = []
+    for f in feats:
+        d_, o_ = np.array(f["dir"], float), np.array(f["foot"], float)
+        for g in groups:
+            if g["concave"] == f["concave"] and abs(abs(np.dot(g["dir"], d_)) - 1) < 1e-4 and \
+                    np.linalg.norm(np.cross(o_ - g["foot"], g["dir"])) < 0.01:
+                g["cyl"].append(f)
+                break
+        else:
+            groups.append({"dir": d_, "foot": o_, "concave": f["concave"], "cyl": [f]})
+    out = []
+    for g in groups:
+        if len(g["cyl"]) < 2:
+            continue
+        main_r = max(c["r"] for c in g["cyl"]) if not g["concave"] else min(c["r"] for c in g["cyl"])
+        d = 2 * main_r
+        for c in g["cyl"]:
+            w = abs(c["t1"] - c["t0"])
+            depth = (main_r - c["r"]) if not g["concave"] else (c["r"] - main_r)
+            if 0 < depth <= 0.12 * main_r + 0.2 and 0 < w <= max(0.15 * d, 1.0) and w < 6:
+                out.append((g["concave"], d, 2 * c["r"], w))
+    return out
+
+
+def _groove_findings(name, shape):
+    from .strojtab import light as st
+    out = []
+    for bore, d, gd, gw in _grooves(shape):
+        try:
+            t = st.circlip(round(d, 3), bore=bore)
+        except Exception:  # noqa: BLE001 - not a table size: not a circlip groove we can judge
+            continue
+        if abs(t.groove_d - gd) <= 0.05 and abs(t.groove_w - gw) <= 0.05:
+            continue
+        where = "bore" if bore else "shaft"
+        out.append({"part": name, "kind": "groove", "standard": f"circlip groove d{d:g} ({t.std})",
+                    "text": f"{name}: a circlip groove on the {where} d{d:g} is {gd:.4g} x {gw:.3g}; the table "
+                            f"({t.designation}) says {t.groove_d:g} x {t.groove_w:g}, edge >= {t.edge_min:g} - cut it with "
+                            f"st.cut_circlip_groove({d:g}, ...) / parts.cut(.., \"DIN {472 if bore else 471} {d:g}\", "
+                            "\"groove\")"})
+    return out
+
+
 def check(step):
     def go():
         model = core.load(step)
@@ -162,6 +210,13 @@ def check(step):
         out, n = [], 0
         for owner, sols in owners.items():
             info = sols[0].info or {}
+            lib = _is_library(owner, {k: v for k, v in info.items() if k != "custom_reason"})
+            if not lib:   # features by the tables: also on a part that is custom for a reason
+                for s in sols:
+                    try:
+                        out += _groove_findings(owner, s.shape)
+                    except Exception:  # noqa: BLE001
+                        pass
             if len(sols) != 1 or _is_library(owner, info):
                 continue
             n += 1
@@ -190,8 +245,8 @@ def text(r, limit=6):
     f = r.get("findings") or []
     if not f:
         return []
-    out = [f"  standard: {len(f)} custom part(s) match a standard one (design rule 21; a real reason: "
-           "\"custom_reason\" in parts.json)"]
+    out = [f"  standard: {len(f)} custom part(s) or feature(s) match a standard one (design rule 21: use the library "
+           "or the table; a custom part for a real reason: \"custom_reason\" in parts.json)"]
     out += ["    - " + x["text"] for x in f[:limit]]
     if len(f) > limit:
         out.append(f"    ... {len(f) - limit} more: cad4ai standard M")

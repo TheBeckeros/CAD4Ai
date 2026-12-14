@@ -59,9 +59,12 @@ ISO7089 = {"M2": (2.2, 5, 0.3), "M2.5": (2.7, 6, 0.5), "M3": (3.2, 7, 0.5), "M4"
 # ISO 4026/4029 set screw: socket s
 SETSCREW = {"M3": 1.5, "M4": 2, "M5": 2.5, "M6": 3, "M8": 4, "M10": 5, "M12": 6}
 # counterbore for ISO 4762 (DIN 974-1 row): diameter, depth
-CBORE = {"M2": (4.3, 2.4), "M2.5": (5, 2.9), "M3": (6.5, 3.4), "M4": (8, 4.4), "M5": (10, 5.4), "M6": (11, 6.4),
-         "M8": (15, 8.6), "M10": (18, 10.6), "M12": (20, 12.6), "M14": (24, 14.6), "M16": (26, 16.6),
-         "M20": (33, 20.6), "M24": (40, 24.8)}
+# counterbore for ISO 4762 (d, depth): from the engineering tables (strojtab.light.screw_hole(.., "socket"), DIN 974 /
+# the book) wherever they have the size - one source of truth, checked by tests/test_library_tables.py; M2, M2.5, M14
+# are not in the table (head height + 0.4)
+CBORE = {"M2": (4.3, 2.4), "M2.5": (5, 2.9), "M3": (6, 3.4), "M4": (8, 4.6), "M5": (10, 5.7), "M6": (11, 6.8),
+         "M8": (15, 9), "M10": (18, 11), "M12": (20, 13), "M14": (24, 14.6), "M16": (26, 17.5),
+         "M20": (34, 21.5), "M24": (40, 25.5)}
 # ISO 2338 / 8734 dowel pins: nominal d (h8 / m6) - any length
 # deep groove ball bearings: d, D, B
 BEARING = {

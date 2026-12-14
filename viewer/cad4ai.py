@@ -171,8 +171,14 @@ def cmd_after(a):
     except Exception:  # noqa: BLE001
         pass
     try:   # design rule 21: custom parts that match a standard one by shape
-        from cadtools import standard
-        L += standard.text(standard.check(a.step))
+        from cadtools import cases, standard
+        sr = standard.check(a.step)
+        L += standard.text(sr)
+        # measured over time (self-enhance cases standard): does the number of custom parts that are standard fall?
+        cases.measure("standard:" + os.path.basename(core.variant_base(core.side_base(a.step))),
+                      f"{len(sr['findings'])} of {sr['checked']} custom parts / features match a standard",
+                      {"findings": len(sr["findings"]), "checked": sr["checked"],
+                       "kinds": sorted({f["kind"] for f in sr["findings"]})})
     except Exception:  # noqa: BLE001
         pass
     try:   # a stated material the density table lacks is counted as steel: say so (a cardboard box weighed 107 kg)
