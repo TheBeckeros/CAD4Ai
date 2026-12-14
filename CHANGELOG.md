@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.19.0] - 2026-12-14
+
+### Added
+- **Standard first (design rule 21)**: the plugin says WHY the library and the engineering tables exist (bought not
+  made, proven, tools and spares, documented) and the order of choice: a library part as is -> adapt the design to its
+  nearest standard size -> a standard part modified -> a custom part only with `"custom_reason"` in parts.json. The
+  same for features and sizes (strojtab grooves, keyseats, undercuts, sheet thickness, drills). In the orientation,
+  skill cad-tools and the design rules.
+- **`cad4ai standard M`** (also in the after-export report): custom parts compared by SHAPE with standard ones -
+  washers (ISO 7089), dowel pins (ISO 2338), hex nuts (ISO 4032), metal sheet thickness (ČSN series) - and circlip
+  grooves on shafts and in bores compared with the tables; the nearest code and the cut to use are named. Library
+  parts and parts with `custom_reason` are left alone. Each check is measured in the solution memory.
+
+### Changed
+- One source of truth: the library's counterbores for socket screws come from the tables (DIN 974 depths, e.g. M8
+  8.6 -> 9 mm); `tests/test_library_tables.py` keeps washers, nuts, circlip grooves, clearance holes and counterbores
+  equal in the library and the tables.
+- Growing the library: a shape repeated in one model is that project's part (no longer suggested as a family); the
+  suggestion and the own-family template ask for the standard or catalogue source.
+
+### Fixed
+- Solution memory: a traceback cut before its exception line is no "pass".
+
 ## [3.18.1] - 2026-12-14
 
 ### Fixed
