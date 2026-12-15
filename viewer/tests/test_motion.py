@@ -200,6 +200,16 @@ with tempfile.TemporaryDirectory() as d:
             "PISTON": {"subassembly": "P"}, "GUDGEON": {"subassembly": "P"}}
     js, notes, _ = run(d, "engine_bigcrank", engine(80), spec)
     assert {f"FRAME_{c}" for c in "ABCDEF"} <= set(js["CRANK"]["parts"]), (js["CRANK"]["parts"], notes)
+    # a part with "role": "anchor" holds the design and stands still: a main bearing on the crank journal is not
+    # carried by bore inference (else nothing stands still and SolidCraft has nothing to join the crank to)
+    eng = engine(80)
+    eng.add(cyl(16, -30, -20, 0).cut(cyl(10, -31, -19, 0)), name="MAIN_BRG")
+    js, notes, _ = run(d, "engine_anchor", eng, {"CRANK": {"motion": {"type": "crank", "rod": "ROD", "slider": "PISTON"}},
+                                                 "MAIN_BRG": {"role": "anchor"}})
+    assert "MAIN_BRG" not in js["CRANK"]["parts"], (js["CRANK"]["parts"], notes)
+    js, notes, _ = run(d, "engine_noanchor", engine(80).add(cyl(16, -30, -20, 0).cut(cyl(10, -31, -19, 0)), name="MAIN_BRG"),
+                       {"CRANK": {"motion": {"type": "crank", "rod": "ROD", "slider": "PISTON"}}})
+    assert "MAIN_BRG" in js["CRANK"]["parts"], (js["CRANK"]["parts"], notes)   # without the role it rides along
 
     # the joint cache: the same geometry again is not searched again and gives the same joint; a fixed part moved
     # within the sweep is searched again (a stale stop would be wrong); a model of its own: no earlier run's cache

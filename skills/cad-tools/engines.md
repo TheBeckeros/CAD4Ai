@@ -35,6 +35,7 @@ rod 105, crankpin 32, needle cage 32x41x17.8, pin 18). Build time 45 s, first ex
 - `SWEEP=1 python model.py`: min distances over a full turn every 15 deg (rod-webs = side play, piston-flywheel at
   BDC, rod-piston at TDC). The export check sees one pose only.
 - parts.json: crank / rod / piston each their own `subassembly` (the crank unit then moves whole even when it holds
-  most of the parts); main bearings `"role": "anchor"` when the case is not modelled.
+  most of the parts); main bearings `"role": "anchor"` and a subassembly of their own ("Skrin") when the case is not
+  modelled: they then stand still, and SolidCraft has a fixed part to join the crank to.
 - Library gaps met here (custom with `custom_reason`): radial needle cages K (ISO 3030), piston rings (ISO 6622/6626),
   wire circlips (DIN 73130), hollow piston pins.

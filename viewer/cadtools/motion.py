@@ -1372,7 +1372,10 @@ def _carry_inferred(geo, insts, joints, notes):
         return any(_same_line(f, g) for f in geo.cyl(i) for g in geo.cyl(m))
 
     moving = [i for i in insts if i.name in owner_joint]
-    fixed = [i for i in insts if i.name not in owner_joint and not i.flexible]
+    # a part with parts.json "role": "anchor" holds the design (a main bearing in a case that is not modelled): it is
+    # never carried, else nothing may stand still and SolidCraft has nothing to join the first joint to
+    fixed = [i for i in insts if i.name not in owner_joint and not i.flexible
+             and (i.info or {}).get("role") != "anchor"]
     # only a part whose (held) box reaches into a moving part's box can lie inside it: the rest is not measured
     # (a house of 4600 solids: 355 000 box pairs before)
     for i in fixed:

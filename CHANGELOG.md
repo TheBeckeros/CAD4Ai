@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.23.2] - 2026-12-15
+
+### Fixed
+- **An engine without its case moves in SolidCraft.** A part with `"role": "anchor"` (a main bearing whose case is
+  not modelled) was carried with the crank by bore inference, so nothing stood still and SolidCraft made no joint.
+  An anchor now always stands still (`tests/test_motion.py`).
+
 ## [3.23.1] - 2026-12-15
 
 ### Fixed
