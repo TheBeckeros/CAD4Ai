@@ -11,6 +11,8 @@ CLI command, skill, agent or `cadtools` module is missing here, so the page cann
 ## 0. Orientation (the SessionStart hook gives Claude exactly this block, with live counts)
 <!-- brief: start -->
 CAD4Ai ORIENTATION - what this plugin is and how to work with it (know this before the first step):
+- Mechanical design: read docs/engineering-workflow.md before sizing. Record calculations, actual table
+  lookups and checks in <model>.context.md. Run checks manually if hooks are unavailable.
 - WHY IT EXISTS: so that Claude designs real products the way a senior design engineer does - parts that can be
   made, bought, assembled, serviced and that work - instead of guessing. Four principles follow from it and decide
   every doubt: (1) the PC computes, Claude decides - geometry, checks, tables and search run locally and come back as

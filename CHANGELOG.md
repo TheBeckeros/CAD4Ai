@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.23.1] - 2026-12-15
+
+- Shared mechanical design workflow for Claude Code, Codex and clients with project instructions.
+  Record sizing, catalogue and table evidence before handoff, including manual checks without hooks.
+- Added Codex plugin metadata and a local preview launcher. The SolidCraft panel is unchanged.
+
 ## [3.23.0] - 2026-12-14
 
 ### Added

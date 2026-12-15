@@ -5,6 +5,9 @@ description: Use whenever you work on a CAD model (STEP, CadQuery script) and wo
 
 # cad4ai: local CAD tools (save tokens, spend PC power)
 
+For mechanical design, first read [the engineering workflow](../../docs/engineering-workflow.md).
+Apply it before sizing, during modelling and at handoff, including in clients without hooks.
+
 Keep modelling natively: a Python CadQuery script that saves the native model `<name>.cad4ai` (a folder; `assy.export("<name>.cad4ai")` with `cadtools` imported; an old `.export("x.step")` in such a script writes `x.cad4ai` too, `CAD4AI_STEP=1` turns that off). STEP only on request: the viewer's Export menu or `cad4ai export M.cad4ai [--format step] [--out P]`; a foreign STEP is still accepted everywhere (`cad4ai convert X.step` makes a native copy). Every `cad4ai` command takes a `.cad4ai` folder or a STEP. Never read files inside a `.cad4ai` folder as text (the hook denies it): use `cad4ai summary`. Design variants: `<name>@<label>.cad4ai` in one folder. These tools only check and help.
 
 ## Signpost: ask the plugin before the web (always)

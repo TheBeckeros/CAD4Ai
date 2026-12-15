@@ -5,6 +5,9 @@ description: Use to take a CAD design to "done" without a person checking it - a
 
 # cad-review: the senior engineer's loop
 
+For mechanical designs, check the evidence in [the engineering workflow](../../docs/engineering-workflow.md).
+Report missing calculations, table lookups and validation explicitly before closing the review.
+
 Zero collisions does not mean the design works. This loop makes the model explain itself, lives it through and
 looks at it, with independent agents, and fixes CAUSES until two rounds in a row are clean. The PC does the heavy
 work (0 tokens); agents run in fresh contexts on a cheaper model and see only compressed outputs; you (the author)

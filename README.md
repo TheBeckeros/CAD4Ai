@@ -6,7 +6,7 @@
 Claude writes parametric CadQuery models; you inspect, measure, cut, tweak and annotate them in a real B-rep viewer
 next to the chat, and your notes go straight back to Claude with the exact geometry attached.
 
-[![Version](https://img.shields.io/badge/version-3.5.1-d97757)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-3.23.1-d97757)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-8a63d2)
 ![CadQuery](https://img.shields.io/badge/CadQuery-.cad4ai-4c8bf5)
@@ -15,6 +15,17 @@ next to the chat, and your notes go straight back to Claude with the exact geome
 ![CAD4Ai viewer with the parameters panel](docs/images/viewer.png)
 
 </div>
+
+## Mechanical design in AI clients
+
+Use the full repository or the release archive **cad4ai-ai.zip** for the AI tools.
+The separate **cad4ai.zip** installs the SolidCraft panel only.
+Claude Code receives the workflow through the CAD orientation and skills. Codex can load
+the bundled skills and AGENTS.md. If your client does not load project instructions,
+attach [engineering-workflow.md](docs/engineering-workflow.md) as persistent instructions,
+give it access to the extracted folder and specify the folder as the CAD4Ai root.
+Running the tools requires a local executor and the Python dependencies. Instructions
+alone cannot enforce tool execution in another client.
 
 ---
 

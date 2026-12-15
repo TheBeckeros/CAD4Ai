@@ -1,5 +1,8 @@
 # Working on the CAD4Ai plugin itself
 
+For mechanical model work read [the engineering workflow](docs/engineering-workflow.md)
+before sizing parts and follow its evidence requirements through delivery.
+
 These rules are for sessions that change the plugin (this repository). Model work in other folders follows the skills.
 
 ## Direction first
