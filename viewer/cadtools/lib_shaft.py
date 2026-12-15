@@ -62,9 +62,13 @@ def _key_outline(b, L, form, z0, h):
 
 
 def _key_hub(d):
-    """Through hub groove: from just below the shaft surface (Z=t1) up by t2 + 0.2 mm radial clearance, 2 m long."""
+    """Through hub groove: from b/2 below the shaft surface (Z=t1) up to t2 + 0.2 mm radial clearance above it, 2 m long.
+
+    It starts b/2 low because the bore arc drops below the shaft-surface plane at the key's flanks by the chord sag
+    r - sqrt(r^2 - (b/2)^2) (0.58 mm for key 8 in a 28 bore), always less than b/2; the extra depth lies in the bore."""
     import cadquery as cq
-    return cq.Workplane("XY").workplane(offset=d["t1"] - 0.5).rect(2000, d["b"]).extrude(d["t2"] + 0.7)
+    lo = d["b"] / 2
+    return cq.Workplane("XY").workplane(offset=d["t1"] - lo).rect(2000, d["b"]).extrude(d["t2"] + 0.2 + lo)
 
 
 def _key(d):

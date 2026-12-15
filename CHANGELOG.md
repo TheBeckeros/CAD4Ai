@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.23.1] - 2026-12-15
+
+### Fixed
+- **Keyed hubs fit their key.** The `DIN 6885` hub tool started the groove 0.5 mm below the shaft surface, but the
+  bore arc drops lower at the key flanks (0.58 mm for key 8 in a 28 bore), so slivers of the hub stayed inside the
+  key and a gear on a keyed seat collided with it. The groove now starts b/2 low, inside the bore
+  (`tests/test_key_hub_groove.py`).
+- **A crank unit moves whole.** A crank whose subassembly held half the model or more (a built-up crankshaft with
+  needles, bearings and gears) turned alone, because that subassembly was taken for the whole machine. When crank,
+  rod and slider each have their own subassembly, the crank's is a unit (`tests/test_motion.py`).
+
+### Added
+- `skills/cad-tools/engines.md`: how makers build a crank, rod and piston, the flywheel-vs-skirt and balance-factor
+  numbers, and the checks that matter (from the 249 cc single `jednovalec_250`).
+
 ## [3.23.0] - 2026-12-14
 
 ### Added

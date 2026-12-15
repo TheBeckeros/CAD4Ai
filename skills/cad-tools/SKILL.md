@@ -130,6 +130,8 @@ before the script. Sections:
 - Conventions in full (files, variants, assemblies, parts.json, parameters, what not to build): `docs/conventions.md`.
 - parts.json: missing entries are added automatically after each export (type, standard, subassembly);
   write only what cannot be guessed (material, special types).
+- An engine, pump or compressor (crank, rod, piston): read `engines.md` first (how makers build it, flywheel vs
+  skirt at BDC, balance factor computed in the script, full-turn sweep).
 - Moving parts: put one word in parts.json while modelling, nothing else:
   `"BTN_": {"motion": "press"}`, `"KNOB": {"motion": "rotate"}`, `"LID": {"motion": "hinge"}`,
   `"DRAWER": {"motion": "slide"}`, `"BALL": {"motion": "free"}` for a loose part held by nothing (keys are name

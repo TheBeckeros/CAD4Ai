@@ -192,6 +192,14 @@ with tempfile.TemporaryDirectory() as d:
     js, notes, _ = run(d, "engine_with", engine(80), {"CRANK": {"motion": {"type": "crank", "rod": "ROD", "slider": "PISTON"}},
                                                       "PISTON": {"with": ["FRAME_A"]}})
     assert "FRAME_A" in js["PISTON"]["parts"], js["PISTON"]
+    # a crank unit with its own subassembly moves whole even when it holds most of the model (built-up crankshaft:
+    # halves, pin, needles, bearings, gears = 17 of 27 parts in jednovalec_250); the rod and the slider have their
+    # own subassemblies, so the crank's one is a unit, not the whole machine
+    spec = {"CRANK": {"motion": {"type": "crank", "rod": "ROD", "slider": "PISTON"}, "subassembly": "K"},
+            "FRAME_": {"subassembly": "K"}, "ROD": {"subassembly": "R"},
+            "PISTON": {"subassembly": "P"}, "GUDGEON": {"subassembly": "P"}}
+    js, notes, _ = run(d, "engine_bigcrank", engine(80), spec)
+    assert {f"FRAME_{c}" for c in "ABCDEF"} <= set(js["CRANK"]["parts"]), (js["CRANK"]["parts"], notes)
 
     # the joint cache: the same geometry again is not searched again and gives the same joint; a fixed part moved
     # within the sweep is searched again (a stale stop would be wrong); a model of its own: no earlier run's cache

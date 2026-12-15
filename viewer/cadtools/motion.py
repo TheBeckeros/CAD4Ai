@@ -739,11 +739,17 @@ def _crank(geo, solids, sp, taken):
             raise ValueError(f"{what} '{ref}' is not a part")
         return [i for i in insts if i.owner == hit[0].owner]
 
+    def sub_of(sol):
+        return (sol[0].info or {}).get("subassembly")
+
     def group(sol, pats):
-        sub = (sol[0].info or {}).get("subassembly")
+        sub = sub_of(sol)
         pats = [pats] if isinstance(pats, str) else list(pats or [])
         same = [i for i in insts if sub and (i.info or {}).get("subassembly") == sub]
-        if len(same) >= 0.5 * len(insts):
+        # half the model or more in one subassembly = the whole machine, not a unit; but when crank, rod and slider
+        # each have a subassembly of their own, it is the unit (a built-up crankshaft holds most of an engine's parts)
+        three = {sub_of(solids), sub_of(rod), sub_of(slider)}
+        if len(same) >= 0.5 * len(insts) and not (None not in three and len(three) == 3):
             same = []
         return [i.name for i in insts if i in sol or i in same or _hit(i.name, pats)]
 
