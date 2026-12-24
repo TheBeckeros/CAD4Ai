@@ -1,6 +1,7 @@
-"""Live view: while a model script runs, every part it adds to a cq.Assembly appears in the viewer.
+"""Live view: while a model script runs, every part it adds to a cq.Assembly appears in the viewer, and before that
+every geometry step the part is made of (live_steps.py; setting "live.steps": new | always | off).
 
-The script needs nothing: Assembly.add is watched. The parts go into a temporary native model
+The script needs nothing: Assembly.add and the operations are watched. The parts go into a temporary native model
 (~/.CAD4Ai/live/<pid>/live.cad4ai) and state.json beside it; the server (active()) shows that folder instead of the
 saved model of the same script until the script exports or ends. The saved model is never touched, so a run that
 fails leaves it as it was.
@@ -18,7 +19,7 @@ import shutil
 import sys
 import time
 
-from . import fsutil, install
+from . import fsutil, install, live_steps
 
 GAP = 0.7       # [s] shortest time between two writes
 SHARE = 0.08    # part of the run the live view may use (0.25 cost a 30 s rebuild 8 s)
@@ -30,6 +31,10 @@ KEEP = 1800    # [s] a left-over folder of an ended run is removed after this lo
 
 def root():
     return os.path.join(install.APP_HOME, "live")
+
+
+def octave(q):
+    return 4 * math.ceil(q / 4)
 
 
 def _alive(pid):
@@ -101,7 +106,10 @@ class Live:
         self.model = os.path.join(self.dir, "live.cad4ai")
         self.started = time.time()
         stem = glob.escape(os.path.splitext(os.path.abspath(script))[0])   # its own model or its variants (<stem>@<label>)
-        self.wait = WAIT if glob.glob(stem + ".cad4ai") or glob.glob(stem + "@*.cad4ai") else 0.0
+        saved = glob.glob(stem + ".cad4ai") or glob.glob(stem + "@*.cad4ai")
+        self.mode = live_steps.mode()
+        self.wait = WAIT if saved and self.mode != "always" else 0.0
+        self.paused = False   # after an export: its checks compute too, that is not the model being built
         self.spent = 0.0
         self.last = 0.0
         self.shown = False
@@ -114,14 +122,32 @@ class Live:
         self.shapes, self.done = {}, {}
         self.quality, self.meshed, self.copied = 0, set(), {}
         self.drafts = {}    # name -> entry of show()
+        self.bench = live_steps.Bench()
+
+    def step(self, name, used, made):
+        if self.bench.put(name, used(), live_steps._shapes(made)):
+            self.send()
+
+    def send(self):
+        t = time.time()
+        if self.spent <= SHARE * (t - self.started):
+            _DEPTH[0] += 1
+            try:
+                self.bench.send(self)
+            finally:
+                _DEPTH[0] -= 1
+            self.spent += time.time() - t
 
     def add(self, assy, obj, entry):
+        self.paused = False
+        self.bench.take(live_steps._shapes(obj))
         if id(obj) in self.owners:
             self.inside.add(id(obj))
         self.owners.setdefault(id(assy), (assy, []))[1].append({"args": entry, "leaves": None})
         self.tick()
 
     def draft(self, obj, name):
+        self.bench.take(live_steps._shapes(obj))
         self.drafts[name] = {"args": ((obj,), {"name": name}), "leaves": None}
         self.tick()
 
@@ -171,7 +197,7 @@ class Live:
             # meshed here, so the server need not start a process for it; in whole octaves that only grow, so a
             # growing model does not mesh its finished parts again and again
             q = native._mesh_quality(list(native._named_instances(man)))
-            self.quality = man["mesh_q"] = max(self.quality, 4 * math.ceil(q / 4))
+            self.quality = man["mesh_q"] = max(self.quality, octave(q))
             for shp, h in list(self.done.values()):
                 if h in used and (h, self.quality) not in self.meshed:
                     self.meshed.add((h, self.quality))
@@ -182,9 +208,12 @@ class Live:
                 if (h, self.quality) not in self.meshed:
                     self.meshed.add((h, self.quality))
                     fsutil.atomic_copy(src, os.path.join(self.model, "mesh", f"{h}-q{self.quality}.bin"))
-            fsutil.atomic_write(os.path.join(self.model, "manifest.json"), json.dumps(man, ensure_ascii=False))
             self.shown = True
-            self._state(part=part, n=len(ins))
+            fsutil.atomic_write(os.path.join(self.dir, "parts.json"), json.dumps(man, ensure_ascii=False))
+            self.bench.send(self)
+            if not self.bench.ready(self):   # else the helper shows them together with the bench
+                fsutil.atomic_write(os.path.join(self.model, "manifest.json"), json.dumps(man, ensure_ascii=False))
+                self._state(part=part, n=len(ins))
             self.writes += 1
         self.last = time.time()
         self.spent += self.last - t0
@@ -230,9 +259,17 @@ class Live:
 
     def finish(self):
         """The model was saved (or the script ends): the viewer goes back to the saved one."""
-        if self.shown:
+        helped = self.bench.proc is not None
+        self.bench.stop()
+        if self.shown or helped:
+            for n in ("parts.json", "ready", os.path.join("steps", "bench.json")):   # the next variant of the script starts anew
+                try:
+                    os.remove(os.path.join(self.dir, n))
+                except OSError:
+                    pass
             self._state(done=True)
             self.shown = False
+        self.paused = True
         self.reset()
 
 
@@ -292,7 +329,31 @@ def install_watch():
                 _stop()
         return out
     cq.Assembly.add = add
+    if _LIVE.mode != "off":
+        live_steps.install_steps(sys.modules[__name__])
     atexit.register(finish)
+
+
+def watching():
+    """Is a step of the script to be shown? (Not inside add() or the live view's own work, nor after the export.)"""
+    return _LIVE is not None and not _DEPTH[0] and not _LIVE.paused and time.time() - _LIVE.started >= _LIVE.wait
+
+
+def before_step():
+    try:
+        if _LIVE.bench.dirty:
+            _LIVE.send()
+    except Exception:  # noqa: BLE001 - the live view never breaks a model script
+        _stop()
+
+
+def step(name, used, made):
+    """An operation `name` made `made` from used() (live_steps.py)."""
+    if _LIVE is not None:
+        try:
+            _LIVE.step(name, used, made)
+        except Exception:  # noqa: BLE001 - the live view never breaks a model script
+            _stop()
 
 
 def _stop():

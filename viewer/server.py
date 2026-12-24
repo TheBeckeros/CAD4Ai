@@ -136,6 +136,7 @@ from srv_base import (  # noqa: E402,F401
     model_path,
     model_stat,
     note_opened,
+    wait_change,
     open_model,
     read_json,
     safe_data_dir,
@@ -300,6 +301,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, library())
             if url.path == "/api/ping":
                 return self._send(200, {"ok": True, "data": STATE["data"]})
+            if url.path == "/api/wait":  # answers when the model or its side files change (or after a while): no polling
+                return self._send(200, {"sig": wait_change((q.get("sig") or [""])[0], (q.get("ms") or ["3000"])[0])})
             if url.path == "/api/latest":
                 cur = current()
                 if cur:

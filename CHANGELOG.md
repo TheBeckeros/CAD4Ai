@@ -9,9 +9,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - `subd.from_views`: one or two silhouettes become an organic body; handles and spouts get a round section of their own width.
 
+### Changed
+- **The viewer updates only what changed**: parts whose shape, place and colour stayed keep their place in the scene, equal meshes are
+  analysed once, and the server announces a change at once instead of being asked every 1.2 s. Milling machine, 1130 parts:
+  an update takes 0.3 s (before about 3 s), a complete rebuild of the scene 0.6 s.
+
 ### Fixed
 - The lock a killed process left blocked others for up to 15 minutes; it is taken over at once (`tests/test_lock.py`).
 - `cad4ai photo` compiled its renderer again on every call when numba was loaded before its cache folder was set.
+
+## [3.26.0] - 2026-12-25
+
+### Added
+- **Live geometry steps** (`cadtools/live_steps.py`): while a model script runs, every extrusion, loft, surface, cut and
+  fillet appears in the viewer the moment it is computed, with nothing to write in the script and no tokens. A result
+  takes the place of what it was made from, a cutter is there until it has cut. A helper process draws
+  them; meshing inside the script showed 3 states of a freeform grip (97 steps), now 25, for 0.5 s of a 30 s run. Setting "Live geometry steps": new models
+  (default), rebuilds too, parts only. The viewer asks every 0.25 s while a script runs (before 1.2 s).
 
 ## [3.25.0] - 2026-12-25
 

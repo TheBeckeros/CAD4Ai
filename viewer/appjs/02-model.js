@@ -395,7 +395,16 @@ const LOAD_RETRY_MS = 15000;   // a state that failed to load is tried again aft
 let checking = null;
 /** Look for a new model or changed side files now (also called right after a parameter rebuild). */
 function checkLatest() { return checking ??= checkLatestOnce().finally(() => { checking = null; }); }
-async function poll() { await checkLatest(); setTimeout(poll, 1200); }
+/** The server answers /api/wait the moment something changes, so a change shows at once and an idle page asks rarely.
+ *  A hidden page only looks now and then (a browser keeps few connections per server), a headless one too: its virtual
+ *  clock stands still while an answer is open. */
+let waitSig = '';
+async function poll() {
+  await checkLatest();
+  if (document.hidden || /Headless/.test(navigator.userAgent)) { setTimeout(poll, model.info?.live ? 250 : 1200); return; }
+  try { waitSig = (await api('/api/wait?ms=3000&sig=' + waitSig)).sig; setTimeout(poll, 20); }
+  catch { setTimeout(poll, 1200); }   // the server is restarting
+}
 async function checkLatestOnce() {
   try {
     const info = await api('/api/latest');

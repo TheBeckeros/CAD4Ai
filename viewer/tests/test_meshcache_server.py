@@ -51,6 +51,16 @@ with tempfile.TemporaryDirectory() as t, patch.dict(os.environ):
 
     # a STEP is converted by the server once (with or without native=1); the browser no longer reads STEP
     step = native.write_step(folder, os.path.join(t, "skutecny.step"))
+    # /api/wait: silent while nothing changes, answers at once when a side file or the model does
+    S.open_model(folder)
+    sig = json.loads(req("GET", "/api/wait?sig=")[1])["sig"]
+    t0 = time.time()
+    assert json.loads(req("GET", f"/api/wait?ms=400&sig={sig}")[1])["sig"] == sig and time.time() - t0 >= 0.35
+    threading.Timer(0.3, lambda: open(os.path.splitext(folder)[0] + ".parts.json", "w").write("{}")).start()
+    t0 = time.time()
+    assert json.loads(req("GET", f"/api/wait?ms=9000&sig={sig}")[1])["sig"] != sig and 0.2 < time.time() - t0 < 3
+    os.remove(os.path.splitext(folder)[0] + ".parts.json")
+
     step_q = "/api/meshcache?path=" + quote(step)
     status, converted = req("GET", step_q + "&native=1")
     assert status == 200, converted

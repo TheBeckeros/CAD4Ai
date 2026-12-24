@@ -66,7 +66,7 @@ for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown',
 {
   const realFetch = window.fetch.bind(window);
   // the polls (every second or so) change the view only through loadModel / apply… which invalidate themselves
-  const POLL = /\/api\/(latest|annotations|variants|history|job)\b/;
+  const POLL = /\/api\/(latest|wait|annotations|variants|history|job)\b/;
   window.fetch = (...a) => realFetch(...a).finally(() => { if (!POLL.test(String(a[0]?.url ?? a[0]))) invalidate(800); });
 }
 (function loop() {

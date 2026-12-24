@@ -2,6 +2,7 @@
 
 Split out of server.py; server.py re-exports every name, so `server.X` still works."""
 from collections import OrderedDict
+import hashlib
 import json
 import os
 import re
@@ -300,6 +301,42 @@ def open_model(path):
     inherit_step_history(path)
     write_json(os.path.join(STATE["data"], "latest.json"),
                {"path": path, "name": os.path.basename(path), "mtimeMs": st.st_mtime * 1000, "size": st.st_size})
+
+
+def change_sig():
+    """A cheap fingerprint (a few os.stat) of all that /api/latest depends on: the pointer to the model, its files and
+    the live views of running scripts."""
+    from cadtools import live
+    latest = os.path.join(data_dir(), "latest.json")
+    paths = [latest]
+    path = read_json(latest, {}).get("path")
+    if path:
+        stem = os.path.splitext(path)[0]
+        paths += [path, os.path.join(path, "manifest.json"), stem + ".step"]
+        paths += [s + e for s in dict.fromkeys((stem, core_variant_base(stem))) for e in (".motion.json", ".explode.json", ".parts.json")]
+    try:
+        runs = os.listdir(live.root())
+    except OSError:
+        runs = []
+    paths += [os.path.join(live.root(), pid, *n) for pid in runs for n in (("state.json",), ("live.cad4ai", "manifest.json"))]
+    out = []
+    for p in paths:
+        try:
+            st = os.stat(p)
+            out.append((p, st.st_mtime_ns, st.st_size))
+        except OSError:
+            out.append((p, 0, 0))
+    return hashlib.sha1(repr(out).encode()).hexdigest()[:16]
+
+
+def wait_change(sig, ms):
+    """Returns the new fingerprint as soon as it differs from `sig`, at the latest after `ms` milliseconds."""
+    end = time.time() + min(max(float(ms), 0), 20000) / 1000
+    while True:
+        now = change_sig()
+        if now != sig or time.time() >= end:
+            return now
+        time.sleep(0.05)
 
 
 def note_opened(path):
