@@ -601,6 +601,11 @@ def cmd_views(a):
     core.emit(views.render(a.step, a.size, a.highlight, focus=a.focus, margin=a.margin, clip=a.clip))
 
 
+def cmd_photo(a):
+    from cadtools import photo
+    core.emit(photo.photo(a.step, a.view, a.look, a.size, a.samples, a.finish or (), a.focus, a.out))
+
+
 def cmd_form(a):
     """Form review numbers (cadtools/formcheck.py) and mesh sections for a scaffold (cadtools/formscaffold.py)."""
     from cadtools import formcheck as fc
@@ -938,6 +943,14 @@ def main(argv=None):
     s.add_argument("--focus", nargs="*", help="frame these parts (detail view; the others grey, cut to the frame)")
     s.add_argument("--margin", type=float, help="--focus: room around the parts [mm] (default max(10, half their size))")
     s.add_argument("--clip", help='cut the model by a plane: "x<=120", "z>=-5" (a cutaway)')
+    s = add("photo", cmd_photo, "step")
+    s.add_argument("--view", default="hero", help="hero|front|back|left|right|top|low or AZIMUTH,ELEVATION [deg]")
+    s.add_argument("--look", default="studio", choices=["studio", "dark", "warm"])
+    s.add_argument("--finish", nargs="*", help='"PART=gloss #c8442b" "KNOB=rubber" (name prefixes)')
+    s.add_argument("--focus", help="only parts whose name begins with this")
+    s.add_argument("--size", type=int, default=1400)
+    s.add_argument("--samples", type=int, default=96)
+    s.add_argument("--out")
     s = add("form", cmd_form, "action", "step")
     s.add_argument("--part")
     s.add_argument("--plane", help='fairness of the section in a plane, e.g. "Z=10"')

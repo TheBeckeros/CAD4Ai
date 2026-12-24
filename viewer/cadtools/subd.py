@@ -624,7 +624,8 @@ class Cage:
     def fit(self, target, times=12, levels=2, stiff=0.02, hold=()):
         """Pull the cage until its smooth surface lies on `target`: an STL / OBJ path, a trimesh or a CadQuery shape (a scan, a
         sculpted or generated mesh). The net of the cage stays; it must roughly surround the target with the same holes.
-        stiff = resistance against a crooked cage; hold = points that stay. Sets .fit_error = (mean, 95 %, max) [mm]."""
+        stiff = resistance against a crooked cage; hold = points that stay. Sets .fit_error (surface to target) and .fit_missed
+        (target to surface: details that were lost show only here), each (mean, 95 %, max) in mm."""
         from scipy.spatial import cKDTree
         T, TN = _target(target)
         A, m = self._matrix(levels)
@@ -637,6 +638,8 @@ class Cage:
         tree = cKDTree(T)
         from scipy.sparse import csr_matrix
         S = csr_matrix(np.where(np.abs(A) > 1e-12, A, 0))
+        some = np.random.default_rng(0).permutation(len(T))[:12000]
+        gap = float(np.median(cKDTree(A @ self.P).query(A @ self.P, k=2)[0][:, 1]))      # spacing of our own samples
         free = np.array([i for i in range(len(self.P)) if i not in set(self._pts(hold))])
         for step in range(times):
             L = A @ self.P
@@ -648,24 +651,37 @@ class Cage:
             q = T[j[np.arange(len(L)), pick]]
             n = TN[j[np.arange(len(L)), pick]]
             soft = 0.3 * (1 - step / times) + 0.03     # first towards the point, later only onto the plane
+            row = np.arange(len(L))
+            if step >= times // 4:      # and back: parts of the target the surface has not reached pull its nearest points
+                e, i = cKDTree(L).query(T[some], k=6)
+                same = np.einsum("nki,ni->nk", N[i], TN[some]) > 0
+                c = np.where(same.any(1), same.argmax(1), 0)
+                far = e[np.arange(len(e)), c] > 0.5 * gap
+                far = np.nonzero(far)[0]
+                row = np.concatenate([row, i[far, c[far]]])
+                q, n = np.vstack([q, T[some][far]]), np.vstack([n, TN[some][far]])
             # normal equations over the free points, coordinates coupled by the plane term
             W = np.einsum("ni,nj->nij", n, n) + soft * np.eye(3)
-            B = S[:, free]
+            B = S[row][:, free]
             H = np.empty((3 * len(free), 3 * len(free)))
             for i in range(3):
                 for j in range(i, 3):
                     h = (B.T @ B.multiply(W[:, i, j][:, None]).tocsr()).toarray()
                     H[i::3, j::3] = h
                     H[j::3, i::3] = h.T
-            r = np.einsum("nij,nj->ni", W, q - L)
+            r = np.einsum("nij,nj->ni", W, q - L[row])
             g = (B.T @ r).reshape(-1)
             LL = lap[:, free].T @ lap[:, free] * (stiff * len(L) / len(self.P))
             H += np.kron(LL + 1e-6 * np.eye(len(free)), np.eye(3))
             x = np.linalg.solve(H, g).reshape(-1, 3)
             self.P[free] += x
         L = A @ self.P
-        e = np.abs(np.einsum("ij,ij->i", (L - T[tree.query(L)[1]]), TN[tree.query(L)[1]]))
+        L, Q, _, _ = self.sample(3)
+        j = tree.query(L)[1]
+        e = np.abs(np.einsum("ij,ij->i", L - T[j], TN[j]))
+        back = _distance(T[some], L, Q)                 # what the target has and the surface lacks
         self.fit_error = tuple(round(float(v), 3) for v in (e.mean(), np.percentile(e, 95), e.max()))
+        self.fit_missed = tuple(round(float(v), 3) for v in (back.mean(), np.percentile(back, 95), back.max()))
         return self
 
     # ---- files
