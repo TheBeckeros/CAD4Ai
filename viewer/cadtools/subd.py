@@ -1,0 +1,875 @@
+"""Organic shapes from a coarse cage: branches, handles, spouts, grips - as real CAD solids (skill cad-form, organic.md).
+
+A cage is a rough body of a few dozen points and quads. Its Catmull-Clark limit surface (what Blender's Subdivision
+modifier shows) becomes one bicubic B-spline face per cage face, sewn into an OCCT solid: it can be drilled, cut,
+measured, shelled and exported to STEP like any other part. Exact where four faces meet at every point; around other
+points (where a handle leaves the body) an interpolation, tangent within about a degree (`Body.kink` has the number).
+
+    from cadtools import subd as S
+    c = S.box((80, 80, 120), div=(3, 3, 4))               # a cage; its points are pulled, not its faces trimmed
+    c.warp(lambda x, y, z: (x * (1 - z / 400), y, z))      # shape everything by a function
+    a, b = c.face((60, 0, 30)), c.face((60, 0, -30))       # nearest faces to a point
+    c.handle(a, b, [(75, 0, 32), (75, 0, -32)], size=(16, 20))
+    body = c.solid()                                       # body.solid, body.kink, body.valid
+    cup = c.shell(3.0, core=core, open_z=55)               # a wall of 3 mm, open above z = 55; .wall = measured
+
+Points are pulled inwards by smoothing (a cube of 100 becomes a ball of about 83). `solid(through=True)` moves the cage so
+that the surface passes THROUGH the given points: sizes are then what you typed.
+Selections are lists of point or face numbers: `verts(fn)`, `faces(fn)`, `face(point)`, `side("+z")`.
+"""
+import json
+import math
+from dataclasses import dataclass, field
+
+import numpy as np
+
+SHARP = 1e9     # a crease that never softens
+DIRS = {"+x": (1, 0, 0), "-x": (-1, 0, 0), "+y": (0, 1, 0), "-y": (0, -1, 0), "+z": (0, 0, 1), "-z": (0, 0, -1)}
+
+
+class CageError(ValueError):
+    pass
+
+
+# ---------------------------------------------------------------- subdivision (Catmull-Clark, creases as in OpenSubdiv)
+
+class _Mesh:
+    """Quads as square grids of point numbers, one grid per patch; sharp: {sorted pair: level}. P may have any number of
+    columns (the identity gives the subdivision matrix)."""
+
+    def __init__(self, P, grids, sharp):
+        self.P, self.G, self.sharp = np.asarray(P, float), grids, dict(sharp)
+
+    def quads(self):
+        g = np.asarray(self.G)
+        return np.stack([g[:, :-1, :-1], g[:, 1:, :-1], g[:, 1:, 1:], g[:, :-1, 1:]], -1).reshape(-1, 4)
+
+    def topology(self):
+        """Edges (sorted pairs), their one or two faces, sharpness (a border is sharp) and the number of faces at a point."""
+        Q, n = self.quads(), len(self.P)
+        a = Q.reshape(-1)
+        b = np.roll(Q, -1, 1).reshape(-1)
+        code = np.minimum(a, b).astype(np.int64) * n + np.maximum(a, b)
+        u, first, inv, cnt = np.unique(code, return_index=True, return_inverse=True, return_counts=True)
+        if cnt.max() > 2:
+            i = int(u[cnt.argmax()])
+            raise CageError(f"cage: {cnt.max()} faces meet at the edge of points {i // n} and {i % n} (two bodies touching along an edge)")
+        fo = np.repeat(np.arange(len(Q)), 4)
+        order = np.argsort(inv, kind="stable")
+        start = np.concatenate([[0], np.cumsum(cnt)[:-1]])
+        f0 = fo[order[start]]
+        f1 = np.where(cnt == 2, fo[order[np.minimum(start + 1, len(order) - 1)]], -1)
+        E = np.stack([u // n, u % n], 1)
+        s = np.where(cnt == 1, SHARP, 0.0)
+        if self.sharp:
+            k = np.array([p * n + q for p, q in self.sharp], np.int64)
+            v = np.array(list(self.sharp.values()), float)
+            at = np.searchsorted(u, k)
+            ok = (at < len(u)) & (u[np.minimum(at, len(u) - 1)] == k)
+            s[at[ok]] = np.maximum(s[at[ok]], v[ok])
+        return Q, u, E, f0, f1, s, np.bincount(a, minlength=n)
+
+    def _rules(self, E, s, nf):
+        """Per point: number of sharp edges, the sum of their far ends, and whether it is a corner."""
+        n = len(self.P)
+        hard = s > 0
+        ns = np.bincount(E[hard].reshape(-1), minlength=n)
+        far = np.zeros_like(self.P)
+        np.add.at(far, E[hard, 0], self.P[E[hard, 1]])
+        np.add.at(far, E[hard, 1], self.P[E[hard, 0]])
+        return ns == 2, (ns > 2) | ((nf == 1) & (ns >= 2)), far
+
+    def refine(self):
+        P, n = self.P, len(self.P)
+        Q, code, E, f0, f1, s, nf = self.topology()
+        F = P[Q].mean(1)
+        mid = (P[E[:, 0]] + P[E[:, 1]]) / 2
+        EP = np.where(((f1 >= 0) & (s <= 0))[:, None], (2 * mid + F[f0] + F[f1]) / 4, mid)
+        part = (s > 0) & (s < 1)      # a fraction of a level: in between
+        if part.any():
+            soft = (2 * mid[part] + F[f0[part]] + F[f1[part]]) / 4
+            EP[part] = mid[part] * s[part, None] + soft * (1 - s[part, None])
+        ne = np.bincount(E.reshape(-1), minlength=n)[:, None].astype(float)
+        R, S = np.zeros_like(P), np.zeros_like(P)
+        for c in (0, 1):
+            np.add.at(R, E[:, c], mid)
+        for c in range(4):
+            np.add.at(S, Q[:, c], F)
+        nn = np.maximum(ne, 1)
+        VP = (S / np.maximum(nf, 1)[:, None] + 2 * R / nn + (nn - 3) * P) / nn
+        crease, corner, far = self._rules(E, s, nf)
+        VP[crease] = (6 * P[crease] + far[crease]) / 8
+        VP[corner] = P[corner]
+        lone = nf == 0
+        VP[lone] = P[lone]
+        base, m = n + len(F), len(self.G[0]) - 1
+        g = np.asarray(self.G)
+        h = np.empty((len(g), 2 * m + 1, 2 * m + 1), int)
+        h[:, ::2, ::2] = g
+        h[:, 1::2, 1::2] = n + np.arange(len(F)).reshape(len(g), m, m)
+
+        def edge(a, b):
+            return base + np.searchsorted(code, np.minimum(a, b).astype(np.int64) * n + np.maximum(a, b))
+        h[:, ::2, 1::2] = edge(g[:, :, :-1], g[:, :, 1:])
+        h[:, 1::2, ::2] = edge(g[:, :-1, :], g[:, 1:, :])
+        sharp = {}
+        for i in np.nonzero((s > 1) & (f1 >= 0))[0]:
+            e = base + int(i)
+            for p in E[i]:
+                sharp[(int(p), e)] = SHARP if s[i] >= SHARP / 2 else float(s[i] - 1)
+        return _Mesh(np.vstack([VP, F, EP]), list(h), sharp)
+
+    def limit(self):
+        """Every point moved to where infinite subdivision would bring it."""
+        P = self.P
+        Q, _, E, f0, f1, s, nf = self.topology()
+        e, d = np.zeros_like(P), np.zeros_like(P)
+        np.add.at(e, E[:, 0], P[E[:, 1]])
+        np.add.at(e, E[:, 1], P[E[:, 0]])
+        for c in range(4):
+            np.add.at(d, Q[:, c], P[Q[:, (c + 2) % 4]])
+        n = np.maximum(nf, 1)[:, None].astype(float)
+        L = (n * n * P + 4 * e + d) / (n * (n + 5))
+        crease, corner, far = self._rules(E, s, nf)
+        L[crease] = (4 * P[crease] + far[crease]) / 6
+        L[corner | (nf == 0)] = P[corner | (nf == 0)]
+        return L
+
+
+def _corner_normals(L, Q):
+    N = np.stack([np.cross(L[Q[:, (c + 1) % 4]] - L[Q[:, c]], L[Q[:, (c + 3) % 4]] - L[Q[:, c]]) for c in range(4)], 1)
+    return N / np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-30)
+
+
+def _offsets(L, Q):
+    """Per point the vector that moves all its faces outwards by 1 (a mitre at a crease, the normal elsewhere)."""
+    N = _corner_normals(L, Q)
+    A, b = np.zeros((len(L), 3, 3)), np.zeros((len(L), 3))
+    for c in range(4):
+        np.add.at(A, Q[:, c], N[:, c, :, None] * N[:, c, None, :])
+        np.add.at(b, Q[:, c], N[:, c])
+    w, V = np.linalg.eigh(A)
+    keep = w > 0.03 * np.maximum(w[:, -1:], 1e-30)    # directions the faces really agree on; noise of a smooth point is cut
+    y = np.einsum("nji,nj->ni", V, b) * np.where(keep, 1 / np.maximum(w, 1e-30), 0)
+    return np.einsum("nij,nj->ni", V, y)
+
+
+# ---------------------------------------------------------------- B-spline faces
+
+def _poles(X):
+    """Bicubic B-spline through a square grid of points at even parameters: (poles, knots, multiplicities). A patch that is one
+    cubic (all regular ones) comes out as a single Bezier patch, exact and small."""
+    from scipy.interpolate import make_interp_spline
+    m = len(X) - 1
+    u = np.linspace(0, 1, m + 1)
+    B = np.stack([(1 - u) ** 3, 3 * u * (1 - u) ** 2, 3 * u * u * (1 - u), u ** 3], 1)
+    inv = np.linalg.pinv(B)
+    C = np.einsum("ai,bj,ijk->abk", inv, inv, X)
+    size = np.ptp(X.reshape(-1, 3), 0).max()
+    if np.abs(np.einsum("ia,jb,abk->ijk", B, B, C) - X).max() < 1e-7 * max(size, 1):
+        return C, [0.0, 1.0], [4, 4]
+    s = make_interp_spline(u, X, 3)
+    C = make_interp_spline(u, s.c.transpose(1, 0, 2), 3).c.transpose(1, 0, 2)
+    k, mu = np.unique(s.t, return_counts=True)
+    return C, k.tolist(), mu.tolist()
+
+
+def _face(X):
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+    from OCP.Geom import Geom_BSplineSurface
+    from OCP.TColgp import TColgp_Array2OfPnt
+    from OCP.TColStd import TColStd_Array1OfInteger, TColStd_Array1OfReal
+    from OCP.gp import gp_Pnt
+    C, kn, mu = _poles(X)
+    A = TColgp_Array2OfPnt(1, C.shape[0], 1, C.shape[1])
+    for i in range(C.shape[0]):
+        for j in range(C.shape[1]):
+            A.SetValue(i + 1, j + 1, gp_Pnt(float(C[i, j, 0]), float(C[i, j, 1]), float(C[i, j, 2])))
+    k, q = TColStd_Array1OfReal(1, len(kn)), TColStd_Array1OfInteger(1, len(kn))
+    for i, (a, b) in enumerate(zip(kn, mu)):
+        k.SetValue(i + 1, float(a))
+        q.SetValue(i + 1, int(b))
+    return BRepBuilderAPI_MakeFace(Geom_BSplineSurface(A, k, k, q, q, 3, 3), 1e-6).Face()
+
+
+def _sew(faces, closed):
+    import cadquery as cq
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Sewing
+    sw = BRepBuilderAPI_Sewing(1e-3)
+    for f in faces:
+        sw.Add(f)
+    sw.Perform()
+    sh = cq.Shape.cast(sw.SewedShape())
+    if not closed:
+        return sh
+    if sw.NbFreeEdges():
+        raise CageError(f"the surface did not close: {sw.NbFreeEdges()} free edges")
+    shells = [sh] if sh.ShapeType() == "Shell" else sh.Shells()
+    sol = []
+    for x in shells:
+        s = cq.Solid.makeSolid(x)
+        sol.append(cq.Shape.cast(s.wrapped.Reversed()) if s.Volume() < 0 else s)
+    return sol[0] if len(sol) == 1 else cq.Compound.makeCompound(sol)
+
+
+@dataclass
+class Body:
+    """Result of Cage.solid() / shell(): the shape and what was measured on it."""
+    solid: object
+    kink: float = 0.0          # largest angle [deg] between neighbouring faces where the shape should be smooth
+    faces: int = 0
+    wall: tuple = None         # shell(): (thinnest, median) distance of the inner from the outer surface [mm]
+    points: np.ndarray = field(default=None, repr=False)     # samples of the surface
+
+    @property
+    def valid(self):
+        return self.solid.isValid()
+
+    @property
+    def volume(self):
+        return self.solid.Volume()
+
+
+# ---------------------------------------------------------------- the cage
+
+class Cage:
+    def __init__(self, points, faces, creases=None):
+        self.P = np.asarray(points, float).reshape(-1, 3)
+        self.F = [list(map(int, f)) for f in faces]
+        self.creases = {tuple(sorted(map(int, k))): float(v) for k, v in (creases or {}).items()}
+
+    def copy(self):
+        return Cage(self.P.copy(), self.F, self.creases)
+
+    def __repr__(self):
+        return f"Cage({len(self.P)} points, {len(self.F)} faces, {len(self.creases)} creases)"
+
+    # ---- choosing
+    def verts(self, where=None):
+        """Point numbers: all, or those for which where(x, y, z) is true."""
+        return [i for i, p in enumerate(self.P) if where is None or where(*p)]
+
+    def center(self, f):
+        return self.P[self.F[f]].mean(0)
+
+    def normal(self, f):
+        p = self.P[self.F[f]]
+        n = sum(np.cross(p[i] - p[0], p[i + 1] - p[0]) for i in range(1, len(p) - 1))
+        return n / max(np.linalg.norm(n), 1e-30)
+
+    def faces(self, where=None):
+        """Face numbers: all, or those whose centre satisfies where(x, y, z)."""
+        return [i for i in range(len(self.F)) if where is None or where(*self.center(i))]
+
+    def face(self, near, normal=None):
+        """The face whose centre is nearest to a point; normal="+x" (or a vector) takes only faces looking that way."""
+        d = None if normal is None else np.asarray(DIRS.get(normal, normal) if isinstance(normal, str) else normal, float)
+        ok = [i for i in range(len(self.F)) if d is None or self.normal(i) @ d > 0.5 * np.linalg.norm(d)]
+        if not ok:
+            raise CageError(f"no face looks towards {normal}")
+        return min(ok, key=lambda i: np.linalg.norm(self.center(i) - np.asarray(near, float)))
+
+    def side(self, d, tol=0.7):
+        """Faces that look in a direction ("+z")."""
+        v = np.asarray(DIRS[d], float)
+        return [i for i in range(len(self.F)) if self.normal(i) @ v > tol]
+
+    def _pts(self, sel):
+        """A selection as point numbers: numbers of points, or a function of x, y, z."""
+        return self.verts(sel) if callable(sel) else list(sel)
+
+    def of(self, faces):
+        """Point numbers of faces (a face or a list)."""
+        return sorted({v for f in ([faces] if isinstance(faces, int) else faces) for v in self.F[f]})
+
+    # ---- shaping points
+    def warp(self, fn, sel=None):
+        """Every (selected) point -> fn(x, y, z)."""
+        for i in (range(len(self.P)) if sel is None else self._pts(sel)):
+            self.P[i] = fn(*self.P[i])
+        return self
+
+    def move(self, sel, by, soft=0.0):
+        """Shift points; soft = radius [mm] in which the others follow, fading out (proportional editing)."""
+        idx, by = self._pts(sel), np.asarray(by, float)
+        if soft > 0:
+            d = np.min(np.linalg.norm(self.P[:, None] - self.P[idx][None], axis=2), 1)
+            t = np.clip(1 - d / soft, 0, 1)
+            self.P += (t * t * (3 - 2 * t))[:, None] * by
+        else:
+            self.P[idx] += by
+        return self
+
+    def scale(self, sel, k, about=None):
+        """Scale points by k (a number or one per axis) about a point (default: their middle)."""
+        idx = self._pts(sel)
+        c = self.P[idx].mean(0) if about is None else np.asarray(about, float)
+        self.P[idx] = c + (self.P[idx] - c) * np.asarray(k, float)
+        return self
+
+    def rotate(self, sel, axis, deg, about=None):
+        idx = self._pts(sel)
+        c = self.P[idx].mean(0) if about is None else np.asarray(about, float)
+        self.P[idx] = c + (self.P[idx] - c) @ _rot(axis, deg).T
+        return self
+
+    def relax(self, sel=None, k=0.5, times=1):
+        """Even out points towards the middle of their neighbours (a bumpy cage gives a bumpy surface)."""
+        idx = list(range(len(self.P))) if sel is None else self._pts(sel)
+        nb = [set() for _ in self.P]
+        for f in self.F:
+            for a, b in zip(f, f[1:] + f[:1]):
+                nb[a].add(b)
+                nb[b].add(a)
+        for _ in range(times):
+            new = np.array([self.P[list(nb[i])].mean(0) for i in idx])
+            self.P[idx] += k * (new - self.P[idx])
+        return self
+
+    # ---- changing the net
+    def extrude(self, faces, by, scale=1.0, rotate=None):
+        """Pull a face or a group of adjoining faces out: by = a vector or a distance along the mean normal; scale = size of
+        the new end; rotate = (axis, degrees). Returns the numbers of the new end faces (they keep their numbers)."""
+        fs = [faces] if isinstance(faces, int) else list(faces)
+        if np.isscalar(by):
+            n = sum(self.normal(f) for f in fs)
+            by = by * n / np.linalg.norm(n)
+        inside = {(a, b) for f in fs for a, b in zip(self.F[f], self.F[f][1:] + self.F[f][:1])}
+        rim = [(a, b) for a, b in inside if (b, a) not in inside]
+        old = self.of(fs)
+        new = {v: len(self.P) + i for i, v in enumerate(old)}
+        q = self.P[old]
+        c = q.mean(0)
+        r = (q - c) * np.asarray(scale, float)
+        if rotate:
+            r = r @ _rot(*rotate).T
+        self.P = np.vstack([self.P, c + r + np.asarray(by, float)])
+        for f in fs:
+            self.F[f] = [new[v] for v in self.F[f]]
+        for a, b in rim:
+            self.F.append([a, b, new[b], new[a]])
+        self.creases = {k: v for k, v in self.creases.items() if not (k in inside or k[::-1] in inside) or k in rim or k[::-1] in rim}
+        return faces
+
+    def inset(self, faces, k=0.6):
+        """A smaller copy of the face inside it (tightens the shape there, or starts a branch thinner than the face)."""
+        return self.extrude(faces, (0, 0, 0), scale=k)
+
+    def handle(self, a, b, path, size=None, inset=None):
+        """A tube from face a through the points of `path` to face b (a handle, a strut, a loop). size = (across, along) or one
+        number: its cage size at the path points; inset = shrink both root faces first (0.6)."""
+        if len(self.F[a]) != len(self.F[b]):
+            raise CageError("a handle joins two faces with the same number of corners")
+        if inset:
+            self.inset(a, inset)
+            self.inset(b, inset)
+        pts = [self.center(a), *(np.asarray(p, float) for p in path), self.center(b)]
+        ring = self.P[self.F[a]] - pts[0]
+        side = ring[1] - ring[0]                    # the frame is carried along the path, turned as little as possible
+        t0 = self.normal(a)
+        u = side - (side @ t0) * t0
+        u /= np.linalg.norm(u)
+        prev, prev_t = list(self.F[a]), t0
+        fa, fb = self.F[a], self.F[b]
+        half = None if size is None else np.asarray(size if np.ndim(size) else (size, size), float) / 2
+        first = len(self.F)
+        rings = []
+        for i in range(1, len(pts) - 1):
+            t = _unit(_unit(pts[i] - pts[i - 1]) + _unit(pts[i + 1] - pts[i]))
+            if t @ prev_t < 0.999999:
+                ax = np.cross(prev_t, t)
+                if np.linalg.norm(ax) > 1e-9:
+                    u = u @ _rot(ax, math.degrees(math.acos(np.clip(prev_t @ t, -1, 1)))).T
+            u = _unit(u - (u @ t) * t)
+            v = np.cross(t, u)
+            loc = np.stack([ring @ _unit(side), ring @ np.cross(t0, _unit(side))], 1)
+            if half is not None:
+                loc = np.sign(np.round(loc, 9)) * half if len(fa) == 4 else loc / np.abs(loc).max(0) * half
+            ids = list(range(len(self.P), len(self.P) + len(fa)))
+            self.P = np.vstack([self.P, pts[i] + loc[:, :1] * u + loc[:, 1:] * v])
+            rings.append(ids)
+            prev_t = t
+        n = len(fa)
+        last = rings[-1] if rings else prev
+        # b looks towards the coming tube: its corners run the other way round; take the turn with the least twist
+        back = fb[::-1]
+        q = self.P[last] - self.P[last].mean(0)
+        w = self.P[back] - self.P[back].mean(0)
+        k = min(range(n), key=lambda s: np.linalg.norm(q - np.roll(w, -s, 0)))
+        rings.append(back[k:] + back[:k])
+        for r in rings:
+            self.F += [[prev[i], prev[(i + 1) % n], r[(i + 1) % n], r[i]] for i in range(n)]
+            prev = r
+        self._drop([a, b])
+        return list(range(first - 2, len(self.F)))
+
+    def _drop(self, faces):
+        gone = set(faces)
+        self.F = [f for i, f in enumerate(self.F) if i not in gone]
+
+    def delete(self, faces):
+        """Remove faces (the cage is open there: only for surface())."""
+        self._drop([faces] if isinstance(faces, int) else faces)
+        return self
+
+    def loop(self, near, along, t=0.5):
+        """A new ring of points through all quads it crosses: near = a point at the edge it starts from, along = the direction
+        of that edge ("+z" or a vector). t = where on the edge. Two rings close together make a tight bend."""
+        d = np.asarray(DIRS.get(along, along) if isinstance(along, str) else along, float)
+        d /= np.linalg.norm(d)
+        E = {}
+        for i, f in enumerate(self.F):
+            for a, b in zip(f, f[1:] + f[:1]):
+                E.setdefault(tuple(sorted((a, b))), []).append(i)
+        par = [e for e in E if abs(_unit(self.P[e[1]] - self.P[e[0]]) @ d) > 0.7]
+        if not par:
+            raise CageError(f"no cage edge runs along {along}")
+        a, b = min(par, key=lambda e: np.linalg.norm(self.P[list(e)].mean(0) - np.asarray(near, float)))
+        if (self.P[b] - self.P[a]) @ d < 0:
+            a, b = b, a
+        new, todo, cut = {}, [(a, b)], {}
+        while todo:
+            a, b = todo.pop()
+            if (a, b) in new or (b, a) in new:
+                continue
+            new[(a, b)] = len(self.P)
+            self.P = np.vstack([self.P, self.P[a] + t * (self.P[b] - self.P[a])])
+            for i in E[tuple(sorted((a, b)))]:
+                f = self.F[i]
+                if len(f) != 4:
+                    raise CageError("a loop runs only through four-sided faces")
+                k = next(k for k in range(4) if {f[k], f[(k + 1) % 4]} == {a, b})
+                cut.setdefault(i, k)
+                far = (f[(k + 3) % 4], f[(k + 2) % 4])
+                todo.append(far if f[k] == a else far[::-1])
+        mid = {**new, **{(b, a): v for (a, b), v in new.items()}}
+        for i, k in cut.items():
+            p, q, r, s = (self.F[i][(k + j) % 4] for j in range(4))
+            m, o = mid[(p, q)], mid[(r, s)]
+            self.F[i] = [p, m, o, s]
+            self.F.append([m, q, r, o])
+        for (a, b), m in new.items():
+            v = self.creases.pop(tuple(sorted((a, b))), None)
+            if v:
+                self.creases[tuple(sorted((a, m)))] = self.creases[tuple(sorted((m, b)))] = v
+        return sorted(new.values())
+
+    def edges(self, where=None):
+        """Edges as point pairs: all, or those whose both ends satisfy where(x, y, z)."""
+        E = {tuple(sorted((a, b))) for f in self.F for a, b in zip(f, f[1:] + f[:1])}
+        return sorted(e for e in E if where is None or all(where(*self.P[i]) for i in e))
+
+    def crease(self, edges, sharp=SHARP):
+        """Keep edges crisp: sharp = SHARP for a real edge, 1..4 for a soft one that tightens with the number, 0 removes it.
+        edges: pairs, a face number (its outline) or a function of x, y, z for both ends."""
+        if callable(edges):
+            edges = self.edges(edges)
+        elif isinstance(edges, int):
+            f = self.F[edges]
+            edges = list(zip(f, f[1:] + f[:1]))
+        for a, b in edges:
+            k = tuple(sorted((int(a), int(b))))
+            self.creases.pop(k, None)
+            if sharp > 0:
+                self.creases[k] = float(sharp)
+        return self
+
+    def mirror(self, axis="x", tol=1e-6):
+        """The cage plus its mirror image in the plane axis = 0; points on the plane are shared, faces in it disappear."""
+        k = "xyz".index(axis)
+        on = np.abs(self.P[:, k]) <= tol
+        self.F = [f for f in self.F if not all(on[v] for v in f)]
+        Q = self.P * np.where(np.arange(3) == k, -1.0, 1.0)
+        n = len(self.P)
+        to = {i: (i if on[i] else n + i) for i in range(n)}
+        self.P = np.vstack([self.P, Q])
+        self.F += [[to[v] for v in reversed(f)] for f in self.F]
+        self.creases.update({tuple(sorted((to[a], to[b]))): v for (a, b), v in list(self.creases.items())})
+        return self.clean()
+
+    def clean(self):
+        """Forget points no face uses (numbers change)."""
+        used = sorted({v for f in self.F for v in f})
+        to = {v: i for i, v in enumerate(used)}
+        self.P = self.P[used]
+        self.F = [[to[v] for v in f] for f in self.F]
+        self.creases = {tuple(sorted((to[a], to[b]))): v for (a, b), v in self.creases.items() if a in to and b in to}
+        return self
+
+    # ---- results
+    def _start(self, P=None):
+        """The first mesh of quads. A cage with other faces is divided once by the general rule."""
+        P = self.P if P is None else P
+        if all(len(f) == 4 for f in self.F):
+            return _Mesh(P, [np.array([[f[0], f[3]], [f[1], f[2]]]) for f in self.F], self.creases)
+        n = len(self.P)
+        E, fc = {}, []
+        for i, f in enumerate(self.F):
+            for a, b in zip(f, f[1:] + f[:1]):
+                E.setdefault(tuple(sorted((a, b))), []).append(i)
+        if max(len(v) for v in E.values()) > 2:
+            raise CageError("cage: more than two faces meet at an edge")
+        num = {e: n + len(self.F) + j for j, e in enumerate(E)}
+        C = np.array([P[f].mean(0) for f in self.F])
+        s = {e: SHARP if len(v) == 1 else self.creases.get(e, 0.0) for e, v in E.items()}
+        EP = np.array([(P[e[0]] + P[e[1]]) / 2 if s[e] > 0 else (P[e[0]] + P[e[1]] + C[v[0]] + C[v[1]]) / 4 for e, v in E.items()])
+        VP = P.copy()
+        at = [[] for _ in range(n)]
+        ft = [[] for _ in range(n)]
+        for e in E:
+            at[e[0]].append(e)
+            at[e[1]].append(e)
+        for i, f in enumerate(self.F):
+            for v in f:
+                ft[v].append(i)
+        for v in range(n):
+            hard = [e for e in at[v] if s[e] > 0]
+            k = len(at[v])
+            if k == 0 or len(hard) > 2 or (len(ft[v]) == 1 and len(hard) == 2):
+                continue
+            if len(hard) == 2:
+                VP[v] = (6 * P[v] + sum(P[e[0]] + P[e[1]] - P[v] for e in hard)) / 8
+            else:
+                R = sum((P[e[0]] + P[e[1]]) / 2 for e in at[v]) / k
+                VP[v] = (C[ft[v]].mean(0) + 2 * R + (k - 3) * P[v]) / k
+        G = []
+        for i, f in enumerate(self.F):
+            for j, v in enumerate(f):
+                e1, e0 = num[tuple(sorted((v, f[(j + 1) % len(f)])))], num[tuple(sorted((f[j - 1], v)))]
+                G.append(np.array([[v, e0], [e1, n + i]]))
+        sharp = {}
+        for e, v in s.items():
+            if v > 1 and len(E[e]) == 2:
+                for p in e:
+                    sharp[(p, num[e])] = SHARP if v >= SHARP / 2 else v - 1
+        return _Mesh(np.vstack([VP, C, EP]), G, sharp)
+
+    def _matrix(self, levels):
+        """Limit points of the refined mesh as a matrix times the cage points (subdivision is linear)."""
+        m = self._start(np.eye(len(self.P)))
+        for _ in range(levels):
+            m = m.refine()
+        return m.limit(), m
+
+    def through(self):
+        """Move the cage so that the smooth surface passes through its present points."""
+        A, _ = self._matrix(0)
+        A = A[:len(self.P)]
+        X = np.linalg.lstsq(A, self.P, rcond=1e-6)[0]
+        self.P = X
+        return self
+
+    def sample(self, levels=3):
+        """(points on the smooth surface, quads between them, offset direction per point, mesh)."""
+        m = self._start()
+        for _ in range(levels):
+            m = m.refine()
+        L, Q = m.limit(), m.quads()
+        return L, Q, _offsets(L, Q), m
+
+    def size(self):
+        """Box of the smooth surface: (sizes, low corner, high corner) - the cage is always bigger."""
+        L = self.sample(2)[0]
+        return np.ptp(L, 0), L.min(0), L.max(0)
+
+    def _build(self, levels, offset=0.0, texture=None, closed=True):
+        L, Q, N, m = self.sample(levels)
+        if offset or texture:
+            t = np.full(len(L), float(offset))
+            if texture:
+                t = t + np.array([texture(p, n) for p, n in zip(L, N)])
+            X = L + t[:, None] * N
+            if offset:
+                turned = np.einsum("ij,ij->i", _corner_normals(X, Q).mean(1), _corner_normals(L, Q).mean(1)) < 0
+                if turned.any():
+                    p = L[Q[turned.argmax()]].mean(0).round(1).tolist()
+                    raise CageError(f"an offset of {offset:g} mm folds the surface near {p}: the shape is thinner or more curved than "
+                                    "that there (keep that branch solid: shell(core=...), or a thinner wall)")
+            L = X
+        _, _, _, _, f1, _, _ = m.topology()
+        if closed and (f1 < 0).any():
+            raise CageError("the cage is open: close it, or use surface()")
+        return _sew([_face(L[g]) for g in m.G], closed), L, Q, m
+
+    def solid(self, levels=3, through=False, texture=None):
+        """The smooth body. through=True: the surface passes through the cage points. texture = fn(point, normal) -> height
+        [mm] added outwards (ribs, dimples; needs levels=4 or 5 for fine ones)."""
+        c = self.copy().through() if through else self
+        s, L, Q, m = c._build(levels, texture=texture)
+        return Body(s, round(_kink(L, m), 2), len(m.G), points=L)
+
+    def surface(self, levels=3, through=False):
+        """An open cage as a surface (to thicken, or to cut a body with: form.cut_by_surface)."""
+        c = self.copy().through() if through else self
+        s, L, _, m = c._build(levels, closed=False)
+        return Body(s, round(_kink(L, m), 2), len(m.G), points=L)
+
+    def shell(self, wall, core=None, open_z=None, levels=3, through=False):
+        """Hollow with an even wall: the body minus the same surface moved inwards. core = the cage of the hollow (the body before
+        its handles were added, so they stay solid); open_z = cut the top off at this height, else closed."""
+        import cadquery as cq
+        c = self.copy().through() if through else self
+        k = c if core is None else (core.copy().through() if through else core)
+        out, L, Q, m = c._build(levels)
+        inn, Li, _, _ = k._build(levels, offset=-abs(wall))
+        s = out.cut(inn)
+        if open_z is not None:
+            lo, hi = L.min(0) - 10, L.max(0) + 10
+            box = cq.Solid.makeBox(hi[0] - lo[0], hi[1] - lo[1], max(hi[2] - open_z, 1), cq.Vector(lo[0], lo[1], open_z))
+            s = s.cut(box)
+            Li = Li[Li[:, 2] < open_z - 2 * wall]
+        d = _distance(Li, L, Q) if len(Li) else np.array([0.0])
+        return Body(s, round(_kink(L, m), 2), len(s.Faces()), (round(float(d.min()), 3), round(float(np.median(d)), 3)), L)
+
+    def fit(self, target, times=12, levels=2, stiff=0.02, hold=()):
+        """Pull the cage until its smooth surface lies on `target`: an STL / OBJ path, a trimesh or a CadQuery shape (a scan, a
+        sculpted or generated mesh). The net of the cage stays; it must roughly surround the target with the same holes.
+        stiff = resistance against a crooked cage; hold = points that stay. Sets .fit_error = (mean, 95 %, max) [mm]."""
+        from scipy.spatial import cKDTree
+        T, TN = _target(target)
+        A, m = self._matrix(levels)
+        Q = m.quads()
+        nb = np.zeros((len(self.P), len(self.P)))
+        for f in self.F:
+            for a, b in zip(f, f[1:] + f[:1]):
+                nb[a, b] = nb[b, a] = 1
+        lap = np.eye(len(self.P)) - nb / np.maximum(nb.sum(1, keepdims=True), 1)
+        tree = cKDTree(T)
+        free = np.array([i for i in range(len(self.P)) if i not in set(self._pts(hold))])
+        for step in range(times):
+            L = A @ self.P
+            N = _offsets(L, Q)
+            d, j = tree.query(L, k=8)
+            # the nearest target point that looks the same way (not the far side of a thin wall)
+            same = np.einsum("nki,ni->nk", TN[j], N) > 0.2
+            pick = np.where(same.any(1), same.argmax(1), 0)
+            q = T[j[np.arange(len(L)), pick]]
+            n = TN[j[np.arange(len(L)), pick]]
+            soft = 0.3 * (1 - step / times) + 0.03     # first towards the point, later only onto the plane
+            # normal equations over the free points, coordinates coupled by the plane term
+            W = np.einsum("ni,nj->nij", n, n) + soft * np.eye(3)
+            B = A[:, free]
+            H = np.einsum("na,nij,nb->aibj", B, W, B).reshape(3 * len(free), -1)
+            r = np.einsum("nij,nj->ni", W, q - L)
+            g = np.einsum("na,ni->ai", B, r).reshape(-1)
+            LL = lap[:, free].T @ lap[:, free] * (stiff * len(L) / len(self.P))
+            H += np.kron(LL + 1e-6 * np.eye(len(free)), np.eye(3))
+            x = np.linalg.solve(H, g).reshape(-1, 3)
+            self.P[free] += x
+        L = A @ self.P
+        e = np.abs(np.einsum("ij,ij->i", (L - T[tree.query(L)[1]]), TN[tree.query(L)[1]]))
+        self.fit_error = tuple(round(float(v), 3) for v in (e.mean(), np.percentile(e, 95), e.max()))
+        return self
+
+    # ---- files
+    def save(self, path):
+        """JSON (points, faces, creases) or OBJ (opens in Blender: add a Subdivision modifier to see the same shape)."""
+        if path.lower().endswith(".obj"):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("".join(f"v {p[0]:.6g} {p[1]:.6g} {p[2]:.6g}\n" for p in self.P))
+                f.write("".join("f " + " ".join(str(v + 1) for v in q) + "\n" for q in self.F))
+            return path
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"points": self.P.round(6).tolist(), "faces": self.F,
+                       "creases": [[a, b, v] for (a, b), v in self.creases.items()]}, f)
+        return path
+
+
+def load(path, scale=1.0):
+    """A cage from JSON (Cage.save, blender_export) or from an OBJ with quads (the mesh BEFORE its Subdivision modifier)."""
+    if path.lower().endswith(".json"):
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        return Cage(np.asarray(d["points"], float) * scale, d["faces"], {(a, b): v for a, b, v in d.get("creases", [])})
+    P, F = [], []
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for ln in f:
+            w = ln.split()
+            if w and w[0] == "v":
+                P.append([float(x) for x in w[1:4]])
+            elif w and w[0] == "f":
+                F.append([int(x.split("/")[0]) for x in w[1:]])
+    F = [[v - 1 if v > 0 else len(P) + v for v in f] for f in F]
+    if len(F) > 5000:
+        raise CageError(f"{len(F)} faces: this is a fine mesh, not a cage. Fit a cage to it: S.box(...).fit(path)")
+    return Cage(np.asarray(P) * scale, F).clean()
+
+
+# ---------------------------------------------------------------- starting cages
+
+def blocks(cells, X, Y, Z):
+    """The skin of blocks {(i, j, k), ...} on a grid with the coordinates X, Y, Z: the quickest way to a branched body. Blocks must
+    meet in whole faces."""
+    C = set(cells)
+    V, P, F = {}, [], []
+
+    def v(c):
+        if c not in V:
+            V[c] = len(P)
+            P.append((X[c[0]], Y[c[1]], Z[c[2]]))
+        return V[c]
+    sides = {(1, 0, 0): [(1, 0, 0), (1, 1, 0), (1, 1, 1), (1, 0, 1)], (-1, 0, 0): [(0, 0, 0), (0, 0, 1), (0, 1, 1), (0, 1, 0)],
+             (0, 1, 0): [(0, 1, 0), (0, 1, 1), (1, 1, 1), (1, 1, 0)], (0, -1, 0): [(0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1)],
+             (0, 0, 1): [(0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)], (0, 0, -1): [(0, 0, 0), (0, 1, 0), (1, 1, 0), (1, 0, 0)]}
+    for i, j, k in sorted(C):
+        for d, f in sides.items():
+            if (i + d[0], j + d[1], k + d[2]) not in C:
+                F.append([v((i + a, j + b, k + c)) for a, b, c in f])
+    return Cage(P, F)
+
+
+def box(size, div=(1, 1, 1), at=(0, 0, 0)):
+    """A box cage divided into div blocks, its middle at `at`."""
+    g = [np.linspace(-s / 2, s / 2, n + 1) + c for s, n, c in zip(size, div, at)]
+    return blocks({(i, j, k) for i in range(div[0]) for j in range(div[1]) for k in range(div[2])}, *g)
+
+
+def tube(rings, n=8, closed_ends=True):
+    """A cage along a spine: rings = [((x, y, z), radius or (ra, rb)), ...]; n corners round it (a multiple of 4 gets a cap of
+    quads). The section stands square to the spine and is carried along it without twist."""
+    C = [np.asarray(r[0], float) for r in rings]
+    R = [np.asarray(r[1] if np.ndim(r[1]) else (r[1], r[1]), float) for r in rings]
+    t0 = _unit(C[1] - C[0])
+    u = _unit(np.cross(t0, (0, 0, 1)) if abs(t0[2]) < 0.9 else np.cross((0, 1, 0), t0))
+    P, F, prev = [], [], t0
+    for i, (c, r) in enumerate(zip(C, R)):
+        t = t0 if i == 0 else _unit(_unit(c - C[i - 1]) + (_unit(C[i + 1] - c) if i + 1 < len(C) else _unit(c - C[i - 1])))
+        ax = np.cross(prev, t)
+        if np.linalg.norm(ax) > 1e-9:
+            u = u @ _rot(ax, math.degrees(math.acos(np.clip(prev @ t, -1, 1)))).T
+        u, prev = _unit(u - (u @ t) * t), t
+        w = np.cross(t, u)
+        P += [c + r[0] * math.cos(a) * u + r[1] * math.sin(a) * w for a in (2 * math.pi * (k + .5) / n for k in range(n))]
+        if i:
+            b = n * (i - 1)
+            F += [[b + k, b + (k + 1) % n, b + n + (k + 1) % n, b + n + k] for k in range(n)]
+    if closed_ends:
+        for ring, flip in ((list(range(n)), True), (list(range(len(P) - n, len(P))), False)):
+            F += _cap(P, ring, flip)
+    return Cage(P, F)
+
+
+def _cap(P, ring, flip):
+    """Close a ring with quads: 4 corners = one face; more = a ring of quads round a smaller square-ish middle."""
+    n = len(ring)
+    if n == 4:
+        return [ring[::-1] if flip else ring]
+    c = np.mean([P[i] for i in ring], 0)
+    if n % 4:
+        P.append(c)
+        m = len(P) - 1
+        f = [[ring[i], ring[(i + 1) % n], m] for i in range(n)]
+    elif n == 8:      # a middle point and four quads
+        P.append(c)
+        m = len(P) - 1
+        f = [[ring[i], ring[i + 1], ring[(i + 2) % n], m] for i in range(0, n, 2)]
+    else:             # an inner ring at half size, then again
+        inner = []
+        for i in ring:
+            P.append(c + (P[i] - c) * 0.5)
+            inner.append(len(P) - 1)
+        f = [[ring[i], ring[(i + 1) % n], inner[(i + 1) % n], inner[i]] for i in range(n)]
+        P.append(c)
+        m = len(P) - 1
+        f += [[inner[i], inner[i + 1], inner[(i + 2) % n], m] for i in range(0, n, 2)]
+    return [q[::-1] for q in f] if flip else f
+
+
+def revolve(profile, n=8, axis="z"):
+    """A turned cage: profile = [(radius, height), ...] from the bottom up; n corners round it."""
+    c = tube([((0, 0, h), max(r, 1e-3)) for r, h in profile], n)
+    if axis != "z":
+        k = {"x": [2, 0, 1], "y": [1, 2, 0]}[axis]
+        c.P = c.P[:, k]
+    return c
+
+
+# ---------------------------------------------------------------- small helpers
+
+def _unit(v):
+    return v / max(np.linalg.norm(v), 1e-30)
+
+
+def _rot(axis, deg):
+    """Rotation matrix about an axis ("x" or a vector)."""
+    a = np.asarray(DIRS["+" + axis] if isinstance(axis, str) else axis, float)
+    x, y, z = _unit(a)
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    K = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+    return np.eye(3) + s * K + (1 - c) * K @ K
+
+
+def _spline_tangents(X, which):
+    """Derivative across the border v = 0 (which = 0) or u = 0 (1) of the interpolated patch, at the grid points of that border."""
+    from scipy.interpolate import make_interp_spline
+    Y = X.transpose(1, 0, 2) if which == 0 else X
+    return make_interp_spline(np.linspace(0, 1, len(X)), Y, 3)(0, 1)
+
+
+def _kink(L, m):
+    """Largest angle between the B-spline faces along their common borders (borders on a crease excepted) [deg]."""
+    _, code, E, _, f1, s, _ = m.topology()
+    n = len(m.P)
+    hard = set(code[(s > 0)].tolist())
+    seen, worst = {}, 0.0
+    from scipy.interpolate import make_interp_spline
+    for g in m.G:
+        for k in range(4):
+            h = np.rot90(g, k)
+            X = L[h]
+            across = _spline_tangents(X, 0)[1:-1]                        # leaving the border v = 0
+            along = make_interp_spline(np.linspace(0, 1, len(h)), X[:, 0], 3)(np.linspace(0, 1, len(h)), 1)[1:-1]
+            N = np.cross(along, across)
+            N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-30)
+            row = h[:, 0]
+            a, b = int(row[0]), int(row[1])
+            if min(a, b) * n + max(a, b) in hard:
+                continue
+            key = (min(row[0], row[-1]), max(row[0], row[-1]), int(row[len(row) // 2]))
+            if row[0] > row[-1]:
+                N = N[::-1]
+            if key in seen:
+                c = np.abs(np.einsum("ij,ij->i", N, seen.pop(key)))
+                worst = max(worst, math.degrees(math.acos(float(np.clip(c.min(), -1, 1)))))
+            else:
+                seen[key] = N
+    return worst
+
+
+def _distance(X, L, Q, k=6):
+    """Distance of points X from the quads (as two triangles each) nearest to them."""
+    from scipy.spatial import cKDTree
+    T = np.vstack([L[Q[:, [0, 1, 2]]], L[Q[:, [0, 2, 3]]]])
+    j = cKDTree(T.mean(1)).query(X, k=min(k * 2, len(T)))[1]
+    best = np.full(len(X), np.inf)
+    for c in range(j.shape[1]):
+        best = np.minimum(best, _tri_dist(X, T[j[:, c]]))
+    return best
+
+
+def _tri_dist(p, t):
+    a, b, c = t[:, 0], t[:, 1], t[:, 2]
+    n = np.cross(b - a, c - a)
+    nn = np.maximum(np.einsum("ij,ij->i", n, n), 1e-30)
+    inside = np.ones(len(p), bool)
+    edge = np.full(len(p), np.inf)
+    for u, v in ((a, b), (b, c), (c, a)):
+        e = v - u
+        inside &= np.einsum("ij,ij->i", np.cross(e, p - u), n) >= 0
+        s = np.clip(np.einsum("ij,ij->i", p - u, e) / np.maximum(np.einsum("ij,ij->i", e, e), 1e-30), 0, 1)
+        edge = np.minimum(edge, np.linalg.norm(p - u - s[:, None] * e, axis=1))
+    return np.where(inside, np.abs(np.einsum("ij,ij->i", p - a, n)) / np.sqrt(nn), edge)
+
+
+def _target(t, n=60000):
+    """Even samples of a target surface with their normals."""
+    import trimesh
+    if hasattr(t, "val") and not hasattr(t, "Volume"):
+        t = t.val()
+    if hasattr(t, "tessellate"):
+        v, f = t.tessellate(0.1, 0.2)
+        t = trimesh.Trimesh([p.toTuple() for p in v], f)
+    elif isinstance(t, str):
+        t = trimesh.load(t, force="mesh")
+    p, i = trimesh.sample.sample_surface_even(t, n, seed=1)
+    return np.asarray(p), np.asarray(t.face_normals[i])
