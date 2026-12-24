@@ -601,6 +601,13 @@ def cmd_views(a):
     core.emit(views.render(a.step, a.size, a.highlight, focus=a.focus, margin=a.margin, clip=a.clip))
 
 
+def cmd_app(a):
+    from cadtools import appwin
+    if a.shortcut:
+        return core.emit({"ok": True, "shortcut": appwin.shortcut()})
+    core.emit({"ok": True, **appwin.show(a.model, window=not a.no_window)})
+
+
 def cmd_photo(a):
     from cadtools import photo
     core.emit(photo.photo(a.step, a.view, a.look, 640 if a.draft else a.size, a.samples, a.finish or (), a.focus, a.out,
@@ -944,6 +951,10 @@ def main(argv=None):
     s.add_argument("--focus", nargs="*", help="frame these parts (detail view; the others grey, cut to the frame)")
     s.add_argument("--margin", type=float, help="--focus: room around the parts [mm] (default max(10, half their size))")
     s.add_argument("--clip", help='cut the model by a plane: "x<=120", "z>=-5" (a cutaway)')
+    s = add("app", cmd_app)
+    s.add_argument("model", nargs="?")
+    s.add_argument("--shortcut", action="store_true", help="an icon on the desktop (only when the person asks)")
+    s.add_argument("--no-window", action="store_true", help="only the server; prints the address")
     s = add("photo", cmd_photo, "step")
     s.add_argument("--view", default="hero", help="hero|front|back|left|right|top|low or AZIMUTH,ELEVATION [deg]")
     s.add_argument("--look", default="studio", choices=["studio", "dark", "warm"])

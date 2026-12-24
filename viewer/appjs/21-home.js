@@ -9,6 +9,14 @@ const HOME_ICON = {
   doc: '<svg viewBox="0 0 16 16"><path d="M8 1.500l6 3.200v6.600L8 14.500l-6-3.200V4.700z"/><path d="M2 4.700l6 3.300 6-3.300M8 8v6.500"/></svg>',
 };
 let homeItems = [];
+let homeHold = !DASH && location.hash === '#home';   // `cad4ai app` opens here: the last model loads behind the page
+/** Another model, or one being built, takes the start page away; a new state of the model behind it does not. */
+function homeAfterLoad(info, same) {
+  if (DASH) return;
+  if (homeHold && !info.live) { homeHold = false; $('homeBack').style.display = ''; return; }
+  homeHold = false;
+  if (!same || info.live) showHome(false);
+}
 const homeOpen = () => $('home').classList.contains('on');
 function agoText(t) {
   const s = Date.now() / 1000 - t;
@@ -63,6 +71,7 @@ if (!DASH) {
     showHome();
   };
   $('homeGrid').onkeydown = ev => { if (ev.key === 'Enter' && ev.target.classList.contains('hcard')) openRecent(homeItems[+ev.target.dataset.i]); };
+  if (homeHold) showHome();
   setTimeout(() => { if (!model.info && !homeOpen()) api('/api/latest').then(i => { if (!i.path) showHome(); }).catch(() => {}); }, 400);
 } else $('bHome').style.display = 'none';
 

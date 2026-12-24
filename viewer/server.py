@@ -1098,6 +1098,18 @@ def fetch_vendor():
         pass
 
 
+class ViewerServer(ThreadingHTTPServer):
+    """One server per port. Python's default (SO_REUSEADDR) lets a second process listen on the same port on Windows:
+    two servers answered the page in turns, the old one with old code. A taken port must fail, then hand_over() helps."""
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt":
+            import socket
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def hand_over(port, data):
     req = urllib.request.Request(
         f"http://127.0.0.1:{port}/api/data",
@@ -1151,11 +1163,14 @@ def main():
         STATE["vendor_ok"] = True
     except OSError:
         threading.Thread(target=fetch_vendor, daemon=True).start()
-    try:
-        srv = ThreadingHTTPServer(("0.0.0.0" if lan_on() else "127.0.0.1", a.port), Handler)
-    except OSError:
-        hand_over(a.port, a.data)
-        return
+    until, srv = time.time() + 15, None
+    while srv is None:
+        try:
+            srv = ViewerServer(("0.0.0.0" if lan_on() else "127.0.0.1", a.port), Handler)
+        except OSError:   # another viewer has it, or the one before is still closing its last answers (restart after an update)
+            if hand_over(a.port, a.data) or time.time() > until:
+                return
+            time.sleep(0.3)
     srv.timeout = 5
     code0, checked = code_stamp(), time.time()
     while time.time() - STATE["last"] < IDLE_LIMIT:

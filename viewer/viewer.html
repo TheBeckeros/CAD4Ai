@@ -853,5 +853,7 @@ body.dash #bar .cap,body.dash #bar .sp{display:none}
 <script type="module" src="/app.js"></script>
 <script defer src="/appjs.js"></script>
 <script src="/lib.js"></script>
+<script>/* the server was just restarting (an update): a page that got only half of its files loads again */
+addEventListener('load', () => { if (!window.THREE) setTimeout(() => location.reload(), 1500); });</script>
 </body>
 </html>

@@ -302,7 +302,7 @@ function fitPartRows() {
   tree.style.removeProperty('min-width');
   const L = tree.getBoundingClientRect().left;
   const rows = [...tree.querySelectorAll('.prow')].filter(r => r.offsetParent);
-  const w = Math.max(0, ...rows.map(r => r.getBoundingClientRect().left - L + r.scrollWidth)) + 12;   // + the row's padding and border
+  const w = Math.max(0, ...rows.map(r => r.getBoundingClientRect().left - L + r.scrollWidth)) + 4;   // + the row's padding
   if (rows.length && w > el.clientWidth) tree.style.minWidth = `${w}px`;
 }
 new ResizeObserver(() => fitPartRows()).observe($('pside'));
