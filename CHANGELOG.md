@@ -20,6 +20,8 @@ The viewer as a CAD window: start page, model browser, versions with pictures, a
 - `cad4ai app`: CAD4Ai in a window of its own without a Claude session; `--shortcut` makes a desktop icon.
 
 ### Changed
+- `dfm --process mould` judges the whole surface and reports **undercuts** with places and with the other pull directions; before, it looked at the
+  middle of each face and called a hollow kettle mouldable. Walls of freeform parts: 12.8 -> 2.5 s.
 - Big models are drawn from merged chunks: milling machine 17.6 -> 4.1 ms per frame, 2260 -> 24 draw calls;
   house with 4608 parts: 129 -> 7 ms.
 - **The viewer updates only what changed**: parts whose shape, place and colour stayed keep their place in the scene, equal meshes are

@@ -18,7 +18,7 @@ function setTool(t) {
 }
 function hint() {
   const h = {
-    select: 'Click = select · Shift+click = add · Esc = clear · middle drag = rotate (pivot under cursor) · right drag or Ctrl + middle drag = pan · wheel = zoom · ? = all shortcuts',
+    select: 'Middle drag = rotate · right drag = pan · wheel = zoom · ? = all shortcuts',
     pen: strokes.length ? 'Draw over the view · view locked by the drawing · Enter = write the note · Ctrl+Z = undo'
       : 'Left = draw over the view · middle = rotate · right = pan · wheel = zoom (locked once you draw)',
     mark: markDraft ? (markDraft.type === 'area' ? `Click more points · click the first point or Enter = close the area (${markDraft.pts.length} so far) · Esc = cancel` : 'Click point B · Esc = cancel')

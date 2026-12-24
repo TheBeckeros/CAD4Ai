@@ -3,12 +3,92 @@
 Wall thickness: from many surface samples a ray is cast inwards (opposite the outward normal) and the
 first hit on the other side is the local thickness (numpy ray/triangle test against all triangles in
 blocks; heavy but exact enough). Thin spots are clustered and reported with their location.
+Freeform bodies are sampled on a fine triangulation (10 s became 1 s); the thinnest places are measured again on the exact surface.
+Draft and undercuts are judged over the whole surface, not in the middle of each face.
 """
 import math
 
 import numpy as np
 
 from . import core
+
+
+def _facets(shape, tol):
+    """The triangulation with what is needed here: corners (M, 3, 3), outward normals, areas, number of the face."""
+    from OCP.TopAbs import TopAbs_REVERSED
+
+    from . import free
+    free._mesh(shape, tol)
+    tri, fid = [], []
+    for k, f in enumerate(core.faces(shape)):
+        V, _, F = free._tri(f)
+        if len(F):
+            tri.append(V[F[:, ::-1] if f.Orientation() == TopAbs_REVERSED else F])
+            fid.append(np.full(len(F), k))
+    tri, fid = np.concatenate(tri), np.concatenate(fid)
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    a2 = np.linalg.norm(n, axis=1)
+    ok = a2 > 1e-12
+    return tri[ok], n[ok] / a2[ok, None], a2[ok] / 2, fid[ok]
+
+
+class _Rays:
+    """Where a ray meets the triangles, all hits in order (VTK, part of CadQuery)."""
+
+    def __init__(self, tri):
+        from vtkmodules.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
+        from vtkmodules.vtkCommonCore import vtkIdList, vtkPoints
+        from vtkmodules.vtkCommonDataModel import vtkCellArray, vtkPolyData, vtkStaticCellLocator
+        pts, cells, self.pd = vtkPoints(), vtkCellArray(), vtkPolyData()
+        self._keep = (np.ascontiguousarray(tri.reshape(-1, 3)),
+                      np.c_[np.full(len(tri), 3), np.arange(3 * len(tri)).reshape(-1, 3)].astype(np.int64).ravel())
+        pts.SetData(numpy_to_vtk(self._keep[0]))
+        cells.SetCells(len(tri), numpy_to_vtkIdTypeArray(self._keep[1]))
+        self.pd.SetPoints(pts)
+        self.pd.SetPolys(cells)
+        self.loc = vtkStaticCellLocator()
+        self.loc.SetDataSet(self.pd)
+        self.loc.BuildLocator()
+        self.pts, self.ids = vtkPoints(), vtkIdList()
+        self.long = float(np.linalg.norm(np.ptp(self._keep[0], axis=0))) * 1.01 + 1
+
+    def hits(self, p, d):
+        """[(distance, triangle)] along the direction d, nearest first."""
+        self.loc.IntersectWithLine(p, p + d * self.long, 0.0, self.pts, self.ids)
+        k = self.pts.GetNumberOfPoints()
+        return sorted((float(np.dot(np.subtract(self.pts.GetPoint(i), p), d)), self.ids.GetId(i)) for i in range(k))
+
+
+def _thickness_mesh(shape, samples):
+    """thickness() for freeform bodies: rays through a fine triangulation, the thinnest 60 again on the exact surface."""
+    bb = core.bbox(shape)
+    tol = min(0.05, max(0.005, 0.0002 * max(bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2])))
+    tri, n, area, _ = _facets(shape, tol)
+    rng, rays = np.random.default_rng(0), _Rays(tri)
+    pick = rng.choice(len(tri), samples, p=area / area.sum())
+    u = rng.random((samples, 2))
+    u = np.where(u.sum(axis=1, keepdims=True) > 1, 1 - u, u)
+    t3 = tri[pick]
+    P = t3[:, 0] + u[:, :1] * (t3[:, 1] - t3[:, 0]) + u[:, 1:] * (t3[:, 2] - t3[:, 0])
+    N, t = n[pick], np.full(samples, np.inf)
+    for i in range(samples):
+        for w, k in rays.hits(P[i], -N[i]):
+            if w > max(2e-3, 2 * tol) and abs(n[k] @ N[i]) >= 0.35:
+                t[i] = w
+                break
+    from OCP.gp import gp_Dir, gp_Lin, gp_Pnt
+    from OCP.IntCurvesFace import IntCurvesFace_ShapeIntersector
+    isec = IntCurvesFace_ShapeIntersector()
+    isec.Load(shape, 1e-7)
+    for i in np.argsort(t)[:60]:
+        if not np.isfinite(t[i]):
+            break
+        isec.Perform(gp_Lin(gp_Pnt(*(P[i] + N[i] * 5 * tol)), gp_Dir(*(-N[i]))), 0, float(t[i]) + 10 * tol)
+        w = sorted(isec.WParameter(k) for k in range(1, isec.NbPnt() + 1)) if isec.IsDone() else []
+        if len(w) >= 2 and abs(w[-1] - w[0] - t[i]) < 4 * tol:
+            t[i] = w[-1] - w[0]
+    good = np.isfinite(t)
+    return P[good], t[good], N[good]
 
 
 def surface_samples(shape, samples):
@@ -61,6 +141,10 @@ def thickness(shape, samples=6000):
     from OCP.gp import gp_Lin, gp_Pnt, gp_Dir
     from OCP.BRepAdaptor import BRepAdaptor_Surface
     from OCP.BRepLProp import BRepLProp_SLProps
+
+    from . import free
+    if free.heavy(shape):
+        return _thickness_mesh(shape, samples)
     P, N = surface_samples(shape, samples)
     isec = IntCurvesFace_ShapeIntersector()
     isec.Load(shape, 1e-7)
@@ -127,31 +211,63 @@ def overhangs(shape, up=(0, 0, 1), angle=45):
             "bed_contact_mm2": core.r(float(area[bed].sum()), 1), "worst_at": regions}
 
 
+def _undercut(tri, n, area, rays, pull, near, count):
+    """Triangles that no straight pull reaches: they look along the pull (or against it) and the part itself is in the way.
+    -> (area, points, share of the area each point stands for)"""
+    c = n @ pull
+    side = np.nonzero(np.abs(c) > math.sin(math.radians(0.5)))[0]
+    if not len(side):
+        return 0.0, np.zeros((0, 3)), 0.0
+    w = area[side]
+    pick = side if len(side) <= count else side[np.random.default_rng(0).choice(len(side), count, p=w / w.sum())]
+    each = area[pick] if len(side) <= count else np.full(len(pick), w.sum() / len(pick))
+    mid, blocked = tri[pick].mean(axis=1), np.zeros(len(pick), bool)
+    for i, k in enumerate(pick):
+        blocked[i] = any(h > near for h, _ in rays.hits(mid[i], pull if c[k] > 0 else -pull))
+    return float(each[blocked].sum()), mid[blocked], each[blocked]
+
+
+def _places(P, w, rad, n=6):
+    """The largest groups of points: [{area, at}]."""
+    out, left = [], np.ones(len(P), bool)
+    while left.any() and len(out) < n:
+        i = np.nonzero(left)[0]
+        i = i[np.argmax(w[i])]
+        near = left & (np.linalg.norm(P - P[i], axis=1) < rad)
+        out.append({"area": core.r(float(w[near].sum()), 1), "at": core.r(np.average(P[near], axis=0, weights=w[near]).tolist())})
+        left &= ~near
+    return sorted(out, key=lambda x: -x["area"])
+
+
 def draft(shape, pull=(0, 0, 1), min_deg=1.0):
-    """Faces nearly parallel to the pull direction (no draft) - for moulding/casting."""
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
-    from OCP.BRepLProp import BRepLProp_SLProps
-    from OCP.GProp import GProp_GProps
-    from OCP.BRepGProp import BRepGProp
+    """Can a mould of two halves open along `pull`? Area with too little draft (over the whole surface, by face) and undercuts:
+    surface no straight pull reaches, with places, and the undercuts of the other axes to choose a better pull."""
     pull = np.asarray(pull, float) / np.linalg.norm(pull)
-    zero, area = [], 0.0
-    for f in core.faces(shape):
-        s = BRepAdaptor_Surface(f)
-        u = (s.FirstUParameter() + s.LastUParameter()) / 2
-        v = (s.FirstVParameter() + s.LastVParameter()) / 2
-        pr = BRepLProp_SLProps(s, u, v, 1, 1e-6)
-        if not pr.IsNormalDefined():
-            continue
-        nn = pr.Normal()
-        ang = math.degrees(math.asin(min(1, abs(nn.X() * pull[0] + nn.Y() * pull[1] + nn.Z() * pull[2]))))
-        if ang < min_deg:
-            g = GProp_GProps()
-            BRepGProp.SurfaceProperties_s(f, g)
-            c = g.CentreOfMass()
-            area += g.Mass()
-            zero.append({"deg": core.r(ang, 2), "area": core.r(g.Mass(), 1), "at": core.r([c.X(), c.Y(), c.Z()])})
+    bb = core.bbox(shape)
+    size = max(bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2])
+    tol = max(0.005, 0.0005 * size)
+    tri, n, area, fid = _facets(shape, tol)
+    ang = np.degrees(np.arcsin(np.clip(np.abs(n @ pull), 0, 1)))
+    low, zero = ang < min_deg - 1e-6, []
+    for f in np.unique(fid[low]):
+        k = low & (fid == f)
+        a = float(area[k].sum())
+        if a > max(0.05, 1e-6 * area.sum()):
+            zero.append({"deg": core.r(float(ang[k].min()), 2), "area": core.r(a, 1), "at": core.r(np.average(tri[k].mean(axis=1), axis=0, weights=area[k]).tolist())})
     zero.sort(key=lambda x: -x["area"])
-    return {"pull": pull.tolist(), "no_draft_area_mm2": core.r(area, 1), "faces": zero[:10], "faces_n": len(zero)}
+    rays, near = _Rays(tri), max(0.05, 6 * tol)
+    under, P, w = _undercut(tri, n, area, rays, pull, near, 5000)
+    noise = 0.002 * float(area.sum())   # single rays along an edge
+    out = {"pull": pull.tolist(), "no_draft_area_mm2": core.r(sum(z["area"] for z in zero), 1), "faces": zero[:10], "faces_n": len(zero),
+           "undercut_area_mm2": core.r(under, 1) if under > noise else 0.0}
+    if under > noise:
+        out["undercuts"] = _places(P, w, 0.12 * size)
+        out["undercut_other_pulls_mm2"] = {
+            name: core.r(a if a > noise else 0.0, 1) for name, ax in (("X", (1, 0, 0)), ("Y", (0, 1, 0)), ("Z", (0, 0, 1)))
+            if abs(np.dot(ax, pull)) < 0.999 for a in [_undercut(tri, n, area, rays, np.array(ax, float), near, 1500)[0]]}
+        out["note"] = ("a mould of two halves opened along the pull does not let these places go: change the shape, split the part, "
+                       "pull another way, or add a slide / a soft core (the inside of an overmoulded layer is formed by the part it sits on)")
+    return out
 
 
 def radii(shape):

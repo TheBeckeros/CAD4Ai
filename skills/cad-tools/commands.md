@@ -35,7 +35,7 @@ Easily overlooked, each replaces a throwaway script:
 | Standard parts | `std "ISO 4762 M5x16"`, `std hole M5`, `std key 30`, `std 6204`, `std NEMA17`, `std list` |
 | Purchased part from a vendor STEP | `vendor V.step`: envelope, mounting faces, hole patterns, shafts |
 | Stress / deflection | `fem M.cad4ai PART --fix hole:6.6 --load "zmax=0,0,-200" [--material al]` |
-| Manufacturability | `dfm M.cad4ai PART --process print|mill|mould` |
+| Manufacturability | `dfm M.cad4ai PART --process print|mill|mould` (mould: draft over the whole surface, undercuts with places; `--up` = the pull) |
 | What holds every part, does it move with its holder | `attach M.cad4ai` (floating / misgroup / cross); after every export, any size. A catalogue / layout sheet: `"layout": "catalog"` in parts.json |
 | Does the design hold, work and make sense as a whole | `inspect M.cad4ai --level 1 [--images]` (faults by cause with the script line to fix; level 0 runs after every export); `ask M "holds X"`; the whole loop with agents: skill `cad-review` |
 | What each part is for and whether geometry proves it | `contract M [--faults]` (parts.json `kind`, `held_by`, `through`, `connects`, `within`, `needs`, `medium`, `gap`, `service`; type library `cadtools/insight/library.py`); checked by `inspect --level 1` (classes T1-T9) |
