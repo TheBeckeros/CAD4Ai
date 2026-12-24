@@ -5,16 +5,17 @@
 // While parts rest, chunks of them are drawn from one merged copy; the originals move to a layer the camera does not
 // see (the ray that picks does). Nothing has to report a change: each drawn frame compares what a part looks like with
 // what was merged, and a chunk with a difference goes back to its own parts at once and is merged again after a rest.
+// Parts of a chunk that stand in the same motion pose (a gantry with 300 parts) are one object: while a joint moves, only its
+// matrix changes. When their poses part, the chunk is merged anew by the poses of that moment.
 raycaster.layers.enable(BATCH.layer);
 
 /** Fills `out` with everything the merged copy depends on; true when it equals what was there. */
 function batchLook(p, out) {
-  const m = p.mat, c = m.color, g = p.group.position, e = p.pose.matrix.elements;
+  const m = p.mat, c = m.color, g = p.group.position;
   let same = true, i = 0;
   const put = x => { if (out[i] !== x) { out[i] = x; same = false; } i++; };
   put(p.group.visible && p.mesh.visible); put(m); put(c.r); put(c.g); put(c.b); put(m.transparent); put(m.wireframe);
   put(p.edgesObj.visible); put(p.edgesObj.material.color.getHex()); put(p.geo.attributes.color.version); put(g.x); put(g.y); put(g.z);
-  for (let k = 0; k < 15; k++) put(e[k]);
   put(p.cap.visible || p.group.children.length > 3);
   return same;
 }
@@ -22,19 +23,47 @@ const batchable = p => p.group.visible && p.mesh.visible && !p.an.open && !p.mat
 
 function batchSplit(ch) {
   if (!ch.objs) return;
-  for (const o of ch.objs) { o.removeFromParent(); o.geometry.dispose(); clipMats.delete(o.material); o.material.dispose(); }
+  for (const g of ch.objs) for (const o of g.objs) { o.removeFromParent(); o.geometry.dispose(); clipMats.delete(o.material); o.material.dispose(); }
   ch.objs = null;
-  for (const p of ch.merged) { p.mesh.layers.set(0); p.edgesObj.layers.set(0); if (!p.pose.parent && model.parts[p.index] === p) scene.add(p.pose); }
-  ch.merged = [];
+  for (const p of ch.set) { p.mesh.layers.set(0); p.edgesObj.layers.set(0); if (!p.pose.parent && model.parts[p.index] === p) scene.add(p.pose); }
+  ch.set = new Set();
 }
 function batchClear() {
   for (const ch of BATCH.chunks) batchSplit(ch);
   BATCH.chunks = []; BATCH.parts = null;
 }
-function batchMerge(ch) {
-  const parts = ch.parts.filter(batchable);
-  ch.objs = []; ch.merged = parts;
-  if (parts.length < 2) { ch.merged = []; return; }
+function batchMerge(ch, now) {
+  ch.objs = []; ch.set = new Set(); ch.left = new Set();
+  const groups = new Map();
+  ch.parts.forEach((p, k) => {
+    if (!batchable(p)) return;
+    if (now - ch.moved[k] <= BATCH.rest) { ch.left.add(p); return; }   // its look keeps changing: it stays on its own
+    const key = p.pose.matrix.elements.join();
+    if (groups.has(key)) groups.get(key).push(p); else groups.set(key, [p]);
+  });
+  for (const parts of groups.values()) if (parts.length > 1) {
+    const g = { parts, objs: mergeParts(parts) };
+    ch.objs.push(g);
+    batchPose(g);
+    for (const p of parts) ch.set.add(p);
+  }
+}
+/** The merged copy stands in the pose its parts share. */
+function batchPose(g) {
+  for (const o of g.objs) { o.matrix.copy(g.parts[0].pose.matrix); o.matrixWorldNeedsUpdate = true; }
+}
+/** false: the poses of the group have parted. */
+function batchFollow(g) {
+  const e = g.parts[0].pose.matrix.elements;
+  for (const p of g.parts) { const f = p.pose.matrix.elements; for (let k = 0; k < 15; k++) if (f[k] !== e[k]) return false; }
+  if (!g.objs[0].matrix.equals(g.parts[0].pose.matrix)) {
+    batchPose(g);
+    for (const p of g.parts) p.pose.updateMatrixWorld(true);   // they are out of the scene, the ray that picks still meets them
+  }
+  return true;
+}
+function mergeParts(parts) {
+  const objs = [];
   let nv = 0, ni = 0, ne = 0, threads = false;
   for (const p of parts) {
     nv += p.geo.attributes.position.count; ni += p.geo.index.count; threads ||= !!p.geo.attributes.threadO;
@@ -43,10 +72,10 @@ function batchMerge(ch) {
   const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), C = new Float32Array(nv * 3), I = new Uint32Array(ni), E = new Float32Array(ne * 3);
   const O = threads ? new Float32Array(nv * 4) : null, A = threads ? new Float32Array(nv * 3) : null;
   let v = 0, i = 0, e = 0;
-  const M = new THREE.Matrix4(), T = new THREE.Matrix4();
+  const M = new THREE.Matrix4();
   for (const p of parts) {
     const a = p.geo.attributes, n = a.position.count, col = p.mat.color;
-    const m = M.copy(p.pose.matrix).multiply(T.makeTranslation(p.group.position.x, p.group.position.y, p.group.position.z)).elements;
+    const m = M.makeTranslation(p.group.position.x, p.group.position.y, p.group.position.z).elements;
     const move = (src, dst, at, count, w, step = 3) => {
       for (let k = 0, s = 0, d = at; k < count; k++, s += step, d += step) {
         const x = src[s], y = src[s + 1], z = src[s + 2];
@@ -79,13 +108,13 @@ function batchMerge(ch) {
   } else { mat.onBeforeCompile = () => {}; mat.customProgramCacheKey = () => ''; }
   const mesh = new THREE.Mesh(geo, clipMat(mat));
   mesh.castShadow = mesh.receiveShadow = true;
-  ch.objs.push(mesh);
+  objs.push(mesh);
   if (ne) {
     const eg = new THREE.BufferGeometry();
     eg.setAttribute('position', new THREE.BufferAttribute(E, 3));
-    ch.objs.push(new THREE.LineSegments(eg, clipMat(parts[0].edgesObj.material.clone())));
+    objs.push(new THREE.LineSegments(eg, clipMat(parts[0].edgesObj.material.clone())));
   }
-  for (const o of ch.objs) { o.raycast = () => {}; scene.add(o); }
+  for (const o of objs) { o.raycast = () => {}; o.matrixAutoUpdate = false; scene.add(o); }
   for (const p of parts) {
     p.mesh.layers.set(BATCH.layer); p.edgesObj.layers.set(BATCH.layer);
     // nothing of the part is drawn: out of the scene, whose walk took 25 ms a frame for 4600 parts. A section fill or a
@@ -93,6 +122,7 @@ function batchMerge(ch) {
     p.pose.updateMatrixWorld(true);
     if (!p.cap.visible && p.group.children.length <= 3) p.pose.removeFromParent();
   }
+  return objs;
 }
 /** Before every drawn frame. */
 function batchTick(now) {
@@ -102,16 +132,23 @@ function batchTick(now) {
     BATCH.parts = model.parts;
     for (let k = 0; k < model.parts.length; k += BATCH.size) {
       const parts = model.parts.slice(k, k + BATCH.size);
-      BATCH.chunks.push({ parts, looks: parts.map(() => []), at: now, objs: null, merged: [] });
+      BATCH.chunks.push({ parts, looks: parts.map(() => []), moved: parts.map(() => now), at: now, objs: null, set: new Set(), left: new Set() });
     }
   }
   let one = false;
   for (const ch of BATCH.chunks) {
-    let same = true;
-    for (let k = 0; k < ch.parts.length; k++) if (!batchLook(ch.parts[k], ch.looks[k])) same = false;
-    if (!same) { ch.at = now; batchSplit(ch); }
+    // a changed part that was merged breaks the chunk; one that stands alone because it kept changing does not, and joins
+    // again when it has rested for a while
+    let broken = false, back = false;
+    for (let k = 0; k < ch.parts.length; k++) {
+      const p = ch.parts[k];
+      if (!batchLook(p, ch.looks[k])) { ch.moved[k] = now; if (!ch.objs || ch.set.has(p) || !ch.left.has(p)) broken = true; }
+      else if (ch.left.has(p) && now - ch.moved[k] > BATCH.rest * 5) back = true;
+    }
+    if (ch.objs && !broken) for (const g of ch.objs) if (!batchFollow(g)) broken = true;
+    if (broken) { if (ch.objs) ch.at = now; batchSplit(ch); } else if (back) { ch.at = 0; batchSplit(ch); }
     if (ch.objs) continue;
     invalidate(100);   // keep drawing until it is merged
-    if (!one && now - ch.at > BATCH.rest) { one = true; batchMerge(ch); }   // one per frame: no hitch
+    if (!one && now - ch.at > BATCH.rest) { one = true; batchMerge(ch, now); }   // one per frame: no hitch
   }
 }
