@@ -1,6 +1,6 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.25.0 -->
+<!-- reviewed: 3.26.0 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
@@ -36,6 +36,7 @@ Every doubt is decided by four principles:
 | 3.21-3.23 | Direction | this compass; self-enhance ideas tagged by pillar; setup on a new PC; the SolidCraft look |
 | 3.24 | Tools, not lessons | guidance cut to a manual of the tools for a strong model; a library part is known to the checks under any name |
 | 3.25 | Any shape | organic solids from a cage, meshes to CAD, own studio photographs, fast checks of freeform parts |
+| 3.26 | Watch it being built | every geometry step of a running script in the viewer, drawn by a helper process |
 
 **The pattern (use it to predict):** every stage built a capability, then found it was not USED - the tables in 0 of
 102 models, the review loop never run, 17 of 49 commands untouched for 90 days, lessons left in scratch folders. The

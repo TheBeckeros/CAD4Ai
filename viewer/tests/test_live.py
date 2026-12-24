@@ -15,6 +15,8 @@ with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as d:
     from cadtools import live, native  # noqa: E402
     import srv_runner  # noqa: E402
 
+    with open(os.path.join(home, "settings.json"), "w") as f:   # the steps of a part: test_live_steps.py
+        f.write('{"live.steps": "off"}')
     script, model, go = (os.path.join(d, n) for n in ("m.py", "m.cad4ai", "go"))
     SRC = f'''import os, sys, time
 sys.path.insert(0, {V!r})

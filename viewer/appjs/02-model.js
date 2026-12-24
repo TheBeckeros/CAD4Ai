@@ -346,7 +346,7 @@ const LOAD_RETRY_MS = 15000;   // a state that failed to load is tried again aft
 let checking = null;
 /** Look for a new model or changed side files now (also called right after a parameter rebuild). */
 function checkLatest() { return checking ??= checkLatestOnce().finally(() => { checking = null; }); }
-async function poll() { await checkLatest(); setTimeout(poll, 1200); }
+async function poll() { await checkLatest(); setTimeout(poll, model.info?.live ? 250 : 1200); }   // a running script: step by step
 async function checkLatestOnce() {
   try {
     const info = await api('/api/latest');

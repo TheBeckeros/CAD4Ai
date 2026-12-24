@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.26.0] - 2026-12-25
+
+### Added
+- **Live geometry steps** (`cadtools/live_steps.py`): while a model script runs, every extrusion, loft, surface, cut and
+  fillet appears in the viewer the moment it is computed, with nothing to write in the script and no tokens. A result
+  takes the place of what it was made from, a cutter is there until it has cut. A helper process draws
+  them; meshing inside the script showed 3 states of a freeform grip (97 steps), now 25, for 0.5 s of a 30 s run. Setting "Live geometry steps": new models
+  (default), rebuilds too, parts only. The viewer asks every 0.25 s while a script runs (before 1.2 s).
+
 ## [3.25.0] - 2026-12-25
 
 Organic shapes as real CAD solids, and photographs to judge them by. Nothing here needs another program.
