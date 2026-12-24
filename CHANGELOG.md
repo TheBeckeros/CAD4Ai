@@ -6,10 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.25.0] - 2026-12-25
+
+Organic shapes as real CAD solids, and photographs to judge them by. Nothing here needs another program.
+
 ### Added
+- **`cadtools.subd`: a coarse cage becomes an exact B-spline solid.** Handles, spouts and branches that melt into the body, creases from
+  soft to sharp, even walls (measured 2.996 to 3.000 for 3 mm), two-material layers that fit without a boolean, surface textures;
+  `from_mesh` turns a sculpted or scanned mesh into a solid and says what it lost, `from_blend` reads cages of Blender files.
+- **`cad4ai photo M`: a studio photograph** by an own path tracer (`cadtools/trace.py`, numba): plastics, metals, rubber, glass, wood, soft edges.
+- Guide `skills/cad-form/organic.md`; examples `konvice` (kettle, 5 parts) and `rukojet` (tool grip with a ribbed rubber layer).
 - `benchmark/designer/`: does Claude design better with this version? 28 briefs in 10 areas (sheet metal, standard parts, tables,
   assemblies, mechanisms, frames, form, plastics, judgement) with criteria fixed beforehand, a grader that measures the geometry,
   blind questions for a person and a report per area (`tests/test_designer_bench.py`, `tests/test_designer_refs.py`).
+
+### Changed
+- **Checks of freeform parts are 4 to 10 times faster** (`cadtools/free.py`): box and distance come from a triangulation refined on the
+  exact surface. Kettle: summary 13.6 -> 3.9 s, collisions 55 -> 15 s. Seated freeform parts are judged by their measured depth, an
+  overlap of 0.02 mm is still found (`tests/test_free.py`). The box of a cut freeform body no longer reaches beyond the cut.
 
 ## [3.24.0] - 2026-12-24
 

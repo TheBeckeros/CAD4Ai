@@ -603,7 +603,8 @@ def cmd_views(a):
 
 def cmd_photo(a):
     from cadtools import photo
-    core.emit(photo.photo(a.step, a.view, a.look, a.size, a.samples, a.finish or (), a.focus, a.out))
+    core.emit(photo.photo(a.step, a.view, a.look, 640 if a.draft else a.size, a.samples, a.finish or (), a.focus, a.out,
+                          noise=0.14 if a.draft else 0.075))
 
 
 def cmd_form(a):
@@ -948,8 +949,9 @@ def main(argv=None):
     s.add_argument("--look", default="studio", choices=["studio", "dark", "warm"])
     s.add_argument("--finish", nargs="*", help='"PART=gloss #c8442b" "KNOB=rubber" (name prefixes)')
     s.add_argument("--focus", help="only parts whose name begins with this")
-    s.add_argument("--size", type=int, default=1400)
-    s.add_argument("--samples", type=int, default=96)
+    s.add_argument("--size", type=int, default=1000)
+    s.add_argument("--draft", action="store_true", help="small and quick, for the rounds of a design")
+    s.add_argument("--samples", type=int, default=256, help="at most; it stops earlier when the noise is low")
     s.add_argument("--out")
     s = add("form", cmd_form, "action", "step")
     s.add_argument("--part")

@@ -52,10 +52,12 @@ body = cage.shell(WALL, open_z=H)
 grip = grip_cage().solid()
 outer = cage.solid()
 handle = grip.solid.cut(outer.solid)                       # madlo dosedá přesně na tělo
-lc = S.revolve([(R_NECK * .5, H - 8), (R_NECK - 4.2, H - 8), (R_NECK - 4.2, H + .5), (R_NECK * .6, H + 6), (R_NECK * .22, H + 7.5)], n=12)
-lid = lc.crease(lc.ring(H - 8) + lc.ring(H + .5), 2).solid().solid
-kc = S.revolve([(7, H + 3), (6, H + 12), (12.5, H + 17), (12.5, H + 22), (6, H + 23)], n=8)
-knob = kc.crease(kc.ring(H + 22), 2).solid().solid.cut(lid)
+# víko: zátka s vůlí 0,6 mm v hrdle, límec dosedá na jeho hranu (vepředu nechává volnou hubici)
+r_in = R_NECK - WALL - .6
+cap = S.revolve([(R_NECK * .5, H), (R_NECK * .97, H), (R_NECK * .97, H + 3), (R_NECK * .55, H + 8.5), (R_NECK * .2, H + 10)], n=12)
+lid = cap.crease(cap.ring(H), 3).solid(through=True).solid.fuse(cq.Solid.makeCylinder(r_in - 2, 13, cq.Vector(0, 0, H - 11)))
+kc = S.revolve([(7, H + 5), (6, H + 14), (12.5, H + 19), (12.5, H + 24), (6, H + 25)], n=8)
+knob = kc.crease(kc.ring(H + 24), 2).solid().solid.cut(lid)
 fc = S.revolve([(R_BASE * .7, -BASE_H), (R_BASE * 1.10, -BASE_H), (R_BASE * 1.06, -4), (R_BASE * 1.0, 2), (R_BASE * .6, 2)], n=12)
 foot = fc.crease(fc.ring(-BASE_H), 3).crease(fc.ring(-4), 2).solid().solid.cut(outer.solid)
 hollow = cage._build(3, offset=-WALL)[0]

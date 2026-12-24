@@ -1,22 +1,22 @@
-"""A studio photograph of a model (Blender Cycles, headless): what a product looks like, not how it measures.
+"""A studio photograph of a model (own path tracer, cadtools/trace.py): what a product looks like, not how it measures.
 
-    cad4ai photo M.cad4ai [--view hero|front|back|left|right|top|low|AZ,EL] [--look studio|dark|warm] [--size 1400]
-                          [--finish "BODY=gloss #c8442b" "KNOB=rubber"] [--focus PART] [--samples 96]
+    cad4ai photo M.cad4ai [--view hero|front|back|left|right|top|low|AZ,EL] [--look studio|dark|warm] [--size 1000 | --draft]
+                          [--finish "BODY=gloss #c8442b" "KNOB=rubber"] [--focus PART]
 
 Finish of a part: --finish, else `"finish"` in parts.json, else from its material (S235, 6082 -> metal, ABS -> plastic, NBR -> rubber,
 glass, wood) and its colour in the model. Words: matte, satin, gloss, metal, brushed, chrome, rubber, glass, wood, plus a #rrggbb.
 Normals come from the exact surfaces, so highlights show the real curvature, not triangles. Pictures are cached per model version."""
 import hashlib
 import json
+import math
 import os
 import re
-import subprocess
-import tempfile
 
 import numpy as np
 
 from . import core
 
+VERSION = 2
 VIEWS = {"hero": (-38, 20), "front": (-90, 6), "back": (90, 6), "left": (180, 6), "right": (0, 6), "top": (-90, 80), "low": (-50, 4)}
 #           roughness, metallic, transmission, coat
 FINISH = {"matte": (.62, 0, 0, 0), "satin": (.38, 0, 0, .1), "gloss": (.16, 0, 0, .6), "metal": (.32, 1, 0, 0), "brushed": (.42, 1, 0, 0),
@@ -83,78 +83,6 @@ def _mesh(shape, defl):
     return np.array(P, np.float32), np.array(N, np.float32), np.array(F, np.int32)
 
 
-SCENE = r'''
-import bpy, json, math, sys, os
-import numpy as np
-from mathutils import Vector
-job = json.load(open(sys.argv[sys.argv.index("--") + 1]))
-D = np.load(job["npz"])
-bpy.ops.wm.read_factory_settings(use_empty=True)
-sc = bpy.context.scene
-k, c, lo = job["scale"], job["center"], job["low"]
-mats = {}
-def material(kind, rgb, rough, metal, trans, coat, bevel):
-    m = bpy.data.materials.new(kind); m.use_nodes = True
-    nt = m.node_tree; b = nt.nodes.get("Principled BSDF")
-    b.inputs["Base Color"].default_value = (*rgb, 1); b.inputs["Roughness"].default_value = rough; b.inputs["Metallic"].default_value = metal
-    b.inputs["Transmission Weight"].default_value = trans; b.inputs["Coat Weight"].default_value = coat; b.inputs["Coat Roughness"].default_value = .08
-    if trans: b.inputs["IOR"].default_value = 1.47
-    if bevel > 0 and not trans:
-        n = nt.nodes.new("ShaderNodeBevel"); n.samples = 4; n.inputs["Radius"].default_value = bevel; nt.links.new(n.outputs["Normal"], b.inputs["Normal"])
-    if kind == "wood":
-        w = nt.nodes.new("ShaderNodeTexNoise"); w.inputs["Scale"].default_value = 3; w.inputs["Detail"].default_value = 8
-        t = nt.nodes.new("ShaderNodeTexCoord"); s = nt.nodes.new("ShaderNodeMapping"); s.inputs["Scale"].default_value = (1.5, 14, 14)
-        r = nt.nodes.new("ShaderNodeValToRGB"); r.color_ramp.elements[0].color = (*[x * .55 for x in rgb], 1); r.color_ramp.elements[1].color = (*[min(1, x * 1.5) for x in rgb], 1)
-        nt.links.new(t.outputs["Object"], s.inputs[0]); nt.links.new(s.outputs[0], w.inputs[0]); nt.links.new(w.outputs[0], r.inputs[0]); nt.links.new(r.outputs[0], b.inputs["Base Color"])
-    return m
-for i, p in enumerate(job["parts"]):
-    V = (D[f"p{i}"] - np.array([c[0], c[1], lo])) * k
-    F, N = D[f"f{i}"], D[f"n{i}"]
-    me = bpy.data.meshes.new(p["name"]); me.from_pydata(V.tolist(), [], F.tolist()); me.polygons.foreach_set("use_smooth", [True] * len(F))
-    me.normals_split_custom_set_from_vertices(N.tolist())
-    key = json.dumps(p["mat"])
-    if key not in mats: mats[key] = material(*p["mat"], job["bevel"] * k)
-    me.materials.append(mats[key]); sc.collection.objects.link(bpy.data.objects.new(p["name"], me))
-L = job["look"]
-W = bpy.data.worlds.new("w"); sc.world = W; W.use_nodes = True
-W.node_tree.nodes["Background"].inputs[0].default_value = (*L["sky"], 1); W.node_tree.nodes["Background"].inputs[1].default_value = L["ambient"]
-# floor that runs up into the background without a corner
-R, H, dep, wid, seg = 2.0, 9.0, 7.0, 16.0, 24
-prof = [(-dep, 0)] + [(4 + R * math.sin(a), R - R * math.cos(a)) for a in [math.pi / 2 * j / seg for j in range(seg + 1)]] + [(4 + R, H)]
-az = math.radians(job["az"]); fw = Vector((-math.cos(az), -math.sin(az), 0)); rt = Vector((-fw.y, fw.x, 0))
-vs = [tuple(fw * a + rt * s * wid + Vector((0, 0, z))) for a, z in prof for s in (-1, 1)]
-fl = bpy.data.meshes.new("floor"); fl.from_pydata(vs, [], [(2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2) for j in range(len(prof) - 1)]); fl.polygons.foreach_set("use_smooth", [True] * (len(prof) - 1))
-fl.materials.append(material("floor", L["floor"], .55, 0, 0, 0, 0)); sc.collection.objects.link(bpy.data.objects.new("floor", fl))
-mid = Vector((0, 0, job["height"] * k / 2))
-def light(a, el, dist, size, power, col=(1, 1, 1)):
-    a = az + math.radians(a); e = math.radians(el)
-    d = bpy.data.lights.new("l", "AREA"); d.shape = "RECTANGLE"; d.size = size[0]; d.size_y = size[1]; d.energy = power; d.color = col
-    o = bpy.data.objects.new("l", d); o.location = mid + dist * Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)))
-    o.rotation_euler = (mid - o.location).to_track_quat("-Z", "Y").to_euler(); sc.collection.objects.link(o)
-for l in L["lights"]: light(*l)
-cam = bpy.data.cameras.new("c"); cam.lens = 85; cam.sensor_width = 36; co = bpy.data.objects.new("c", cam); sc.collection.objects.link(co); sc.camera = co
-el = math.radians(job["el"]); d = Vector((math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el)))
-sc.render.resolution_x, sc.render.resolution_y = job["size"]
-q = (-d).to_track_quat("-Z", "Y"); co.rotation_euler = q.to_euler()
-tg = [Vector((np.array(p) - np.array([c[0], c[1], lo])) * k) for p in job["corners"]]
-loc = [q.inverted() @ (p - mid) for p in tg]
-ta = 18 / 85; tb = ta * job["size"][1] / job["size"][0]
-x0 = (min(p.x for p in loc) + max(p.x for p in loc)) / 2; y0 = (min(p.y for p in loc) + max(p.y for p in loc)) / 2
-dist = max(max(abs(p.x - x0) / ta, abs(p.y - y0) / tb) + p.z for p in loc) * 1.16
-co.location = mid + q @ Vector((x0, y0, 0)) + d * dist
-sc.render.engine = "CYCLES"; cy = sc.cycles; cy.samples = job["samples"]; cy.use_denoising = True; cy.max_bounces = 8
-try:
-    pr = bpy.context.preferences.addons["cycles"].preferences; pr.refresh_devices()
-    for t in ("OPTIX", "CUDA", "HIP", "ONEAPI", "METAL"):
-        if any(x.type == t for x in pr.devices):
-            pr.compute_device_type = t
-            for x in pr.devices: x.use = x.type == t
-            cy.device = "GPU"; break
-except Exception as e: print("CPU", e)
-sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.view_settings.exposure = L.get("exposure", 0)
-sc.render.filepath = job["out"]; sc.render.image_settings.file_format = "PNG"
-bpy.ops.render.render(write_still=True); print("PHOTO", os.path.exists(job["out"]))
-'''
 LOOKS = {
     "studio": {"sky": (.9, .93, 1), "ambient": .35, "floor": (.62, .63, .65), "exposure": .1,
                "lights": [[-55, 48, 5, [3.2, 3.2], 330], [70, 25, 5, [1.2, 4], 150], [170, 40, 5, [4, 1], 260]]},
@@ -164,8 +92,12 @@ LOOKS = {
              "lights": [[-60, 32, 5, [1.6, 1.6], 420, [1, .84, .66]], [80, 30, 5, [4, 4], 90, [.75, .86, 1]], [165, 45, 5, [3, 1], 160]]}}
 
 
-def photo(step, view="hero", look="studio", size=1400, samples=96, finish=(), focus=None, out=None, bevel=0.35):
-    from . import native, subd
+def photo(step, view="hero", look="studio", size=1000, samples=256, finish=(), focus=None, out=None, bevel=0.35, noise=0.075):
+    try:
+        import numba  # noqa: F401
+    except ImportError:
+        raise RuntimeError("photo needs numba: pip install numba (or cad4ai setup --fix)") from None
+    from . import native
     az, el = VIEWS[view] if view in VIEWS else map(float, view.split(","))
     model = core.load(step)
     try:
@@ -174,7 +106,7 @@ def photo(step, view="hero", look="studio", size=1400, samples=96, finish=(), fo
         col = {}
     want = dict(x.split("=", 1) for x in finish)
     info = core.parts_info(step)
-    key = hashlib.sha1(json.dumps([core.file_key(step), view, look, size, samples, sorted(want.items()), focus, bevel, info, SCENE, LOOKS],
+    key = hashlib.sha1(json.dumps([core.file_key(step), view, look, size, samples, sorted(want.items()), focus, bevel, noise, info, LOOKS, VERSION],
                                   sort_keys=True, default=str).encode()).hexdigest()[:14]
     d = os.path.join(core.CACHE, "photo")
     os.makedirs(d, exist_ok=True)
@@ -191,27 +123,86 @@ def photo(step, view="hero", look="studio", size=1400, samples=96, finish=(), fo
         BRepBndLib.AddOptimal_s(i.shape, b, False, False)
     x = b.Get()
     diag = float(np.linalg.norm(np.subtract(x[3:], x[:3])))
-    tmp = tempfile.mkdtemp()
-    data, parts, pts = {}, [], []
+    parts, mats, P_, N_, F_, tm, tp, pts, n0 = [], [], [], [], [], [], [], [], 0
     for n, i in enumerate(ins):
         P, N, F = _mesh(i.shape, diag / 6000)
-        data.update({f"p{n}": P, f"n{n}": N, f"f{n}": F})
-        pts.append(P[:: max(1, len(P) // 400)])
+        if not len(F):
+            continue
         inf = i.info or {}
         w = next((v for k, v in sorted(want.items(), key=lambda q: -len(q[0])) if i.owner.startswith(k)), inf.get("finish"))
         kind, rgb = _finish(w, i.material, col.get(i.name) or col.get(i.owner), inf.get("type") in ("fastener", "bearing"))
-        parts.append({"name": i.name, "mat": [kind, [float(v) for v in rgb[:3]], *FINISH[kind]]})
-    np.savez(os.path.join(tmp, "m.npz"), **data)
-    job = {"npz": os.path.join(tmp, "m.npz"), "parts": parts, "scale": 2.0 / diag, "center": [(x[0] + x[3]) / 2, (x[1] + x[4]) / 2], "low": x[2],
-           "height": x[5] - x[2], "corners": np.concatenate(pts).tolist(), "az": az, "el": el, "look": LOOKS[look], "size": [size, int(size * .75)],
-           "samples": samples, "bevel": bevel, "out": os.path.abspath(png)}
-    for n, t in (("job.json", json.dumps(job)), ("scene.py", SCENE)):
-        with open(os.path.join(tmp, n), "w", encoding="utf-8") as f:
-            f.write(t)
-    r = subprocess.run([subd._blender(), "-b", "--factory-startup", "--python", os.path.join(tmp, "scene.py"), "--", os.path.join(tmp, "job.json")],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
-    import shutil
-    shutil.rmtree(tmp, ignore_errors=True)
-    if not os.path.isfile(png):
-        raise RuntimeError("Blender made no picture: " + " | ".join((r.stderr + r.stdout).strip().splitlines()[-5:])[:500])
-    return {"ok": True, "image": png, "parts": len(parts)}
+        rough, metal, trans, coat = FINISH[kind]
+        row = [*map(float, rgb[:3]), rough, metal, trans, coat, 1.0 if kind == "wood" else 0.0]
+        if row not in mats:
+            mats.append(row)
+        P_.append(P)
+        N_.append(N)
+        F_.append(F + n0)
+        n0 += len(P)
+        tm.append(np.full(len(F), mats.index(row)))
+        tp.append(np.full(len(F), n))
+        pts.append(P[:: max(1, len(P) // 400)])
+        parts.append(i.name)
+    from . import trace
+    k = 2.0 / diag                                              # the scene is about 2 units big, its foot at the origin
+    c0 = np.array([(x[0] + x[3]) / 2, (x[1] + x[4]) / 2, x[2]])
+    P = (np.vstack(P_).astype(float) - c0) * k
+    L, a = LOOKS[look], math.radians(az)
+    height = (x[5] - x[2]) * k
+    fp, fn, ff = _backdrop(a)
+    mats.append([*L["floor"], .55, 0, 0, 0, 0])
+    F = np.vstack([np.vstack(F_), ff + len(P)])
+    N = np.vstack([np.vstack(N_), fn])
+    tm = np.concatenate([*tm, np.full(len(ff), len(mats) - 1)])
+    tp = np.concatenate([*tp, np.full(len(ff), -1)])
+    P = np.vstack([P, fp])
+    W, H = int(size), int(size * .75)
+    mid = np.array([0, 0, height / 2])
+    cam = _camera(a, math.radians(el), mid, (np.concatenate(pts) - c0) * k, W, H)
+    img, info2 = trace.render(P, N, F, tm, tp, np.array(mats, float), cam, np.array([_light(a, mid, *q) for q in L["lights"]]),
+                              np.array(L["sky"]) * L["ambient"], (W, H), samples, bevel * k, len(mats) - 1, L.get("exposure", 0), noise)
+    from PIL import Image
+    Image.fromarray(img).save(png)
+    return {"ok": True, "image": png, "parts": len(parts), **info2}
+
+
+def _backdrop(az):
+    """A floor that runs up into a wall without a corner, square to the view."""
+    R, dep, wid, seg, top = 2.0, 7.0, 16.0, 24, 9.0
+    prof = [(-dep, 0.0)] + [(4 + R * math.sin(b), R - R * math.cos(b)) for b in np.linspace(0, math.pi / 2, seg + 1)] + [(4 + R, top)]
+    f = np.array([-math.cos(az), -math.sin(az), 0])
+    r = np.array([-f[1], f[0], 0])
+    P = np.array([f * u + r * s * wid + [0, 0, z] for u, z in prof for s in (-1, 1)])
+    nrm = [np.array([0, 0, 1.0])] + [-f * math.sin(b) + np.array([0, 0, math.cos(b)]) for b in np.linspace(0, math.pi / 2, seg + 1)] + [-f]
+    N = np.array([n for n in nrm for _ in (0, 1)])
+    F = np.array([q for j in range(len(prof) - 1) for q in ((2 * j, 2 * j + 1, 2 * j + 3), (2 * j, 2 * j + 3, 2 * j + 2))])
+    return P, N, F
+
+
+def _axes(d):
+    """Right and up of a view along -d."""
+    r = np.cross([0, 0, 1.0], d)
+    r = r / np.linalg.norm(r) if np.linalg.norm(r) > 1e-9 else np.array([1.0, 0, 0])
+    return r, np.cross(d, r)
+
+
+def _camera(az, el, mid, pts, W, H, lens=85.0):
+    d = np.array([math.cos(az) * math.cos(el), math.sin(az) * math.cos(el), math.sin(el)])
+    r, u = _axes(d)
+    q = pts - mid
+    a, b, c = q @ r, q @ u, q @ d
+    ta = 18 / lens
+    tb = ta * H / W
+    x0, y0 = (a.min() + a.max()) / 2, (b.min() + b.max()) / 2
+    dist = max((np.abs(a - x0) / ta + c).max(), (np.abs(b - y0) / tb + c).max()) * 1.16
+    eye = mid + x0 * r + y0 * u + dist * d
+    return np.array([*eye, *r, *u, *-d, ta, tb], float)
+
+
+def _light(az, mid, a, el, dist, size, power, col=(1, 1, 1)):
+    """A rectangular lamp aimed at the middle of the model: [middle, axis u, axis v, normal, half sizes, radiance]."""
+    a, e = az + math.radians(a), math.radians(el)
+    d = np.array([math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)])
+    u, v = _axes(d)
+    rad = power / (math.pi * size[0] * size[1])
+    return [*(mid + dist * d), *u, *v, *-d, size[0] / 2, size[1] / 2, *(rad * np.array(col, float))]

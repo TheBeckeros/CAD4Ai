@@ -41,7 +41,7 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
 | Built something similar before? | `index`, `find` | cad-tools |
 | Own library families | `lib` | cad-tools |
 | Datasheet PDF as pictures + text | `pdf` | cad-tools |
-| How does it look: a studio photograph with materials and light (fotka, render, vizualizace) | `photo M [--view=-58,14] [--look studio|dark|warm] [--finish "PART=gloss #c8442b"]` (`cadtools/photo.py`, needs Blender) | cad-form |
+| How does it look: a studio photograph with materials and light (fotka, render, vizualizace) | `photo M [--view=-58,14] [--look studio|dark|warm] [--finish "PART=gloss #c8442b"]` (`cadtools/photo.py`, own path tracer `trace`, no other program) | cad-form |
 | Surface quality, form numbers | `form` (continuity, curvature, fairness, draft, metrics, render) | cad-form |
 | Whole-design review | `inspect`, `review`, `scan`, `understand`, `ask`, `contract`, `hotspots`, `mutate` | cad-review |
 | Friction and lessons | `self-enhance` (add, learn, review, analyze, lessons) | cad-self-enhance |

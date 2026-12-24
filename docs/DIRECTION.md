@@ -1,13 +1,14 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.24.0 -->
+<!-- reviewed: 3.25.0 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
 
 ## 1. North star
 **Claude designs real products the way a senior design engineer does - parts that can be made, bought, assembled,
-serviced and that work - at the speed of a conversation.** The person decides, the PC computes, Claude reasons.
+serviced and that work, and that look as good as they work - at the speed of a conversation.** CAD4Ai is to be the universal
+tool that makes Claude the best design engineer and designer in the world (the person, 2026-12-24); no ability may depend on Blender. The person decides, the PC computes, Claude reasons.
 Every doubt is decided by four principles:
 1. the PC computes, Claude decides; 2. nothing from memory; 3. measured, then done; 4. what a session learns stays.
 
@@ -34,6 +35,7 @@ Every doubt is decided by four principles:
 | 3.19-3.20 | Standard first | why the library exists, the order of choice, parts and features checked against the tables |
 | 3.21-3.23 | Direction | this compass; self-enhance ideas tagged by pillar; setup on a new PC; the SolidCraft look |
 | 3.24 | Tools, not lessons | guidance cut to a manual of the tools for a strong model; a library part is known to the checks under any name |
+| 3.25 | Any shape | organic solids from a cage, meshes to CAD, own studio photographs, fast checks of freeform parts |
 
 **The pattern (use it to predict):** every stage built a capability, then found it was not USED - the tables in 0 of
 102 models, the review loop never run, 17 of 49 commands untouched for 90 days, lessons left in scratch folders. The

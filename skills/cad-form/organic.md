@@ -39,12 +39,13 @@ Seat other parts exactly: build them a little into the body and cut with it, `ha
   **both** numbers: `c.fit_error` (surface to mesh) and `c.fit_missed` (mesh to surface). Lost ears and thorns show only in the
   second; more `cells` bring them back (a head: 12 blocks missed 2.0 mm, 26 blocks 0.27 mm, 45 s).
 - `cage.fit(mesh)`: your own cage pulled onto a mesh; cleaner faces than the automatic one.
-- `S.from_blend("x.blend")`: the objects' cages before their Subdivision modifier, with creases, as CAD (metres become mm).
+- `S.from_blend("x.blend")`: the objects' cages before their Subdivision modifier, with creases, as CAD (metres become mm; this one needs
+  Blender on the PC, nothing else here does).
   `cage.save("x.obj")` goes the other way.
 
 ## Look at it
-`cad4ai photo M [--view=-58,14] [--look studio|dark|warm] [--finish "BODY=gloss #e8e6e0" "GRIP=rubber"]` is a studio photograph (Blender,
-about 8 s; the very first one on a PC takes minutes). Judge proportions, highlights and joints there, `views` is for measures. The first
+`cad4ai photo M [--view=-58,14] [--look studio|dark|warm] [--finish "BODY=gloss #e8e6e0" "GRIP=rubber"]` is a studio photograph (our own
+path tracer: `--draft` about 8 s, full size 25 s; the first one after an update compiles for a minute). Judge proportions, highlights and joints there, `views` is for measures. The first
 version is never the last: the kettle needed two rounds (a base like a tyre, a handle that only leaned on the body).
 
 ## Limits

@@ -1,0 +1,74 @@
+"""Studio photographs (cadtools/photo.py, trace.py): energy is kept, light falls where it should, a part shows in its colour, no other
+program is started. Run: python tests/test_photo.py"""
+import os
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # viewer/
+os.environ["CAD4AI_HOME"] = tempfile.mkdtemp()
+os.environ["NUMBA_CACHE_DIR"] = os.path.expanduser("~/.CAD4Ai/cache/numba")   # compiled once, not per test run
+sys.path.insert(0, HERE)
+
+
+def main():
+    import subprocess
+    import cadquery as cq
+    import numpy as np
+    from cadtools import native, photo, trace
+    from PIL import Image
+    bad = []
+
+    # a white closed room lit evenly returns the light it gets: a grey ball in a uniform sky shows albedo x sky
+    n = 24
+    th, ph = np.meshgrid(np.linspace(0, np.pi, n), np.linspace(0, 2 * np.pi, 2 * n), indexing="ij")
+    P = np.stack([np.sin(th) * np.cos(ph), np.sin(th) * np.sin(ph), np.cos(th)], -1).reshape(-1, 3)
+    q = np.arange(n * 2 * n).reshape(n, -1)
+    F = np.concatenate([np.stack([q[:-1, :-1], q[1:, :-1], q[1:, 1:]], -1).reshape(-1, 3), np.stack([q[:-1, :-1], q[1:, 1:], q[:-1, 1:]], -1).reshape(-1, 3)])
+    lo, hi = P[F].min(1), P[F].max(1)
+    order, box, ref = trace._build(lo, hi, (lo + hi) / 2, 4)
+    T = P[F][order]
+    V = np.concatenate([T[:, 0], T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]], 1)
+    cam = photo._camera(0.3, 0.2, np.zeros(3), P, 48, 36)
+    dark = np.array([photo._light(0, np.zeros(3), 0, 50, 5, [1, 1], 0.0)])
+    for name, row, want in (("matte", [.5, .5, .5, 1.0, 0, 0, 0, 0], .5), ("chrome", [1, 1, 1, .05, 1, 0, 0, 0], 1.0)):
+        img, _, _ = trace._render(48, 36, 200, cam, box, ref, V, P[F][order].reshape(-1, 9), np.zeros(len(F), np.int64), np.zeros(len(F), np.int64),
+                                  np.array([row], float), np.array([False]), dark, np.ones(3), -1, 0.0, 0)
+        got = float(img[16:20, 22:26].mean() / 200)
+        if abs(got - want) > .06:
+            bad.append(f"{name} ball in a uniform sky: {got:.3f}, expected about {want}")
+
+    calls = []
+    real = subprocess.run
+    subprocess.run = lambda *a, **k: calls.append(a) or real(*a, **k)
+    a = cq.Assembly(name="m")
+    a.add(cq.Workplane("XY").box(40, 40, 20), name="RED", color=cq.Color(.8, .02, .02))
+    a.add(cq.Workplane("XY").circle(8).extrude(30).translate((0, 0, 10)), name="PIN")
+    p = os.path.join(tempfile.mkdtemp(), "m.cad4ai")
+    native.save(a, p)
+    r = photo.photo(p, size=160, samples=48, finish=["PIN=matte #1030c0"], noise=.2)
+    subprocess.run = real
+    im = np.asarray(Image.open(r["image"]).convert("RGB")).astype(int)
+    if im.shape != (120, 160, 3):
+        bad.append(f"picture size {im.shape}")
+    red, blue = (im[..., 0] > im[..., 1] + 60), (im[..., 2] > im[..., 0] + 40)
+    if red.sum() < 800 or blue.sum() < 100:
+        bad.append(f"colours: {red.sum()} red, {blue.sum()} blue pixels")
+    if im[:20].mean() < 90 or abs(im[:20, :20].mean() - im[:20, -20:].mean()) > 25:
+        bad.append(f"backdrop is dark or uneven: {im[:20].mean():.0f}")
+    if calls:
+        bad.append(f"another program was started: {calls[0]}")
+    if not photo.photo(p, size=160, samples=48, finish=["PIN=matte #1030c0"], noise=.2).get("cached"):
+        bad.append("the same picture was made twice")
+    for w, m, want in (("gloss #ff0000", "", "gloss"), (None, "S235", "metal"), (None, "ABS", "satin"), (None, "NBR 70", "rubber"), ("rubber", "S235", "rubber")):
+        k = photo._finish(w, m, (.5, .5, .5), False)[0]
+        if k != want:
+            bad.append(f"finish of {w} / {m}: {k}")
+    if bad:
+        print("FAIL\n  " + "\n  ".join(bad))
+        return 1
+    print("OK", {k: r[k] for k in ("samples", "noise", "seconds")})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
