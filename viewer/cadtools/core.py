@@ -701,6 +701,10 @@ def _freeform(shape):
 def _bbox(shape, tight=True):
     from OCP.Bnd import Bnd_Box
     from OCP.BRepBndLib import BRepBndLib
+    if tight:
+        from . import free
+        if free.heavy(shape):
+            return free.box(shape)
     b = Bnd_Box()
     (BRepBndLib.AddOptimal_s(shape, b, False, False) if tight else BRepBndLib.Add_s(shape, b, True))
     if b.IsVoid():

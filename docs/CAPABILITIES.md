@@ -15,7 +15,7 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
 - LIBRARY, real standard sizes with their counterpart holes: `cadtools.parts` (place / cut / bolt_joint: fasteners, pins, keys,
   circlips, seals, bearings, gears, profiles, linear guides, ball screws, motors, energy chains), `cadtools.strojtab.light`
   (engineering tables: grooves, keyseats, undercuts, bearing seats, threads, pulleys), `cadtools.sheet` (bent sheet metal
-  with its flat blank), `cadtools.form` (soft product shapes), `cadtools.prim`, `.routing`, `.layout`, `.echain`.
+  with its flat blank), `cadtools.form` and `cadtools.subd` (soft and organic product shapes), `cadtools.prim`, `.routing`, `.layout`, `.echain`.
 - MEASURE: `python "<CLI>" <command>` answers in short JSON; `query M "bbox P" "dist A B" "holes P" "at x,y,z"` takes many
   questions in one call. Never read files inside a .cad4ai folder as text (`summary` instead).
 - AUTOMATIC: a failing script gets a diagnosis; an export gets validity, diff, expect(), collisions, what holds each part,
@@ -41,6 +41,7 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
 | Built something similar before? | `index`, `find` | cad-tools |
 | Own library families | `lib` | cad-tools |
 | Datasheet PDF as pictures + text | `pdf` | cad-tools |
+| How does it look: a studio photograph with materials and light (fotka, render, vizualizace) | `photo M [--view=-58,14] [--look studio|dark|warm] [--finish "PART=gloss #c8442b"]` (`cadtools/photo.py`, needs Blender) | cad-form |
 | Surface quality, form numbers | `form` (continuity, curvature, fairness, draft, metrics, render) | cad-form |
 | Whole-design review | `inspect`, `review`, `scan`, `understand`, `ask`, `contract`, `hotspots`, `mutate` | cad-review |
 | Friction and lessons | `self-enhance` (add, learn, review, analyze, lessons) | cad-self-enhance |
@@ -66,6 +67,9 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
   (radii, DIN 6935 flat blank, holes by a bend; design-rules 19).
 - **Products that must look good** (Czech: design, tvar, plynulé plochy, křivost): `cadtools.form` (superellipse lofts, split, hero surfaces), `formcheck`,
   `formscaffold` (a mesh as a scaffold). Skill cad-form; agent form-critic.
+- **Organic shapes** (Czech: organický tvar, madlo, hubice, rukojeť, postava, socha, volná plocha; handle, spout, grip, figure, sculpt,
+  subdivision, mesh or scan or Blender to CAD): `cadtools.subd` - a coarse cage becomes an exact solid; `from_mesh`, `from_blend`,
+  even walls, two-material layers, textures. `free` measures such bodies quickly. Guide: `skills/cad-form/organic.md`.
 - **Big machines, frames, rows, routes** (Czech: stroj, rám, kabely, hadice, potrubí, vedení kabelů): `prim` (Builder, frames, hole cutters), `layout` (rows from anchors),
   `routing.Router` (cables, hoses, pipes), `echain` (energy chains bolted at both ends).
 - **Threads**: cosmetic only (`threads`, `screws.mark_thread`): a smooth face with a pitch mark, the viewer draws the helix.

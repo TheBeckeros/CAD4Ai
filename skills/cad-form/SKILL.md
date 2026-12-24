@@ -5,6 +5,9 @@ description: Use whenever a CAD model has to look good, not only fit - a consume
 
 # cad-form: soft shapes that OCCT can really build
 
+**Handles, spouts, grips, branches, figures, a mesh or a Blender cage as CAD: read `organic.md` first** (`cadtools.subd`; the recipes
+below are for bodies along one axis). Judge the look with `cad4ai photo M` (a studio photograph).
+
 The taste is yours and the user's; this file is about what the kernel can do. Booleans of boxes with fillets on top end as "a box
 with fillets", because OCCT fillets are tangent only (the highlight breaks at every edge) and often fail on freeform faces. So
 **put the softness into the main surfaces**: a loft of superellipse sections is soft without one fillet; fillets last and few.

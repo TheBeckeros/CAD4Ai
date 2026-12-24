@@ -78,6 +78,14 @@ def main():
     v2[thorn & (v[:, 2] > 0), 2] += 15
     c = S.from_mesh(trimesh.Trimesh(v2, s.faces), 4)
     ok("a lost thorn is reported", c.fit_missed[2] > 1.0, (c.fit_error, c.fit_missed))
+    # a layer: two bodies that fill each other exactly
+    c = S.revolve([(20, 0), (22, 30), (18, 60), (22, 90), (20, 120)], n=8)
+    whole = c.solid(levels=4).volume
+    zone = c.faces(lambda x, y, z: 20 < z < 100 and math.hypot(x, y) > 10)
+    body, lay = c.layer(zone, 2)
+    ok("layer", body.valid and lay.valid and abs(body.volume + lay.volume - whole) < 1e-4 * whole, (body.volume, lay.volume, whole))
+    both = body.solid.intersect(lay.solid)
+    ok("layer does not overlap its body", sum(s.Volume() for s in both.Solids()) < 1e-3 * lay.volume)
     # textures stay solids
     c = S.revolve([(38, 0), (40, 30), (34, 80), (36, 120)], n=12)
     b = c.solid(levels=4, texture=lambda p, n: 0.8 * math.cos(12 * math.atan2(p[1], p[0])) * (1 - abs(n[2])))

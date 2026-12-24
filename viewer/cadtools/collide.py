@@ -35,14 +35,28 @@ def _pair(a, b):
     on any clearance limit, so the pair cache serves the hook (limit 0) and the CLI (0.5) alike."""
     from OCP.BRepExtrema import BRepExtrema_DistShapeShape
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
-    d = BRepExtrema_DistShapeShape(a.shape, b.shape)
-    if not d.IsDone():
-        return None
-    dist = d.Value()
-    p1, p2 = d.PointOnShape1(1), d.PointOnShape2(1)
-    res = {"a": a.name, "b": b.name, "dist": core.r(dist, 3), "d": dist, "at": core.r([(p1.X() + p2.X()) / 2,
-                                                                         (p1.Y() + p2.Y()) / 2,
-                                                                         (p1.Z() + p2.Z()) / 2])}
+    from . import free
+    quick = None
+    if free.heavy(a.shape) or free.heavy(b.shape):
+        quick = free.distance(a.shape, b.shape)
+    if quick:
+        dist, mid = float(quick[0]), [float(v) for v in quick[1]]
+        deep = 0.0
+        if dist < 0.2:     # the search for the nearest place creeps where the parts cross at a flat angle: the depth decides
+            deep = free.depth(a.shape, b.shape)
+            if deep >= 0.004 or dist < 1e-3:
+                dist = 0.0
+    else:
+        d = BRepExtrema_DistShapeShape(a.shape, b.shape)
+        if not d.IsDone():
+            return None
+        dist = d.Value()
+        p1, p2 = d.PointOnShape1(1), d.PointOnShape2(1)
+        mid = [(p1.X() + p2.X()) / 2, (p1.Y() + p2.Y()) / 2, (p1.Z() + p2.Z()) / 2]
+    res = {"a": a.name, "b": b.name, "dist": core.r(dist, 3), "d": dist, "at": core.r(mid)}
+    if quick and dist < 1e-6 and deep < 0.004:
+        # seated freeform parts: the boolean of coinciding splines takes minutes, their depth is measured in a second
+        return dict(res, overlap_mm3=0.0, kind="touch", depth_max=core.r(deep, 4))
     if dist < 1e-6:
         com = BRepAlgoAPI_Common(a.shape, b.shape)
         vol = 0.0
@@ -246,8 +260,10 @@ def check(step, limit=0.5, names=None, parallel=True):
             else:
                 todo.append((a, b))
         results = []
-        if parallel and len(todo) > 8 and core.spawn_safe():
-            n = max(1, min(len(todo) // 4, (os.cpu_count() or 2) - 1))
+        from . import free
+        slow = len(todo) > 2 and sum(free.heavy(i.shape) for i in model) > 1      # freeform pairs take seconds each
+        if parallel and (len(todo) > 8 or slow) and core.spawn_safe():
+            n = max(1, min(len(todo) if slow else len(todo) // 4, (os.cpu_count() or 2) - 1, 6 if len(todo) <= 24 else 99))
             chunks = [todo[i::n] for i in range(n)]
             from concurrent.futures import ProcessPoolExecutor
             with ProcessPoolExecutor(max_workers=n, initializer=_init, initargs=(step,)) as ex:
