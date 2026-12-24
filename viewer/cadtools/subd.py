@@ -635,6 +635,8 @@ class Cage:
                 nb[a, b] = nb[b, a] = 1
         lap = np.eye(len(self.P)) - nb / np.maximum(nb.sum(1, keepdims=True), 1)
         tree = cKDTree(T)
+        from scipy.sparse import csr_matrix
+        S = csr_matrix(np.where(np.abs(A) > 1e-12, A, 0))
         free = np.array([i for i in range(len(self.P)) if i not in set(self._pts(hold))])
         for step in range(times):
             L = A @ self.P
@@ -648,10 +650,15 @@ class Cage:
             soft = 0.3 * (1 - step / times) + 0.03     # first towards the point, later only onto the plane
             # normal equations over the free points, coordinates coupled by the plane term
             W = np.einsum("ni,nj->nij", n, n) + soft * np.eye(3)
-            B = A[:, free]
-            H = np.einsum("na,nij,nb->aibj", B, W, B).reshape(3 * len(free), -1)
+            B = S[:, free]
+            H = np.empty((3 * len(free), 3 * len(free)))
+            for i in range(3):
+                for j in range(i, 3):
+                    h = (B.T @ B.multiply(W[:, i, j][:, None]).tocsr()).toarray()
+                    H[i::3, j::3] = h
+                    H[j::3, i::3] = h.T
             r = np.einsum("nij,nj->ni", W, q - L)
-            g = np.einsum("na,ni->ai", B, r).reshape(-1)
+            g = (B.T @ r).reshape(-1)
             LL = lap[:, free].T @ lap[:, free] * (stiff * len(L) / len(self.P))
             H += np.kron(LL + 1e-6 * np.eye(len(free)), np.eye(3))
             x = np.linalg.solve(H, g).reshape(-1, 3)
@@ -799,41 +806,39 @@ def _rot(axis, deg):
     return np.eye(3) + s * K + (1 - c) * K @ K
 
 
-def _spline_tangents(X, which):
-    """Derivative across the border v = 0 (which = 0) or u = 0 (1) of the interpolated patch, at the grid points of that border."""
-    from scipy.interpolate import make_interp_spline
-    Y = X.transpose(1, 0, 2) if which == 0 else X
-    return make_interp_spline(np.linspace(0, 1, len(X)), Y, 3)(0, 1)
-
-
 def _kink(L, m):
     """Largest angle between the B-spline faces along their common borders (borders on a crease excepted) [deg]."""
-    _, code, E, _, f1, s, _ = m.topology()
-    n = len(m.P)
-    hard = set(code[(s > 0)].tolist())
-    seen, worst = {}, 0.0
     from scipy.interpolate import make_interp_spline
-    for g in m.G:
-        for k in range(4):
-            h = np.rot90(g, k)
-            X = L[h]
-            across = _spline_tangents(X, 0)[1:-1]                        # leaving the border v = 0
-            along = make_interp_spline(np.linspace(0, 1, len(h)), X[:, 0], 3)(np.linspace(0, 1, len(h)), 1)[1:-1]
-            N = np.cross(along, across)
-            N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-30)
-            row = h[:, 0]
-            a, b = int(row[0]), int(row[1])
-            if min(a, b) * n + max(a, b) in hard:
-                continue
-            key = (min(row[0], row[-1]), max(row[0], row[-1]), int(row[len(row) // 2]))
-            if row[0] > row[-1]:
-                N = N[::-1]
-            if key in seen:
-                c = np.abs(np.einsum("ij,ij->i", N, seen.pop(key)))
-                worst = max(worst, math.degrees(math.acos(float(np.clip(c.min(), -1, 1)))))
-            else:
-                seen[key] = N
-    return worst
+    _, code, _, _, _, s, _ = m.topology()
+    n = len(m.P)
+    hard = np.sort(code[s > 0])
+    g = np.asarray(m.G)
+    u = np.linspace(0, 1, g.shape[1])
+    keys, normals = [], []
+    for k in range(4):
+        h = np.rot90(g, k, (1, 2))
+        X = L[h]
+        across = make_interp_spline(u, X, 3, axis=2)(0, 1)                # leaving the border v = 0
+        along = make_interp_spline(u, X[:, :, 0], 3, axis=1)(u, 1)
+        N = np.cross(along, across)[:, 1:-1]
+        N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-30)
+        a, b = h[:, 0, 0], h[:, 1, 0]
+        c = np.minimum(a, b).astype(np.int64) * n + np.maximum(a, b)
+        soft = ~np.isin(c, hard)
+        turn = h[:, 0, 0] > h[:, -1, 0]
+        N[turn] = N[turn][:, ::-1]
+        keys.append(h[soft, len(u) // 2, 0])          # the middle point of a border belongs to it alone
+        normals.append(N[soft])
+    key, N = np.concatenate(keys), np.concatenate(normals)
+    if not len(key):
+        return 0.0
+    o = np.argsort(key, kind="stable")
+    key, N = key[o], N[o]
+    pair = np.nonzero(key[1:] == key[:-1])[0]
+    if not len(pair):
+        return 0.0
+    c = np.abs(np.einsum("pij,pij->pi", N[pair], N[pair + 1])).min()
+    return math.degrees(math.acos(float(np.clip(c, -1, 1))))
 
 
 def _distance(X, L, Q, k=6):
@@ -873,3 +878,116 @@ def _target(t, n=60000):
         t = trimesh.load(t, force="mesh")
     p, i = trimesh.sample.sample_surface_even(t, n, seed=1)
     return np.asarray(p), np.asarray(t.face_normals[i])
+
+
+# ---------------------------------------------------------------- from a mesh, from Blender
+
+def from_mesh(target, cells=8, fill=0.35, times=14, stiff=0.02):
+    """A cage made by itself around a closed mesh (sculpted, scanned, generated) and fitted to it: blocks where the mesh is, their
+    skin, then `fit`. cells = blocks along the longest side: more = closer, but more faces (8: a soft product, 14: a figure).
+    Branches thinner than about half a block are lost: raise `cells`, or build that cage by hand and call fit."""
+    from scipy.spatial import cKDTree
+    T, TN = _target(target)
+    lo, hi = T.min(0), T.max(0)
+    h = (hi - lo).max() / cells
+    n = np.maximum(np.round((hi - lo) / h).astype(int), 1)
+    X = [np.linspace(lo[k], hi[k], n[k] + 1) for k in range(3)]
+    r = 4                                       # r^3 probes per block; inside = behind the nearest surface samples
+    g = [(lo[k] + (np.arange(n[k] * r) + .5) * (hi[k] - lo[k]) / (n[k] * r)) for k in range(3)]
+    p = np.stack(np.meshgrid(*g, indexing="ij"), -1).reshape(-1, 3)
+    d, j = cKDTree(T).query(p, k=5)
+    inn = np.einsum("nki,nki->nk", p[:, None] - T[j], TN[j]).mean(1) < 0
+    occ = inn.reshape(n[0], r, n[1], r, n[2], r).mean((1, 3, 5))
+    B = _manifold(occ >= fill, occ)
+    c = blocks({tuple(map(int, q)) for q in np.argwhere(B)}, *X)
+    c.relax(times=2, k=0.4)
+    return c.fit(target, times=times, stiff=stiff)
+
+
+def _manifold(B, w):
+    """Blocks that touch only along an edge or in a corner get a neighbour filled in; only the largest body stays."""
+    from scipy.ndimage import label
+    B = np.pad(B, 1)
+    w = np.pad(w, 1)
+    lab, k = label(B)
+    if k > 1:
+        B = lab == 1 + np.argmax(np.bincount(lab[B])[1:])
+    if not B.any():
+        raise CageError("the mesh is thinner than the blocks everywhere: raise cells")
+    for _ in range(200):
+        bad = None
+        for i, j, k in np.argwhere(np.ones(np.array(B.shape) - 1, bool)):
+            c = B[i:i + 2, j:j + 2, k:k + 2]
+            if 0 < c.sum() < 8 and (label(c)[1] > 1 or label(~c)[1] > 1):
+                bad = (i, j, k)
+                e = np.where(c, -1, w[i:i + 2, j:j + 2, k:k + 2])
+                q = np.unravel_index(e.argmax(), e.shape)
+                B[i + q[0], j + q[1], k + q[2]] = True
+        if bad is None:
+            return B[1:-1, 1:-1, 1:-1] if not (B[0].any() or B[-1].any() or B[:, 0].any() or B[:, -1].any() or B[:, :, 0].any()
+                                              or B[:, :, -1].any()) else _inner(B)
+    raise CageError("no clean cage at this number of blocks: try another `cells`")
+
+
+def _inner(B):
+    C = B[1:-1, 1:-1, 1:-1].copy()       # a filled block outside the grid is dropped; one more pass decides
+    return C
+
+
+BLENDER_EXPORT = r'''
+import bpy, json, sys
+out, name = sys.argv[sys.argv.index("--") + 1:][:2]
+obs = [o for o in bpy.data.objects if o.type == "MESH" and (o.name == name or name == "*")]
+if not obs:
+    print("NOOBJ", [o.name for o in bpy.data.objects if o.type == "MESH"]); sys.exit(0)
+res = []
+for o in obs:
+    m = o.data
+    a = m.attributes.get("crease_edge")
+    cr = [d.value for d in a.data] if a else []
+    # modifiers before the first Subdivision are part of the cage (Mirror, Solidify ...)
+    sub = next((i for i, x in enumerate(o.modifiers) if x.type == "SUBSURF"), len(o.modifiers))
+    if sub:
+        for x in list(o.modifiers)[sub:]:
+            x.show_viewport = False
+        m = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        a = m.attributes.get("crease_edge")
+        cr = [d.value for d in a.data] if a else []
+    M = o.matrix_world
+    res.append({"name": o.name, "points": [list(M @ v.co) for v in m.vertices], "faces": [list(p.vertices) for p in m.polygons],
+                "creases": [[e.vertices[0], e.vertices[1], 1e9 if c >= 0.999 else 10 * c * c] for e, c in zip(m.edges, cr) if c > 0]})
+json.dump({"unit": bpy.context.scene.unit_settings.scale_length, "objects": res}, open(out, "w"))
+print("DONE", len(res))
+'''
+
+
+def _blender():
+    import glob
+    import os
+    import shutil
+    p = os.environ.get("BLENDER") or shutil.which("blender")
+    c = sorted(glob.glob(r"C:\Program Files\Blender Foundation\Blender *\blender.exe"))
+    p = p or (c[-1] if c else None)
+    if not p:
+        raise CageError("Blender was not found (set the environment variable BLENDER to its program file)")
+    return p
+
+
+def from_blend(path, name="*", scale=1000.0):
+    """{object name: Cage} from a .blend: the meshes BEFORE their Subdivision modifier, with edge creases. scale: Blender works in
+    metres, we in mm. A sculpted or remeshed object is no cage: export it as STL and use from_mesh."""
+    import os
+    import subprocess
+    import tempfile
+    d = tempfile.mkdtemp()
+    s, o = os.path.join(d, "e.py"), os.path.join(d, "o.json")
+    with open(s, "w", encoding="utf-8") as f:
+        f.write(BLENDER_EXPORT)
+    r = subprocess.run([_blender(), "-b", os.path.abspath(path), "--python", s, "--", o, name], capture_output=True, text=True,
+                       errors="replace", timeout=300)
+    if not os.path.exists(o):
+        raise CageError("Blender gave no cage: " + " | ".join((r.stdout + r.stderr).strip().splitlines()[-4:])[:400])
+    with open(o, encoding="utf-8") as f:
+        data = json.load(f)
+    k = scale * (data["unit"] or 1.0)
+    return {x["name"]: Cage(np.asarray(x["points"]) * k, x["faces"], {(a, b): v for a, b, v in x["creases"]}) for x in data["objects"]}
