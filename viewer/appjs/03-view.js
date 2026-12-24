@@ -41,10 +41,19 @@ function setView(name, animate = true, dirOverride) {
   if (camera === ortho) { ortho.zoom = 1; ortho.updateProjectionMatrix(); }
   const up = Math.abs(dir.z) > 0.99 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
   flyTo(s.center.clone().addScaledVector(dir, dist), s.center.clone(), up, animate);
-  persp.near = dist / 1000; persp.far = dist * 100; persp.updateProjectionMatrix();
-  fitNear = persp.near;
 }
-let fitNear = 0.01;   // near plane of the last fit; wheel zoom lowers it when the camera gets closer
+/** Clip planes for where the camera is now, before every frame. A tab restored with the default near plane (0.01 mm) left
+ *  the depth buffer steps of 25 mm at 5 m: edges shone through plates and faces flickered. */
+function fitDepth() {
+  const d = camera.position.distanceTo(model.center), r = model.radius, look = camera.position.distanceTo(controls.target);
+  if (camera === ortho) {
+    const o = d + r * 12;
+    if (Math.abs(ortho.far / o - 1) > 0.1) { ortho.near = -o; ortho.far = o; ortho.updateProjectionMatrix(); }
+    return;
+  }
+  const near = Math.max(1e-5, look / 400, (d - r * 3) * 0.3), far = Math.max(d + r * 12, look * 2);
+  if (Math.abs(persp.near / near - 1) > 0.1 || Math.abs(persp.far / far - 1) > 0.1) { persp.near = near; persp.far = far; persp.updateProjectionMatrix(); }
+}
 function fitTo(sphere) {
   const dir = camera.position.clone().sub(controls.target).normalize();
   const dist = Math.max(sphere.radius, model.radius * 0.05) / Math.sin(THREE.MathUtils.degToRad(persp.fov / 2)) * 1.3;
@@ -58,6 +67,7 @@ let needOutline = false;
 // a second instead of every frame (a 700-part assembly kept the GPU busy all the time); IDLE_FRAME_MS is also
 // the most a change nobody announced can wait.
 const IDLE_FRAME_MS = 250;
+const BATCH = { min: 120, size: 100, rest: 400, maxTris: 12e6, layer: 7, on: true, parts: null, chunks: [] };   // 19-batch.js; here, because the first frame is drawn right below
 let renderUntil = 0, lastFrame = 0;
 const lastCamM = new THREE.Matrix4(), lastProjM = new THREE.Matrix4();
 function invalidate(ms = 500) { renderUntil = Math.max(renderUntil, performance.now() + ms); }
@@ -83,6 +93,7 @@ for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown',
   }
   tickMotion();
   controls.update();
+  fitDepth();
   camera.updateMatrixWorld();
   const now = performance.now();
   const camMoved = !lastCamM.equals(camera.matrixWorld) || !lastProjM.equals(camera.projectionMatrix);
@@ -92,6 +103,7 @@ for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown',
   if (needOutline) { needOutline = false; buildOutline(); }
   if (anim) measDirty = true;
   if (measDirty) { measDirty = false; for (const m of measurements) drawMeasurement(m); }
+  batchTick(now);
   renderMain();
   renderCube();
   renderTriad();

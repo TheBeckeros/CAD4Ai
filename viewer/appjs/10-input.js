@@ -97,10 +97,6 @@ cvs0().addEventListener('wheel', ev => {
   } else {
     camera.position.sub(P).multiplyScalar(f).add(P);
     controls.target.sub(P).multiplyScalar(f).add(P);
-    const d = camera.position.distanceTo(P);
-    persp.near = Math.max(1e-5, Math.min(fitNear, d / 400));
-    persp.far = Math.max(persp.far, camera.position.distanceTo(model.center) + model.radius * 4);
-    persp.updateProjectionMatrix();
   }
   controls.update();
 }, { passive: false, capture: true });
@@ -522,21 +518,14 @@ async function saveShot() {
   toast('Screenshot saved: ' + r.path.split(/[\\/]/).pop());
   return r.path;
 }
-/** Reload (R key): geometry again from disk, clip planes fitted to where the camera is now (a long zoom
- *  session leaves a tiny near plane and a huge far plane, the depth buffer runs out and faces flicker
- *  black), shadow map and AO buffers rebuilt. Camera, visibility and colours stay. */
+/** Reload (R key): geometry again from disk, every part built anew, shadow map and AO buffers rebuilt. Camera, visibility and colours stay. */
 async function reloadModel() {
   if (!model.info) return;
   try {
     const info = await api('/api/latest').catch(() => model.info);
+    for (const p of model.parts) p.sig = '';
     await loadModel(info.path ? info : model.info, true);
-    const s = visibleSphere(), d = camera.position.distanceTo(s.center);
-    persp.near = Math.max(1e-5, Math.max(d - s.radius, d / 50) / 1000);
-    persp.far = d + s.radius * 4; persp.updateProjectionMatrix();
-    fitNear = Math.max(persp.near, s.radius * 2.5 / 1000);
     if (camera === ortho) updateOrthoFrustum();
-    const od = ortho.position.distanceTo(s.center) + s.radius * 4;   // ±1e6 by default: depth steps of ~0.1 mm
-    ortho.near = -od; ortho.far = od; ortho.updateProjectionMatrix();
     if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
     composer?.dispose(); gtao?.dispose(); composer = null;
     renderer.setSize(view.clientWidth, view.clientHeight, false);
