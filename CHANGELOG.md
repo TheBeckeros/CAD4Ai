@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- `benchmark/designer/`: does Claude design better with this version? 28 briefs in 10 areas (sheet metal, standard parts, tables,
+  assemblies, mechanisms, frames, form, plastics, judgement) with criteria fixed beforehand, a grader that measures the geometry,
+  blind questions for a person and a report per area (`tests/test_designer_bench.py`, `tests/test_designer_refs.py`).
+
 ## [3.24.0] - 2026-12-24
 
 The guidance becomes a manual of the tools: a strong model needs to know what is here and how it is called, not how to
