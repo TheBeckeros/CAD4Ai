@@ -46,7 +46,9 @@ def prepare(a):
                 continue   # hotový běh se nepřepisuje
             os.makedirs(d)
             with open(os.path.join(d, "ZADANI.md"), "w", encoding="utf-8") as f:
-                f.write(t["brief"] + (tasks.TAIL_CHECK if t["id"] == "J2" else tasks.TAIL.format(model=t["model"])) + "\n")
+                s = t["brief"] + (tasks.TAIL_CHECK if t["id"] == "J2" else tasks.TAIL.format(model=t["model"])) + "\n"
+                # bez pluginu ani zmínka o jeho formátu: navedla by k jeho nástrojům na disku
+                f.write(s.replace(f"`{t['model']}.cad4ai` nebo ", "") if a.arm.startswith("bez-") else s)
             if a.arm.startswith("bez-"):   # nastavení složky má přednost před nastavením uživatele
                 os.makedirs(os.path.join(d, ".claude"))
                 with open(os.path.join(d, ".claude", "settings.json"), "w", encoding="utf-8") as f:
