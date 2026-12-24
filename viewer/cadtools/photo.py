@@ -94,7 +94,7 @@ LOOKS = {
 
 def photo(step, view="hero", look="studio", size=1000, samples=256, finish=(), focus=None, out=None, bevel=0.35, noise=0.075):
     try:
-        import numba  # noqa: F401
+        from . import trace      # sets the folder of the compiled code BEFORE numba is loaded: do not import numba here
     except ImportError:
         raise RuntimeError("photo needs numba: pip install numba (or cad4ai setup --fix)") from None
     from . import native
@@ -143,7 +143,6 @@ def photo(step, view="hero", look="studio", size=1000, samples=256, finish=(), f
         tp.append(np.full(len(F), n))
         pts.append(P[:: max(1, len(P) // 400)])
         parts.append(i.name)
-    from . import trace
     k = 2.0 / diag                                              # the scene is about 2 units big, its foot at the origin
     c0 = np.array([(x[0] + x[3]) / 2, (x[1] + x[4]) / 2, x[2]])
     P = (np.vstack(P_).astype(float) - c0) * k

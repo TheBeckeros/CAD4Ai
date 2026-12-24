@@ -102,7 +102,7 @@ def _daily():
         f.write(str(time.time()))
     flags = (0x00000008 | 0x08000000) if os.name == "nt" else 0  # DETACHED_PROCESS | CREATE_NO_WINDOW
     code = ("import sys; sys.path.insert(0, r'%s'); from cadtools import index, core, install, selfenhance, cases; "
-            "install.sync(); core.prune_cache(); cases.prune(); index.build(); selfenhance.analyze()") % HERE
+            "install.sync(); core.prune_cache(); cases.prune(); index.build(); selfenhance.analyze(); from cadtools import trace; trace.warm()") % HERE
     try:
         subprocess.Popen([sys.executable, "-B", "-c", code], creationflags=flags, stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)

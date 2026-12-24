@@ -37,6 +37,9 @@ def main():
         if abs(got - want) > .06:
             bad.append(f"{name} ball in a uniform sky: {got:.3f}, expected about {want}")
 
+    before = len(trace._render.signatures), len(trace._build.signatures), len(trace._atrous.signatures)
+    trace.warm()
+    warm = len(trace._render.signatures), len(trace._build.signatures), len(trace._atrous.signatures)
     calls = []
     real = subprocess.run
     subprocess.run = lambda *a, **k: calls.append(a) or real(*a, **k)
@@ -63,6 +66,9 @@ def main():
         k = photo._finish(w, m, (.5, .5, .5), False)[0]
         if k != want:
             bad.append(f"finish of {w} / {m}: {k}")
+    now = len(trace._render.signatures), len(trace._build.signatures), len(trace._atrous.signatures)
+    if now != warm:
+        bad.append(f"a photograph compiled again after warm(): {before} -> {warm} -> {now} variants")
     if bad:
         print("FAIL\n  " + "\n  ".join(bad))
         return 1

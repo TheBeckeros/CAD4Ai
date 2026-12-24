@@ -34,7 +34,10 @@ body, skin = c.layer(zone, 2.2, texture=fn, levels=5)      # a gap and without a
 Seat other parts exactly: build them a little into the body and cut with it, `handle.cut(body)`. Worked example with five parts:
 `examples/konvice/konvice.py`; a grip with finger grooves and a ribbed rubber layer: `examples/rukojet/rukojet.py`.
 
-## From a mesh or from Blender
+## From a picture, a mesh or a Blender file
+- `S.from_views("front.png", "side.png", height=180)`: silhouettes (dark on plain light, or a transparent background) become a body;
+  handles and spouts get a round section by their own width. With the front alone it is blown up like a balloon (`depth=60`): a bird,
+  a toy, a logo. A start to shape further, hollows and faces are not in an outline.
 - `S.from_mesh("scan.stl", cells=12)`: any closed mesh (sculpted, scanned, generated) becomes a cage and a solid by itself. Read
   **both** numbers: `c.fit_error` (surface to mesh) and `c.fit_missed` (mesh to surface). Lost ears and thorns show only in the
   second; more `cells` bring them back (a head: 12 blocks missed 2.0 mm, 26 blocks 0.27 mm, 45 s).

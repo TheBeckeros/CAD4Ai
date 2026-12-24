@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- `subd.from_views`: one or two silhouettes become an organic body; handles and spouts get a round section of their own width.
+
+### Fixed
+- The lock a killed process left blocked others for up to 15 minutes; it is taken over at once (`tests/test_lock.py`).
+- `cad4ai photo` compiled its renderer again on every call when numba was loaded before its cache folder was set.
+
 ## [3.25.0] - 2026-12-25
 
 Organic shapes as real CAD solids, and photographs to judge them by. Nothing here needs another program.

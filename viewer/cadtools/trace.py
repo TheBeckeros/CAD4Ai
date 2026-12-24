@@ -499,6 +499,7 @@ def _atrous(c, var, alb, nor, dep, step, kc):
 
 
 def _denoise(img, var, aux):
+    img, var, aux = (np.ascontiguousarray(a, np.float64) for a in (img, var, aux))
     alb = np.maximum(aux[..., :3], 0.02)
     n = aux[..., 3:6]
     nor = n / np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-9)
@@ -509,7 +510,7 @@ def _denoise(img, var, aux):
     from scipy.ndimage import uniform_filter
     v = uniform_filter(v, 5)
     for k, step in enumerate((1, 2, 4, 8)):
-        c, v = _atrous(c, v, alb, nor, dep, step, 3.0)
+        c, v = _atrous(*(np.ascontiguousarray(a) for a in (c, v, alb, nor, dep)), step, 3.0)
     return c * alb
 
 
@@ -528,6 +529,15 @@ def agx(rgb):
     return np.clip(np.maximum(y, 0) @ B.T, 0, 1)
 
 
+def warm():
+    """Compile once in the background (a minute after an update), so that the first photograph does not wait for it."""
+    P = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], float)
+    F = np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
+    cam = np.array([3, 3, 3, -.7, .7, 0, -.4, -.4, .8, -.58, -.58, -.58, .2, .15], float)
+    lamp = np.array([[0, 0, 5, 1, 0, 0, 0, 1, 0, 0, 0, -1, 1, 1, 5, 5, 5]], float)
+    render(P, P, F, np.zeros(4, int), np.zeros(4, int), np.array([[.5, .5, .5, .5, 0, 0, 0, 0]], float), cam, lamp, np.ones(3), (16, 12), 16)
+
+
 def render(P, N, F, tri_mat, tri_part, mats, cam, lights, sky, size, samples, bevel=0.0, floor_mat=-1, exposure=0.0, noise=0.08, seconds=40):
     """P, N: points and normals, F: triangles, mats: rows [r, g, b, rough, metal, glass, coat, wood], cam: _camera(), lights: _light() rows.
     Goes on in rounds until the mean noise is below `noise`, `samples` are reached or the time is up. -> (8-bit image, info)"""
@@ -535,13 +545,16 @@ def render(P, N, F, tri_mat, tri_part, mats, cam, lights, sky, size, samples, be
     t0 = time.time()
     T = P[F]
     lo, hi = T.min(1), T.max(1)
-    order, box, ref = _build(lo, hi, (lo + hi) / 2, 4)
+    order, box, ref = _build(*(np.ascontiguousarray(a, np.float64) for a in (lo, hi, (lo + hi) / 2)), 4)
     T = T[order]
     V = np.concatenate([T[:, 0], T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]], 1).astype(np.float64)
     M = N[F][order].reshape(-1, 9).astype(np.float64)
     tm, tp = np.asarray(tri_mat)[order], np.asarray(tri_part)[order]
     W, H = size
-    args = (W, H, 1, cam, box, ref, V, M, tm, tp, mats, mats[:, 5] > 0, lights, np.asarray(sky, float), floor_mat, bevel)
+    f8, i8 = (lambda a: np.ascontiguousarray(a, np.float64)), (lambda a: np.ascontiguousarray(a, np.int64))
+    # exactly one signature: any other type or memory layout would compile for a minute again
+    args = (int(W), int(H), 1, f8(cam), f8(box), i8(ref), f8(V), f8(M), i8(tm), i8(tp), f8(mats), np.ascontiguousarray(mats[:, 5] > 0),
+            f8(lights), f8(sky), int(floor_mat), float(bevel))
     img = sq = aux = 0
     n, step = 0, 16
     while n < samples:

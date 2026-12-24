@@ -879,7 +879,8 @@ class Cage:
                 nb[a, b] = nb[b, a] = 1
         lap = np.eye(len(self.P)) - nb / np.maximum(nb.sum(1, keepdims=True), 1)
         tree = cKDTree(T)
-        from scipy.sparse import csr_matrix
+        from scipy.sparse import bmat, csr_matrix
+        from scipy.sparse.linalg import splu
         S = csr_matrix(np.where(np.abs(A) > 1e-12, A, 0))
         some = np.random.default_rng(0).permutation(len(T))[:12000]
         gap = float(np.median(cKDTree(A @ self.P).query(A @ self.P, k=2)[0][:, 1]))      # spacing of our own samples
@@ -906,17 +907,19 @@ class Cage:
             # normal equations over the free points, coordinates coupled by the plane term
             W = np.einsum("ni,nj->nij", n, n) + soft * np.eye(3)
             B = S[row][:, free]
-            H = np.empty((3 * len(free), 3 * len(free)))
+            H = [[None] * 3 for _ in range(3)]
             for i in range(3):
                 for j in range(i, 3):
-                    h = (B.T @ B.multiply(W[:, i, j][:, None]).tocsr()).toarray()
-                    H[i::3, j::3] = h
-                    H[j::3, i::3] = h.T
+                    h = B.T @ B.multiply(W[:, i, j][:, None]).tocsr()
+                    H[i][j] = h
+                    H[j][i] = h.T
             r = np.einsum("nij,nj->ni", W, q - L[row])
             g = (B.T @ r).reshape(-1)
             LL = lap[:, free].T @ lap[:, free] * (stiff * len(L) / len(self.P))
-            H += np.kron(LL + 1e-6 * np.eye(len(free)), np.eye(3))
-            x = np.linalg.solve(H, g).reshape(-1, 3)
+            for i in range(3):
+                H[i][i] = H[i][i] + csr_matrix(LL + 1e-6 * np.eye(len(free)))
+            x = splu(bmat(H, format="csc"), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0, options={"SymmetricMode": True}).solve(
+                g.reshape(-1, 3).T.reshape(-1)).reshape(3, -1).T
             self.P[free] += x
         L = A @ self.P
         L, Q, _, _ = self.sample(3)
@@ -1181,24 +1184,32 @@ def _manifold(B, w):
         B = lab == 1 + np.argmax(np.bincount(lab[B])[1:])
     if not B.any():
         raise CageError("the mesh is thinner than the blocks everywhere: raise cells")
+    ok = _clean_corners()
+    bit = 1 << np.arange(8).reshape(2, 2, 2)
     for _ in range(200):
-        bad = None
-        for i, j, k in np.argwhere(np.ones(np.array(B.shape) - 1, bool)):
+        code = sum(bit[a, b, c] * B[a:B.shape[0] - 1 + a, b:B.shape[1] - 1 + b, c:B.shape[2] - 1 + c].astype(int)
+                   for a in (0, 1) for b in (0, 1) for c in (0, 1))
+        bad = np.argwhere(~ok[code])
+        if not len(bad):
+            return B[1:-1, 1:-1, 1:-1]
+        for i, j, k in bad:
             c = B[i:i + 2, j:j + 2, k:k + 2]
-            if 0 < c.sum() < 8 and (label(c)[1] > 1 or label(~c)[1] > 1):
-                bad = (i, j, k)
-                e = np.where(c, -1, w[i:i + 2, j:j + 2, k:k + 2])
-                q = np.unravel_index(e.argmax(), e.shape)
-                B[i + q[0], j + q[1], k + q[2]] = True
-        if bad is None:
-            return B[1:-1, 1:-1, 1:-1] if not (B[0].any() or B[-1].any() or B[:, 0].any() or B[:, -1].any() or B[:, :, 0].any()
-                                              or B[:, :, -1].any()) else _inner(B)
+            if ok[int((bit * c).sum())]:
+                continue                                   # mended by a neighbour meanwhile
+            e = np.where(c, -1, w[i:i + 2, j:j + 2, k:k + 2])
+            q = np.unravel_index(e.argmax(), e.shape)
+            B[i + q[0], j + q[1], k + q[2]] = True
     raise CageError("no clean cage at this number of blocks: try another `cells`")
 
 
-def _inner(B):
-    C = B[1:-1, 1:-1, 1:-1].copy()       # a filled block outside the grid is dropped; one more pass decides
-    return C
+def _clean_corners():
+    """For the 256 ways to fill the 8 blocks round a grid point: do the full and the empty ones each hang together by whole faces?"""
+    from scipy.ndimage import label
+    out = np.zeros(256, bool)
+    for v in range(256):
+        c = ((v >> np.arange(8)) & 1).astype(bool).reshape(2, 2, 2)
+        out[v] = label(c)[1] <= 1 and label(~c)[1] <= 1
+    return out
 
 
 BLENDER_EXPORT = r'''
@@ -1258,3 +1269,155 @@ def from_blend(path, name="*", scale=1000.0):
         data = json.load(f)
     k = scale * (data["unit"] or 1.0)
     return {x["name"]: Cage(np.asarray(x["points"]) * k, x["faces"], {(a, b): v for a, b, v in x["creases"]}) for x in data["objects"]}
+
+
+# ---------------------------------------------------------------- from pictures
+
+def _mask(img, px=220):
+    """Silhouette of a picture: True = body. Transparent background, else whatever differs from the colour of the border. Cropped to
+    the body, at most px high; row 0 = bottom."""
+    from PIL import Image
+    if isinstance(img, np.ndarray):
+        m = img.astype(bool)
+    else:
+        im = Image.open(img) if isinstance(img, str) else img
+        a = np.asarray(im.convert("RGBA")).astype(float)
+        if a[..., 3].min() < 128:
+            m = a[..., 3] >= 128
+        else:
+            rgb = a[..., :3]
+            rim = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]])
+            bg = np.median(rim, 0)
+            noise = np.percentile(np.abs(rim - bg).max(1), 95)
+            m = np.abs(rgb - bg).max(2) > max(40, 2.5 * noise)
+    from scipy.ndimage import binary_closing, binary_opening, label, zoom
+    m = binary_opening(binary_closing(np.pad(m, 4), iterations=2), iterations=1)
+    lab, k = label(m)
+    if not k:
+        raise CageError("no silhouette in the picture: a dark body on a plain light background works best")
+    m = lab == 1 + np.argmax(np.bincount(lab[m])[1:])
+    r, c = np.nonzero(m.any(1))[0], np.nonzero(m.any(0))[0]
+    m = m[r[0]:r[-1] + 1, c[0]:c[-1] + 1]
+    s = px / max(m.shape)
+    return zoom(m.astype(float), s, order=1)[::-1] > .5 if s < 1 else m[::-1]
+
+
+def _local_radius(m):
+    """(distance to the outline, radius of the largest circle inside the mask that covers the pixel), in pixels."""
+    from scipy.ndimage import distance_transform_edt, maximum_filter
+    d = distance_transform_edt(np.pad(m, 1))[1:-1, 1:-1]
+    out = np.zeros(m.shape)
+    yy, xx = np.nonzero((d == maximum_filter(d, 3)) & m)
+    o = np.argsort(d[yy, xx])
+    for y, x in zip(yy[o], xx[o]):                 # small circles first, larger ones paint over them
+        r = d[y, x]
+        k = int(math.ceil(r))
+        a, b, c, e = max(0, y - k), min(m.shape[0], y + k + 1), max(0, x - k), min(m.shape[1], x + k + 1)
+        g, q = np.ogrid[a:b, c:e]
+        s = out[a:b, c:e]
+        s[(g - y) ** 2 + (q - x) ** 2 <= r * r] = r
+    return d, np.where(m, np.maximum(out, d), 0)
+
+
+def _inflate(m):
+    """Height of a cushion over a mask, 0 at its border, 1 at its highest: round like a balloon (a Poisson equation, its root)."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.linalg import spsolve
+    M = np.pad(m, 1)
+    idx = -np.ones(M.shape, int)
+    idx[M] = np.arange(M.sum())
+    r, c = np.nonzero(M)
+    I, J, V = [idx[r, c]], [idx[r, c]], [np.full(len(r), 4.0)]
+    for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        k = idx[r + dr, c + dc]
+        ok = k >= 0
+        I.append(idx[r, c][ok])
+        J.append(k[ok])
+        V.append(np.full(ok.sum(), -1.0))
+    A = coo_matrix((np.concatenate(V), (np.concatenate(I), np.concatenate(J)))).tocsc()
+    h = np.zeros(M.shape)
+    h[M] = np.sqrt(np.maximum(spsolve(A, np.ones(len(r))), 0))
+    return (h / h.max())[1:-1, 1:-1]
+
+
+def views_mesh(front, side=None, height=100.0, depth=None, n=2.3, px=150):
+    """The body of one or two silhouettes as a mesh. front = seen along +Y (width X, height Z), side = seen from +X (depth Y to the
+    right). With a side view every level is a superellipse (exponent n) as wide and as deep as the pictures say, thin branches (a
+    handle) stay as deep as they are wide; without one the front is blown up like a balloon to `depth` (default: its thickness)."""
+    import trimesh
+    from scipy.ndimage import gaussian_filter
+    A = _mask(front, px)
+    h = height / A.shape[0]                                     # mm per pixel
+    H, W = A.shape
+    X = (np.arange(W) + .5 - W / 2) * h
+    if side is None:
+        from scipy.ndimage import distance_transform_edt
+        thick = 2 * distance_transform_edt(np.pad(A, 1))[1:-1, 1:-1].max() * h
+        half = _inflate(A) * (depth or thick) / 2
+        D = half.max() * 1.15 + 3 * h
+        Y = np.arange(-D, D + h, h)
+        f = half[:, :, None] - np.abs(Y)[None, None, :]
+        f = np.where(A[:, :, None], f, np.maximum(-np.abs(Y)[None, None, :], -3 * h) - h)
+    else:
+        from scipy.ndimage import label
+        B = _mask(side, px)
+        z = np.linspace(0, B.shape[0] - 1, H)
+        hb = height / B.shape[0]
+        k = hb * B.shape[1] / 2
+        Y = np.arange(-k - 3 * h, k + 4 * h, h)
+        f = np.full((H, W, len(Y)), -1.0)
+        dt, wide = _local_radius(A)
+        from scipy.ndimage import binary_opening, distance_transform_edt
+        q = max(3, int(round(0.9 * wide.max())))               # where a square of about half the body fits: the body with its corners
+        big = binary_opening(np.pad(A, q), np.ones((q, q)))[q:-q, q:-q]
+        away = distance_transform_edt(~big)
+        bits, k = label(A & ~big)                              # what sticks out of the body: far = a branch (a handle, a spout),
+        branch = np.zeros_like(A)                              # round by its own width; near = just a corner of the body
+        for q in range(1, k + 1):
+            if away[bits == q].max() > 0.35 * wide.max():
+                branch |= bits == q
+        core = A & ~branch
+        mid = (np.nonzero(B.any(0))[0].mean() + .5 - B.shape[1] / 2) * hb
+        half = np.sqrt(np.maximum(wide ** 2 - (wide - np.minimum(dt, wide)) ** 2, 0)) * h
+        fb = np.where(branch[:, :, None], half[:, :, None] - np.abs(Y - mid)[None, None, :], -1.0)
+        for r in range(H):
+            row = np.nonzero(B[int(round(z[r]))])[0]
+            if not len(row):
+                continue
+            y0, y1 = (row[0] - B.shape[1] / 2) * hb, (row[-1] + 1 - B.shape[1] / 2) * hb
+            lab, c = label(core[r])
+            runs = [np.nonzero(lab == i + 1)[0] for i in range(c)]
+            for q in runs:
+                a, b = (q[-1] + 1 - q[0]) * h / 2, (y1 - y0) / 2
+                u = np.abs((X[q] - (X[q[0]] + X[q[-1]]) / 2) / a)[:, None]
+                v = np.abs((Y - (y0 + y1) / 2) / b)[None, :]
+                f[r, q] = np.maximum(f[r, q], (1 - (u ** n + v ** n) ** (1 / n)) * min(a, b))
+        f = np.clip(np.maximum(f, fb), -2 * h, None)
+    f = gaussian_filter(np.pad(f, 4, constant_values=f.min()), 1.6)
+    from vtkmodules.util import numpy_support as ns
+    from vtkmodules.vtkCommonDataModel import vtkImageData
+    from vtkmodules.vtkFiltersCore import vtkFlyingEdges3D
+    im = vtkImageData()
+    im.SetDimensions(f.shape[2], f.shape[1], f.shape[0])
+    im.SetSpacing(h, h, h)
+    im.SetOrigin(float(Y[0]) - 4 * h, float(X[0]) - 4 * h, -3.5 * h)
+    im.GetPointData().SetScalars(ns.numpy_to_vtk(f.astype(np.float32).reshape(-1), deep=True))
+    e = vtkFlyingEdges3D()
+    e.SetInputData(im)
+    e.SetValue(0, 0.0)
+    e.Update()
+    o = e.GetOutput()
+    P = ns.vtk_to_numpy(o.GetPoints().GetData())[:, [1, 0, 2]].astype(float)
+    F = ns.vtk_to_numpy(o.GetPolys().GetConnectivityArray()).reshape(-1, 3)
+    t = trimesh.Trimesh(P, F)
+    if t.volume < 0:
+        t.invert()
+    return max(t.split(only_watertight=False), key=lambda q: len(q.faces)) if t.body_count > 1 else t
+
+
+def from_views(front, side=None, height=100.0, depth=None, n=2.3, cells=12):
+    """A cage from pictures: the silhouette from the front, better also from the side (files, PIL pictures or masks). A start to be
+    shaped further, not a finished product: what the outline does not show (a hollow, a face) is not there."""
+    c = from_mesh(views_mesh(front, side, height, depth, n), cells)
+    c.P[:, 2] -= c.size()[1][2]
+    return c

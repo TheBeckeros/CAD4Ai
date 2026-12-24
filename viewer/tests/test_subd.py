@@ -86,6 +86,17 @@ def main():
     ok("layer", body.valid and lay.valid and abs(body.volume + lay.volume - whole) < 1e-4 * whole, (body.volume, lay.volume, whole))
     both = body.solid.intersect(lay.solid)
     ok("layer does not overlap its body", sum(s.Volume() for s in both.Solids()) < 1e-3 * lay.volume)
+    # pictures: a disc blown up to a ball; a body with a handle keeps its hole and a round handle
+    y, x = np.mgrid[0:200, 0:240]
+    disc = (x - 120) ** 2 + (y - 100) ** 2 < 80 ** 2
+    m = S.views_mesh(disc, height=100)
+    ok("disc -> ball", abs(m.volume / (math.pi / 6 * 100 ** 3) - 1) < .05 and max(abs(m.extents - 100)) < 4, (m.volume, m.extents))
+    mug = ((x > 40) & (x < 150) & (y > 20) & (y < 180)) | (((x - 150) ** 2 + (y - 100) ** 2 < 60 ** 2) & ((x - 150) ** 2 + (y - 100) ** 2 > 42 ** 2) & (x > 140))
+    side = (x > 60) & (x < 170) & (y > 20) & (y < 180)
+    m = S.views_mesh(mug, side, height=100)
+    grip = m.vertices[m.vertices[:, 0] > m.bounds[1][0] - 6]
+    ok("handle from a picture", m.euler_number == 0 and np.ptp(grip[:, 1]) < 14 and abs(np.ptp(m.vertices[:, 1]) - 68) < 4,
+       (m.euler_number, np.ptp(grip[:, 1]), np.ptp(m.vertices[:, 1])))
     # textures stay solids
     c = S.revolve([(38, 0), (40, 30), (34, 80), (36, 120)], n=12)
     b = c.solid(levels=4, texture=lambda p, n: 0.8 * math.cos(12 * math.atan2(p[1], p[0])) * (1 - abs(n[2])))

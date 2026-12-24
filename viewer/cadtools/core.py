@@ -271,13 +271,35 @@ def cache_path(path, tool, args="", version=None):
     return os.path.join(CACHE, tool, h + ".json")
 
 
+def _orphan(path):
+    """Remove the lock of a process that is gone. Windows refuses to delete a file its holder still has open, so a lock that can be
+    deleted has no holder; elsewhere the number of the process written into it decides."""
+    try:
+        if os.name != "nt":
+            with open(path, encoding="utf-8") as f:
+                pid = int(f.read() or 0)
+            if not pid:
+                return False
+            try:
+                os.kill(pid, 0)
+                return False
+            except ProcessLookupError:
+                pass
+        os.remove(path)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
 def lock(path, ready, stale=900):
     """Take the lock file `path` (created exclusively) -> (fd, None). While another process holds it, wait for it
-    and return (None, result) as soon as ready() gives a result (the other process did the work). A lock older than
-    `stale` seconds is a crashed process's and is taken over; after ~15 min of waiting (None, None): go on unlocked."""
-    for _ in range(3600):
+    and return (None, result) as soon as ready() gives a result (the other process did the work). The lock of a killed
+    process is taken over at once (_orphan), any lock older than `stale` seconds too; after ~15 min (None, None): go on unlocked."""
+    for turn in range(3600):
         try:
-            return os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY), None
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, str(os.getpid()).encode())
+            return fd, None
         except (FileExistsError, PermissionError):   # Windows: a lock file just deleted by its holder says "denied"
             try:
                 if time.time() - os.path.getmtime(path) > stale:
@@ -285,6 +307,8 @@ def lock(path, ready, stale=900):
                     continue
             except OSError:
                 time.sleep(0.01)
+                continue
+            if turn and _orphan(path):
                 continue
             time.sleep(0.25)
             res = ready()
