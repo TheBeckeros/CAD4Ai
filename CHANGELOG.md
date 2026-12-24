@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.24.0] - 2026-12-24
+
+The guidance becomes a manual of the tools: a strong model needs to know what is here and how it is called, not how to
+design. Library, tables, checks, viewer and SolidCraft stay as they were.
+
+### Changed
+- **Skills are shorter and state facts.** `cad-tools` 4613 -> about 1100 words, `cad-form` 2002 -> 1000, `cad-review`
+  986 -> 550, `cad-self-enhance` 2009 -> 530. Nothing of the reference was dropped: `cad-tools/commands.md`, `library.md`,
+  `moving-parts.md` and `cad-review/rounds.md` are read when needed. Prescribed workflows, gates and sign-offs are gone.
+- **One orientation instead of three overlapping texts.** The mod no longer adds its CAD conventions to every chat
+  (also those without CAD); a CAD session gets one short orientation plus four working rules.
+- **Book-keeping stays out of design sessions.** The self-enhance duties, the "record how you solved it" requests and the
+  Stop hook that held a session up now apply only in the plugin's repository. Solved failures are still recalled everywhere.
+- Library candidates are reported only for the model they are in, two at most; one long turned part is no profile.
+
+### Fixed
+- **A library part keeps its identity under any name.** `place("6204-2RS")` added as `BRG_FIXED` was no bearing for the
+  checks: `retain` skipped it and answered "OK (0 shaft parts)", the inspector called its balls and rings a split part. The
+  export now records what `parts.place()` put there and `parts.json` gets standard, type and pieces
+  (`tests/test_library_identity.py`).
+- `retain` says "nothing checked" instead of "OK" when it recognised no part.
+- A saved portable project lacked `skin.js`, so its viewer would not load (`tests/test_guards.py`).
+
+### Added
+- `tests/test_guidance_lean.py`: budgets for what every session pays for, and no reference file without a pointer.
+
 ## [3.23.2] - 2026-12-15
 
 ### Fixed

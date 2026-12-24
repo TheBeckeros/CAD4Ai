@@ -131,10 +131,14 @@ if wc:
     check("[CAD4Ai memory]" not in t, f"the same hint came twice in one session: {t}")
 TB4 = "Traceback (most recent call last):\nZeroDivisionError: division by zero in gear pitch"
 hook("post", run_ev("s3", "python gear.py", TB4, "PostToolUseFailure"))
-gc = next((c for c in cases._read() if "zerodivisionerror" in c.get("sig", "")), {"id": -1})
 rc, t = hook("post", run_ev("s3", "python gear.py", "done, exported gear.cad4ai"))
-check(f"self-enhance solved {gc['id']}" in t, f"a pass after a failure did not ask to record it: {t}")
-rc, t = hook("post", run_ev("s3", "python gear.py", "done"))
+check("self-enhance solved" not in t, f"a design session was asked to do the plugin's book-keeping: {t}")
+in_repo = lambda *a: dict(run_ev(*a), cwd=ROOT)  # noqa: E731 - the plugin's own repository
+TB5 = "Traceback (most recent call last):\nIndexError: list index out of range in rack teeth"
+hook("post", in_repo("s3r", "python rack.py", TB5, "PostToolUseFailure"))
+rc, t = hook("post", in_repo("s3r", "python rack.py", "done"))
+check("self-enhance solved" in t, f"a pass after a failure in the plugin's repository did not ask to record it: {t}")
+rc, t = hook("post", in_repo("s3r", "python rack.py", "done"))
 check("self-enhance solved" not in t, f"the record prompt came twice: {t}")
 with open(cases.STORE, "a", encoding="utf-8") as fh:
     fh.write("garbage\n")
@@ -170,6 +174,7 @@ o = hook_raw("stop", stop_ev)
 check(o.get("decision") == "block" and "self-enhance recipe" in o.get("reason", "") and "solidcraft" in o.get("reason", ""),
       f"exploration did not ask for a recipe: {o}")
 check(hook_raw("stop", stop_ev) == {}, "the recipe request came twice")
+check(hook_raw("stop", dict(stop_ev, session_id="r1m", cwd=MODEL_DIR)) == {}, "a design session was held up at its end")
 check(hook_raw("stop", dict(stop_ev, session_id="r2", stop_hook_active=True)) == {}, "blocked with stop_hook_active")
 TR2 = os.path.join(HOME, "t2.jsonl")
 transcript(TR2, n_calls=3, n_lookups=0, n_failed=0)

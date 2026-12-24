@@ -1,0 +1,62 @@
+# The cad4ai command line
+
+Reference of the skill `cad-tools`: `python "<CAD4Ai>/viewer/cad4ai.py" <command> ...`. Results are cached per file version, so
+repeating a call is free.
+
+Easily overlooked, each replaces a throwaway script:
+- About to `place()` a part in a script just to see its size: `std CODE` gives `envelope` (box in the place() frame).
+- The user asks for weight, centre of gravity or "how heavy": `mass M.cad4ai` (materials from parts.json). Its
+  `warnings` name parts whose material the density table lacks (counted as steel: fix the name). Freeform volumes
+  are checked against the mesh and integrated exactly when OCCT's default is off by 1 %+; errors under ~1 % remain -
+  how exact it is and why: `benchmark/mass_accuracy/README.md`.
+- A part will be printed, milled or moulded: `dfm M.cad4ai PART --process ...` before saying done.
+- You are trying values of a parameter by hand (rebuild, look, change): `optimize S.py --vary P=a..b ...`.
+- A vendor sent a STEP (motor, rail, gearbox): `vendor V.step` for its envelope, mounting holes and shafts;
+  a foreign STEP to work on: `convert X.step`.
+- Variants were exported (`<name>@<label>`): `variants M` compares them in one table.
+- A written summary for someone else: `report M.cad4ai`. Parts list for parts.json by hand: `partsjson M.cad4ai`.
+- A PDF (data sheet, drawing) and no poppler on the PC: `pdf FILE --pages 1-3` gives PNG pages and their text.
+- A hollow tube or rectangular profile in a script: `cadtools.prim.tube(p0, p1, w, h, t)`; a cap or plug inside a
+  solid bar is a collision, the hook says so.
+
+| Need | Command |
+|---|---|
+| What is in the model (parts, sizes, mass, hole patterns with PCD/pitch) | `summary M.cad4ai` (`--json`, `--full`) |
+| What my rebuild changed | `diff M.cad4ai` (the hook already reports this after a Bash run that saves a model) |
+| Collisions / clearances (all pairs, all cores) | `collide M.cad4ai --limit 0.5` |
+| Holes, shafts, planes of one part | `holes M.cad4ai PART` (planes: outward normal `n`, `d` = n·p, `dev` = flatness; flat B-spline faces of foreign STEPs count, `surface: bspline`) |
+| **Any geometry question** (box, size, volume, mass, centre, faces by selector, holes, distance, overlap volume, section, which part is at a point, biggest parts) | `query M.cad4ai "bbox P" "dist A B" "overlap A B" "faces P >Z" "holes P" "section P Z=120" "at x,y,z" "largest 5"`: many questions, one model load, globs (`G_*`) allowed. **Never import the STEP in a throwaway CadQuery script to measure it.** |
+| Distance between parts, section, mass | `dist M.cad4ai A B`, `section M.cad4ai "Z=20"` (writes SVG), `mass M.cad4ai` |
+| Set a parts.json / motion.json field | `set M.cad4ai parts PART type=fastener standard="ISO 4017 M5x16"`, `set M.cad4ai motion PREFIX motion=hinge` (validated, atomic; `PART key=` removes the key). Never a load-edit-dump json script. |
+| All checks of a changed model in one call (level 3 with stress) | `verify M.cad4ai --level 2` / `--level 3 [--fem "part=P fix=xmin load=xmax=0,0,-100"]` |
+| Check a script before running | `lint S.py [--info]` |
+| Fill parts.json | `partsjson M.cad4ai` (also automatic) |
+| Script fails (fillet, chamfer, boolean, shell...) | `doctor S.py`: failing line, category, largest radius that works, whether removing the line helps. **Run it before trying fixes by hand.** |
+| Standard parts | `std "ISO 4762 M5x16"`, `std hole M5`, `std key 30`, `std 6204`, `std NEMA17`, `std list` |
+| Purchased part from a vendor STEP | `vendor V.step`: envelope, mounting faces, hole patterns, shafts |
+| Stress / deflection | `fem M.cad4ai PART --fix hole:6.6 --load "zmax=0,0,-200" [--material al]` |
+| Manufacturability | `dfm M.cad4ai PART --process print|mill|mould` |
+| What holds every part, does it move with its holder | `attach M.cad4ai` (floating / misgroup / cross); after every export, any size. A catalogue / layout sheet: `"layout": "catalog"` in parts.json |
+| Does the design hold, work and make sense as a whole | `inspect M.cad4ai --level 1 [--images]` (faults by cause with the script line to fix; level 0 runs after every export); `ask M "holds X"`; the whole loop with agents: skill `cad-review` |
+| What each part is for and whether geometry proves it | `contract M [--faults]` (parts.json `kind`, `held_by`, `through`, `connects`, `within`, `needs`, `medium`, `gap`, `service`; type library `cadtools/insight/library.py`); checked by `inspect --level 1` (classes T1-T9) |
+| Risk spots with a yes/no question each | `hotspots M [--images] [--top 12]` -> `<model>.insight/hotspots.md` for the visual-critic (narrow mode) |
+| Do the checks catch faults in THIS model | `mutate M [--classes T1,T5,T6,E,T7,T8]` (seeded faults on copies, catch rate per class) |
+| A row of boards / tiles / battens / balusters | `from cadtools.layout import layout, even, check_pieces` - from the anchors, no sliver (`layout(span, module, anchors, min_piece)`), equal gaps (`even(span, member, max_gap=...)`), post-condition after a cut |
+| Route a cable / hose / pipe / duct | `from cadtools.routing import Router` - obstacles, keep-outs, zones, passable walls (holes as cutters), clearance, bend radius, space reserved per route, fixings; `r.parts_json()` gives the contracts |
+| Cut a hole for a pipe / cable / shaft | `from cadtools.insight.record import safe_cut; safe_cut(part, tools, target="NAME", carriers=["PIPE_1", ...])` - warns when the part falls apart or a load-bearing part is notched; the inspector checks every carrier passes its hole |
+| Can every screw / nut come out along its axis | `access M.cad4ai` ("design" = never, blocked by what it holds; "order" = another part first); after every export, only the fasteners near a change are pulled again |
+| Is every shaft part held both ways, fittable; pairs opposed; set screws on the shaft | `retain M.cad4ai` (loose / groove / mount / tandem / setscrew) |
+| Does it work, not just fit: motion path + end stops, size bounds per machine type, adjustments one hand / no tool, boxes instead of a mechanism | `function M.cad4ai` (also in `verify` and after export; parts.json `"machine"`, `"adjust"`) |
+| What sits on this shaft / axis, where, which diameters | `stack M.cad4ai PART` (the axis as a table: t0..t1, inner / outer radius) |
+| Find best parameter values | `optimize S.py --vary WALL=1..6 --minimize mass --subject "fem.max_disp_mm<0.2" --fem "..."` |
+| A picture is really needed | `views M.cad4ai [--highlight A]` then Read the PNG (one image instead of several screenshots) |
+| A close-up of a detail, or a look inside | `views M.cad4ai --focus PART_ PREFIX2 [--margin 15]` frames those parts (others grey, cut to the frame); `--clip "y>=0"` cuts the model by a plane and keeps that side (keep the far side of the view you want to look into). Never an own matplotlib render |
+| Built something similar before? | `find "bearing housing 6204"` (`index` rebuilds the index) |
+| A big machine (hundreds of parts) | in the script: `from cadtools.prim import Builder, frame, move, box, cyl, cut_all, hole_tools, tslot_tool, prism, revolve_z, TAP, CLR, CB`: instanced library parts placed by anchor, parts.json records, tapped holes with thread marks, one boolean for many holes (the frezka / legpress helpers; never copy them into the project) |
+
+Notes
+- Part names: exact, or a case-insensitive substring; `*` = all.
+- Standard parts in a script: `std` prints the import line; `part(code)` returns a cq.Workplane (screws: head on Z=0, shank to -Z). Threads are not modelled; fastener overlaps are listed apart from real collisions (by parts.json `type: fastener` or a name like M5x16 / ISO 4762).
+- FEM regions: `xmin..zmax`, `plane:Z=20`, `box:x0,y0,z0,x1,y1,z1`, `hole:6.6`, `hole:6.6@x,y,z`. Voxel FEM: good for comparing variants (±10-30 %), not for certification; report `vm_p99_5_MPa` rather than the raw maximum.
+- `doctor` and `optimize` run sandbox copies of the script: the real model files are never overwritten (exports are redirected). `optimize --apply` writes the best values into the script.
+- Long jobs (fem with many elements, optimize, index): run in the background.

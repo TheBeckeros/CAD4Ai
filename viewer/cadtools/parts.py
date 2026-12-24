@@ -298,7 +298,32 @@ def place(code_or_wp, at=(0, 0, 0), up=(0, 0, 1), anchor=None, spin=0.0, code=No
         axis, ang = fr
         wp = wp.rotate((0, 0, 0), axis, math.degrees(ang))
         a = _rot(a, axis, ang)
-    return wp.translate(tuple(at[i] - a[i] for i in range(3)))
+    r = wp.translate(tuple(at[i] - a[i] for i in range(3)))
+    if code:   # what it is stays with the part under any name in the assembly (insight.record -> parts.json)
+        r._cad4ai_std = _identity(code, r, kw)
+    return r
+
+
+_IDENT = {}
+
+
+def _identity(code, wp, kw):
+    """parts.json facts of a library part: standard, type (when it says something) and pieces (a bearing has 4 solids)."""
+    key = (code, repr(sorted(kw.items())))
+    if key not in _IDENT:
+        d = {"standard": code}
+        try:
+            from . import famreg
+            fam, dims = famreg.lookup(code, kw)
+            if fam and dims.get("type") not in (None, "custom"):
+                d["type"] = dims["type"]
+            n = sum(len(v.Solids()) for v in wp.vals())
+            if n > 1:
+                d["pieces"] = n
+        except Exception:  # noqa: BLE001 - never break a model script
+            pass
+        _IDENT[key] = d
+    return dict(_IDENT[key])
 
 
 def drill(body, at, d, depth=None, up=(0, 0, 1), P=None):

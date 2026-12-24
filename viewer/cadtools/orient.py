@@ -140,8 +140,9 @@ def hooks():
         d = json.loads(_read(os.path.join(ROOT, "hooks", "hooks.json")))
     except ValueError:
         return []
-    what = {"start": "orientation (this brief), CLI path, self-enhance state, working style; again after /clear and "
-                     "compaction",
+    what = {"start": "orientation (this brief) and working style, in the plugin's repository also the self-enhance state; "
+                     "again after /clear and compaction",
+            "stop": "in the plugin's repository only: asks once to keep a worked-out procedure as a recipe",
             "prompt": "a session started outside a CAD folder gets the orientation with its first CAD prompt",
             "pre": "blocks reading CAD files as text; python -c quote trap; before a web search: what the plugin has",
             "post": "after a script run: doctor on failure; after an export: diff, validity, expect(), collisions, "
@@ -170,12 +171,10 @@ def _block(name):
 
 def brief(inv=None):
     """The orientation for the start of a session: what CAD4Ai is, how to work, where everything is (+ live counts)."""
-    inv = inv or {"commands": commands(), "skills": skills(), "agents": agents(), "strojtab": strojtab(),
-                  "families": families()}
+    inv = inv or {"commands": commands(), "strojtab": strojtab(), "families": families()}
     nfam = sum(len(v) for v in inv["families"].values())
-    counts = (f"Live inventory: {len(inv['commands'])} CLI commands, {nfam} part families "
-              f"({', '.join(sorted(inv['families']))}), {len(inv['strojtab'])} engineering-table functions, skills "
-              f"{', '.join(s['name'] for s in inv['skills'])}; agents {', '.join(a['name'] for a in inv['agents'])}.")
+    counts = (f"Live inventory: {len(inv['commands'])} commands, {nfam} part families, "   # the session lists skills itself
+              f"{len(inv['strojtab'])} table functions.")
     text = _block("brief").replace("docs/CAPABILITIES.md", PAGE).replace("<CLI>", CLI)
     return (text + "\n" + counts).strip()
 
@@ -282,6 +281,5 @@ def web_hint(query):
         if r.get(k):
             n = 600 if k in ("recipes", "cases") else 160
             parts.append(f"{k}: " + " | ".join(x[:n] for x in r[k][:4]))
-    return ("[CAD4Ai] Before searching the web: the plugin already has something for this - " + "; ".join(parts)
-            + f". Check it first (`python \"{CLI}\" can <words>`, {PAGE}); search only for what it does not cover, "
-            "and keep what you learn in the plugin (self-enhance learn).")
+    return ("[CAD4Ai] The plugin may already have this - " + "; ".join(parts)
+            + f". More: `python \"{CLI}\" can <words>`. The search goes on; use whichever answers better.")

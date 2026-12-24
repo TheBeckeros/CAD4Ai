@@ -488,6 +488,9 @@ def text(res):
         return head + [f"  {x['kind']}: {x['part']}: {x['note']}" for x in res["issues"][:6]]
     if res.get("catalog"):
         return ["retain: skipped (catalogue layout: the parts stand apart, nothing holds them)"]
+    if not res["issues"] and not res.get("checked"):   # "OK (0 parts)" read as a pass
+        return ["retain: nothing checked (no bearing, circlip or set screw recognised; a part made by hand needs its "
+                "\"standard\" in parts.json)"]
     if not res["issues"]:
         return [f"retain: OK ({res['checked']} shaft parts held both ways, fittable, pairs opposed, set screws on the shaft)"]
     L = [f"retain: {len(res['issues'])} functional fault(s) - 0 collisions does not mean it works:"]

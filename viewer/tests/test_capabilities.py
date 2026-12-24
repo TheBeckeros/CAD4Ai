@@ -50,7 +50,7 @@ for c in inv["commands"]:
 if sum(len(v) for v in inv["families"].values()) < 100 or len(inv["strojtab"]) < 40:
     bad.append("inventory lost the part families or the table functions")
 b = orient.brief()
-if "CAD4Ai ORIENTATION" not in b or "Live inventory" not in b or len(b) > 6000:
+if "CAD4Ai ORIENTATION" not in b or "Live inventory" not in b or len(b) > 3200:
     bad.append(f"brief missing or too long ({len(b)} chars)")
 r = orient.search(["pojistný kroužek na hřídeli"], min_hits=2)
 if not any(s.startswith("st.circlip") for s in r.get("strojtab", [])):
@@ -73,8 +73,8 @@ if "CAD4Ai ORIENTATION" not in hook("start", {"cwd": ROOT, "hook_event_name": "S
 h = hook("pre", {"cwd": ROOT, "tool_name": "WebSearch", "tool_input": {"query": "zápich pro pojistný kroužek na hřídeli"}})
 if "st.circlip" not in h:
     bad.append("PreToolUse before a Czech WebSearch gives no plugin hint: " + h[:200])
-if "WHY IT EXISTS" not in b:
-    bad.append("the orientation does not say why the plugin exists")
+if "never the versioned plugin path" not in b or "cadtools.parts" not in b:
+    bad.append("the orientation lost the library or the import path")
 
 # a session in an empty folder gets the orientation with its first CAD prompt, once; a non-CAD prompt gets nothing
 import tempfile  # noqa: E402

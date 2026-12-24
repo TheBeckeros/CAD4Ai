@@ -27,8 +27,8 @@ with open(DOC, encoding="utf-8") as f:
     text = f.read()
 short = re.search(r"<!-- short: start -->\s*(.*?)\s*<!-- short: end -->", text, re.S).group(1)
 rules = re.findall(r"^\d+\. .+$", short, re.M)
-assert len(rules) == len(re.findall(r"^### \d+\. ", text, re.M)) == 5, "every short rule has its explanation"
-assert len(short) < 1500, f"the short block is paid for in every CAD session: {len(short)} characters"
+assert len(rules) == len(re.findall(r"^### \d+\. ", text, re.M)) == 4, "every short rule has its explanation"
+assert len(short) < 900, f"the short block is paid for in every CAD session: {len(short)} characters"
 
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     home, cad, other = (os.path.join(tmp, d) for d in ("home", "cad", "other"))

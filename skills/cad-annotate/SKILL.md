@@ -56,8 +56,7 @@ them). The screenshot says **what** the user means and where it is on the part; 
    the distance from the target. If the note can be read in several ways that lead to
    different geometry, **ask** with AskUserQuestion and concrete options. Put the
    recommended option first and include the derived dimension.
-5. **Make the change in the parametric script** (following the cad-step-modeling skill if it
-   is installed). Put new sizes into named parameters in the script header
+5. **Make the change in the parametric script** (conventions: skill cad-tools). Put new sizes into named parameters in the script header
    (`NAME = value  # description [mm] min..max`, under a `# --- Group ---` line). The viewer then shows them in the Parameters tab and
    the user can tune them. Select edges and vertices by coordinates, not by index.
 6. **Save the .cad4ai model (assy.export("<name>.cad4ai"); STEP or STL only if the task asks) and verify.** Do not write a check script: the

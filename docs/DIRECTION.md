@@ -1,6 +1,6 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.21.0 -->
+<!-- reviewed: 3.24.0 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
@@ -8,7 +8,7 @@ versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; 
 ## 1. North star
 **Claude designs real products the way a senior design engineer does - parts that can be made, bought, assembled,
 serviced and that work - at the speed of a conversation.** The person decides, the PC computes, Claude reasons.
-Every doubt is decided by four principles (the orientation carries them, `docs/CAPABILITIES.md`):
+Every doubt is decided by four principles:
 1. the PC computes, Claude decides; 2. nothing from memory; 3. measured, then done; 4. what a session learns stays.
 
 ## 2. Pillars (what serves the north star, how far it is, what is missing)
@@ -32,13 +32,20 @@ Every doubt is decided by four principles (the orientation carries them, `docs/C
 | 3.9-3.13 | Knowing itself | lessons kept, orientation, lean repository, solution memory and recipes |
 | 3.14-3.18 | Right by measurement | exact freeform mass, unknown materials, motion 25/25, hooks and house 2x faster |
 | 3.19-3.20 | Standard first | why the library exists, the order of choice, parts and features checked against the tables |
-| 3.21 | Direction | this compass; self-enhance ideas tagged by pillar |
+| 3.21-3.23 | Direction | this compass; self-enhance ideas tagged by pillar; setup on a new PC; the SolidCraft look |
+| 3.24 | Tools, not lessons | guidance cut to a manual of the tools for a strong model; a library part is known to the checks under any name |
 
 **The pattern (use it to predict):** every stage built a capability, then found it was not USED - the tables in 0 of
 102 models, the review loop never run, 17 of 49 commands untouched for 90 days, lessons left in scratch folders. The
 next stage then made it reach Claude at the moment it matters: a hook, the orientation, a check after the export.
 So: **a capability is not done until something brings it to the moment of use and a number shows it is used.** When
 proposing new work, ask first whether an existing capability only lacks that path.
+
+**The counterweight (3.24):** the path is a check, a default or a validation, not one more paragraph. Every stage above also
+added text, until three overlapping briefings and 16 000 words of skills stood before the first line of a model, much of it
+general engineering that the model knows. A line in a SKILL.md earns its place only when a strong model would get it wrong
+without it: facts about our tools yes, design lessons no (they stay in `docs/design-rules.md`, where a check names them).
+And **a check must say what it did not check**: "OK (0 parts)" had passed for a good result.
 
 ## 4. Decisions and dead ends (keep them, so nobody walks them again)
 Decisions: native `.cad4ai` instead of STEP as the working format (0.40, `docs/design/2026-11-30-native-format*.md`);
@@ -54,9 +61,13 @@ distance screen for analytic parts (plain slides 2-4x slower). Details in `bench
 | # | Step | Pillar | Hypothesis | Measure |
 |---|---|---|---|---|
 | F1 | Measure the effect of 3.10-3.20 (from 2026-12-20) | P5 | orientation, `can` and memory cut web searches and scratch scripts per CAD session by a third | miners over transcripts, before / after 3.10 |
-| F2 | Make the review loop reachable or cut it | P3 | the loop is unused because nothing offers it at the right moment | review runs per larger model |
+| F0 | Compare 3.23 and 3.24 on the same briefs (sheet bracket, bearing unit, small mechanism) with the current model | all | shorter guidance designs at least as well with fewer tokens | findings, library parts used, time, tokens; several runs each |
+| F2 | The review loop with agents: `cad-review` is now tools first, the loop is in `rounds.md`; cut the agents nobody starts (waits for the person's yes) | P3 | one independent look finds what matters, the counted rounds do not pay | faults found per review |
+| F7 | A "try it" scene: the product in use (loads, motion, a hand, the user's reach), not only drag along a joint | P4 | a person sees a wrong function in seconds | faults found before making |
+| F8 | "Build it": buy list, cut list, order of assembly from parts.json, sheet blanks and `access` | P2, P3 | a design ends as something one can make | questions left before making |
+| F9 | Every check names what it could not judge (as `retain` does since 3.24) | P3 | silent gaps mislead more than false alarms | seeded models with nothing recognised |
 | F3 | Command surface: merge / hide the unused (waits for the person's yes) | P1, P5 | fewer, clearer commands get used more | commands used / commands offered |
-| F4 | Standard first, wider: screw holes vs the joint's screw, bushings and thick rings, own families in the orientation | P2 | most custom parts are standard ones in disguise | `standard:` findings per model (solution memory) |
+| F4 | Standard first, wider: screw holes vs the joint's screw, bushings and thick rings, own families in the orientation; a library part covered only by a prefix entry in parts.json (`"Y_"`) still gets no standard of its own | P2 | most custom parts are standard ones in disguise | `standard:` findings per model (solution memory) |
 | F5 | A real project with the new tools: the container house V1 repair | all | real work finds what benchmarks do not | frictions logged, faults the person still finds |
 | F6 | Motion: distance screen for freeform hinges; cables bending in SolidCraft | P4 | | scenarios + benchmark rounds |
 

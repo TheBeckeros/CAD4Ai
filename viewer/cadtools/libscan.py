@@ -167,9 +167,11 @@ def scan(step, model=None):
     old = time.time() - 90 * 86400
     for k in [k for k, c in cands.items() if c["status"] == "watch" and c.get("first", 0) < old]:
         del cands[k]
-    ready = [c for c in cands.values() if c["status"] == "new" and not (c["kind"] == "keyword" and c["count"] < 2)]
+    # only what is in THIS model: a candidate of another project says nothing here (the viewer lists them all)
+    ready = [c for c in cands.values() if c["status"] == "new" and key_model in c["models"]
+             and not (c["kind"] in ("keyword", "profile") and c["count"] < 2)]   # one long part: a shaft, not a profile
     ready.sort(key=lambda c: (c["kind"] != "keyword", -len(c["models"]), -c["count"]))
-    report = ready[:3]  # at most 3 per export; the rest come up on later exports
+    report = ready[:2]  # the rest come up on later exports of this model
     for c in report:
         c["status"] = "suggested"
         c["suggested"] = time.time()
@@ -187,8 +189,7 @@ def text(report):
         why = {"keyword": f"{c['count']}x in {len(c['models'])} model(s)", "repeated": f"{c['count']} copies",
                "profile": "long prismatic part", "reused": f"same shape in {len(c['models'])} models"}.get(c["kind"], "")
         out.append(f"[library] candidate '{c['title']}' ({why}; e.g. {', '.join(c['examples'][:3])}): a family only if "
-                   "it is a standard (ISO/DIN/ČSN/EN) or a real maker's catalogue part, used widely, with a source for "
-                   "its sizes (design rules, rule 21) - else it stays in the project. If it qualifies, ask the user once "
+                   "it is a standard or a real maker's catalogue part with a source (rule 21); then offer it to the user "
                    f"(cad4ai lib accept \"{c['id']}\" | dismiss)")
     return out
 

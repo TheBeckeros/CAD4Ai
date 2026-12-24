@@ -274,7 +274,7 @@ or anywhere: `python viewer/server.py --port 8766 --data ~/.cad4ai-viewer --open
 
 ## How Claude models with CAD4Ai
 
-In a CAD folder Claude also gets a short [working style](docs/working-style.md): research first, question proposals, match the
+In a CAD session Claude also gets a short [working style](docs/working-style.md): real mechanisms, question proposals, match the
 checks to the change, ask before deleting. Your own instructions win; the viewer's Settings switch it off.
 
 The plugin gives Claude a small set of conventions, so models stay editable in the viewer:

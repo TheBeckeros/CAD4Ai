@@ -1,5 +1,6 @@
 """Build-time records, kept while a model script runs and written beside the model at its export as
-<model>.build.json: {"origin": {part name: "script.py:123"}, "cuts": [...]}.
+<model>.build.json: {"origin": {part name: "script.py:123"}, "cuts": [...], "library": {part name: {"standard", "type",
+"pieces"}}} ("library": what parts.place() put there, whatever the part is called; scaffold copies it to parts.json).
 
 safe_cut(shape, tools, target=..., carriers=[...])
     one boolean cut of `shape` by the tools whose boxes reach it (no fuzzy tolerance). Every cut is recorded with
@@ -18,6 +19,7 @@ import sys
 
 _CUTS = []
 _ORIGIN = {}
+_STD = {}      # part name -> {"standard", "type", "pieces"} of a part placed from the library (parts.place)
 _PKG = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -50,6 +52,8 @@ def install():
                 o = _caller()
                 if o:
                     _ORIGIN[name] = o
+            if name and getattr(obj, "_cad4ai_std", None):
+                _STD[name] = obj._cad4ai_std
         except Exception:  # noqa: BLE001 - never break a model script
             pass
         return r
@@ -113,6 +117,15 @@ def flush(folder):
         return None
     p = core.side_base(folder) + ".build.json"
     data = {"origin": dict(_ORIGIN), "cuts": _CUTS}
+    if _STD:
+        old = read(folder)
+        was = {n: v for n, v in (old.get("library_was") or {}).items() if n in _STD}
+        for n, d in (old.get("library") or {}).items():   # the script places another size now: parts.json may follow
+            if n in _STD and d != _STD[n] and d not in was.get(n, []):
+                was.setdefault(n, []).append(d)
+        data["library"] = {n: dict(d) for n, d in _STD.items()}
+        if was:
+            data["library_was"] = was
     try:
         with open(p, "w", encoding="utf-8") as fh:
             json.dump(data, fh, ensure_ascii=False)

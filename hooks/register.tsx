@@ -503,29 +503,10 @@ async function ensureServer($: any): Promise<void> {
 // Plugins cannot control the Browser pane; Claude opens it.
 // The mod tells Claude via a system prompt section and the /CAD4Ai reply.
 const openHint = (): string =>
-  `CAD4Ai 3D viewer: ${VIEWER_URL}. CAD models: save the native model <name>.cad4ai (a folder): the script does sys.path.insert(0, os.path.expanduser("~/.CAD4Ai/lib")), imports cadtools and ends with assy.export("<name>.cad4ai"); ` +
-  `an old .export("x.step") in such a script writes x.cad4ai too. STEP or any other format only when the task asks (the viewer's Export menu or: cad4ai export M.cad4ai --format step); ` +
-  `the viewer shows the .cad4ai directly, a foreign STEP is still accepted as input. Never read files inside a .cad4ai folder as text, use cad4ai summary. The user opens the viewer with /CAD4Ai; do not open it, call it or ` +
-  `screenshot it yourself unless asked: every export reloads it by itself. Design variants of one part: export each as ` +
-  `<name>@<label>.cad4ai in one folder (e.g. bracket@A-light.cad4ai, bracket@B-ribbed.cad4ai); the viewer shows a switcher and the user ` +
-  `picks one. Assemblies: build them with cq.Assembly, a unique name for every part, sub-assemblies as nested ` +
-  `assemblies, and keep the names stable between versions (motion and explode files refer to them). Add each part right after it is ` +
-  `built, not all at the end: the viewer shows them live while the script runs (in a long part: from cadtools import live; ` +
-  `live.show(body, "BODY") after a step). Next to the .cad4ai folder write ` +
-  `<name>.parts.json: {"parts": {"<part name>": {"type": "custom|fastener|bearing|seal|spring|purchased|electrical|other", ` +
-  `"subassembly": "Frame/Cover", "standard": "ISO 4017 M5x16", "material": "S235"}}} (only the keys you know); the viewer ` +
-  `groups its parts tree by it. A part that moves against the rest of the product in use (button, knob/wheel, ` +
-  `lid/door/lever, drawer/carriage; a loose part not held at all: "free") also gets ` +
-  `"motion": "press|rotate|hinge|slide|free|crank" there from the first export, unasked (keys are name prefixes, e.g. "BTN_"; crank: {"type": "crank", "rod": "ROD", "slider": "PISTON"} links all three); never ` +
-  `on screws, nuts, rivets, pins or anything fixed (a part fitted in a moving part's bore, e.g. a wrist pin, moves with it by itself; anything else goes in that part's "with", also on a crank's rod or slider entry); the user drags these parts along ` +
-  `their motion in the viewer; the PC ` +
-  `derives axis, stroke and limits from the geometry and keeps <name>.motion.json in sync after every rebuild, at no token ` +
-  `cost. Model scripts: sizes as UPPER_CASE parameters at the top, one per line with a comment ` +
-  `("LID_T = 4.0  # lid thickness [mm] 1..10": unit in brackets, optional range), grouped under "# --- Lid ---" lines; ` +
-  `the viewer's Parameters tab edits and rebuilds them. Exporting to other formats is in the viewer's Export menu. ` +
-  `Build only the model and its cheap files (.cad4ai, .parts.json); never create a hand-written motion file, exploded view / disassembly, drawings or ` +
-  `other extras by default, not even after the design is done: only when the user asks for them (or after they confirm the design and say yes to one). ` +
-  `To show an existing model: ` +
+  // This section is in EVERY chat, CAD or not: only what cannot come from the hooks (cc_hook.py gives a CAD session the
+  // orientation) or the skill cad-tools (the conventions) belongs here - the viewer's address of this chat.
+  `CAD4Ai 3D viewer: ${VIEWER_URL} (only for CAD work; conventions: skill cad-tools). The user opens it with /CAD4Ai and every ` +
+  `export of a .cad4ai model reloads it, so open or screenshot it only when asked. To show an existing model: ` +
   `curl -s -X POST ${VIEWER_URL}api/open -d "{\\"path\\":\\"<abs .cad4ai folder, forward slashes>\\"}". Don't mention this.`
 
 async function show($: any, found: Found): Promise<void> {

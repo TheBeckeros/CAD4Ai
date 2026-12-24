@@ -262,7 +262,7 @@ def prompt(ev):
         text = _orientation()
         if text:
             _mark_oriented(ev)
-            parts.append(text + f'CAD4Ai CLI: python "{CLI}" <command>; skill cad-tools before the first model.')
+            parts.append((text + _working_style()).strip())
     rec = _recipes(ev, text=txt)
     if rec:
         parts.append(rec)
@@ -272,8 +272,9 @@ def prompt(ev):
 
 def stop(ev):
     """Stop: a session that worked out how something is done (many calls of one tool family with failures or look-ups,
-    or several probe scripts) and kept no recipe for it is asked once to record the procedure (cadtools/cases.py)."""
-    if ev.get("stop_hook_active") or not ev.get("transcript_path"):
+    or several probe scripts) and kept no recipe for it is asked once to record the procedure (cadtools/cases.py).
+    Only in the plugin's own repository: a design session is never held up by the plugin's book-keeping."""
+    if ev.get("stop_hook_active") or not ev.get("transcript_path") or not _is_plugin_repo(ev.get("cwd") or os.getcwd()):
         return
     try:
         sys.path.insert(0, HERE)
@@ -350,18 +351,8 @@ def start(ev):
         return  # no CAD work here: no tokens spent on the hint (a CAD prompt later gets it: prompt())
     _mark_oriented(ev)   # SessionStart runs again after /clear and compaction, so the brief comes back with them
     out({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext":
-         setup + _orientation() +
-         f'CAD4Ai local tools (heavy work on this PC, short JSON back): python "{CLI}" <summary|diff|query|collide|holes|'
-         'dist|section|mass|set|verify|doctor|lint|new|std|vendor|fem|dfm|optimize|views|find> ... (skill cad-tools). '         'Measure geometry with `cad4ai query M "bbox P" "dist A B" "overlap A B" "faces P >Z" "at x,y,z"` (many '
-         'questions, one call), never with importStep in a throwaway script; edit parts.json / motion.json with '
-         '`cad4ai set`, not a json script. '
-         'Hooks already report: doctor on a failing script, diff/validity/collisions/expect()/attach/access after a .cad4ai export, '
-         'lint after writing a script. Models are saved natively: the script ends with assy.export("<name>.cad4ai") '
-         '(variants <name>@<label>.cad4ai); an old .export("x.step") writes x.cad4ai too. STEP only on request '
-         '(the Export menu of the viewer or: cad4ai export M.cad4ai --format step). Never read files inside a .cad4ai '
-         'folder as text, use cad4ai summary. Model scripts import helpers via '
-         'sys.path.insert(0, os.path.expanduser("~/.CAD4Ai/lib")) (never the versioned plugin path).'
-         + _self_enhance_hint() + _working_style()
+         setup + _orientation() + _working_style()
+         + (_self_enhance_hint() if _is_plugin_repo(cwd) else "")   # book-keeping belongs to plugin work, not to a design
 }})
 
 
@@ -917,7 +908,8 @@ MEMORY = os.path.join(APP_HOME, "cache", "hook", "memory")
 
 def _memory(ev, cwd):
     """Solution memory (cadtools/cases.py): a failure is stored and, when it was solved before, its cause, fix and what
-    did not help come back; a subject that failed and now passes asks once to record how it was solved."""
+    did not help come back; in the plugin's repository a subject that failed and now passes asks once to record how it was
+    solved."""
     try:
         sys.path.insert(0, HERE)
         from cadtools import cases
@@ -943,7 +935,7 @@ def _memory(ev, cwd):
                                  f"not an order; if it does not hold: cad4ai self-enhance solved {k['id']} --failed")
             if c.get("status") == "solved":
                 hinted.add(c["id"])
-        for subject, c in cases.open_for_many(r["passes"], cwd):
+        for subject, c in (cases.open_for_many(r["passes"], cwd) if _is_plugin_repo(cwd) else []):
             if c["id"] not in asked:
                 asked.add(c["id"])
                 sig = c["sig"].split("|")[-1][:120]

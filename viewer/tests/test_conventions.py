@@ -35,24 +35,20 @@ assert [t for t in re.findall(r"'([a-z]*)'", tl) if t] == TYPES, "part types of 
 
 # ---- texts that restate the library path / the export call
 scaffold = read("viewer/cadtools/scaffold.py")
-for rel in ("hooks/register.tsx", "viewer/cc_hook.py", "viewer/cadtools/scaffold.py", "skills/cad-tools/SKILL.md", "README.md", "docs/conventions.md"):
+BRIEF = re.search(r"<!-- brief: start -->(.*?)<!-- brief: end -->", read("docs/CAPABILITIES.md"), re.S).group(1)   # = the session hint
+for rel in ("viewer/cadtools/scaffold.py", "skills/cad-tools/SKILL.md", "README.md", "docs/conventions.md"):
     assert norm(LIB) in norm(read(rel)), f"{rel}: the library path line differs from docs/conventions.md"
-for rel in ("hooks/register.tsx", "viewer/cc_hook.py", "docs/conventions.md"):
-    assert norm(EXPORT) in norm(read(rel)), f"{rel}: the export call differs from docs/conventions.md"
+assert norm(LIB) in norm(BRIEF) and norm(EXPORT) in norm(BRIEF), "orientation: library path or export call differs"
+assert norm(EXPORT) in norm(doc), "docs/conventions.md: the export call differs from its own facts"
 assert 'assy.export("{name}.cad4ai")' in scaffold, "the skeleton exports the native folder"
-for rel in ("hooks/register.tsx", "viewer/cc_hook.py", "skills/cad-tools/SKILL.md"):
-    t = norm(read(rel))
-    assert norm("@<label>") in t or norm(VARIANT) in t, f"{rel}: variants <name>@<label>.cad4ai are not mentioned"
-for rel in ("hooks/register.tsx", "viewer/cc_hook.py"):
-    t = norm(read(rel))
-    assert norm("Never read files inside a .cad4ai folder as text") in t, f"{rel}: the rule about not reading a .cad4ai folder is missing"
-    assert norm("STEP or any other format only when the task asks") in t or norm("STEP only on request") in t, f"{rel}: the 'STEP only on request' rule is missing"
+for rel, t in (("orientation", BRIEF), ("skills/cad-tools/SKILL.md", read("skills/cad-tools/SKILL.md"))):
+    assert norm("@<label>") in norm(t), f"{rel}: variants <name>@<label>.cad4ai are not mentioned"
+assert norm("Never read files inside a .cad4ai folder as text") in norm(BRIEF), "orientation: the rule about not reading a .cad4ai folder is missing"
+assert norm("STEP only on request") in norm(BRIEF), "orientation: the 'STEP only on request' rule is missing"
 
 # ---- texts that list the part types / the motion words: all of them, in the same words
-reg = read("hooks/register.tsx")
-assert "|".join(TYPES) in reg, "part types listed in the session hint"
-assert '"motion": "' + "|".join(MOTIONS) + '"' in reg, "motion words listed in the session hint"
-anchors = {"hooks/register.tsx": '"motion": "press|', "skills/cad-motion/SKILL.md": '"motion": "press"',
+assert "|".join(TYPES) in doc, "part types listed in docs/conventions.md"
+anchors = {"skills/cad-motion/SKILL.md": '"motion": "press"',
            "skills/cad-tools/SKILL.md": '"BTN_": {"motion": "press"}', "README.md": "**Automatic motion**",
            "docs/conventions.md": '"motion": "press|'}
 for rel, anchor in anchors.items():

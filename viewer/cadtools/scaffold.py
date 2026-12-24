@@ -1,8 +1,8 @@
 """Routine files Claude no longer writes by hand: <model>.parts.json filled in, and a script skeleton.
 
 parts.json: every part of the exported assembly gets an entry; only missing parts/keys are added, what is
-already there (written by Claude or the user) is never changed. type from the name (screw/bearing/seal...),
-standard and size from the standard-parts tables, subassembly from the assembly tree.
+already there (written by Claude or the user) is never changed. type, standard and pieces from what parts.place() put into
+the model (<model>.build.json), else from the name (screw/bearing/seal...); subassembly from the assembly tree.
 """
 import json
 import os
@@ -90,9 +90,20 @@ def fill_parts_json(step, only_with_script=True):
     except (OSError, ValueError):
         data = {}
     parts = data.setdefault("parts", {})
-    added = []
+    from .insight import record
+    rec = record.read(step)
+    placed, was = rec.get("library") or {}, rec.get("library_was") or {}
+    added, changed = [], False
     for inst in model:
         nm, d = guess(inst)
+        lib = placed.get(nm)
+        if lib:   # placed from the library: known for certain, under any name
+            d = {**d, **lib}
+            own = parts.get(nm)
+            for k, v in lib.items():
+                if own is not None and own.get(k) != v and (k not in own or any(own[k] == o.get(k) for o in was.get(nm, []))):
+                    own[k] = v   # missing, or our own entry of an earlier build that placed another code
+                    changed = True
         if not d:
             continue  # nothing certain to say about this part
         if nm not in parts:
@@ -105,7 +116,8 @@ def fill_parts_json(step, only_with_script=True):
             for k, v in d.items():
                 if k not in parts[nm] and k != "type":
                     parts[nm][k] = v
-    if added:
+                    changed = True
+    if added or changed:
         with open(p, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=1)
     return added
