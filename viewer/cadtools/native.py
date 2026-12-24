@@ -582,9 +582,10 @@ def _pack(folder, cached_only, shapes_dir):
             if local is None:
                 return None
             ids = []
-            for head, positions, normals, index in local:
+            for k, (head, positions, normals, index) in enumerate(local):
                 ids.append(len(heads))
-                heads.append({"np": head["np"], "nn": head["nn"], "ni": head["ni"],
+                # id: the same mesh in the next pack has the same id, so the page keeps what it made of it
+                heads.append({"id": f"{h}-{quality}-{k}", "np": head["np"], "nn": head["nn"], "ni": head["ni"],
                               "fr": [[first, last] for first, last, _ in head["fr"]], "faces": [f for _, _, f in head["fr"]]})
                 th = shape.get("threads") or {}
                 found = [[k, *th[f]] for k, f in enumerate(heads[-1]["faces"]) if f in th]

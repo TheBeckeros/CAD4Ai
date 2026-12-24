@@ -14,7 +14,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { analyzeMesh, v3, fmtv, fmtn, describeFace, describeEdge, markerLabel, markerRows } from './geom.js';
+import { analyzeMesh, placeAnalysis, isRigid, v3, fmtv, fmtn, describeFace, describeEdge, markerLabel, markerRows } from './geom.js';
 import * as ana from './analysis.js';
 
-Object.assign(globalThis, { THREE, TrackballControls, STLLoader, Line2, LineMaterial, LineGeometry, LineSegments2, LineSegmentsGeometry, CSS2DRenderer, CSS2DObject, MeshBVH, acceleratedRaycast, EffectComposer, RenderPass, GTAOPass, OutputPass, analyzeMesh, v3, fmtv, fmtn, describeFace, describeEdge, markerLabel, markerRows, ana });
+Object.assign(globalThis, { THREE, TrackballControls, STLLoader, Line2, LineMaterial, LineGeometry, LineSegments2, LineSegmentsGeometry, CSS2DRenderer, CSS2DObject, MeshBVH, acceleratedRaycast, EffectComposer, RenderPass, GTAOPass, OutputPass, analyzeMesh, placeAnalysis, isRigid, v3, fmtv, fmtn, describeFace, describeEdge, markerLabel, markerRows, ana });

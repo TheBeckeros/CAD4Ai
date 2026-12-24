@@ -216,12 +216,13 @@ function applyPartLook(p) {
   p.mat.color.copy(anaState.kind || p.vtint ? WHITE : p.color);
   if (p.alert) p.mat.color.lerp(ALERT, 0.75);
   const xr = display.look === 'xray', op = partAlpha(p);
-  p.mat.transparent = xr || op < 1; p.mat.opacity = xr ? 0.65 * op : op; p.mat.depthWrite = !xr && op >= 1;
+  const clear = xr || op < 1;
+  if (p.mat.transparent !== clear) p.mat.needsUpdate = true;   // only this changes the shader; the rest are uniforms
+  p.mat.transparent = clear; p.mat.opacity = xr ? 0.65 * op : op; p.mat.depthWrite = !xr && op >= 1;
   const mode = p.mode || (display.wire ? 'wire' : display.edges ? 'edges' : 'shaded');
   p.mat.wireframe = mode === 'wire';
   p.edgesObj.visible = mode === 'edges' || (!p.mode && display.edges);
   p.mesh.castShadow = !xr && !p.an.open;
-  p.mat.needsUpdate = true;
   p.group.visible = p.visible;
 }
 function setPartsVisible(fn) { for (const q of model.parts) { q.visible = fn(q); applyPartLook(q); } renderParts(); updateSection(); }

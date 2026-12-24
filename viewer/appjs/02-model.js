@@ -28,10 +28,16 @@ function unpackMeshV2(buf, head, o) {
     const positions = new Float32Array(buf, o, h.np); o += 4 * h.np;
     const normals = h.nn >= 0 ? new Float32Array(buf, o, h.nn) : null; o += 4 * Math.max(h.nn, 0);
     const index = new Uint32Array(buf, o, h.ni); o += 4 * h.ni;
-    return { positions, normals, index, fr: h.fr, th: h.th };
+    return { id: h.id, positions, normals, index, fr: h.fr, th: h.th };
   });
   return head.parts.map(p => {
     const g = meshes[p.mesh], m = p.m;
+    return { name: p.name, path: p.path, color: p.color, mesh: g, m, sig: g.id ? JSON.stringify([g.id, m, p.color, p.fc]) : '',
+      faceRanges: g.fr.map(([first, last], k) => ({ first, last, color: p.fc ? p.fc[k] : null })), place: () => placeMesh(g, m) };
+  });
+}
+/** The vertices of a placed copy: {positions, normals, index, threads}. Made only for parts that are really built. */
+function placeMesh(g, m) {
     const ident = m[0] === 1 && m[5] === 1 && m[10] === 1 && !m[1] && !m[2] && !m[3] && !m[4] && !m[6] && !m[7] && !m[8] && !m[9] && !m[11];
     let positions = g.positions, normals = g.normals;
     if (!ident) {
@@ -50,9 +56,17 @@ function unpackMeshV2(buf, head, o) {
         }
       }
     }
-    return { name: p.name, path: p.path, color: p.color, positions, normals, index: g.index, threads: placeThreads(g.th, m),
-      faceRanges: g.fr.map(([first, last], k) => ({ first, last, color: p.fc ? p.fc[k] : null })) };
-  });
+    return { positions, normals, index: g.index, threads: placeThreads(g.th, m) };
+}
+// The analysis (faces, edges, corners) of each mesh in its own frame, kept over model updates: a copy only moves it.
+let meshAn = new Map(), meshAnOld = new Map();
+function analysisOf(src) {
+  const g = src.mesh;
+  if (!g?.id || !isRigid(src.m)) return analyzeMesh(src.positions, src.index, src.faceRanges);
+  let an = meshAn.get(g.id) ?? meshAnOld.get(g.id);
+  if (!an) an = analyzeMesh(g.positions, g.index, g.fr.map(([first, last]) => ({ first, last })));
+  meshAn.set(g.id, an);
+  return placeAnalysis(an, src.m);
 }
 async function readNativeParts(path, convert = false) {
   const q = new URLSearchParams({ path });
@@ -71,11 +85,24 @@ async function readStl(path) {
   return [{ name: path.split(/[\\/]/).pop().replace(/\.stl$/i, ''), positions: Float32Array.from(geo.attributes.position.array), normals: null, index: null, faceRanges: null, color: null }];
 }
 
+/** The search tree of a mesh is made when something first asks for it: a model opens without waiting for all of them. */
+function lazyBvh(geo) {
+  let tree = null;
+  Object.defineProperty(geo, 'boundsTree', { configurable: true, get: () => tree ??= new MeshBVH(geo), set: t => { tree = t; } });
+}
+const castSphere = new THREE.Sphere();
+/** A ray that misses the part's sphere never makes its search tree. */
+function partRaycast(rc, hits) {
+  castSphere.copy(this.geometry.boundingSphere).applyMatrix4(this.matrixWorld);
+  if (rc.ray.intersectsSphere(castSphere)) acceleratedRaycast.call(this, rc, hits);
+}
+
 function buildPart(src, i, count) {
-  const an = analyzeMesh(src.positions, src.index, src.faceRanges);
+  if (src.place) src = { ...src, ...src.place() };
+  const an = analysisOf(src);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(src.positions, 3));
-  geo.setIndex(new THREE.BufferAttribute(Uint32Array.from(an.index), 1));
+  geo.setIndex(new THREE.BufferAttribute(an.index.slice(), 1));   // its own copy: the BVH reorders it
   const nV = src.positions.length / 3;
   const faceId = new Float32Array(nV);
   for (let t = 0; t < an.nTri; t++) for (let k = 0; k < 3; k++) faceId[an.index[t * 3 + k]] = an.triFace[t];
@@ -84,7 +111,7 @@ function buildPart(src, i, count) {
   if (src.normals) geo.setAttribute('normal', new THREE.BufferAttribute(src.normals, 3));
   else geo.computeVertexNormals();
   geo.computeBoundingBox(); geo.computeBoundingSphere();
-  geo.boundsTree = new MeshBVH(geo);
+  lazyBvh(geo);
 
   // faces with their own STEP colour: the vertex colours carry them and the material goes white (see applyPartLook)
   const faceCols = src.faceRanges?.some(f => f.color) ? src.faceRanges.map(f => f.color) : null;
@@ -108,6 +135,7 @@ function buildPart(src, i, count) {
   if (src.threads) setThreads(geo, an, src.threads, Object.values(mats));
   const mat = mats[display.look];
   const mesh = new THREE.Mesh(geo, mat);
+  mesh.raycast = partRaycast;
   mesh.castShadow = mesh.receiveShadow = !an.open;   // a one-sided sheet shadowing itself gave dark blotches (acne)
   const cap = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: $('secCapColor').value, side: THREE.BackSide }));
   cap.visible = false;
@@ -126,7 +154,7 @@ function buildPart(src, i, count) {
   pose.add(group);
   const bb = geo.boundingBox;
   return {
-    index: i, name: src.name, threads: src.threads || null, path: src.path || [], an, geo, mesh, cap, edgesObj, group, pose, mat, mats, alert: false, baseCol, faceTint: !!baseCol, vtint: !!baseCol, paint: new Map(), paintRev: 0, vSig: '',
+    index: i, sig: src.sig ? partSig(src, i, count) : '', name: src.name, threads: src.threads || null, path: src.path || [], an, geo, mesh, cap, edgesObj, group, pose, mat, mats, alert: false, baseCol, faceTint: !!baseCol, vtint: !!baseCol, paint: new Map(), paintRev: 0, vSig: '',
     // per-part display: '' follows the Display menu; a mesh without B-rep faces (STL, scan) with
     // thousands of estimated edges would be a black tangle, so it starts shaded without edges
     mode: !src.faceRanges && an.edges.length > 1500 ? 'shaded' : '',
@@ -166,28 +194,47 @@ function disposePart(p) {
   p.geo.dispose(); p.edgesObj.geometry.dispose();
   for (const m of partMaterials(p)) { clipMats.delete(m); m.dispose(); }
 }
-function disposeModel() {
+function disposeModel(next = []) {
   setHover(null);
-  for (const p of model.parts) disposePart(p);
+  const keep = new Set(next);
+  for (const p of model.parts) if (!keep.has(p)) disposePart(p);
   model.parts = [];
   model._byName = null;
 }
 
 // Keep the hierarchy in the key. Multi-solid leaves with identical paths and names
 // have no persistent solid IDs in the mesh format, so use their order in that leaf.
+const partSig = (src, i, count) => src.sig + (src.color || src.faceRanges?.some(f => f.color) ? '' : `|${count > 1 ? i % PALETTE.length : ''}`);
+/** A part of the previous model that did not change, as if just built (the caller gives it its look and place). */
+function reusePart(p, i) {
+  p.index = p.group.userData.part = p.mesh.userData.part = i;
+  p.color.copy(p.defaultColor);
+  Object.assign(p, { visible: true, transp: false, alert: false, mode: '', vSig: '' });
+  p.paint = new Map(); p.paintRev = 0;
+  p.pose.matrix.identity(); p.pose.matrixWorldNeedsUpdate = true;
+  p.group.position.set(0, 0, 0);
+}
 function stageParts(srcs) {
-  const parts = [], counts = new Map();
+  const parts = [], counts = new Map(), before = new Map(DASH ? [] : model.parts.map(p => [p.stateKey, p])), kept = new Set();
+  meshAnOld = meshAn; meshAn = new Map();
   try {
     for (const src of srcs) {
-      const p = (DASH ? buildLightPart : buildPart)(src, parts.length, srcs.length);
-      parts.push(p);
-      const leaf = JSON.stringify([p.path, p.name]), ordinal = counts.get(leaf) || 0;
-      p.stateKey = JSON.stringify([p.path, p.name, ordinal]);
+      const path = src.path || [], leaf = JSON.stringify([path, src.name]), ordinal = counts.get(leaf) || 0;
+      const key = JSON.stringify([path, src.name, ordinal]), i = parts.length;
       counts.set(leaf, ordinal + 1);
+      const old = src.sig && before.get(key);
+      if (old && old.sig === partSig(src, i, srcs.length)) {
+        kept.add(old); parts.push(old);
+        if (src.mesh && meshAnOld.has(src.mesh.id)) meshAn.set(src.mesh.id, meshAnOld.get(src.mesh.id));
+        continue;
+      }
+      const p = (DASH ? buildLightPart : buildPart)(src, i, srcs.length);
+      p.stateKey = key;
+      parts.push(p);
     }
     return parts;
   } catch (e) {
-    for (const p of parts) disposePart(p);
+    for (const p of parts) if (!kept.has(p)) disposePart(p);
     throw e;
   }
 }
@@ -239,8 +286,10 @@ async function loadModel(info, keepCamera) {
   }
   model.keepLook = info.live ? keepVis : null;
   clearSelection(); clearStrokes(true); clearMeasurements(true);
-  disposeModel();
+  const kept = new Set(model.parts);
+  disposeModel(next);
   model.parts = next;
+  model.reused = DASH ? 0 : next.reduce((n, p, i) => (kept.has(p) ? (reusePart(p, i), n + 1) : n), 0);
   if (!DASH) for (const p of model.parts) {
     for (const m of partMaterials(p)) clipMat(m);
     const k = keepVis.get(p.stateKey);

@@ -361,6 +361,34 @@ export function analyzeMesh(positions, index, faceRanges) {
   };
 }
 
+/** The analysis of a mesh placed by a rigid 3x4 matrix (row major): what analyzeMesh gives for the moved vertices, at a
+ *  fraction of the cost. Triangle lists and the index are shared with the original. */
+export function placeAnalysis(an, m) {
+  const vec = v => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[4] * v[0] + m[5] * v[1] + m[6] * v[2], m[8] * v[0] + m[9] * v[1] + m[10] * v[2]];
+  const pt = v => { const r = vec(v); r[0] += m[3]; r[1] += m[7]; r[2] += m[11]; return r; };
+  const faces = an.faces.map(f => {
+    const g = { ...f, centroid: f.area > 0 ? pt(f.centroid) : f.centroid, normal: vec(f.normal) };
+    if (f.axis) g.axis = vec(f.axis);
+    if (f.center) g.center = pt(f.center);
+    if (f.offset !== undefined) g.offset = v3.dot(g.normal, g.centroid);
+    return g;
+  });
+  const edges = an.edges.map(e => {
+    const g = { ...e, points: e.points.map(pt) };
+    if (e.dir) g.dir = vec(e.dir);
+    if (e.center) g.center = pt(e.center);
+    if (e.normal) g.normal = vec(e.normal);
+    return g;
+  });
+  return { ...an, faces, edges, verts: an.verts.map(v => ({ ...v, p: pt(v.p) })) };
+}
+/** Is the 3x4 matrix a plain move and turn (no mirror, no scale)? */
+export function isRigid(m) {
+  const d = m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8]);
+  const l = i => Math.hypot(m[i], m[i + 4], m[i + 8]);
+  return Math.abs(d - 1) < 1e-6 && [0, 1, 2].every(i => Math.abs(l(i) - 1) < 1e-6);
+}
+
 // ---------------------------------------------------- feature descriptions
 const r2 = x => (Math.abs(x) < 5e-4 ? 0 : Math.round(x * 100) / 100);
 export const fmtv = v => `[${v.map(r2).join(', ')}]`;
