@@ -244,7 +244,8 @@ open(lf, "w").close()
 t0 = _t.time()
 rc, t = hook("post", run_ev("f4", "python z.py", "Traceback\nRuntimeError: stuck lock test", "PostToolUseFailure"))
 check(rc == 0 and _t.time() - t0 < 6, f"a held store lock stalled the hook for {_t.time() - t0:.1f} s")
-os.remove(lf)
+if os.path.exists(lf):   # the lock of a dead process is taken over since 3.27
+    os.remove(lf)
 
 # --- Deferred minors of the review
 # m1: an error line printed after the traceback (a handled retry message) is not the failure

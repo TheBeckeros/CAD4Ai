@@ -3,6 +3,7 @@
 Split out of server.py; server.py re-exports every name, so `server.X` still works."""
 import contextlib
 import json
+from collections import OrderedDict
 import os
 import shutil
 import subprocess
@@ -25,6 +26,8 @@ from srv_history import copy_native_version, inherit_history, snapshot_if_change
 def native_mesh_pack(path, *, convert=False, shapes_dir=None):
     """Assemble cached local meshes here and leave OCC conversion and tessellation to another process."""
     from cadtools import native
+    if native.MESH_MEMO is None:
+        native.MESH_MEMO = OrderedDict()
     if not convert and not shapes_dir and PROJ.project_root(native.folder_of(path)):
         try:
             with open(native.prebuilt_pack_path(path), "rb") as f:

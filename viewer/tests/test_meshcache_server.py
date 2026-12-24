@@ -51,6 +51,22 @@ with tempfile.TemporaryDirectory() as t, patch.dict(os.environ):
 
     # a STEP is converted by the server once (with or without native=1); the browser no longer reads STEP
     step = native.write_step(folder, os.path.join(t, "skutecny.step"))
+    # the server keeps meshes in memory: the same bytes without the files, and not more than its limit
+    folder_meshes = os.path.join(native.folder_of(folder), "mesh")
+    assert native.MESH_MEMO and native._MEMO_SIZE[0] == sum(map(native._mesh_bytes, native.MESH_MEMO.values()))
+    keep = native.pack(folder)
+    away = [os.path.join(folder_meshes, n) for n in os.listdir(folder_meshes) if "-q" in n]
+    for n in away:
+        os.rename(n, n + "x")
+    assert native.pack(folder, cached_only=True) == keep
+    for n in away:
+        os.rename(n + "x", n)
+    limit, native.MESH_MEMO_MAX = native.MESH_MEMO_MAX, 1
+    native.MESH_MEMO.clear()
+    native._MEMO_SIZE[0] = 0
+    assert native.pack(folder) == keep and len(native.MESH_MEMO) == 1
+    native.MESH_MEMO_MAX = limit
+
     # /api/wait: silent while nothing changes, answers at once when a side file or the model does
     S.open_model(folder)
     sig = json.loads(req("GET", "/api/wait?sig=")[1])["sig"]

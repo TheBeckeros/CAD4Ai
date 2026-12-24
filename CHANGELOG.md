@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.27.0] - 2026-12-25
+
+The viewer as a CAD window: start page, model browser, versions with pictures, and big models at a quarter of the frame time.
+
 ### Added
 - `subd.from_views`: one or two silhouettes become an organic body; handles and spouts get a round section of their own width.
 
@@ -16,13 +20,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `cad4ai app`: CAD4Ai in a window of its own without a Claude session; `--shortcut` makes a desktop icon.
 
 ### Changed
-- Big models are drawn from merged chunks: milling machine 17.6 -> 4.1 ms per frame, 2260 -> 24 draw calls.
+- Big models are drawn from merged chunks: milling machine 17.6 -> 4.1 ms per frame, 2260 -> 24 draw calls;
+  house with 4608 parts: 129 -> 7 ms.
 - **The viewer updates only what changed**: parts whose shape, place and colour stayed keep their place in the scene, equal meshes are
   analysed once, and the server announces a change at once instead of being asked every 1.2 s. Milling machine, 1130 parts:
   an update takes 0.3 s (before about 3 s), a complete rebuild of the scene 0.6 s.
 
 ### Fixed
 - Edges shone through plates and faces flickered after switching tabs or a long zoom: the clip planes now follow the camera.
+- Two viewer servers could listen on one port on Windows and answer in turns, the old one with old code (`tests/test_one_server.py`).
 - The lock a killed process left blocked others for up to 15 minutes; it is taken over at once (`tests/test_lock.py`).
 - `cad4ai photo` compiled its renderer again on every call when numba was loaded before its cache folder was set.
 

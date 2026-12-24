@@ -15,6 +15,7 @@ function batchLook(p, out) {
   put(p.group.visible && p.mesh.visible); put(m); put(c.r); put(c.g); put(c.b); put(m.transparent); put(m.wireframe);
   put(p.edgesObj.visible); put(p.edgesObj.material.color.getHex()); put(p.geo.attributes.color.version); put(g.x); put(g.y); put(g.z);
   for (let k = 0; k < 15; k++) put(e[k]);
+  put(p.cap.visible || p.group.children.length > 3);
   return same;
 }
 const batchable = p => p.group.visible && p.mesh.visible && !p.an.open && !p.mat.transparent && !p.mat.wireframe && (p.mat === p.mats.shaded || p.mat === p.mats.matcap);
@@ -23,7 +24,7 @@ function batchSplit(ch) {
   if (!ch.objs) return;
   for (const o of ch.objs) { o.removeFromParent(); o.geometry.dispose(); clipMats.delete(o.material); o.material.dispose(); }
   ch.objs = null;
-  for (const p of ch.merged) { p.mesh.layers.set(0); p.edgesObj.layers.set(0); }
+  for (const p of ch.merged) { p.mesh.layers.set(0); p.edgesObj.layers.set(0); if (!p.pose.parent && model.parts[p.index] === p) scene.add(p.pose); }
   ch.merged = [];
 }
 function batchClear() {
@@ -85,7 +86,13 @@ function batchMerge(ch) {
     ch.objs.push(new THREE.LineSegments(eg, clipMat(parts[0].edgesObj.material.clone())));
   }
   for (const o of ch.objs) { o.raycast = () => {}; scene.add(o); }
-  for (const p of parts) { p.mesh.layers.set(BATCH.layer); p.edgesObj.layers.set(BATCH.layer); }
+  for (const p of parts) {
+    p.mesh.layers.set(BATCH.layer); p.edgesObj.layers.set(BATCH.layer);
+    // nothing of the part is drawn: out of the scene, whose walk took 25 ms a frame for 4600 parts. A section fill or a
+    // highlight hangs on the part's group, then it stays. Its matrices are up to date for the ray that picks.
+    p.pose.updateMatrixWorld(true);
+    if (!p.cap.visible && p.group.children.length <= 3) p.pose.removeFromParent();
+  }
 }
 /** Before every drawn frame. */
 function batchTick(now) {
