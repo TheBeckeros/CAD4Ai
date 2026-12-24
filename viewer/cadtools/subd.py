@@ -212,6 +212,17 @@ def _sew(faces, closed):
     return sol[0] if len(sol) == 1 else cq.Compound.makeCompound(sol)
 
 
+def _with_void(out, inn):
+    """The body with a cavity: the inner shell becomes a second shell of the solid. No boolean (OCCT gives an empty result for two
+    freeform bodies that do not touch)."""
+    import cadquery as cq
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeSolid
+    mk = BRepBuilderAPI_MakeSolid(out.Shells()[0].wrapped)
+    for x in inn.Solids():
+        mk.Add(cq.Shape.cast(x.Shells()[0].wrapped.Reversed()).wrapped)
+    return cq.Shape.cast(mk.Solid())
+
+
 @dataclass
 class Body:
     """Result of Cage.solid() / shell(): the shape and what was measured on it."""
@@ -459,6 +470,19 @@ class Cage:
         E = {tuple(sorted((a, b))) for f in self.F for a, b in zip(f, f[1:] + f[:1])}
         return sorted(e for e in E if where is None or all(where(*self.P[i]) for i in e))
 
+    def ring(self, at, axis="z", tol=0.01):
+        """The outer loop of edges at one height (z = at): the rim of a lid, the foot of a base - for crease()."""
+        k = "xyz".index(axis)
+        lv = {e for e in self.edges() if all(abs(self.P[i][k] - at) <= tol for i in e)}
+        if not lv:
+            raise CageError(f"no edges at {axis} = {at}: there are points at {sorted(set(self.P[:, k].round(2).tolist()))[:12]}")
+        out = []
+        for e in lv:     # an outer edge has a face beside it that leaves the level; an inner one of a flat cap has none
+            near = [f for f in self.F if e[0] in f and e[1] in f]
+            if any(any(abs(self.P[i][k] - at) > tol for i in f) for f in near):
+                out.append(e)
+        return sorted(out)
+
     def crease(self, edges, sharp=SHARP):
         """Keep edges crisp: sharp = SHARP for a real edge, 1..4 for a soft one that tightens with the number, 0 removes it.
         edges: pairs, a face number (its outline) or a function of x, y, z for both ends."""
@@ -574,6 +598,8 @@ class Cage:
 
     def _build(self, levels, offset=0.0, texture=None, closed=True):
         L, Q, N, m = self.sample(levels)
+        if not np.isfinite(L).all() or np.ptp(L, 0).max() < 1e-6 or (closed and np.ptp(L, 0).min() < 1e-6):
+            raise CageError(f"the cage is flat or has broken points (size {np.ptp(L, 0).round(3).tolist()})")
         if offset or texture:
             t = np.full(len(L), float(offset))
             if texture:
@@ -612,13 +638,14 @@ class Cage:
         k = c if core is None else (core.copy().through() if through else core)
         out, L, Q, m = c._build(levels)
         inn, Li, _, _ = k._build(levels, offset=-abs(wall))
-        s = out.cut(inn)
+        d = _distance(Li, L, Q)
+        s = _with_void(out, inn) if d.min() > 0.3 * abs(wall) else out.cut(inn)
         if open_z is not None:
             lo, hi = L.min(0) - 10, L.max(0) + 10
             box = cq.Solid.makeBox(hi[0] - lo[0], hi[1] - lo[1], max(hi[2] - open_z, 1), cq.Vector(lo[0], lo[1], open_z))
             s = s.cut(box)
-            Li = Li[Li[:, 2] < open_z - 2 * wall]
-        d = _distance(Li, L, Q) if len(Li) else np.array([0.0])
+            low = Li[:, 2] < open_z - 2 * abs(wall)
+            d = d[low] if low.any() else d
         return Body(s, round(_kink(L, m), 2), len(s.Faces()), (round(float(d.min()), 3), round(float(np.median(d)), 3)), L)
 
     def fit(self, target, times=12, levels=2, stiff=0.02, hold=()):
@@ -752,11 +779,19 @@ def tube(rings, n=8, closed_ends=True):
     quads). The section stands square to the spine and is carried along it without twist."""
     C = [np.asarray(r[0], float) for r in rings]
     R = [np.asarray(r[1] if np.ndim(r[1]) else (r[1], r[1]), float) for r in rings]
-    t0 = _unit(C[1] - C[0])
+    step = [C[i + 1] - C[i] for i in range(len(C) - 1)]
+    far = [d for d in step if np.linalg.norm(d) > 1e-9]
+    if not far:
+        raise CageError("tube: all rings are at the same place")
+    # a ring at the place of its neighbour (a flat end, a step) takes the direction of the next real piece
+    for i in range(len(step)):
+        if np.linalg.norm(step[i]) <= 1e-9:
+            step[i] = next((d for d in step[i + 1:] + step[:i][::-1] if np.linalg.norm(d) > 1e-9), far[0])
+    t0 = _unit(step[0])
     u = _unit(np.cross(t0, (0, 0, 1)) if abs(t0[2]) < 0.9 else np.cross((0, 1, 0), t0))
     P, F, prev = [], [], t0
     for i, (c, r) in enumerate(zip(C, R)):
-        t = t0 if i == 0 else _unit(_unit(c - C[i - 1]) + (_unit(C[i + 1] - c) if i + 1 < len(C) else _unit(c - C[i - 1])))
+        t = t0 if i == 0 else _unit(_unit(step[i - 1]) + _unit(step[min(i, len(step) - 1)]))
         ax = np.cross(prev, t)
         if np.linalg.norm(ax) > 1e-9:
             u = u @ _rot(ax, math.degrees(math.acos(np.clip(prev @ t, -1, 1)))).T
