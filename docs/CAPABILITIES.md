@@ -82,7 +82,8 @@ request) · cad-explode (exploded view, only on request) · cad-annotate (a plac
 design-explainer · life-simulator · visual-critic · devils-advocate · verifier · teacher · form-critic.
 
 ## 5. What is already researched, written down (read before searching)
-`docs/design-rules.md` (20 rules, each with its reason) · `docs/conventions.md` · `docs/working-style.md` ·
+`docs/design-rules.md` (21 rules, each with its reason) · `docs/engineering-workflow.md` (sizing, evidence and handoff for clients
+without hooks, skill `cad4ai`) · `docs/conventions.md` · `docs/working-style.md` ·
 `skills/cad-solidcraft/mechanisms.md` (what SolidCraft joints can do) · `docs/research/` · `docs/senior/` (the insight
 core) · `benchmark/*/README.md` (measured numbers: legpress, milling machine, house, motion speed, energy chains).
 

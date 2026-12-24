@@ -1,0 +1,21 @@
+{
+  "name": "cad4ai",
+  "version": "3.24.0",
+  "author": {
+    "name": "TheBeckeros",
+    "url": "https://github.com/TheBeckeros/CAD4Ai"
+  },
+  "description": "CAD4Ai for Codex with mechanical design rules, local preview, canvas, CadQuery and SolidCraft.",
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "interface": {
+        "displayName": "CAD4Ai",
+        "shortDescription": "CAD4Ai viewer and CadQuery tools",
+        "developerName": "TheBeckeros",
+        "category": "Design",
+        "defaultPrompt": "Otevři CAD4Ai."
+      }
+    }
+  }
+}

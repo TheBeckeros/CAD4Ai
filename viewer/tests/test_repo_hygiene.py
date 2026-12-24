@@ -7,7 +7,7 @@ import sys
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # viewer/
 ROOT = os.path.dirname(HERE)
 
-ROOT_OK = {".claude-plugin", ".github", ".gitignore", ".git", ".claude", "CHANGELOG.md", "CLAUDE.md", "LICENSE",
+ROOT_OK = {".claude-plugin", ".codex-plugin", "AGENTS.md", "preview.py", ".github", ".gitignore", ".git", ".claude", "CHANGELOG.md", "CLAUDE.md", "LICENSE",
            "README.md", "agents", "benchmark", "commands", "docs", "examples", "hooks", "setup", "skills", "solidcraft-plugin",
            "tsconfig.json", "types", "viewer"}
 DOC_EXT = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ods", ".odt", ".ppt", ".pptx", ".dxf", ".dwg", ".zip", ".7z"}

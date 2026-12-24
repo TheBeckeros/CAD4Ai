@@ -1,5 +1,7 @@
 # Working on the CAD4Ai plugin itself
 
+Clients without Claude Code hooks work by [the engineering workflow](docs/engineering-workflow.md).
+
 These rules are for sessions that change the plugin (this repository). Model work in other folders follows the skills.
 
 ## Direction first

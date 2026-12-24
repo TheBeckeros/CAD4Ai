@@ -14,6 +14,7 @@ without reading it. More detail, read when you need it:
 | `library.md` | codes and counterpart tools of all part families, the engineering-table functions, sheet metal |
 | `moving-parts.md` | anything more than one motion word: doors that carry parts, stacked axes, cranks, energy chains |
 | `engines.md` | an engine, pump or compressor with a crank |
+| [engineering workflow](../../docs/engineering-workflow.md) | a client without hooks, or a design whose sizing must be documented for someone else |
 | `docs/design-rules.md` in the plugin | faults earlier models had, each with its reason; a check names a rule, or a machine review |
 
 ## A model script

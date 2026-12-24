@@ -22,6 +22,7 @@ What no tool here sees, so think it through yourself: the order of assembly, a h
 with it, loads and stiffness (`fem` for one part), wear, leaks, heat, and the part every real design of this kind has and
 this one does not. `docs/design-rules.md` lists faults that passed all checks once.
 
+- For a documented handover, [the engineering workflow](../../docs/engineering-workflow.md) lists the evidence to record.
 - A claim, yours or a tool's, is a hypothesis until a number confirms it (`query`, `dist`, `holes`, a section).
 - Fix the cause (the parameter or rule in the script), so that every instance is fixed, and measure again the way the fault
   was found. An intended finding: `inspect M --waive F3 --reason "..."`.

@@ -29,6 +29,12 @@ design. Library, tables, checks, viewer and SolidCraft stay as they were.
 - `retain` says "nothing checked" instead of "OK" when it recognised no part.
 - A saved portable project lacked `skin.js`, so its viewer would not load (`tests/test_guards.py`).
 
+### Merged
+- Two different builds were called 3.23.1: the local one, and the one published on GitHub with Codex support (`AGENTS.md`,
+  `.codex-plugin/`, `preview.py`, skill `cad4ai`, `docs/engineering-workflow.md`). 3.24.0 contains both. The workflow document
+  is the manual for clients without hooks; Claude Code gets the short orientation instead. The version is one number
+  everywhere, checked by `tests/test_engineering_workflow.py` (both manifests, the README badge, this changelog).
+
 ### Added
 - `tests/test_guidance_lean.py`: budgets for what every session pays for, and no reference file without a pointer.
 
@@ -53,6 +59,11 @@ design. Library, tables, checks, viewer and SolidCraft stay as they were.
 ### Added
 - `skills/cad-tools/engines.md`: how makers build a crank, rod and piston, the flywheel-vs-skirt and balance-factor
   numbers, and the checks that matter (from the 249 cc single `jednovalec_250`).
+## [3.23.1 on GitHub, "for AI clients"] - 2026-12-15
+
+- Shared mechanical design workflow for Claude Code, Codex and clients with project instructions.
+  Record sizing, catalogue and table evidence before handoff, including manual checks without hooks.
+- Added Codex plugin metadata and a local preview launcher. The SolidCraft panel is unchanged.
 
 ## [3.23.0] - 2026-12-14
 
