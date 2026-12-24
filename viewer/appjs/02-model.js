@@ -154,7 +154,7 @@ function buildPart(src, i, count) {
   pose.add(group);
   const bb = geo.boundingBox;
   return {
-    index: i, sig: src.sig ? partSig(src, i, count) : '', name: src.name, threads: src.threads || null, path: src.path || [], an, geo, mesh, cap, edgesObj, group, pose, mat, mats, alert: false, baseCol, faceTint: !!baseCol, vtint: !!baseCol, paint: new Map(), paintRev: 0, vSig: '',
+    index: i, sig: src.sig ? partSig(src, i, count) : '', meshId: src.mesh?.id, name: src.name, threads: src.threads || null, path: src.path || [], an, geo, mesh, cap, edgesObj, group, pose, mat, mats, alert: false, baseCol, faceTint: !!baseCol, vtint: !!baseCol, paint: new Map(), paintRev: 0, vSig: '',
     // per-part display: '' follows the Display menu; a mesh without B-rep faces (STL, scan) with
     // thousands of estimated edges would be a black tangle, so it starts shaded without edges
     mode: !src.faceRanges && an.edges.length > 1500 ? 'shaded' : '',
@@ -323,6 +323,7 @@ async function loadModel(info, keepCamera) {
   renderSelection(); loadParams(); loadVersions(); loadNotes(true); loadMotion(); loadVariants(); loadExplode(); loadMarkers(); loadPartsMeta();
   if (ghost.id) loadGhost(ghost.id);
   renderSavedViews(); restoreMeas(); restorePaint();
+  showHome(false); thumbLater();
   invalidate(1500);
   if (paramT) {
     const tot = (performance.now() - paramT.t0 + paramT.script) / 1000;

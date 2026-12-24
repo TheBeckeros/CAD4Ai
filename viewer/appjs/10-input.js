@@ -266,16 +266,6 @@ function revealPartUnderCursor() {
   $('pside').classList.remove('hidden');
   revealPart(h.part);
 }
-/** Find a part in the parts tree: open its groups, scroll to it and flash it. */
-function revealPart(i) {
-  if ($('partsFilter').value) { $('partsFilter').value = ''; renderParts(); }
-  const it = document.querySelector(`#partList .item[data-i="${i}"]`);
-  if (!it) return;
-  for (let g = it.closest('.pgrp'); g; g = g.parentElement.closest('.pgrp')) { if (!g.classList.contains('open')) { g.classList.add('open'); partGrpClosed.delete(g.dataset.g); } }
-  fitPartRows();
-  it.scrollIntoView({ block: 'center', inline: 'start', behavior: 'smooth' });
-  it.classList.remove('flash'); void it.offsetWidth; it.classList.add('flash');
-}
 let isolated = null;   // visibility before I was pressed
 function isolate(parts) {
   if (isolated) { const prev = isolated; isolated = null; setPartsVisible(q => prev.get(q.stateKey) ?? true); return; }
@@ -319,7 +309,7 @@ function renderSavedViews() {
     : '<div class="d muted">None yet. Set up the view and the visible parts, then save.</div>';
   $('savedViews').querySelectorAll('button').forEach(b => b.onclick = () => {
     const all = savedViews(), v = all[+b.dataset.i];
-    if (b.dataset.a === 'rm') { all.splice(+b.dataset.i, 1); storeViews(all); renderSavedViews(); return; }
+    if (b.dataset.a === 'rm') { all.splice(+b.dataset.i, 1); storeViews(all); renderSavedViews(); renderParts(); return; }
     closeMenus(); restoreView(v);
   });
 }
@@ -339,7 +329,7 @@ $('svSave').onclick = () => {
   const all = savedViews();
   all.push({ name: $('svName').value.trim() || `View ${all.length + 1}`, pos: camera.position.toArray(), target: controls.target.toArray(), up: camera.up.toArray(),
     ortho: camera === ortho, zoom: ortho.zoom, explode, parts: Object.fromEntries(model.parts.map(q => [q.stateKey, [q.visible, partAlpha(q)]])) });
-  storeViews(all); $('svName').value = ''; renderSavedViews();
+  storeViews(all); $('svName').value = ''; renderSavedViews(); renderParts();
 };
 $('svName').onkeydown = e => { if (e.key === 'Enter') $('svSave').click(); };
 $('bOrtho').onclick = () => setOrtho(camera !== ortho);
@@ -614,8 +604,9 @@ document.querySelectorAll('#partsGroup button').forEach(b => b.onclick = () => {
   partGroupMode = b.dataset.m; try { localStorage.setItem('cadp.partsGroup', partGroupMode); } catch { /* per-viewer convenience */ }
   renderParts();
 });
-$('partsExpand').onclick = () => { for (const p of model.parts) partOpen.add(p.name); renderParts(); };
-$('partsCollapse').onclick = () => { partOpen.clear(); renderParts(); };
+$('partsExpand').onclick = () => { partGrpClosed.clear(); renderParts(); };
+$('partsOpts').onclick = () => { const b = $('partsOptBox'), on = b.style.display === 'none'; b.style.display = on ? '' : 'none'; $('partsOpts').classList.toggle('on', on); };
+$('partsCollapse').onclick = () => { partOpen.clear(); for (const [k, g] of treeNodes) if (!g.doc) partGrpClosed.add(k); renderParts(); };
 $('partsShowAll').onclick = () => { isolated = null; setPartsVisible(() => true); };
 $('partsReset').onclick = () => { for (const p of model.parts) { p.color.copy(p.defaultColor); p.paint.clear(); p.paintRev++; p.transp = false; applyPartLook(p); } paintUndo = []; storePaint(); renderParts(); };
 $('partsAlpha').oninput = e => { display.alpha = 1 - e.target.value / 100; $('partsAlphaV').textContent = `${e.target.value} %`; for (const p of model.parts) applyPartLook(p); };

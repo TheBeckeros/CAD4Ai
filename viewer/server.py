@@ -16,6 +16,10 @@ API:
   GET  /api/history                 versions of the current model
   GET  /api/history/file?id=&kind=  stl|step of a version
   POST /api/history/restore {id}    restores a version (model + script)
+  POST /api/history/name {id, name?, keep?}  names a version, keeps it when the history is trimmed
+  GET  /api/history/thumb?id=       picture of a version
+  GET  /api/recent                  start page: models opened lately (POST /api/recent/change {path, pinned | forget})
+  GET  /api/recent/thumb?path=      picture of a recent model (POST /api/thumb {image, parts, version} from the page)
   GET  /api/annotations             notes for the current model with their status
   POST /api/annotations/status      {id, status: open|done|hidden, note?}
   POST /api/annotate                stores a note (JSON + PNG) in <data>/inbox
@@ -155,6 +159,15 @@ from srv_system import (  # noqa: E402,F401
     plugin_update,
     retro_rows,
     system_info,
+)
+from srv_recent import (  # noqa: E402,F401
+    history_list,
+    name_version,
+    recent_change,
+    recent_list,
+    recent_touch,
+    save_thumb,
+    thumb_file,
 )
 from srv_history import (  # noqa: E402,F401
     PROTECT_VERSIONS,
@@ -307,6 +320,7 @@ class Handler(BaseHTTPRequestHandler):
                 cur = current()
                 if cur:
                     cur["version"] = snapshot_if_changed(cur)
+                    recent_touch(cur["path"])
                     pv = active_preview(cur)
                     if pv:  # path and side files stay those of the model
                         preview_path = pv["step"]
@@ -458,14 +472,16 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, [])
                 inherit_step_history(cur["path"])
                 import_project_history(cur["path"])
-                hdir = history_dir(cur["path"])
-                items = []
-                if os.path.isdir(hdir):
-                    for e in history_versions(hdir):
-                        meta = read_json(os.path.join(hdir, e, "meta.json"), None)
-                        if meta:
-                            items.append(meta)
-                return self._send(200, items)
+                return self._send(200, history_list(cur["path"]))
+            if url.path in ("/api/history/thumb", "/api/recent/thumb"):   # pictures of a version, of a recent model
+                cur, vid = current(), (q.get("id") or [""])[0]
+                if url.path == "/api/recent/thumb":
+                    pic = thumb_file((q.get("path") or [""])[0])
+                else:
+                    pic = os.path.join(history_dir(cur["path"]), vid, "thumb.jpg") if cur and re.fullmatch(r"[0-9-]+", vid) else ""
+                return self._file(pic, "image/jpeg") if os.path.isfile(pic) else self._send(404, {"error": "no picture"})
+            if url.path == "/api/recent":
+                return self._send(200, {"items": recent_list()})
             if url.path == "/api/history/file":
                 cur = current()
                 vid = (q.get("id") or [""])[0]
@@ -934,6 +950,23 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     RUN_LOCK.release()
 
+            if url.path == "/api/thumb":
+                cur = current()
+                if body.get("path"):   # a model of the start page that is not on screen
+                    cur = next(({"path": e["path"]} for e in recent_list() if e["path"] == body["path"]), None)
+                if not cur:
+                    return self._send(404, {"error": "no model"})
+                save_thumb(cur, body.get("image"), body.get("parts"), body.get("version"))
+                return self._send(200, {"ok": True})
+            if url.path == "/api/recent/change":   # pin or forget an entry; no file of the model is touched
+                if not body.get("path"):
+                    return self._send(400, {"error": "no path"})
+                recent_change(body["path"], **({"gone": True} if body.get("forget") else {"pinned": bool(body.get("pinned"))}))
+                return self._send(200, {"ok": True})
+            if url.path == "/api/history/name":
+                cur, vid = current(), str(body.get("id", ""))
+                meta = name_version(cur["path"], vid, body.get("name"), body.get("keep")) if cur and re.fullmatch(r"[0-9-]+", vid) else None
+                return self._send(200, meta) if meta else self._send(404, {"error": "version does not exist"})
             if url.path == "/api/history/restore":
                 cur = current()
                 vid = str(body.get("id", ""))

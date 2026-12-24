@@ -188,6 +188,7 @@ function toggleSelect(pick, additive) {
 function clearSelection() { for (const s of selection) dropObj(s.obj); selection.length = 0; renderSelection(); }
 
 function renderSelection() {
+  markPartRows();
   $('nSel').textContent = selection.length;
   const el = $('selList');
   if (!selection.length) { el.innerHTML = '<div class="muted">With the Select tool (S) click a face, edge or vertex. Shift adds more.</div>'; }

@@ -38,8 +38,9 @@
 /* buttons, active states and primary actions in SolidCraft's blue */
 :root[data-skin=solidcraft] button{border-radius:6px}
 :root[data-skin=solidcraft] button.on{background:${SC.activeBg};border-color:transparent;color:${SC.activeText}}
-:root[data-skin=solidcraft] button.primary,:root[data-skin=solidcraft] #bar #bFit,:root[data-skin=solidcraft] #bar #bPoseReset,
-:root[data-skin=solidcraft] #bar #fileGrp button.file{background:${SC.accent};border-color:${SC.accent};color:#fff}
+:root[data-skin=solidcraft] #top{background:${SC.titlebar};border-bottom-color:${SC.titlebar}}
+:root[data-skin=solidcraft] #top button svg{stroke:${SC.icon}}
+:root[data-skin=solidcraft] button.primary{background:${SC.accent};border-color:${SC.accent};color:#fff}
 :root[data-skin=solidcraft] .pages{border-color:${SC.divider};border-radius:6px;background:${SC.input}}
 :root[data-skin=solidcraft] .pages a.on{background:${SC.activeBg};color:${SC.activeText}}
 :root[data-skin=solidcraft] select,:root[data-skin=solidcraft] input[type=number],:root[data-skin=solidcraft] input[type=text],
@@ -52,13 +53,11 @@
 :root[data-skin=solidcraft] *{scrollbar-color:${SC.divider} transparent}
 :root[data-skin=solidcraft] kbd{background:${SC.input};border-color:${SC.divider}}
 /* the parts list is SolidCraft's Browser tree: flat rows, no cards, a blue row for the selection */
-:root[data-skin=solidcraft] #partList .item{background:transparent;border-color:transparent;border-radius:4px;margin:0;padding:3px 6px}
 :root[data-skin=solidcraft] #partList .item:hover{background:${SC.row}}
 :root[data-skin=solidcraft] #partList .item.sel{background:${SC.activeBg};border-color:transparent}
-:root[data-skin=solidcraft] #partList .item .t{font-weight:400}
-:root[data-skin=solidcraft] #partList .prow .icons{background:transparent;box-shadow:none}
 :root[data-skin=solidcraft] .item{border-radius:6px;border-color:${SC.row}}
-:root[data-skin=solidcraft] #mtabs{background:${SC.panel};border-top-color:${SC.row}}
+:root[data-skin=solidcraft] #mtabs .mt{background:transparent;border-color:transparent}
+:root[data-skin=solidcraft] #mtabs .mt.on{background:${SC.panel}}
 /* overlays in the 3D view: SolidCraft's HUD boxes (the Pitch / Yaw box) */
 :root[data-skin=solidcraft] #legend,:root[data-skin=solidcraft] #variants{background:rgba(34,38,47,.94);border-color:${SC.divider};border-radius:6px}
 :root[data-skin=solidcraft] .lbl,:root[data-skin=solidcraft] .lbl.meas.comp{background:rgba(34,38,47,.92);border-color:${SC.accent}}

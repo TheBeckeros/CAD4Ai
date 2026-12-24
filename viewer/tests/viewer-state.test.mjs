@@ -63,7 +63,7 @@ function buildPart(src) {
     edgesObj: new THREE.LineSegments(), mats: {}, cap: new THREE.Mesh() };
 }
 const { stageParts, partState, disposePart } = run({ DASH: false, buildPart, clipMats: new Set(), model },
-  staging + 'return { stageParts, partState, disposePart };');
+  'let meshAn = new Map(), meshAnOld = new Map(); const PALETTE = [1, 2];' + staging + 'return { stageParts, partState, disposePart };');
 const src = { path: ['frame'], name: 'pin' };
 const oldParts = model.parts;
 assert.throws(() => stageParts([src, { fail: true }]), /bad mesh/);
@@ -73,6 +73,16 @@ const parts = stageParts([src, src, { name: 'pin', path: ['arm'] }]);
 const saved = Object.fromEntries(parts.map((p, i) => [p.stateKey, i]));
 assert.deepEqual(parts.map(p => partState(saved, p)), [0, 1, 2]);
 assert.equal(partState({ pin: 'legacy' }, parts[0]), 'legacy');
+{ // a part whose mesh, place and colour stayed is taken over, a changed one is built; a failed load disposes no taken one
+  const s = (name, sig) => ({ name, path: [], sig, color: 1 });
+  model.parts = stageParts([s('a', 'A'), s('b', 'B')]);
+  for (const p of model.parts) p.sig += '';
+  const before = disposed;
+  assert.throws(() => stageParts([s('a', 'A'), { name: 'c', path: [], fail: true }]), /bad mesh/);
+  assert.equal(disposed, before, 'the part on screen stays whole when the new model fails');
+  const next = stageParts([s('b', 'B2'), s('a', 'A')]);
+  assert(next[1] === model.parts[0] && next[0] !== model.parts[1]);
+}
 parts.forEach(disposePart);
 assert.equal(disposed, 4);
 

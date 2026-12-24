@@ -72,25 +72,6 @@ async function loadVersions() {
   try { versions = await api('/api/history'); } catch { versions = []; }
   renderVersions();
 }
-function renderVersions() {
-  const el = $('versList');
-  const cur = model.info?.version;
-  el.classList.remove('muted');
-  el.innerHTML = [...versions].reverse().map(v => `<div class="item ${v.id === ghost.id ? 'sel' : ''}"><div class="row" style="margin:0"><span class="t">${fmtTime(v.time)}</span>
-    ${v.id === cur ? '<span class="badge done">current</span>' : ''}<span class="grow"></span>
-    <button data-id="${v.id}" data-a="ghost">${v.id === ghost.id ? 'Ghost ✓' : 'Compare'}</button>
-    ${v.id !== cur ? `<button data-id="${v.id}" data-a="restore">Restore</button>` : ''}</div>
-    <div class="d">${esc(v.label)}</div>
-    ${v.params?.length ? `<div class="d mono">${v.params.map(p => `${p.name}=${p.value}`).join('  ')}</div>` : ''}</div>`).join('') || '<div class="muted">Only one version of the model so far.</div>';
-  el.querySelectorAll('button').forEach(b => b.onclick = async () => {
-    const id = b.dataset.id;
-    if (b.dataset.a === 'ghost') { if (ghost.id === id) clearGhost(); else loadGhost(id); }
-    else if (b.dataset.a === 'restore') {
-      if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = 'Sure?'; b.classList.add('danger'); setTimeout(() => { b.dataset.confirm = ''; b.textContent = 'Restore'; b.classList.remove('danger'); }, 3000); return; }
-      try { await api('/api/history/restore', { id }); toast('Version restored'); } catch (e) { toast('Restore failed: ' + e.message, true); }
-    }
-  });
-}
 function clearGhost() {
   if (ghost.mesh) { scene.remove(ghost.mesh); ghost.geo.dispose(); ghost.mesh.material.dispose(); }
   if (ghost.removed) { scene.remove(ghost.removed); ghost.removed.geometry.dispose(); ghost.removed.material.dispose(); ghost.removed = null; }
@@ -111,7 +92,7 @@ async function loadGhost(id) {
     if (kind === 'stl') geo = new STLLoader().parse(buf);
     else {
       const soup = [];
-      const parts = unpackMesh(buf);   // the server sends a STEP version as a mesh pack too
+      const parts = unpackMesh(buf).map(m => (m.place ? m.place() : m));   // the server sends a STEP version as a mesh pack too
       for (const m of parts) for (const k of m.index) soup.push(m.positions[k * 3], m.positions[k * 3 + 1], m.positions[k * 3 + 2]);
       geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(soup, 3));

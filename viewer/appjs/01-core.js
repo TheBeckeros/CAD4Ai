@@ -127,7 +127,10 @@ let noteFilter = 'all';
 let activePin = null;
 
 // ============================================================= utilities
-const fmtTime = t => new Date(t * 1000).toLocaleTimeString('cs-CZ');
+const fmtTime = t => {   // today: the time; earlier: the day too
+  const d = new Date(t * 1000), now = new Date();
+  return d.toDateString() === now.toDateString() ? d.toLocaleTimeString('cs-CZ') : d.toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }), hour: '2-digit', minute: '2-digit' });
+};
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const r2 = x => Math.round(x * 100) / 100;
 const arr = v => [r2(v.x), r2(v.y), r2(v.z)];

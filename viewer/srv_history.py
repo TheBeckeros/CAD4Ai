@@ -75,7 +75,8 @@ def prune_history(hdir, keep=None, *, collect_shapes=True):
         return 0
     try:
         with PROJ.locked_history(hdir):
-            entries = history_versions(hdir)
+            entries = [e for e in history_versions(hdir)   # named or pinned versions stay and do not count
+                       if not (read_json(os.path.join(hdir, e, "meta.json"), None) or {}).get("keep")]
             old = entries[:-keep] if keep > 0 else []
             old = [e for e in old if (hdir, e) not in PROTECT_VERSIONS]
             for entry in old:
