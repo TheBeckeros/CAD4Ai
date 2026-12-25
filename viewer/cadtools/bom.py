@@ -209,7 +209,7 @@ def bom(step, bar=BAR, kerf=KERF, sets=1, lang="en"):
         rho, known = core.density_info(mat)
         i, name = ps[0]["info"], _stem(sorted(p["name"] for p in ps))
         sheet = i.get("sheet") or {}
-        r = {"name": name, "n": len(ps) * sets, "material": mat or None, "size": [round(x, 1) for x in ps[0]["box"]],
+        r = {"name": name, "names": [ps[0]["name"]], "n": len(ps) * sets, "material": mat or None, "size": [round(x, 1) for x in ps[0]["box"]],
              "kg_each": round(ps[0]["vol"] * rho / 1e6, 3), "how": i.get("process"), "where": _places(ps)}
         if sheet.get("flat"):
             r["blank"] = {"t": sheet["t"], "flat": sheet["flat"], "bends": len(sheet.get("bends") or [])}

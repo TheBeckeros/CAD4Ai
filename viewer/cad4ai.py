@@ -617,6 +617,24 @@ def cmd_assembly(a):
     core.emit(assemble.assembly(a.step, a.base, a.write, a.limit))
 
 
+def cmd_drawing(a):
+    """Workshop drawings of made parts, measured on the shape (cadtools/drawing.py)."""
+    from cadtools import bom, drawing
+    names = a.parts
+    if not names:      # every made part once
+        info = core.parts_info(a.step) or {}
+        seen, names = set(), []
+        for p in bom._pieces(a.step):
+            t = (core._info_for(info, p["name"]) or {}).get("type") or "custom"
+            if t == "custom" and p["shape"] not in seen and not (p["info"].get("standard")):
+                seen.add(p["shape"])
+                names.append(p["name"])
+        if not names:
+            raise ValueError("no made part in the model (parts.json type custom)")
+    out = a.out or core.side_base(a.step) + (f".{names[0]}.svg" if len(names) == 1 else ".drawings.html")
+    core.emit(drawing.write(a.step, names, out, a.sheet, a.lang))
+
+
 def cmd_app(a):
     from cadtools import appwin
     if a.shortcut:
@@ -978,6 +996,11 @@ def main(argv=None):
     s.add_argument("--base", help="the part everything is put on (default: the largest)")
     s.add_argument("--write", action="store_true", help="<model>.explode.json for the viewer: play the disassembly, exploded view")
     s.add_argument("--limit", type=int, default=60, help="steps in the answer")
+    s = add("drawing", cmd_drawing, "step")
+    s.add_argument("parts", nargs="*", help="part names; none = every made part, a page each")
+    s.add_argument("--out", help=".svg or .dxf of one part, .html of several to print")
+    s.add_argument("--sheet", choices=("A4", "A3", "A2"))
+    s.add_argument("--lang", choices=("en", "cs"), default="en")
     s = add("app", cmd_app)
     s.add_argument("model", nargs="?")
     s.add_argument("--shortcut", action="store_true", help="an icon on the desktop (only when the person asks)")

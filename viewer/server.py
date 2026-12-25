@@ -20,6 +20,7 @@ API:
   GET  /api/history/thumb?id=       picture of a version
   GET  /api/cages, /api/cage/surface?name=   organic cages to pull in the view; POST /api/cage {name, moves} rebuilds
   GET  /api/bom?stock=&kerf=&sets=   what to buy, cut and make; /api/bom/file?as=csv|html&lang=cs the same as a file
+  GET  /api/drawing?part=&as=html|dxf&lang=   workshop drawing of a made part (no part: all of them)
   GET  /api/recent                  start page: models opened lately (POST /api/recent/change {path, pinned | forget})
   GET  /api/recent/thumb?path=      picture of a recent model (POST /api/thumb {image, parts, version} from the page)
   GET  /api/annotations             notes for the current model with their status
@@ -483,6 +484,19 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     pic = os.path.join(history_dir(cur["path"]), vid, "thumb.jpg") if cur and re.fullmatch(r"[0-9-]+", vid) else ""
                 return self._file(pic, "image/jpeg") if os.path.isfile(pic) else self._send(404, {"error": "no picture"})
+            if url.path == "/api/drawing":   # ?part=&as=html|dxf&lang=: a workshop drawing (cadtools/drawing.py, in its own process); no part = all made ones
+                step, _ = _cur_step()
+                ext = (q.get("as") or ["html"])[0]
+                if not step or ext not in ("html", "dxf"):
+                    return self._send(404, {"error": "no model with parts"})
+                with tempfile.TemporaryDirectory(prefix="cad4ai_dr_") as tmp:
+                    out = os.path.join(tmp, "v." + ext)
+                    r = subprocess.run([sys.executable, "-B", os.path.join(HERE, "cad4ai.py"), "drawing", step, *(q.get("part") or []), "--out", out, "--lang",
+                                        "cs" if (q.get("lang") or [""])[0] == "cs" else "en"], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                       timeout=600, creationflags=0x08000000 if os.name == "nt" else 0)
+                    if not os.path.isfile(out):
+                        return self._send(500, {"error": (r.stdout or r.stderr or "no drawing").strip()[-400:]})
+                    return self._file(out, "text/html; charset=utf-8" if ext == "html" else "application/dxf")
             if url.path in ("/api/bom", "/api/bom/file"):   # what to buy, cut and make (cadtools/bom.py)
                 from cadtools import bom
                 cur, lang = current(), (q.get("lang") or ["en"])[0]
