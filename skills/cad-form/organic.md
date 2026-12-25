@@ -60,6 +60,7 @@ path tracer: `--draft` about 8 s, full size 25 s; the first one after an update 
 version is never the last: the kettle needed two rounds (a base like a tyre, a handle that only leaned on the body).
 
 ## Limits
+- `shell(open_z=95)`: let the cage run on well above the rim (to 125, say); a rounded top just over it folds inwards and is refused.
 - A wall thicker than the shape allows is refused with the place ("folds the surface near ..."): keep that branch solid with `core=`.
 - Blocks or faces that touch only along an edge are refused. The hole of a handle needs a few cage faces around it.
 - Fine lettering, sharp technical details: normal CAD on top of the finished solid.

@@ -65,7 +65,7 @@ distance screen for analytic parts (plain slides 2-4x slower). Details in `bench
 | # | Step | Pillar | Hypothesis | Measure |
 |---|---|---|---|---|
 | F1 | Measure the effect of 3.10-3.20 (from 2026-12-20) | P5 | orientation, `can` and memory cut web searches and scratch scripts per CAD session by a third | miners over transcripts, before / after 3.10 |
-| F0 | Compare 3.23, 3.24 and no plugin on `benchmark/designer/` (28 briefs, 10 areas, quick set of 9) with the current model | all | shorter guidance designs at least as well with fewer tokens | findings, library parts used, time, tokens; several runs each |
+| F0 | Compare 3.23, 3.24 and no plugin on `benchmark/designer/` (31 briefs, 11 areas, quick set of 9) with the current model | all | shorter guidance designs at least as well with fewer tokens | findings, library parts used, time, tokens; several runs each |
 | F2 | The review loop with agents: `cad-review` is now tools first, the loop is in `rounds.md`; cut the agents nobody starts (waits for the person's yes) | P3 | one independent look finds what matters, the counted rounds do not pay | faults found per review |
 | F7 | A "try it" scene: the product in use (loads, motion, a hand, the user's reach), not only drag along a joint | P4 | a person sees a wrong function in seconds | faults found before making |
 | F8 | "Build it": buy list, cut list, order of assembly from parts.json, sheet blanks and `access` | P2, P3 | a design ends as something one can make | questions left before making |

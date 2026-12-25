@@ -8,7 +8,7 @@
 
 Only models and the scripts that measure them live here: no project documents, calculations or drawings, and per model
 only the newest version plus one `zaloha/` (checked by `viewer/tests/test_repo_hygiene.py`).
-| `designer/` | **does Claude design better with this version?** 28 briefs in 10 areas with criteria fixed beforehand (Czech) |
+| `designer/` | **does Claude design better with this version?** 31 briefs in 11 areas with criteria fixed beforehand (Czech) |
 | `faults/` | **reliability (R8): how many seeded functional faults do the checks catch?** |
 
 ## faults/ - fault-catch benchmark

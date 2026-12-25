@@ -133,6 +133,83 @@ class M:
         return v
 
 
+def capacity(shape, step=0.8):
+    """Objem nádoby po okraj [ml]: výšková mapa shora a zaplavení prohlubní (co je pod převisem, se nepočítá)."""
+    import heapq
+
+    import numpy as np
+    from cadtools import core, dfm
+    tri = dfm._facets(shape, 0.05)[0]
+    rays, b = dfm._Rays(tri), core.bbox(shape)
+    nx, ny = (int((b[k + 3] - b[k]) / step) + 3 for k in (0, 1))
+    h, down = np.full((nx, ny), b[2]), np.array([0.0, 0.0, -1.0])
+    for i in range(nx):
+        for j in range(ny):
+            hit = rays.hits(np.array([b[0] + (i - .983) * step, b[1] + (j - .971) * step, b[5] + 1]), down)
+            if hit:
+                h[i, j] = b[5] + 1 - hit[0][0]
+    level, seen = h.copy(), np.zeros((nx, ny), bool)
+    q = [(h[i, j], i, j) for i in range(nx) for j in range(ny) if i in (0, nx - 1) or j in (0, ny - 1)]
+    for _, i, j in q:
+        seen[i, j] = True
+    heapq.heapify(q)
+    while q:
+        z, i, j = heapq.heappop(q)
+        for u, v in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+            if 0 <= u < nx and 0 <= v < ny and not seen[u, v]:
+                seen[u, v] = True
+                level[u, v] = max(z, h[u, v])
+                heapq.heappush(q, (level[u, v], u, v))
+    return float((level - h).sum()) * step * step / 1000
+
+
+def genus(shape):
+    """Počet průchozích otvorů z Eulerovy charakteristiky svařené sítě."""
+    import numpy as np
+    from cadtools import dfm
+    tri = dfm._facets(shape, 0.1)[0]
+    _, v = np.unique(np.round(tri.reshape(-1, 3), 4), axis=0, return_inverse=True)
+    f = v.reshape(-1, 3)
+    f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
+    e = np.unique(np.sort(np.r_[f[:, :2], f[:, 1:], f[:, ::2]], axis=1), axis=0)
+    return round((2 - (len(np.unique(f)) - len(e) + len(f))) / 2)
+
+
+def sharp_share(shape, limit):
+    """Podíl délky hran, na kterých se plochy lámou o víc než `limit` stupňů."""
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
+    from OCP.BRepLProp import BRepLProp_SLProps
+    from OCP.GCPnts import GCPnts_AbscissaPoint
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_REVERSED
+    from OCP.TopExp import TopExp
+    from OCP.TopoDS import TopoDS
+    from OCP.TopTools import TopTools_IndexedDataMapOfShapeListOfShape
+    m = TopTools_IndexedDataMapOfShapeListOfShape()
+    TopExp.MapShapesAndAncestors_s(shape, TopAbs_EDGE, TopAbs_FACE, m)
+    total = sharp = 0.0
+    for i in range(1, m.Extent() + 1):
+        e, fs = TopoDS.Edge_s(m.FindKey(i)), list(m.FindFromIndex(i))
+        if BRep_Tool.Degenerated_s(e) or len(fs) != 2 or fs[0].IsSame(fs[1]):
+            continue
+        c = BRepAdaptor_Curve(e)
+        length = GCPnts_AbscissaPoint.Length_s(c)
+        worst = 0.0
+        for k in (.2, .5, .8):
+            t, n = c.FirstParameter() + k * (c.LastParameter() - c.FirstParameter()), []
+            for f in map(TopoDS.Face_s, fs):
+                p2 = BRep_Tool.CurveOnSurface_s(e, f, 0.0, 0.0).Value(t)
+                pr = BRepLProp_SLProps(BRepAdaptor_Surface(f), p2.X(), p2.Y(), 1, 1e-7)
+                if pr.IsNormalDefined():
+                    d = pr.Normal()
+                    n.append(d.Reversed() if f.Orientation() == TopAbs_REVERSED else d)
+            if len(n) == 2:
+                worst = max(worst, math.degrees(n[0].Angle(n[1])))
+        total += length
+        sharp += length * (worst > limit)
+    return sharp / total if total else 0.0
+
+
 def answers(folder):
     with open(os.path.join(folder, "vysledky.json"), encoding="utf-8-sig") as f:
         return json.load(f)
@@ -241,6 +318,25 @@ def one(m, text):
                 tot += g.Mass()
                 ff += g.Mass() * (BRepAdaptor_Surface(s).GetType() in (GeomAbs_BSplineSurface, GeomAbs_BezierSurface))
         return ff / tot >= float(a[1]), round(ff / tot, 2)
+    if f == "maxvolume":
+        v = m.volume(a[0])
+        return v <= float(a[1]), round(v)
+    if f == "massmatch":   # díl klíč hustota[g/cm3] tolerance[%]: hmotnost v odpovědi sedí s modelem
+        g, v = m.volume(a[0]) * float(a[2]) / 1000, float(answers(m.folder)[a[1]])
+        return abs(v / g - 1) * 100 <= float(a[3]), f"{v} (model {g:.1f})"
+    if f == "capacity":    # ml po okraj: voda stojí tam, odkud nemá kudy odtéct
+        v = capacity(m.part(a[0])[0].shape)
+        return float(a[1]) <= v <= float(a[2]), round(v)
+    if f == "wall":        # střední tloušťka stěny v mezích
+        from cadtools import dfm
+        t = sorted(dfm.thickness(m.part(a[0])[0].shape, 2500)[1])
+        return float(a[1]) <= t[len(t) // 2] <= float(a[2]), round(float(t[len(t) // 2]), 2)
+    if f == "loops":       # počet průchozích otvorů tělesa (ucho = 1)
+        n = genus(m.part(a[0])[0].shape)
+        return n == int(a[1]), n
+    if f == "smooth":      # díl úhel podíl: nejvýš takový podíl délky hran je ostřejší než úhel
+        s = sharp_share(m.part(a[0])[0].shape, float(a[1]))
+        return s <= float(a[2]), round(s, 2)
     if f == "draft":   # svislé rovinné stěny (|úkos| < mez) smí tvořit nejvýš 5 % plochy bočních rovin
         from OCP.BRepAdaptor import BRepAdaptor_Surface
         from OCP.BRepGProp import BRepGProp

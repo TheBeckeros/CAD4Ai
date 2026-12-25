@@ -24,7 +24,7 @@ def main():
 
     # every condition of every task is known to the grader and every brief is complete
     known = set("exists solids volume box maxbox cyl cylrange nocyl cyllen borespan axisdist std nostd coaxial stddist gap collisions "
-                "floating parts freeform draft answer answerin formula file variants".split())
+                "floating parts freeform draft answer answerin formula file variants maxvolume massmatch capacity wall loops smooth".split())
     if len({t["id"] for t in tasks.T}) != len(tasks.T):
         bad.append("two tasks share an id")
     for t in tasks.T:

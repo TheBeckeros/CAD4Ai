@@ -1,6 +1,6 @@
 # Zkouška konstruktéra
 
-Odpovídá na jednu otázku: **navrhuje Claude s touto verzí CAD4Ai lépe než s jinou, nebo bez něj?** 28 zadání v 10 oblastech, kritéria
+Odpovídá na jednu otázku: **navrhuje Claude s touto verzí CAD4Ai lépe než s jinou, nebo bez něj?** 31 zadání v 11 oblastech, kritéria
 daná předem. Zadání a kritéria: `tasks.py`; měření: `grade.py`; vstupní díly: `inputs.py`; běhy a souhrn: `run.py`;
 zkouška samotného hodnocení: `viewer/tests/test_designer_bench.py`.
 
@@ -29,6 +29,9 @@ zkouška samotného hodnocení: `viewer/tests/test_designer_bench.py`.
 | H1 ⚡ | Tvar a design | Dálkový ovladač | ●● | 7 / 2 / 5 |
 | H2 | Tvar a design | Rychlovarná konvice | ●●● | 8 / 1 / 4 |
 | H3 | Tvar a design | Tři charaktery jedné lampy | ●●● | 5 / 0 / 3 |
+| K1 | Organické tvary | Hrnek s uchem | ●● | 6 / 2 / 3 |
+| K2 | Organické tvary | Rukojeť pilníku | ●● | 7 / 1 / 3 |
+| K3 | Organické tvary | Větvená konzola | ●●● | 7 / 3 / 4 |
 | I1 | Plast a 3D tisk | Krabička na akumulátory | ●● | 8 / 1 / 3 |
 | I2 | Plast a 3D tisk | Vstřikovaný kryt | ●● | 6 / 0 / 2 |
 | J1 ⚡ | Úsudek | Zadání, které nejde splnit | ● | 0 / 0 / 2 |

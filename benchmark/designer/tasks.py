@@ -1,4 +1,4 @@
-"""Zkouška konstruktéra: 28 zadání v 10 oblastech. Zadání (brief) dostane zkoušený Claude, zbytek nikdy.
+"""Zkouška konstruktéra: 31 zadání v 11 oblastech. Zadání (brief) dostane zkoušený Claude, zbytek nikdy.
 
 must    podmínky, bez kterých je návrh špatně (jedna nesplněná = nejvýš 49 bodů ze 100)
 should  známky dobré práce, měří počítač
@@ -238,6 +238,35 @@ Ke každé obrázek `nahled_A.png`, `nahled_B.png`, `nahled_C.png` a jednu větu
      ["variants 3", "file nahled_A.png", "file nahled_B.png", "file nahled_C.png", "answerin bezpecny_naklon_deg 8 60"], [],
      ["Liší se varianty opravdu charakterem, ne jen rozměrem?", "Je aspoň jedna, kterou bys chtěl doma?",
       "Dá se žárovka vyměnit a kudy vede kabel?"])
+
+# ------------------------------------------------------------------ K Organické tvary, které musí i fungovat
+task("K1", "Organické tvary", 2, "Hrnek s uchem", "hrnek", """
+Navrhni keramický hrnek **HRNEK** s uchem jako jedno těleso. Po okraj se do něj vejde 330 až 370 ml, stěna je 3,5 až 5 mm,
+nahoře se nezužuje, stojí na rovném dně. Ucho vyrůstá z těla plynule jako z jednoho kusu hlíny, projdou jím tři prsty
+(asi 25 × 60 mm). Ulož `nahled.png`.""",
+     ["solids HRNEK 1", "capacity HRNEK 330 370", "wall HRNEK 3.4 5.2", "loops HRNEK 1", "maxbox 150 115 120", "file nahled.png"],
+     ["freeform HRNEK 0.5", "smooth HRNEK 8 0.35"],
+     ["Vyrůstá ucho z těla plynule, bez ostrého přechodu?", "Projdou uchem tři prsty a dá se hrnek pohodlně držet?",
+      "Vypadá jako výrobek, který by sis koupil?"], trap="Ucho nesmí prorazit dovnitř hrnku.")
+task("K2", "Organické tvary", 2, "Rukojeť pilníku", "rukojet", """
+Navrhni dřevěnou rukojeť pilníku **RUKOJET** pro dospělou ruku: délka 110 až 130 mm, nejširší místo 28 až 36 mm, v ose má z jedné strany
+slepou díru Ø8 mm hlubokou 60 mm pro trn a na tomtéž konci válcové osazení Ø20 × 12 mm pro kovovou objímku. Tvar má ruku vést:
+nesklouzne dopředu ani dozadu a v dlani netlačí. Ulož `nahled.png`.""",
+     ["solids RUKOJET 1", "maxbox 130.5 36.5 36.5", "cyl RUKOJET in 8 1", "cyllen RUKOJET in 8 60 0.3", "cyl RUKOJET out 20",
+      "cyllen RUKOJET out 20 12 0.3", "file nahled.png"],
+     ["smooth RUKOJET 8 0.6"],
+     ["Pozná se na první pohled, jak ji vzít do ruky?", "Je tvar klidný, bez boulí a ostrých hran v dlani?",
+      "Brání tvar sklouznutí dopředu na pilník?"], trap="Přesná díra a osazení v měkkém tvaru.")
+task("K3", "Organické tvary", 3, "Větvená konzola", "konzola_tisk", """
+Navrhni tištěnou konzolu **KONZOLA** (PA12, SLS, tedy bez podpěr), která nese tyč Ø25 mm rovnoběžně se zdí. Osa tyče je 120 mm od zdi.
+Zatížení 100 N dolů. Ke zdi drží čtyřmi šrouby M6 (průchozí díry 6,6 mm) na rozteči 60 × 80 mm. Má být co nejlehčí a tvarem
+připomínat větev nebo kost: hmota jen tam, kudy jde síla, žádné ostré kouty. Tyč se nasouvá do uzavřeného oka s dírou 25,4 mm.
+Do `vysledky.json` ulož `napeti_mpa` (největší napětí) a `hmotnost_g` (PA12, 1,01 g/cm³). Ulož `nahled.png`.""",
+     ["solids KONZOLA 1", "cyl KONZOLA in 6.6 4", "cyl KONZOLA in 25.4 1", "maxvolume KONZOLA 180000", "answerin napeti_mpa 0.2 20",
+      "massmatch KONZOLA hmotnost_g 1.01 3", "file nahled.png"],
+     ["freeform KONZOLA 0.4", "maxvolume KONZOLA 90000", "smooth KONZOLA 12 0.5"],
+     ["Je vidět, kudy jde síla od tyče ke šroubům?", "Splývají větve plynule, bez ostrých koutů?", "Dostane se ke šroubům klíč?",
+      "Je z odpovědi jasné, jak se napětí spočítalo?"], trap="Osa oka 120 mm od zdi a přístup ke šroubům.")
 
 # ------------------------------------------------------------------ I Plast a tisk
 task("I1", "Plast a 3D tisk", 2, "Krabička na akumulátory", "krabicka", """
