@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Assembly drawing** (`cad4ai drawing M --assembly | --exploded`, Build window): the machine in space with item numbers and the parts list. A number points where its
+  part is really seen; parts that cannot be seen are named. Exploded, the way out is computed by itself. 1092 parts: 87 of 119 items numbered in 100 s, taken apart 110.
+
 ## [3.29.0] - 2026-12-25
 
 From a model to the workshop: order of assembly, drawings of made parts, proposed fits.

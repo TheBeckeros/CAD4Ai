@@ -627,6 +627,9 @@ def cmd_drawing(a):
     """Workshop drawings of made parts, measured on the shape (cadtools/drawing.py)."""
     from cadtools import bom, drawing
     names = a.parts
+    if a.assembly or a.exploded:
+        from cadtools import asmdraw
+        return core.emit(asmdraw.write(a.step, a.out or core.side_base(a.step) + ".assembly.html", a.sheet, a.lang, a.exploded))
     if not names:      # every made part once
         info = core.parts_info(a.step) or {}
         seen, names = set(), []
@@ -1008,6 +1011,8 @@ def main(argv=None):
     s.add_argument("parts", nargs="*", help="part names; none = every made part, a page each")
     s.add_argument("--out", help=".svg or .dxf of one part, .html of several to print")
     s.add_argument("--sheet", choices=("A4", "A3", "A2"))
+    s.add_argument("--assembly", action="store_true", help="the whole model: a picture in space with item numbers and the parts list")
+    s.add_argument("--exploded", action="store_true", help="the same, taken apart")
     s.add_argument("--lang", choices=("en", "cs"), default="en")
     s = add("app", cmd_app)
     s.add_argument("model", nargs="?")

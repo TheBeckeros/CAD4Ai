@@ -32,9 +32,10 @@ async function renderBuildWin() {
   const where = x => Object.entries(x || {}).filter(([k]) => k !== '-').map(([k, n]) => `${esc(k)}${Object.keys(x).length > 1 ? ` ${n}×` : ''}`).join(', ');
   const show = (n, c) => (DASH ? '' : `<button class="ghost" data-n="${esc(n)}" data-c="${esc(c || '')}">Show</button>`), size = s => (s ? s.map(v => fmtn(v, 1).replace(/\.0$/, '')).join(' × ') : '');
   const table = (head, rows) => `<table class="ptable"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(c => `<tr>${c.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-  const t = r.totals;
+  const t = r.totals, whole = (x, as) => '/api/drawing?' + new URLSearchParams({ assembly: x, as, lang: buildOpt.lang });
   let html = `<div class="kpis"><div><b>${t.bought}</b><span>pieces to buy, ${r.buy.length} kinds</span></div><div><b>${t.bars}</b><span>bars to cut</span></div><div><b>${t.made}</b><span>pieces to make, ${r.make.length} kinds</span></div>
     <div><b>${fmtn(t.made_kg, 1)}</b><span>kg made parts</span></div><div><b class="${r.open.length ? 'twarn' : 'tok'}">${r.open.length}</b><span>still to decide</span></div></div>`;
+  if (model.parts.length > 1) html += `<div class="row"><a class="btn" target="_blank" href="${whole('1', 'html')}">Assembly drawing with item numbers</a><a class="btn" target="_blank" href="${whole('exploded', 'html')}">Exploded drawing</a><span class="muted">about half a minute, minutes for a thousand parts</span></div>`;
   if (r.open.length) html += card(`Still to decide <span class="badge warn">${r.open.length}</span>`, `<ul style="margin:0;padding-left:18px">${r.open.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`, r.open.length < 12);
   if (r.buy.length) html += card('Buy', table(['Pieces', 'Designation', 'Parts', 'Used in', ''], r.buy.map(x => [x.n, x.code ? `<b>${esc(x.code)}</b>${x.size ? `<div class="muted">${size(x.size)} mm</div>` : ''}` : '<span class="badge warn">no designation</span>',
     esc(x.name) + (x.with ? `<div class="muted">with ${esc(x.with.join(', '))}</div>` : ''), where(x.where), show(x.name, x.size ? '' : x.code)])));
@@ -45,7 +46,7 @@ async function renderBuildWin() {
   const draw = (n, as) => '/api/drawing?' + new URLSearchParams({ ...(n ? { part: n } : {}), as, lang: buildOpt.lang });
   if (r.make.length) html += card('Make', `<div class="row"><a class="btn" target="_blank" href="${draw('', 'html')}">Drawings of all made parts</a><span class="muted">about 2 s a part</span></div>` + table(['Pieces', 'Part', 'Material', 'Size [mm]', 'kg each', 'How', ''], r.make.map(x => [x.n, `<b>${esc(x.name)}</b><div class="muted">${where(x.where)}</div>`, x.material ? esc(x.material) : '<span class="badge warn">?</span>', size(x.size), x.kg_each,
     esc(x.how || '') + (x.blank ? `<div class="muted">t ${x.blank.t}, blank ${x.blank.flat.map(v => fmtn(v, 1)).join(' × ')}, ${x.blank.bends} bends</div>` : ''),
-    `${show(x.name)} <a class="btn" target="_blank" href="${draw(x.names?.[0] || x.name, 'html')}">Drawing</a> <a class="btn" download="${esc(x.name)}.dxf" href="${draw(x.names?.[0] || x.name, 'dxf')}">DXF</a>`])));
+    `${show(x.name)} <a class="btn" target="_blank" href="${draw(x.all[0], 'html')}">Drawing</a> <a class="btn" download="${esc(x.name)}.dxf" href="${draw(x.all[0], 'dxf')}">DXF</a>`])));
   if (r.steps) html += card('Order of assembly', table(['', 'Step', 'Parts', ''], r.steps.map((s, i) => [i + 1, `<b>${esc(s.note)}</b>`, `<span class="muted">${esc(s.parts.slice(0, 6).join(', '))}${s.parts.length > 6 ? ' …' : ''}</span>`, show(s.parts[0])])));
   else if (model.parts.length > 1) html += card('Order of assembly', '<div class="d muted">This computer finds in what order the parts go together, which of them form sub-assemblies, and what cannot be put together as modelled. No tokens; a thousand parts take about two minutes.</div><div class="row"><button id="bwOrder" class="primary">Work out the order</button></div><div id="bwJob"></div>');
   $('bwOut').innerHTML = html;

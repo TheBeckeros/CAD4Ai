@@ -491,7 +491,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(404, {"error": "no model with parts"})
                 with tempfile.TemporaryDirectory(prefix="cad4ai_dr_") as tmp:
                     out = os.path.join(tmp, "v." + ext)
-                    r = subprocess.run([sys.executable, "-B", os.path.join(HERE, "cad4ai.py"), "drawing", step, *(q.get("part") or []), "--out", out, "--lang",
+                    whole = {"1": ["--assembly"], "exploded": ["--exploded"]}.get((q.get("assembly") or [""])[0], [])
+                    r = subprocess.run([sys.executable, "-B", os.path.join(HERE, "cad4ai.py"), "drawing", step, *(q.get("part") or []), *whole, "--out", out, "--lang",
                                         "cs" if (q.get("lang") or [""])[0] == "cs" else "en"], capture_output=True, text=True, encoding="utf-8", errors="replace",
                                        timeout=600, creationflags=0x08000000 if os.name == "nt" else 0)
                     if not os.path.isfile(out):

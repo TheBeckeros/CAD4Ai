@@ -173,7 +173,7 @@ def bom(step, bar=BAR, kerf=KERF, sets=1, lang="en"):
         n = items and max(1, min(_count(ps))) or len(ps)
         name = key if k != "shape" else _stem(sorted({p["name"] for p in ps}))
         row = {"code": name if k != "shape" else None, "name": _stem(sorted(p["name"] for p in ps)), "n": n * sets,
-               "kind": ps[0]["info"].get("type") or "purchased", "where": _places(ps)}
+               "kind": ps[0]["info"].get("type") or "purchased", "where": _places(ps), "all": [p["name"] for p in ps] + [x for p in ps for x in inside.get(p["name"], [])]}
         if len(sizes[key]) > 1:
             row["size"] = list(size)
         incl = sorted({re.sub(r"_?\d+$", "", x[len(os.path.commonprefix([x, p["name"]])):].strip("_")) for p in ps for x in inside.get(p["name"], [])} - {""})
@@ -183,7 +183,7 @@ def bom(step, bar=BAR, kerf=KERF, sets=1, lang="en"):
         if k == "shape":
             doubt("nocode", name, len(ps))
     for (name, links, pitch), ps in chains.items():
-        out["buy"].append({"code": f"energy chain, {links} links" + (f" of {pitch:g} mm" if pitch else ""), "name": name, "n": sets, "kind": "purchased", "where": _places(ps[:1])})
+        out["buy"].append({"code": f"energy chain, {links} links" + (f" of {pitch:g} mm" if pitch else ""), "name": name, "n": sets, "kind": "purchased", "where": _places(ps[:1]), "all": [p["name"] for p in ps]})
         if not any(p["info"].get("standard") not in (None, "", "energy chain") for p in ps):
             doubt("chain", name)
     order = {t: i for i, t in enumerate(("fastener", "bearing", "seal", "spring", "purchased", "electrical"))}
@@ -199,7 +199,7 @@ def bom(step, bar=BAR, kerf=KERF, sets=1, lang="en"):
         used = sum(lengths)
         out["cut"].append({"section": sec, "material": ", ".join(mats) or None, "bar": bar, "bars": len(plan), "m": round(used / 1000, 2),
                            "kg": round(used / 1000 * kgm, 1) if kgm else None, "waste_pct": round(100 * (1 - used / sum(max(bar, max(b["cuts"])) for b in plan)), 1),
-                           "pieces": [{"len": x, "n": len(v) * sets, "name": _stem(sorted(v))} for x, v in sorted(rows.items(), reverse=True)], "plan": plan})
+                           "pieces": [{"len": x, "n": len(v) * sets, "name": _stem(sorted(v)), "all": sorted(v)} for x, v in sorted(rows.items(), reverse=True)], "plan": plan})
         if max(lengths) > bar:
             doubt("bar", sec, max(lengths), bar)
         if not mats:
@@ -209,7 +209,7 @@ def bom(step, bar=BAR, kerf=KERF, sets=1, lang="en"):
         rho, known = core.density_info(mat)
         i, name = ps[0]["info"], _stem(sorted(p["name"] for p in ps))
         sheet = i.get("sheet") or {}
-        r = {"name": name, "names": [ps[0]["name"]], "n": len(ps) * sets, "material": mat or None, "size": [round(x, 1) for x in ps[0]["box"]],
+        r = {"name": name, "all": [p["name"] for p in ps], "n": len(ps) * sets, "material": mat or None, "size": [round(x, 1) for x in ps[0]["box"]],
              "kg_each": round(ps[0]["vol"] * rho / 1e6, 3), "how": i.get("process"), "where": _places(ps)}
         if sheet.get("flat"):
             r["blank"] = {"t": sheet["t"], "flat": sheet["flat"], "bends": len(sheet.get("bends") or [])}

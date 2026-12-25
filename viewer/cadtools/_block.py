@@ -112,3 +112,27 @@ def block(T, first, B, rays, near):
     for a in prange(n):
         ahead[a], behind[a], inside[a] = row(T[first[a]:first[a + 1]], B[a], a, T, first, B, use, rays, near)
     return ahead, behind, inside
+
+
+@njit(**J)
+def picture(T, who, W, H):
+    """Which item is seen in each pixel: T = triangles in pixels (x, y, depth towards the reader), who = item of each. -> (W, H), -1 = nothing."""
+    ids, z = np.full((W, H), -1, np.int32), np.full((W, H), -np.inf)
+    for t in range(len(T)):
+        ax, ay, az = T[t, 0]
+        bx, by, bz = T[t, 1]
+        cx, cy, cz = T[t, 2]
+        det = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay)
+        if abs(det) < 1e-9:
+            continue
+        for i in range(max(0, int(np.ceil(min(ax, bx, cx)))), min(W - 1, int(np.floor(max(ax, bx, cx)))) + 1):
+            for j in range(max(0, int(np.ceil(min(ay, by, cy)))), min(H - 1, int(np.floor(max(ay, by, cy)))) + 1):
+                q = ((i - ax) * (cy - ay) - (cx - ax) * (j - ay)) / det
+                r = ((bx - ax) * (j - ay) - (i - ax) * (by - ay)) / det
+                if q < 0 or r < 0 or q + r > 1:
+                    continue
+                d = az + q * (bz - az) + r * (cz - az)
+                if d > z[i, j]:
+                    z[i, j] = d
+                    ids[i, j] = who[t]
+    return ids

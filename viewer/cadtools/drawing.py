@@ -347,7 +347,7 @@ class Sheet:
         a = np.linspace(0, 2 * math.pi, 13)
         self.items.append(("fill", "dim", np.c_[p[0] + .45 * np.cos(a), p[1] + .45 * np.sin(a)]))
 
-    WIDTH = {"vis": .5, "thin": .18, "hid": .25, "dim": .18, "axis": .18, "frame": .5, "cut": .7}
+    WIDTH = {"vis": .5, "thin": .18, "hid": .25, "dim": .18, "axis": .18, "frame": .5, "fine": .28}
     DASH = {"hid": "2.4 1.2", "axis": "7 1 1 1"}
 
     def svg(self):
@@ -377,7 +377,7 @@ class Sheet:
         doc.units = 4
         for n, c, lt, w in (("VISIBLE", 7, "CONTINUOUS", 50), ("HIDDEN", 8, "DASHED", 25), ("DIM", 3, "CONTINUOUS", 18), ("AXIS", 1, "CENTER", 18), ("TEXT", 7, "CONTINUOUS", 18), ("HATCH", 8, "CONTINUOUS", 18), ("FRAME", 7, "CONTINUOUS", 50)):
             doc.layers.add(n, color=c, linetype=lt, lineweight=w)
-        lay = {"vis": "VISIBLE", "thin": "DIM", "hid": "HIDDEN", "dim": "DIM", "axis": "AXIS", "frame": "FRAME", "cut": "AXIS"}
+        lay = {"vis": "VISIBLE", "thin": "DIM", "hid": "HIDDEN", "dim": "DIM", "axis": "AXIS", "frame": "FRAME", "fine": "VISIBLE"}
         m = doc.modelspace()
         for t, kind, v in self.items:
             if t == "line":
@@ -805,20 +805,28 @@ def _count(step, inst):
 
 
 def _title(sh, inst, info, extra, s, nm, lang, f, count):
-    t, W = T[lang], sh.w
-    x, y = W - 130, 10
+    t = T[lang]
     g = _volume(inst.shape) * core.density_of(info.get("material")) / 1000
-    rows = [(8, [(0, 78, t["part"], inst.owner), (78, 42, t["scale"], f"{f(s)}:1" if s >= 1 else f"1:{f(1 / s)}")]),
-            (8, [(0, 78, t["mat"], info.get("material") or "?"), (78, 42, t["mass"], f"{f(g / 1000)} kg" if g >= 100 else f"{f(g)} g")]),
+    if any(re.search(r"\([a-zA-Z]{1,2}\d", str(v[2])) for k, _, v in sh.items if k == "text"):
+        extra = {**extra, "notes": [*(extra.get("notes") or []), t["prop"]]}
+    _title_block(sh, inst.owner, info.get("material") or "?", f"{f(g / 1000)} kg" if g >= 100 else f"{f(g)} g", f"{f(s)}:1" if s >= 1 else f"1:{f(1 / s)}", extra, count, nm, lang)
+    for i, n in enumerate(extra.get("notes") or []):
+        sh.text(14, 14 + 4 * i, n)
+
+
+def _title_block(sh, name, material, mass, scale, extra, count, nm, lang):
+    t, x, y, W = T[lang], sh.w - 130, 10, sh.w
+    ra = extra.get("ra")
+    rows = [(8, [(0, 78, t["part"], name), (78, 42, t["scale"], scale)]),
+            (8, [(0, 78, t["mat"], material), (78, 42, t["mass"], mass)]),
             (8, [(0, 78, t["tol"], extra.get("tolerance") or "ISO 2768-m"), (78, 20, t["n"], count), (98, 22, t["sheet"], nm)]),
-            (8, [(0, 78, t["edges"], extra.get("edges") or "?"), (78, 42, t["ra"], f"Ra {f(float(extra['ra']))}" if extra.get("ra") is not None else "?")])]
+            (8, [(0, 78, t["edges"], extra.get("edges") or "?"), (78, 42, t["ra"], f"Ra {_fmt(float(ra), lang)}" if ra is not None else "-" if material == "" else "?")])]
     yy = y
     for h, cells in reversed(rows):
         for cx, cw, head, val in cells:
             sh.line([(x + cx, yy), (x + cx + cw, yy), (x + cx + cw, yy + h), (x + cx, yy + h), (x + cx, yy)], "dim")
-            if head:
-                sh.text(x + cx + 1.2, yy + h - 2.4, head, 1.6)
             big = head == t["part"]
+            sh.text(x + cx + 1.2, yy + h - 2.4, head, 1.6)
             sh.text(x + cx + 1.2, yy + 1.4, val, 3.2 if big else 2.4, bold=big)
         yy += h
     sh.line([(x, y), (x, yy), (W - 10, yy)], "frame")
@@ -828,10 +836,6 @@ def _title(sh, inst, info, extra, s, nm, lang, f, count):
     a = np.linspace(0, 2 * math.pi, 37)
     for r in (1.6, 2.6):
         sh.line(np.c_[cx + 10 + r * np.cos(a), cy + r * np.sin(a)], "dim")
-    if any("(" in str(v[2]) and re.search(r"\([a-zA-Z]{1,2}\d", str(v[2])) for k, _, v in sh.items if k == "text"):
-        extra = {**extra, "notes": [*(extra.get("notes") or []), t["prop"]]}
-    for i, n in enumerate(extra.get("notes") or []):
-        sh.text(14, 14 + 4 * i, n)
 
 
 def write(step, names, out, sheet=None, lang="en"):
