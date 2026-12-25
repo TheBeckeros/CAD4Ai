@@ -66,6 +66,8 @@ Decisions: native `.cad4ai` instead of STEP as the working format (0.40, `docs/d
 SolidCraft as the window for big models, the viewer stays (3.0, `docs/design/2026-12-12-solidcraft-most.md`); hooks
 inform and rarely block (the Stop hook blocks once per tool family); releases local first, GitHub now and then (3.11);
 the solution memory is private (`~/.CAD4Ai`), lessons go into the public plugin; standard first (rule 21, 3.19).
+Measured, not decided: shapes of a `.cad4ai` in one SQLite file as binary BREP load 3x faster than one text file per
+shape, and thousands of new files cost about 7 ms each at their first read (`benchmark/storage/README.md`).
 Precision before width (3.36): on the real models all 10 findings of the standard check were false; a new check runs over saved
 real models before it ships, and the share of useful findings decides. Library and tables are DIN by default, ČSN on request.
 Partial rebuild (3.39): the script always runs whole and known operations give shapes without geometry; tracking which function reads which

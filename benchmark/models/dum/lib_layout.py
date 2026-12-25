@@ -86,7 +86,7 @@ def layout(P):
     px0 = XR + T + 400
     o = []  # (název, stěna, u0, u1, z0, z1, druh)
     o.append(("OKNO_POKOJ_B_ZAPAD", "W", 600, 1900, ZF + 300, ZF + 2300, "ok"))
-    o.append(("OKNO_POKOJ_B_JIH", "S", 1400, 2600, ZF + 900, ZF + 2200, "ok"))
+    o.append(("OKNO_POKOJ_B_JIH", "S", 1200, 2800, ZF + 900, ZF + 2200, "ok"))
     o.append(("OKNO_POKOJ_A_ZAPAD", "W", W + 540, W + 1840, ZF + 300, ZF + 2300, "ok"))
     o.append(("OKNO_POKOJ_A_SEVER", "N", 1400, 2600, ZF + 900, ZF + 2200, "ok"))
     zth = ZF - 6 if G.ext else ZF - 1.5          # V2: práh nad spodním podélníkem (rám v rovině oceli)

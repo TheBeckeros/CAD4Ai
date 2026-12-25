@@ -1,0 +1,588 @@
+{
+ "parts": {
+  "IPN_160": {
+   "standard": "IPN 160x1000",
+   "type": "purchased"
+  },
+  "UPN_100": {
+   "standard": "UPN 100x1000",
+   "type": "purchased"
+  },
+  "HEA_100": {
+   "standard": "HEA 100",
+   "type": "purchased"
+  },
+  "RHS_60x40x3": {
+   "standard": "RHS 60x40x3",
+   "type": "purchased"
+  },
+  "L_60x40x6": {
+   "standard": "L 60x40x6",
+   "type": "purchased"
+  },
+  "CHS_48.3x3.2": {
+   "standard": "CHS 48.3x3.2",
+   "type": "purchased"
+  },
+  "ALU_4040": {
+   "standard": "ALU 4040",
+   "type": "purchased"
+  },
+  "IPE_100": {
+   "standard": "IPE 100",
+   "type": "purchased"
+  },
+  "HEB_100": {
+   "standard": "HEB 100",
+   "type": "purchased"
+  },
+  "HEM_100": {
+   "standard": "HEM 100",
+   "type": "purchased"
+  },
+  "UPE_80": {
+   "standard": "UPE 80",
+   "type": "purchased"
+  },
+  "L_50x5": {
+   "standard": "L 50x5",
+   "type": "purchased"
+  },
+  "SHS_40x3": {
+   "standard": "SHS 40x3",
+   "type": "purchased"
+  },
+  "ICUSTOM_120x60x5x8x8": {
+   "standard": "ICUSTOM 120x60x5x8x8",
+   "type": "purchased"
+  },
+  "ISO_8765_M10x1.25x35": {
+   "standard": "ISO 8765 M10x1.25x35",
+   "type": "fastener"
+  },
+  "DIN_435_M10": {
+   "standard": "DIN 435 M10",
+   "type": "fastener"
+  },
+  "ISO_8673_M10x1.25": {
+   "standard": "ISO 8673 M10x1.25",
+   "type": "fastener"
+  },
+  "ISO_8676_M12x1.5x35": {
+   "standard": "ISO 8676 M12x1.5x35",
+   "type": "fastener"
+  },
+  "DIN_434_M12": {
+   "standard": "DIN 434 M12",
+   "type": "fastener"
+  },
+  "ISO_8675_M12x1.5": {
+   "standard": "ISO 8675 M12x1.5",
+   "type": "fastener"
+  },
+  "DIN_835_M10x25": {
+   "standard": "DIN 835 M10x25",
+   "type": "fastener"
+  },
+  "DIN_6334_M10": {
+   "standard": "DIN 6334 M10",
+   "type": "fastener"
+  },
+  "DIN_976_M10x220": {
+   "standard": "DIN 976 M10x220",
+   "type": "fastener"
+  },
+  "ISO_4035_M10": {
+   "standard": "ISO 4035 M10",
+   "type": "fastener"
+  },
+  "DIN_985_M10": {
+   "standard": "DIN 985 M10",
+   "type": "fastener",
+   "pieces": 2
+  },
+  "FL_60x10": {
+   "standard": "FL 60x10x1000",
+   "type": "purchased"
+  },
+  "ISO_4017_M8x40": {
+   "standard": "ISO 4017 M8x40",
+   "type": "fastener"
+  },
+  "ISO_7089_M8": {
+   "standard": "ISO 7089 M8",
+   "type": "fastener"
+  },
+  "DIN_127_M8": {
+   "standard": "DIN 127 M8",
+   "type": "fastener"
+  },
+  "ISO_4032_M8": {
+   "standard": "ISO 4032 M8",
+   "type": "fastener"
+  },
+  "ISO_4162_M8x35": {
+   "standard": "ISO 4162 M8x35",
+   "type": "fastener"
+  },
+  "DIN_6923_M8": {
+   "standard": "DIN 6923 M8",
+   "type": "fastener"
+  },
+  "ISO_4762_M8x40": {
+   "standard": "ISO 4762 M8x40",
+   "type": "fastener"
+  },
+  "ISO_7090_M8": {
+   "standard": "ISO 7090 M8",
+   "type": "fastener"
+  },
+  "ISO_7040_M8": {
+   "standard": "ISO 7040 M8",
+   "type": "fastener",
+   "pieces": 2
+  },
+  "DIN_7984_M8x40": {
+   "standard": "DIN 7984 M8x40",
+   "type": "fastener"
+  },
+  "DIN_6798_A_M8": {
+   "standard": "DIN 6798 A M8",
+   "type": "fastener"
+  },
+  "DIN_6798_J_M8": {
+   "standard": "DIN 6798 J M8",
+   "type": "fastener"
+  },
+  "ISO_7042_M8": {
+   "standard": "ISO 7042 M8",
+   "type": "fastener"
+  },
+  "EN_14399-4_M20x60": {
+   "standard": "EN 14399-4 M20x60",
+   "type": "fastener"
+  },
+  "DIN_6916_M20": {
+   "standard": "DIN 6916 M20",
+   "type": "fastener"
+  },
+  "DIN_6915_M20": {
+   "standard": "DIN 6915 M20",
+   "type": "fastener"
+  },
+  "ISO_14580_M5x30": {
+   "standard": "ISO 14580 M5x30",
+   "type": "fastener"
+  },
+  "ISO_7092_M5": {
+   "standard": "ISO 7092 M5",
+   "type": "fastener"
+  },
+  "DIN_562_M5": {
+   "standard": "DIN 562 M5",
+   "type": "fastener"
+  },
+  "ISO_7380_M6x40": {
+   "standard": "ISO 7380 M6x40",
+   "type": "fastener"
+  },
+  "ISO_7093_M6": {
+   "standard": "ISO 7093 M6",
+   "type": "fastener"
+  },
+  "DIN_315_M6": {
+   "standard": "DIN 315 M6",
+   "type": "fastener"
+  },
+  "ISO_4014_M12x90": {
+   "standard": "ISO 4014 M12x90",
+   "type": "fastener"
+  },
+  "DIN_440_M12": {
+   "standard": "DIN 440 M12",
+   "type": "fastener"
+  },
+  "DIN_436_M12": {
+   "standard": "DIN 436 M12",
+   "type": "fastener"
+  },
+  "DIN_557_M12": {
+   "standard": "DIN 557 M12",
+   "type": "fastener"
+  },
+  "ISO_7049_ST4.2x16": {
+   "standard": "ISO 7049 ST4.2x16",
+   "type": "fastener"
+  },
+  "ISO_7050_ST4.2x16": {
+   "standard": "ISO 7050 ST4.2x16",
+   "type": "fastener"
+  },
+  "ISO_1479_ST4.8x19": {
+   "standard": "ISO 1479 ST4.8x19",
+   "type": "fastener"
+  },
+  "DIN_316_M6x20": {
+   "standard": "DIN 316 M6x20",
+   "type": "fastener"
+  },
+  "DIN_6797_A_M6": {
+   "standard": "DIN 6797 A M6",
+   "type": "fastener"
+  },
+  "ISO_10642_M6x20": {
+   "standard": "ISO 10642 M6x20",
+   "type": "fastener"
+  },
+  "ISO_7045_M6x20": {
+   "standard": "ISO 7045 M6x20",
+   "type": "fastener"
+  },
+  "DIN_6797_J_M6": {
+   "standard": "DIN 6797 J M6",
+   "type": "fastener"
+  },
+  "ISO_1207_M5x20": {
+   "standard": "ISO 1207 M5x20",
+   "type": "fastener"
+  },
+  "ISO_2009_M5x20": {
+   "standard": "ISO 2009 M5x20",
+   "type": "fastener"
+  },
+  "ISO_2010_M5x20": {
+   "standard": "ISO 2010 M5x20",
+   "type": "fastener"
+  },
+  "ISO_7046_M5x20": {
+   "standard": "ISO 7046 M5x20",
+   "type": "fastener"
+  },
+  "ISO_14583_M5x20": {
+   "standard": "ISO 14583 M5x20",
+   "type": "fastener"
+  },
+  "ISO_14581_M5x20": {
+   "standard": "ISO 14581 M5x20",
+   "type": "fastener"
+  },
+  "DIN_938_M10x25": {
+   "standard": "DIN 938 M10x25",
+   "type": "fastener"
+  },
+  "DIN_93_M10": {
+   "standard": "DIN 93 M10",
+   "type": "fastener"
+  },
+  "ISO_4033_M10": {
+   "standard": "ISO 4033 M10",
+   "type": "fastener"
+  },
+  "DIN_939_M10x20": {
+   "standard": "DIN 939 M10x20",
+   "type": "fastener"
+  },
+  "DIN_463_M10": {
+   "standard": "DIN 463 M10",
+   "type": "fastener"
+  },
+  "DIN_1587_M10": {
+   "standard": "DIN 1587 M10",
+   "type": "fastener"
+  },
+  "DIN_940_M10x18": {
+   "standard": "DIN 940 M10x18",
+   "type": "fastener"
+  },
+  "DIN_432_M10": {
+   "standard": "DIN 432 M10",
+   "type": "fastener"
+  },
+  "DIN_917_M10": {
+   "standard": "DIN 917 M10",
+   "type": "fastener"
+  },
+  "DIN_580_M12": {
+   "standard": "DIN 580 M12",
+   "type": "fastener"
+  },
+  "DIN_508_M10x12": {
+   "standard": "DIN 508 M10x12",
+   "type": "fastener"
+  },
+  "DIN_478_M10x25": {
+   "standard": "DIN 478 M10x25",
+   "type": "fastener"
+  },
+  "ISO_7089_HV300_M10": {
+   "standard": "ISO 7089 HV300 M10",
+   "type": "fastener"
+  },
+  "KR_16": {
+   "standard": "KR 16",
+   "type": "purchased"
+  },
+  "DIN_479_M10x30": {
+   "standard": "DIN 479 M10x30",
+   "type": "fastener"
+  },
+  "ISO_4026_M6x10": {
+   "standard": "ISO 4026 M6x10",
+   "type": "fastener"
+  },
+  "ISO_4027_M6x10": {
+   "standard": "ISO 4027 M6x10",
+   "type": "fastener"
+  },
+  "ISO_4028_M6x10": {
+   "standard": "ISO 4028 M6x10",
+   "type": "fastener"
+  },
+  "ISO_4029_M6x10": {
+   "standard": "ISO 4029 M6x10",
+   "type": "fastener"
+  },
+  "ISO_4766_M5x8": {
+   "standard": "ISO 4766 M5x8",
+   "type": "fastener"
+  },
+  "ISO_7434_M5x8": {
+   "standard": "ISO 7434 M5x8",
+   "type": "fastener"
+  },
+  "ISO_7435_M5x8": {
+   "standard": "ISO 7435 M5x8",
+   "type": "fastener"
+  },
+  "ISO_7436_M5x8": {
+   "standard": "ISO 7436 M5x8",
+   "type": "fastener"
+  },
+  "ISO_2338_6m6x30": {
+   "standard": "ISO 2338 6m6x30",
+   "type": "fastener"
+  },
+  "ISO_8734_6x30": {
+   "standard": "ISO 8734 6x30",
+   "type": "fastener"
+  },
+  "ISO_8735_6x30": {
+   "standard": "ISO 8735 6x30",
+   "type": "fastener"
+  },
+  "ISO_2339_6x30": {
+   "standard": "ISO 2339 6x30",
+   "type": "fastener"
+  },
+  "ISO_8752_6x30": {
+   "standard": "ISO 8752 6x30",
+   "type": "fastener"
+  },
+  "ISO_13337_6x30": {
+   "standard": "ISO 13337 6x30",
+   "type": "fastener"
+  },
+  "ISO_8740_6x30": {
+   "standard": "ISO 8740 6x30",
+   "type": "fastener"
+  },
+  "ISO_7379_10x16": {
+   "standard": "ISO 7379 10x16",
+   "type": "fastener"
+  },
+  "ISO_2341_A_8x30": {
+   "standard": "ISO 2341 A 8x30",
+   "type": "fastener"
+  },
+  "DIN_660_5x16": {
+   "standard": "DIN 660 5x16",
+   "type": "fastener"
+  },
+  "DIN_661_4x14": {
+   "standard": "DIN 661 4x14",
+   "type": "fastener"
+  },
+  "ISO_15977_4x12": {
+   "standard": "ISO 15977 4x12",
+   "type": "fastener",
+   "pieces": 2
+  },
+  "DIN_71752_M8": {
+   "standard": "DIN 71752 M8",
+   "type": "fastener"
+  },
+  "ISO_2341_B_8x25": {
+   "standard": "ISO 2341 B 8x25",
+   "type": "fastener"
+  },
+  "ISO_1234_2x16": {
+   "standard": "ISO 1234 2x16",
+   "type": "fastener"
+  },
+  "insert_M3": {
+   "standard": "insert M3"
+  },
+  "ISO_1580_M3x8": {
+   "standard": "ISO 1580 M3x8",
+   "type": "fastener"
+  },
+  "DIN_6799_15": {
+   "standard": "DIN 6799 15",
+   "type": "fastener"
+  },
+  "1204": {
+   "standard": "1204",
+   "type": "bearing",
+   "pieces": 3
+  },
+  "HK2016": {
+   "standard": "HK2016",
+   "type": "bearing",
+   "pieces": 2
+  },
+  "NU_204": {
+   "standard": "NU 204",
+   "type": "bearing",
+   "pieces": 3
+  },
+  "O-ring_17x2": {
+   "standard": "O-ring 17x2",
+   "type": "seal"
+  },
+  "51104": {
+   "standard": "51104",
+   "type": "bearing",
+   "pieces": 3
+  },
+  "7204_B": {
+   "standard": "7204 B",
+   "type": "bearing",
+   "pieces": 3
+  },
+  "30204": {
+   "standard": "30204",
+   "type": "bearing",
+   "pieces": 3
+  },
+  "MB4": {
+   "standard": "MB4",
+   "type": "fastener"
+  },
+  "KM4": {
+   "standard": "KM4",
+   "type": "fastener"
+  },
+  "DIN_3760_A_20x35x7": {
+   "standard": "DIN 3760 A 20x35x7",
+   "type": "seal",
+   "pieces": 2
+  },
+  "6204-2RS": {
+   "standard": "6204-2RS",
+   "type": "bearing",
+   "pieces": 4
+  },
+  "DIN_472_47": {
+   "standard": "DIN 472 47",
+   "type": "fastener"
+  },
+  "DIN_471_20": {
+   "standard": "DIN 471 20",
+   "type": "fastener"
+  },
+  "DIN_7603_A_10x14x1": {
+   "standard": "DIN 7603 A 10x14x1",
+   "type": "seal"
+  },
+  "ZATKA_M10x1": {
+   "type": "fastener"
+  },
+  "DIN_6885_A_5x5x16": {
+   "standard": "DIN 6885 A 5x5x16",
+   "type": "custom"
+  },
+  "GEAR_m2_z30_b20_d15": {
+   "standard": "GEAR m2 z30 b20 d15",
+   "type": "custom"
+  },
+  "RACK_m2_b20_L120": {
+   "standard": "RACK m2 b20 L120",
+   "type": "custom"
+  },
+  "DIN_1587_F_M10x1.25": {
+   "standard": "DIN 1587 F M10x1.25",
+   "type": "fastener"
+  },
+  "DIN_6888_5x6.5": {
+   "standard": "DIN 6888 5x6.5",
+   "type": "custom"
+  },
+  "SPROCKET_08B-1_z17_d15": {
+   "standard": "SPROCKET 08B-1 z17 d15",
+   "type": "custom"
+  },
+  "ISO_10512_M10x1.25": {
+   "standard": "ISO 10512 M10x1.25",
+   "type": "fastener",
+   "pieces": 2
+  },
+  "SENSOR_M12x60": {
+   "standard": "SENSOR M12x60",
+   "type": "electrical",
+   "pieces": 3
+  },
+  "SNUT_M12x1": {
+   "standard": "SNUT M12x1",
+   "type": "fastener"
+  },
+  "BF12": {
+   "standard": "BF12",
+   "type": "purchased",
+   "pieces": 2
+  },
+  "BK12": {
+   "standard": "BK12",
+   "type": "purchased",
+   "pieces": 2
+  },
+  "BALLSCREW_1605x400_BK12-BF12": {
+   "standard": "BALLSCREW 1605x400 BK12-BF12",
+   "type": "purchased"
+  },
+  "SFU1605": {
+   "standard": "SFU1605",
+   "type": "purchased"
+  },
+  "HGR20x340": {
+   "standard": "HGR20x340",
+   "type": "purchased",
+   "pieces": 6
+  },
+  "HGH20CA": {
+   "standard": "HGH20CA",
+   "type": "purchased",
+   "pieces": 5
+  },
+  "DRZAK_MOTORU": {
+   "standard": "Motors (other than NEMA) ?"
+  },
+  "JAW_D25L30_5x10": {
+   "standard": "JAW D25L30 5x10",
+   "type": "purchased",
+   "pieces": 3
+  },
+  "NEMA17_x48": {
+   "standard": "NEMA17 x48",
+   "type": "electrical"
+  },
+  "ECHAIN_40x28_P33": {
+   "standard": "ECHAIN 40x28 P33",
+   "type": "other",
+   "pieces": 4
+  },
+  "ISO_7380_M6x30": {
+   "standard": "ISO 7380 M6x30",
+   "type": "fastener"
+  }
+ }
+}

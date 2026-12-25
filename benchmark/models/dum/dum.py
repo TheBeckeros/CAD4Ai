@@ -91,7 +91,7 @@ PV_COLS = 4  # sloupce FV panelů [-] 2..6
 # --- Založení a exteriér ---
 FOUND_H = 500  # spodek kontejneru nad terénem [mm] 300..800
 TERRACE_D = 2500  # hloubka terasy na jihu [mm] 1500..3500
-KRYCHLE_A = 200  # zkušební krychle na terase, hrana; 0 = žádná [mm] 0..1200
+KRYCHLE_A = 0  # zkušební krychle na terase, hrana; 0 = žádná [mm] 0..1200
 
 # --- Koupelna a technika ---
 WC_WALL_D = 200  # hloubka instalační předstěny WC [mm] 150..250
