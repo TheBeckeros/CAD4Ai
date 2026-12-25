@@ -12,7 +12,7 @@ const TREE_ICON = {
   rep: '<svg viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>',
   views: '<svg viewBox="0 0 16 16"><path d="M1.500 5h3l1.500-2h4l1.500 2h3v8.500h-13z"/><circle cx="8" cy="9" r="2.500"/></svg>',
 };
-let treeNodes = new Map(), treeQ = '';
+let treeNodes = new Map(), treeQ = '', treeRoot = null;
 const treeSeen = new Set();
 
 function partMatches(p, q) {
@@ -78,6 +78,8 @@ function partRowHtml(p) {
       <button class="pico ${p.transp ? 'act' : ''}" data-a="tr" title="Transparent: ${p.transp ? 'yes' : 'no'}">${PI.trans(p.transp)}</button></span>`}</div>
       <div class="props">${open ? partProps(p) : ''}</div></div>`;
 }
+/** The display style all the parts share, null when they differ. */
+const dispOf = parts => (parts.every(p => (p.mode || '') === (parts[0].mode || '')) ? parts[0]?.mode || '' : null);
 const groupOpen = g => !!treeQ || !partGrpClosed.has(g.key);
 function groupHtml(g) {
   const all = groupParts(g), vis = all.some(p => p.visible), tr = all.length > 0 && all.every(p => p.transp), open = groupOpen(g);
@@ -86,7 +88,7 @@ function groupHtml(g) {
     <div class="item ghead"><div class="prow"><button class="car" data-a="gtog" title="Open or fold">▸</button>${DASH ? '' : eyeHtml('gvis', vis, ' the group')}
       <span class="tic">${g.doc ? TREE_ICON.doc : g.rep ? TREE_ICON.rep : TREE_ICON.asm}</span>
       <span class="t tog" data-a="${DASH ? 'gtog' : 'gpick'}" title="${esc(g.label)}">${esc(g.label)}<span class="muted cnt">${g.rep ? '×' : ''}${all.length}</span></span>
-      ${DASH ? '' : `<span class="icons"><button class="pico ${tr ? 'act' : ''}" data-a="gtr" title="Group transparent: ${tr ? 'yes' : 'no'}">${PI.trans(tr)}</button></span>`}</div></div>
+      ${DASH ? '' : `<span class="icons"><button class="pico" data-a="gdisp" title="Display style of the group: ${dispOf(all) === null ? 'mixed' : PI.dispLabel[dispOf(all)]}">${PI.disp(dispOf(all) || '')}</button><button class="pico ${tr ? 'act' : ''}" data-a="gtr" title="Group transparent: ${tr ? 'yes' : 'no'}">${PI.trans(tr)}</button></span>`}</div></div>
     <div class="pgkids">${open ? kidsHtml(g) : ''}</div></div>`;
 }
 const kidsHtml = g => { g.drawn = true; return groupKids(g).map(groupHtml).join('') + g.parts.map(partRowHtml).join(''); };
@@ -115,6 +117,7 @@ function renderParts() {
     if (!treeSeen.has(g.key)) { treeSeen.add(g.key); if (g.rep || (!g.doc && model.parts.length > TREE_BIG)) partGrpClosed.add(g.key); }
     groupKids(g).forEach(fold);
   })(doc);
+  if (!treeQ) treeRoot = doc;
   treeNodes = new Map();
   const found = treeQ ? groupParts(doc) : [];
   let note = '';
@@ -131,6 +134,15 @@ function renderParts() {
   const faces = model.parts.reduce((s, p) => s + p.an.faces.length, 0), edges = model.parts.reduce((s, p) => s + p.an.edges.length, 0);
   $('modelInfo').innerHTML = size ? `Source: ${esc(model.source)}<br>Size: ${fmtn(size.x)} × ${fmtn(size.y)} × ${fmtn(size.z)} mm<br>Faces: ${faces}${DASH ? '' : `, edges: ${edges}`}<br><span class="mono">${esc(model.info?.path)}</span>` : '';
   renderMass();
+}
+
+/** Fold every assembly and sub-assembly, also those not drawn yet; the document itself stays open. A filter is cleared (it holds groups open). */
+function collapseTree() {
+  if ($('partsFilter').value) { $('partsFilter').value = ''; renderParts(); }
+  partOpen.clear();
+  if (treeRoot) (function fold(g) { for (const k of groupKids(g)) { partGrpClosed.add(k.key); fold(k); } })(treeRoot);
+  renderParts();
+  $('pbody').scrollTop = 0; $('partList').scrollLeft = 0;
 }
 
 /** After an eye / transparency click: only those rows' icons, the group heads and the mass change. */
@@ -182,7 +194,7 @@ $('partList').addEventListener('click', e => {
       it.querySelector('.props').innerHTML = open ? partProps(p) : '';
     } else if (a === 'pick') { if (DASH) dashPick(p, add); else pickParts([p], add); }
     else if (a === 'vis') { p.visible = !p.visible; applyPartLook(p); updateSection(); refreshPartIcons([p]); }
-    else if (a === 'disp') showDispMenu(p, b);
+    else if (a === 'disp') showDispMenu([p], b);
     else if (a === 'col') showColorMenu(p, b);
     else if (a === 'tr') { p.transp = !p.transp; applyPartLook(p); refreshPartIcons([p]); }
     return;
@@ -193,6 +205,7 @@ $('partList').addEventListener('click', e => {
   const parts = groupParts(g);
   if (a === 'gvis') { const v = !parts.some(q => q.visible); for (const q of parts) { q.visible = v; applyPartLook(q); } updateSection(); refreshPartIcons(parts); }
   else if (a === 'gtr') { const t = !parts.every(q => q.transp); for (const q of parts) { q.transp = t; applyPartLook(q); } refreshPartIcons(parts); }
+  else if (a === 'gdisp') showDispMenu(parts, b);
   else if (a === 'gpick') { if (g.doc || parts.length > 300) toggleGroup(gEl); else pickParts(parts, add); }
 });
 $('partList').addEventListener('dblclick', e => {

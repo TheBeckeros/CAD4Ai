@@ -104,7 +104,8 @@ function resize() {
   if (composer) composer.setSize(w, h);
   controls.handleResize();
 }
-new ResizeObserver(resize).observe(view);
+// a new size empties the canvas: draw in the same frame, otherwise the view blinks while a panel edge is dragged
+new ResizeObserver(() => { resize(); if (!DASH) drawFrame(); }).observe(view);
 
 // ================================================================= state
 const model = { info: null, failed: null, parts: [], radius: 10, center: new THREE.Vector3(), bbox: null, source: '', exact: false };

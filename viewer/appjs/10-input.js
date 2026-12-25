@@ -606,7 +606,7 @@ document.querySelectorAll('#partsGroup button').forEach(b => b.onclick = () => {
 });
 $('partsExpand').onclick = () => { partGrpClosed.clear(); renderParts(); };
 $('partsOpts').onclick = () => { const b = $('partsOptBox'), on = b.style.display === 'none'; b.style.display = on ? '' : 'none'; $('partsOpts').classList.toggle('on', on); };
-$('partsCollapse').onclick = () => { partOpen.clear(); for (const [k, g] of treeNodes) if (!g.doc) partGrpClosed.add(k); renderParts(); };
+$('partsCollapse').onclick = collapseTree;
 $('partsShowAll').onclick = () => { isolated = null; setPartsVisible(() => true); };
 $('partsReset').onclick = () => { for (const p of model.parts) { p.color.copy(p.defaultColor); p.paint.clear(); p.paintRev++; p.transp = false; applyPartLook(p); } paintUndo = []; storePaint(); renderParts(); };
 $('partsAlpha').oninput = e => { display.alpha = 1 - e.target.value / 100; $('partsAlphaV').textContent = `${e.target.value} %`; for (const p of model.parts) applyPartLook(p); };

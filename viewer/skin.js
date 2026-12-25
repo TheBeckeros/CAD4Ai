@@ -53,7 +53,7 @@
 :root[data-skin=solidcraft] *{scrollbar-color:${SC.divider} transparent}
 :root[data-skin=solidcraft] kbd{background:${SC.input};border-color:${SC.divider}}
 /* the parts list is SolidCraft's Browser tree: flat rows, no cards, a blue row for the selection */
-:root[data-skin=solidcraft] #partList .item:hover{background:${SC.row}}
+:root[data-skin=solidcraft] #partList .item:hover,:root[data-skin=solidcraft] #partList .item:hover>.prow .icons{background:${SC.row}}
 :root[data-skin=solidcraft] #partList .item.sel{background:${SC.activeBg};border-color:transparent}
 :root[data-skin=solidcraft] .item{border-radius:6px;border-color:${SC.row}}
 :root[data-skin=solidcraft] #mtabs .mt{background:transparent;border-color:transparent}

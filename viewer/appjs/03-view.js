@@ -105,11 +105,14 @@ for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown',
   if (anim) measDirty = true;
   if (measDirty) { measDirty = false; for (const m of measurements) drawMeasurement(m); }
   batchTick(now);
+  drawFrame();
+})();
+function drawFrame() {
   renderMain();
   renderCube();
   renderTriad();
   labelRenderer.render(scene, camera);
-})();
+}
 function renderMain() {
   if (!display.ao || display.look === 'xray') { renderer.render(scene, camera); return; }
   if (!composer || gtao.camera !== camera) setupAO();

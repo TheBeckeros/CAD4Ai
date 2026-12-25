@@ -134,12 +134,20 @@ summary.slhead{cursor:pointer;list-style:none}summary.slhead::-webkit-details-ma
 #side #tabs button svg{width:18px!important;height:18px!important}
 #side #tabs button .n{position:absolute;top:1px;right:1px;font-size:9px!important;min-width:12px;padding:0 3px;line-height:13px}
 #side #tabs button .n:empty,#side #tabs button .n[data-zero]{display:none}
-#side #tabbody{width:300px;box-sizing:border-box}
+#side #tabbody{width:min(var(--sw,300px),45vw);box-sizing:border-box}
 #side.rail #tabbody{display:none}
 #side.rail #tabs button.on{border-color:var(--line)}
 #side.hidden{display:none}
-#pside{width:320px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#pside{position:relative;box-sizing:border-box;width:min(var(--pw,320px),45vw);flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
 #pside.hidden{display:none}
+/* the edge towards the view: drag = width of the panel (appjs/24-panels.js) */
+#side{position:relative}
+.pgrip{position:absolute;top:0;bottom:0;width:9px;z-index:5;cursor:col-resize;touch-action:none;outline:none}
+.pgrip::after{content:"";position:absolute;top:0;bottom:0;left:3px;width:3px;background:transparent;transition:background .12s}
+.pgrip:hover::after,.pgrip:focus-visible::after,.pgrip.on::after{background:var(--accent)}
+#pside>.pgrip{right:-5px}#side>.pgrip{left:-5px}
+#side.rail>.pgrip{display:none}
+@media (pointer:coarse){.pgrip{width:19px}.pgrip::after{left:8px}#pside>.pgrip{right:-10px}#side>.pgrip{left:-10px}}
 #pbody{flex:1;overflow:auto;padding:8px 12px 14px}
 /* controls above / below a long list stay in view while the list scrolls (offsets = the scroller's padding) */
 .stick{position:sticky;z-index:3;background:var(--panel)}
@@ -237,11 +245,12 @@ h4:first-child{margin-top:4px}
 #title{position:absolute;top:10px;left:12px;max-width:calc(100% - 140px);pointer-events:none;text-shadow:0 1px 2px #000}
 #title b{font-size:13.5px}
 #title .d{color:var(--dim);font-size:11.5px}
-/* the model browser: flat rows as in SolidCraft; long names scroll sideways, the tools of a row stay at the right edge */
-#partList{overflow:auto hidden;margin:4px -6px 8px}
+/* the model browser: flat rows as in SolidCraft; long names scroll sideways, the tools of a row stay at the right edge, always visible */
+#partList{overflow:auto hidden;margin:4px -6px 8px;scrollbar-width:none}#partList::-webkit-scrollbar{display:none}
+/* its sideways scrollbar, kept at the bottom edge of the panel (06-parts.js fitPartRows) */
+#treeX{display:none;position:sticky;bottom:-14px;z-index:3;height:14px;margin:0 -6px;overflow:auto hidden;background:var(--panel)}#treeX.on{display:block}#treeX i{display:block;height:1px}
 #partList .item{background:transparent;border:0;border-radius:4px;margin:0;padding:0 4px}
 #partList .prow{height:24px;gap:1px}
-#partList .item:hover>.prow .icons,#partList .item:focus-within>.prow .icons{opacity:1}
 #partList .item:hover{background:var(--hov)}
 #partList .item.ghead:hover{background:var(--hov)}
 #partList .item.sel{background:var(--accent-bg)}
@@ -260,8 +269,9 @@ h4:first-child{margin-top:4px}
 #partList .pgrp.open>.pgkids{display:block}
 #partList .badge{margin-right:4px}
 #partList .item .props{padding:0 4px 5px 20px}
-#partList .prow .icons{display:flex;align-items:center;gap:1px;position:sticky;right:2px;opacity:0;background:var(--hov);border-radius:4px;padding-left:2px}
-#partList .prow .icons:has(.act){opacity:1}
+#partList .prow .icons{display:flex;align-items:center;gap:1px;position:sticky;right:-2px;height:24px;margin-left:auto;background:var(--panel);padding:0 2px}
+#partList .item:hover>.prow .icons{background:var(--hov)}
+#partList .item.sel>.prow .icons{background:linear-gradient(var(--accent-bg),var(--accent-bg)),var(--panel)}
 .bhead .row{margin:3px 0}.bhead .bt{font-size:12px}
 .bsec{border-top:1px solid var(--line);margin:0 -12px;padding:0 12px}.bsec summary{cursor:pointer;padding:6px 0;color:var(--dim);font-size:12px}
 .bsec[open]{padding-bottom:8px}
@@ -394,9 +404,10 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--accent);outline-
 #loading{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(31,30,29,.6);z-index:10;color:var(--text)}
 #loading.on{display:flex}
 @media (max-width:640px){
-  #side{position:absolute;right:0;top:0;bottom:0;z-index:12;box-shadow:-8px 0 20px rgba(0,0,0,.4);width:min(310px,88%)}
+  #side{position:absolute;right:0;top:0;bottom:0;z-index:12;box-shadow:-8px 0 20px rgba(0,0,0,.4);width:auto;max-width:88%}
+  #side #tabbody{width:min(var(--sw,264px),calc(88vw - 47px))}
   #bar .lab{display:none}
-  #pside{position:absolute;left:0;top:0;bottom:0;z-index:12;box-shadow:8px 0 20px rgba(0,0,0,.4);width:min(300px,88%)}
+  #pside{position:absolute;left:0;top:0;bottom:0;z-index:12;box-shadow:8px 0 20px rgba(0,0,0,.4);width:min(var(--pw,300px),88%)}
 }
 /* the dashboard beside SolidCraft (?dash=1, appjs/18-dash.js): one column with the icon rail, no 3D view */
 body.dash #app{position:relative}
@@ -548,16 +559,17 @@ body.dash #bar .cap,body.dash #bar .sp{display:none}
         <!-- PARTS (left panel) -->
         <div id="tab-parts">
           <div class="stick top bhead">
-          <div class="row"><b class="bt">Browser</b><span class="grow"></span><button id="partsOpts" class="ghost icon" title="Display and grouping of the tree"><svg viewBox="0 0 16 16"><path d="M2 4.500h12M2 11.500h12"/><circle cx="6" cy="4.500" r="1.600"/><circle cx="10.500" cy="11.500" r="1.600"/></svg></button></div>
+          <div class="row"><b class="bt">Browser</b><span class="grow"></span><button id="partsCollapse" class="ghost icon" title="Collapse all: fold every assembly and sub-assembly"><svg viewBox="0 0 16 16"><path d="M8 1.500v4.500M5.500 4L8 6.500 10.500 4M8 14.500V10M5.500 12L8 9.500l2.500 2.500M2 8h12"/></svg></button><button id="partsExpand" class="ghost icon" title="Expand all"><svg viewBox="0 0 16 16"><path d="M8 6.500V2M5.500 4L8 1.500 10.500 4M8 9.500V14M5.500 12L8 14.500l2.500-2.500M2 8h12"/></svg></button><button id="partsOpts" class="ghost icon" title="Display and grouping of the tree"><svg viewBox="0 0 16 16"><path d="M2 4.500h12M2 11.500h12"/><circle cx="6" cy="4.500" r="1.600"/><circle cx="10.500" cy="11.500" r="1.600"/></svg></button></div>
           <div class="row"><input type="text" id="partsFilter" placeholder="Search parts, types, groups…" style="width:auto;flex:1;min-width:0"></div>
           <div id="partsOptBox" style="display:none">
           <div class="row" id="partsGroupRow"><span class="muted">Group by</span><span class="seg" id="partsGroup"><button data-m="asm" title="Sub-assemblies from the STEP file or parts.json">Assembly</button><button data-m="type" title="Part type: custom parts, fasteners, bearings…">Type</button><button data-m="flat" title="One flat list">Flat</button></span></div>
           <div class="alpha"><label for="partsAlpha">Transparency</label><input type="range" id="partsAlpha" min="0" max="90" step="1" value="60" class="grow" style="width:auto;flex:1"><span id="partsAlphaV" class="mono">60 %</span></div>
-          <div class="row"><button id="partsShowAll" class="ghost">Show all</button><button id="partsReset" class="ghost">Default colours</button><button id="partsExpand" class="ghost icon" title="Open every group">⊞</button><button id="partsCollapse" class="ghost icon" title="Fold every group">⊟</button></div>
+          <div class="row"><button id="partsShowAll" class="ghost">Show all</button><button id="partsReset" class="ghost">Default colours</button></div>
           <div class="d muted">Click a name to select, double-click to zoom. In the view: <kbd>H</kbd> hide · <kbd>T</kbd> transparent · <kbd>I</kbd> isolate · right click for more.</div>
           </div>
           </div>
           <div id="partList"></div>
+          <div id="treeX" aria-hidden="true"><i></i></div>
           <details class="bsec" id="secExplode"><summary>Exploded view</summary>
           <div class="seg" id="xMode" style="display:flex;margin-bottom:4px"><button data-m="radial" class="on" style="flex:1">Radial</button><button data-m="dis" style="flex:1" title="Step-by-step disassembly planned by Claude">Disassembly</button><button data-m="asm" style="flex:1" title="The same plan backwards: assembly sequence">Assembly</button></div>
           <div id="xRadial"><div class="row"><input type="range" id="explode" min="0" max="1.5" step="0.01" value="0" class="grow" style="width:auto"><span id="explodeV" class="mono">0 %</span></div></div>

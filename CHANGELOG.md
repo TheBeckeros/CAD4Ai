@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.34.0] - 2026-12-25
+
+The model browser and the panels fit a small screen.
+
+### Added
+- **Panels of any width**: drag the edge of the model browser or of the details on the right (150 px up to 45 % of the window); double-click gives the default, the width is
+  kept. Long names scroll sideways with a bar that stays at the bottom edge of the panel. The view no longer blinks while its size changes.
+- **Collapse all** and **Expand all** stand at the head of the model browser; Collapse also folds sub-assemblies inside folded ones and clears the filter.
+- Assemblies and sub-assemblies have a display style (shaded, with edges, wireframe) for all their parts.
+
+### Changed
+- The display and transparency buttons of a row in the model browser are always visible, also in a narrow panel, no longer only under the pointer.
+
 ## [3.33.1] - 2026-12-25
 
 ### Fixed

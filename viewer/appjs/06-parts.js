@@ -270,10 +270,10 @@ function openPop(anchor, html, bind) {
 }
 document.addEventListener('pointerdown', e => { if (popEl && !popEl.contains(e.target)) closePop(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
-function showDispMenu(p, anchor) {
-  const cur = p.mode || '';
+function showDispMenu(parts, anchor) {
+  const cur = dispOf(parts);
   openPop(anchor, PI.modes.map(v => `<div class="it" data-v="${v}"><span class="ck">${v === cur ? PI.check : ''}</span>${PI.dispLabel[v]}</div>`).join(''), el => {
-    el.querySelectorAll('.it').forEach(it => it.onclick = () => { p.mode = it.dataset.v; applyPartLook(p); closePop(); renderParts(); });
+    el.querySelectorAll('.it').forEach(it => it.onclick = () => { for (const p of parts) { p.mode = it.dataset.v; applyPartLook(p); } closePop(); renderParts(); });
   });
 }
 function showColorMenu(p, anchor) {
@@ -298,13 +298,19 @@ let partOpenModel = null;
 /** The tree as wide as its widest row (long names scroll sideways together); measured while the panel is shown. */
 function fitPartRows() {
   const el = $('partList'), tree = el.querySelector('.ptree');
-  if (!tree) return;
+  if (!tree) { $('treeX').classList.remove('on'); return; }
   tree.style.removeProperty('min-width');
   const L = tree.getBoundingClientRect().left;
   const rows = [...tree.querySelectorAll('.prow')].filter(r => r.offsetParent);
   const w = Math.max(0, ...rows.map(r => r.getBoundingClientRect().left - L + r.scrollWidth)) + 4;   // + the row's padding
   if (rows.length && w > el.clientWidth) tree.style.minWidth = `${w}px`;
+  const wide = rows.length > 0 && w > el.clientWidth;
+  $('treeX').classList.toggle('on', wide);
+  $('treeX').firstElementChild.style.width = `${Math.max(w, el.scrollWidth)}px`;
+  $('treeX').scrollLeft = el.scrollLeft;
 }
+$('treeX').addEventListener('scroll', () => { $('partList').scrollLeft = $('treeX').scrollLeft; });
+$('partList').addEventListener('scroll', () => { $('treeX').scrollLeft = $('partList').scrollLeft; });
 new ResizeObserver(() => fitPartRows()).observe($('pside'));
 // ---- part attributes: <model>.parts.json written by Claude, otherwise guessed from the name
 // {"parts": {"<part name>": {"type": "fastener", "group": "…", "subassembly": "…", "standard": "ISO 4017 M5x16", "material": "…"}}}

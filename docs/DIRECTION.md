@@ -1,6 +1,6 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.33.0 -->
+<!-- reviewed: 3.34.0 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
@@ -44,6 +44,7 @@ Every doubt is decided by four principles:
 | 3.31 | Nothing silent | a rebuild swaps parts in the model on the screen, `alike` knows nameless standard parts by shape, checks that saw nothing say so |
 | 3.32 | Try it | `reach`: real keys at every screw, fingers at buttons, knobs and handles, drawn in the viewer; `function` names what it could not judge |
 | 3.33 | Standing | `stand`: tilt, push and weight that tip it over; checks after an export keep what did not change, freeform distances faster and exact |
+| 3.34 | Small screens | panels of any width, buttons of a row always visible, collapse all, display style of a sub-assembly |
 
 **The pattern (use it to predict):** every stage built a capability, then found it was not USED - the tables in 0 of
 102 models, the review loop never run, 17 of 49 commands untouched for 90 days, lessons left in scratch folders. The
