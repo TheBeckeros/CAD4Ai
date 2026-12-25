@@ -34,7 +34,7 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
 | Edit parts.json / motion.json | `set` (validated; never a json script), `partsjson`, `motion` | cad-tools |
 | Script fails, or check before running | `doctor`, `lint` | cad-tools |
 | New script skeleton, picture of a model | `new`, `views` | cad-tools |
-| Stress, printability / millable / mouldable, best parameter | `fem`, `dfm`, `optimize` | cad-tools |
+| Stress, printability / millable / mouldable, best parameter (pevnost, tisk, podkos, úkos, jde to vyjmout z formy, tenké stěny, undercut, draft) | `fem`, `dfm`, `optimize` | cad-tools |
 | Is a custom part really custom? Is a feature by the tables? (a washer, pin, nut or sheet in an odd size; circlip grooves, keyseats, undercuts, bearing shoulders typed from memory; design rule 21 "standard first") | `standard` (also in the after-export report; `cadtools/standard.py`; silenced by "custom_reason") | cad-tools |
 | Standard part sizes, holes, keys | `std` (`std find "czech or english words"`, `std info CODE`) | cad-tools |
 | A vendor's STEP (motor, rail) / foreign STEP / STEP out | `vendor`, `convert`, `export` | cad-tools |
@@ -43,7 +43,7 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
 | Datasheet PDF as pictures + text | `pdf` | cad-tools |
 | How does it look: a studio photograph with materials and light (fotka, render, vizualizace) | `photo M [--view=-58,14] [--look studio|dark|warm] [--finish "PART=gloss #c8442b"]` (`cadtools/photo.py`, own path tracer `trace`, no other program) | cad-form |
 | CAD4Ai as a program of its own: a window without the browser around it, recent projects, no Claude session needed (aplikace, ikona na ploše, exe) | `app [M] [--shortcut]` (`cadtools/appwin.py`; `--shortcut` only when the person asks) | cad-tools |
-| What it takes to build it: buy list, cut list with a cutting plan, made parts, open questions (kusovník, nákupní seznam, řezný plán, výroba, BOM) | `bom M [--stock 6000] [--kerf 3] [--set 2] [--csv F] [--html F] [--lang cs]` (`cadtools/bom.py`) | cad-tools |
+| What it takes to build it: buy list, cut list with a cutting plan, made parts, open questions (kusovník, nákupní seznam, co mám koupit, řezný plán, výroba, BOM) | `bom M [--stock 6000] [--kerf 3] [--set 2] [--csv F] [--html F] [--lang cs]` (`cadtools/bom.py`) | cad-tools |
 | In what order it goes together, sub-assemblies, what cannot be assembled; exploded view without tokens (postup montáže, rozklad, návod, exploded view) | `assembly M [--write] [--base PART]` (`cadtools/assemble.py`, kernel `_block`) | cad-explode |
 | A workshop drawing of a made part: views, section, dimensions, holes, threads, title block (výkres, kóty, dílenský výkres, DXF, drawing) | `drawing M [PART ...] [--out F.svg|.dxf|.html] [--sheet A3] [--lang cs]` (`cadtools/drawing.py`) | cad-tools |
 | The whole assembly on paper: item numbers, parts list, exploded picture for a manual (výkres sestavy, pozice, kusovník, návod k montáži) | `drawing M --assembly` or `--exploded` (`cadtools/asmdraw.py`) | cad-tools |
@@ -82,7 +82,7 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
 - **Big machines, frames, rows, routes** (Czech: stroj, rám, kabely, hadice, potrubí, vedení kabelů): `prim` (Builder, frames, hole cutters), `layout` (rows from anchors),
   `routing.Router` (cables, hoses, pipes), `echain` (energy chains bolted at both ends).
 - **Threads**: cosmetic only (`threads`, `screws.mark_thread`): a smooth face with a pitch mark, the viewer draws the helix.
-- **Recognition**: `alike` (a nameless part known by its shape as a standard screw, nut, washer or bearing; used by every check).
+- **Recognition**: `alike` (a nameless part of a foreign STEP known by its shape as a standard screw, nut, washer or bearing; neznámý šroub, cizí STEP; used by every check).
 - **Speed and records**: `cache` (`@cached_part`), `speed` (remembered booleans), `live` and `live_steps` (parts and every
   geometry step appear while the script runs; setting `live.steps`: new | always | off), `expect` (design intent in the script), `params` (the UPPER_CASE parameter block), `guard`, `explain`,
   `native` (the `.cad4ai` folder format), `function_limits` (size bounds per machine type), `selfenhance` (the log).

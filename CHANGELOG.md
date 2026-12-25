@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.33.1] - 2026-12-25
+
+### Fixed
+- `cad4ai can` finds the parts list, the mould check and the recognition of nameless parts also by everyday Czech questions (16 of 16 tried, before 13).
+
 ## [3.33.0] - 2026-12-25
 
 Does it stand? And shorter waits after an export.
