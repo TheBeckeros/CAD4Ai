@@ -96,6 +96,10 @@ def _cur_step():
 
 def job_args(tool, body, step, script):
     """The cad4ai.py arguments of one computation; ValueError with a text for the person."""
+    if tool == "assembly":   # the order of assembly, kept as <model>.explode.json for the view
+        if not step:
+            raise ValueError("no model with parts open")
+        return ["assembly", step, "--write", "--limit", "400"]
     if tool in ("report", "variants"):
         if not step:
             raise ValueError("no STEP model open")

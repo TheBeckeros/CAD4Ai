@@ -44,7 +44,9 @@ async function renderBuildWin() {
   }
   if (r.make.length) html += card('Make', table(['Pieces', 'Part', 'Material', 'Size [mm]', 'kg each', 'How', ''], r.make.map(x => [x.n, `<b>${esc(x.name)}</b><div class="muted">${where(x.where)}</div>`, x.material ? esc(x.material) : '<span class="badge warn">?</span>', size(x.size), x.kg_each,
     esc(x.how || '') + (x.blank ? `<div class="muted">t ${x.blank.t}, blank ${x.blank.flat.map(v => fmtn(v, 1)).join(' × ')}, ${x.blank.bends} bends</div>` : ''), show(x.name)])));
-  if (r.steps) html += card('Order of assembly', table(['', 'Parts', ''], r.steps.map((s, i) => [i + 1, esc(s.parts.join(', ')), esc(s.note)])));
+  if (r.steps) html += card('Order of assembly', table(['', 'Step', 'Parts', ''], r.steps.map((s, i) => [i + 1, `<b>${esc(s.note)}</b>`, `<span class="muted">${esc(s.parts.slice(0, 6).join(', '))}${s.parts.length > 6 ? ' …' : ''}</span>`, show(s.parts[0])])));
+  else if (model.parts.length > 1) html += card('Order of assembly', '<div class="d muted">This computer finds in what order the parts go together, which of them form sub-assemblies, and what cannot be put together as modelled. No tokens; a thousand parts take about two minutes.</div><div class="row"><button id="bwOrder" class="primary">Work out the order</button></div><div id="bwJob"></div>');
   $('bwOut').innerHTML = html;
+  if ($('bwOrder')) $('bwOrder').onclick = async () => { $('bwOrder').disabled = true; if (await computePlan($('bwJob')) && $('bwOut')) renderBuildWin(); };
   $('bwOut').querySelectorAll('button[data-n]').forEach(b => b.onclick = () => buildShow(b.dataset.n, b.dataset.c));
 }

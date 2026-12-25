@@ -16,6 +16,13 @@ If the request came from the viewer button (it has a `Note ID`), mark it done af
 A `Focus:` line in the request (e.g. "servicing the piston") says which parts matter most:
 take them out as early as the geometry allows and stop explaining the rest in detail.
 
+## 0. First let the computer do it
+`cad4ai assembly <model>.cad4ai --write` finds the whole order by itself (1092 parts: 72 s, no tokens), with sub-assemblies, and writes the file the
+viewer plays. Read `locked` and `no_order` in its answer: a real fault, or parts that bend or come as one. For most requests that is
+the whole job. Go on below only for a commented plan (tools, notes, a focus such as servicing) or when the found order does not suit the
+person; base it on that order. It does not see tools, weight, how a part is held meanwhile, or press fits. A file written by hand is
+never overwritten by the command.
+
 ## 1. Geometry analysis (always run it, do not guess)
 
 ```

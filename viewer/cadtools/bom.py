@@ -248,7 +248,7 @@ def _steps(step):
                 st = json.load(f).get("steps") or []
         except (OSError, ValueError, AttributeError):
             continue
-        return [{"parts": s.get("parts") or [], "note": s.get("note") or s.get("name") or ""} for s in reversed(st)]
+        return [{"parts": s.get("parts") or [], "note": s.get("assemblyName") or s.get("note") or s.get("name") or ""} for s in reversed(st)]
     return []
 
 

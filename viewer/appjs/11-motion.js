@@ -114,6 +114,17 @@ async function requestPlan() {
   } catch (e) { toast('Sending failed: ' + e.message, true); }
 }
 $('xCreate').onclick = requestPlan;
+/** The order of assembly, computed here (cadtools/assemble.py); it lands in <model>.explode.json, which the view then plays. */
+async function computePlan(el) {
+  try {
+    const r = await runJob({ tool: 'assembly' }, el, 'Looking who stops whom');
+    el.textContent = '';
+    toast(r.locked.length ? `${r.locked.length} parts cannot be put together as modelled: ${r.locked.slice(0, 4).join(', ')}` : `Order found: ${r.steps.length + (r.more_steps || 0)} steps`, !!r.locked.length);
+    await checkLatest();
+    return r;
+  } catch (e) { el.textContent = ''; toast('No order: ' + e.message, true); return null; }
+}
+$('xCompute').onclick = async () => { $('xCompute').disabled = true; await computePlan($('xJob')); $('xCompute').disabled = false; };
 $('xRedo').onclick = requestPlan;
 
 // ================================================================= motion

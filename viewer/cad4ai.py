@@ -611,6 +611,12 @@ def cmd_bom(a):
     core.emit(r)
 
 
+def cmd_assembly(a):
+    """In what order the model goes together; what cannot be put together as modelled (cadtools/assemble.py)."""
+    from cadtools import assemble
+    core.emit(assemble.assembly(a.step, a.base, a.write, a.limit))
+
+
 def cmd_app(a):
     from cadtools import appwin
     if a.shortcut:
@@ -968,6 +974,10 @@ def main(argv=None):
     s.add_argument("--csv")
     s.add_argument("--html", help="a page to print")
     s.add_argument("--lang", choices=("en", "cs"), default="en")
+    s = add("assembly", cmd_assembly, "step")
+    s.add_argument("--base", help="the part everything is put on (default: the largest)")
+    s.add_argument("--write", action="store_true", help="<model>.explode.json for the viewer: play the disassembly, exploded view")
+    s.add_argument("--limit", type=int, default=60, help="steps in the answer")
     s = add("app", cmd_app)
     s.add_argument("model", nargs="?")
     s.add_argument("--shortcut", action="store_true", help="an icon on the desktop (only when the person asks)")

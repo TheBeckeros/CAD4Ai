@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Order of assembly, computed** (`cad4ai assembly M [--write]`, "Work out the order" in the Build window and the exploded view): in what order and direction
+  the parts go together, which of them form sub-assemblies on the bench, and what cannot be put together as modelled. No tokens; a milling
+  machine of 1092 parts takes 72 s. With `--write` the viewer plays it and shows an exploded view in which nothing overlaps.
+
 ## [3.28.0] - 2026-12-25
 
 From a shape pulled by hand to the list of what to buy: organic bodies in the hand of the person, lattices, and "Build it".

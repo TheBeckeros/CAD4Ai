@@ -563,9 +563,10 @@ body.dash #bar .cap,body.dash #bar .sp{display:none}
           <div id="xRadial"><div class="row"><input type="range" id="explode" min="0" max="1.5" step="0.01" value="0" class="grow" style="width:auto"><span id="explodeV" class="mono">0 %</span></div></div>
           <div id="xPlan" style="display:none">
             <div id="xEmpty">
-              <div class="d muted">No plan yet. Claude checks which part can slide out in which direction, finds the disassembly order (Assembly plays it backwards), and flags parts that cannot be taken apart or put together.</div>
+              <div class="d muted">No plan yet. This computer can find the order in which the parts come out (Assembly plays it backwards) and which cannot be put together as modelled; no Claude, no tokens, seconds to about two minutes. Claude can write a commented plan for a purpose.</div>
+              <div class="row"><button id="xCompute" class="primary">Work out the order</button></div><div id="xJob" class="d muted"></div>
               <div class="row"><input type="text" id="xFocus" placeholder="Focus (optional), e.g. servicing the piston" style="width:auto;flex:1;min-width:0"></div>
-              <div class="row"><button id="xCreate" class="primary">Plan disassembly</button></div>
+              <div class="row"><button id="xCreate" class="ghost">Ask Claude for a plan</button></div>
             </div>
             <div id="xBody" style="display:none">
               <div id="xWarn" class="d" style="color:var(--bad)"></div>
