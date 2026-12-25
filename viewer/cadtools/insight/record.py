@@ -13,6 +13,7 @@ safe_cut(shape, tools, target=..., carriers=[...])
 origin: cq.Assembly.add is wrapped (install()) to note the script file and line that adds each part, so a finding
 points at the place to fix.
 """
+import functools
 import json
 import os
 import sys
@@ -49,13 +50,21 @@ def _origins():
     return {n: c[0] for n, c in out.items()}
 
 
+@functools.lru_cache(2000)
+def _script_file(fn, cwd):
+    """The name of a file of the script, "" for one of the plugin or of a package (asked for each part again: 0.1 s for a house)."""
+    low = fn.replace("\\", "/").lower()
+    if os.path.abspath(fn).startswith(_PKG) or "/cadquery/" in low or "/site-packages/" in low or fn.startswith("<"):
+        return ""
+    return os.path.basename(fn)
+
+
 def _caller():
-    f, out = sys._getframe(2), []
+    f, out, cwd = sys._getframe(2), [], os.getcwd()
     while f is not None and len(out) < 4:
-        fn = f.f_code.co_filename
-        low = fn.replace("\\", "/").lower()
-        if not (os.path.abspath(fn).startswith(_PKG) or "/cadquery/" in low or "/site-packages/" in low or fn.startswith("<")):
-            out.append(f"{os.path.basename(fn)}:{f.f_lineno}")
+        name = _script_file(f.f_code.co_filename, cwd)
+        if name:
+            out.append(f"{name}:{f.f_lineno}")
         f = f.f_back
     return out
 

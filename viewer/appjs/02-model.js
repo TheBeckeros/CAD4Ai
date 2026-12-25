@@ -8,10 +8,11 @@ const toThreeParts = raw => raw.map(p => ({
 }));
 
 // The server sends every model (a native one, or a STEP it converted once) in the v1 mesh pack.
-function unpackMesh(buf) {
+// `held`: the meshes of the pack before ({tag, meshes: id -> mesh}): what the new pack only names is taken from there; it holds the new one's after.
+function unpackMesh(buf, held = null) {
   const dv = new DataView(buf), hlen = dv.getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hlen)));
-  if (head.v === 2) return unpackMeshV2(buf, head, 4 + ((hlen + 3) & ~3));
+  if (head.v === 2) return unpackMeshV2(buf, head, 4 + ((hlen + 3) & ~3), held);
   if (head.v !== 1) throw new Error('mesh cache version');
   let o = 4 + ((hlen + 3) & ~3);
   return head.parts.map(h => {
@@ -23,13 +24,19 @@ function unpackMesh(buf) {
   });
 }
 // v2: each mesh once (in its shape's frame) + parts that place it with a 3x4 matrix: copies are made here
-function unpackMeshV2(buf, head, o) {
+function unpackMeshV2(buf, head, o, held) {
   const meshes = head.meshes.map(h => {
+    if (h.have) {
+      const g = held?.meshes.get(h.id);
+      if (!g) throw new Error('a mesh of the pack is missing here');
+      return { ...g, th: h.th };
+    }
     const positions = new Float32Array(buf, o, h.np); o += 4 * h.np;
     const normals = h.nn >= 0 ? new Float32Array(buf, o, h.nn) : null; o += 4 * Math.max(h.nn, 0);
     const index = new Uint32Array(buf, o, h.ni); o += 4 * h.ni;
     return { id: h.id, positions, normals, index, fr: h.fr, th: h.th };
   });
+  if (held) { held.tag = head.tag ?? ''; held.meshes = new Map(meshes.map(g => [g.id, g])); }
   return head.parts.map(p => {
     const g = meshes[p.mesh], m = p.m;
     return { name: p.name, path: p.path, color: p.color, mesh: g, m, sig: g.id ? JSON.stringify([g.id, m, p.color, p.fc]) : '',
@@ -39,7 +46,8 @@ function unpackMeshV2(buf, head, o) {
 /** The vertices of a placed copy: {positions, normals, index, threads}. Made only for parts that are really built. */
 function placeMesh(g, m) {
     const ident = m[0] === 1 && m[5] === 1 && m[10] === 1 && !m[1] && !m[2] && !m[3] && !m[4] && !m[6] && !m[7] && !m[8] && !m[9] && !m[11];
-    let positions = g.positions, normals = g.normals;
+    // its own copy: a cable chain is bent in place (11-motion), the mesh stays for the next update of the model
+    let positions = ident ? g.positions.slice() : null, normals = ident ? g.normals?.slice() ?? null : null;
     if (!ident) {
       positions = new Float32Array(g.positions.length);
       normals = g.normals ? new Float32Array(g.normals.length) : null;
@@ -68,12 +76,21 @@ function analysisOf(src) {
   meshAn.set(g.id, an);
   return placeAnalysis(an, src.m);
 }
-async function readNativeParts(path, convert = false) {
+const heldMeshes = { tag: '', meshes: new Map() };   // of the model on screen: an update of it brings only the new ones
+async function readNativeParts(path, convert = false, held = null) {
   const q = new URLSearchParams({ path });
   if (convert) q.set('native', '1');
+  if (held?.tag) q.set('have', held.tag);
   const r = await fetch('/api/meshcache?' + q, { cache: 'no-store' });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Could not load the CAD4Ai mesh');
-  const parts = unpackMesh(await r.arrayBuffer());
+  const buf = await r.arrayBuffer();
+  let parts;
+  try { parts = unpackMesh(buf, held); }
+  catch (e) {
+    if (!held?.tag) throw e;
+    held.tag = ''; held.meshes = new Map();     // whatever went wrong with the short way: everything anew
+    return readNativeParts(path, convert, held);
+  }
   if (!parts.length) throw new Error('The model has no solids');
   return toThreeParts(parts);
 }
@@ -261,12 +278,17 @@ async function loadModel(info, keepCamera) {
   if (model.info && tabKey(model.info.path) !== tabKey(info.path)) rememberTabCamera();
   $('loading').classList.add('on');
   let srcs, source, exact = false;
+  // what else the server is asked for, together with the parts and not after them, one by one
+  const refPath = info.path.replace(/\.(cad4ai|stl|step|stp)$/i, '.ref.stl'), hasRef = refPath !== info.path && !DASH;
+  const refAnswer = hasRef ? fetch('/api/file?path=' + encodeURIComponent(refPath), { cache: 'no-store' }) : null;
+  refAnswer?.catch(() => { });     // told where it is awaited
+  const projectState = api('/api/project-state').catch(() => null);
   if (DASH) {
     srcs = await readPartsList(info.step || info.path);
     source = 'CAD4Ai (parts list, SolidCraft draws the model)';
     exact = true;
   } else if (info.format === 'cad4ai') {
-    srcs = await readNativeParts(info.step || info.path);
+    srcs = await readNativeParts(info.step || info.path, false, heldMeshes);
     source = 'CAD4Ai (exact faces and edges)';
     exact = true;
   } else try {
@@ -279,9 +301,8 @@ async function loadModel(info, keepCamera) {
     srcs = await readStl(info.path); source = info.step ? 'STL (STEP failed to load)' : 'STL (estimated faces)';
   }
   // reference mesh (e.g. a scan) shown as an extra part: <model>.ref.stl next to the model
-  const refPath = info.path.replace(/\.(cad4ai|stl|step|stp)$/i, '.ref.stl');
-  if (refPath !== info.path && !DASH) {
-    const r = await fetch('/api/file?path=' + encodeURIComponent(refPath), { cache: 'no-store' });
+  if (hasRef) {
+    const r = await refAnswer;
     if (r.ok) {
       const geo = new STLLoader().parse(await r.arrayBuffer());
       srcs = srcs.concat([{ name: refPath.split(/[\\/]/).pop().replace(/\.stl$/i, ''), positions: Float32Array.from(geo.attributes.position.array), normals: null, index: null, faceRanges: null, color: new THREE.Color(0x8fb4ff) }]);
@@ -290,7 +311,7 @@ async function loadModel(info, keepCamera) {
   pageMark('fetched');
   const next = stageParts(srcs);  // the current scene stays intact if any part fails
   pageMark('staged');
-  await seedProjectState(info);
+  await seedProjectState(info, projectState);
   if (ghost.id && model.info && tabKey(model.info.path) !== tabKey(info.path)) clearGhost();
   if (!keepCamera) isolated = null;
   const keepVis = new Map(keepCamera ? model.parts.map(p => [p.stateKey, { visible: p.visible, color: p.color, transp: p.transp, mode: p.mode }]) : []);

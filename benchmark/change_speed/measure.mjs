@@ -3,6 +3,7 @@
 // cube: one part that nothing depends on; window: a wider window; wall: a partition moved (many parts); cold: cube, the warm process
 // gone before each run; small: a model of a few parts. --hidden: the page is in a hidden tab. --checks: the hook runs after every
 // export, so the checks of the one before still compute. --off: without the time line's cost in the page and script (wall clock only).
+// --busy: do not wait for a quiet PC (something runs that will not end): good for a ratio of two versions measured in turn, not for a time.
 // Everything happens in %TEMP%/cad4ai-speed: a home of its own (caches, warm processes, tools copied from THIS repository) and a copy of
 // the house. The caches are built first: node measure.mjs cube --prepare (minutes, once), then a case takes about a minute. Nothing of the person's is read or written but the original of the model.
 import { spawn, execFileSync, spawnSync } from 'node:child_process';
@@ -19,7 +20,7 @@ const py = (code, ...a) => { const r = spawnSync('python', ['-B', '-c', code, ..
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const load = async () => { const f = () => cpus().reduce((a, c) => { for (const k in c.times) a[k === 'idle' ? 0 : 1] += c.times[k]; return a; }, [0, 0]); const a = f(); await wait(700); const b = f(); return 100 * (b[1] - a[1]) / (b[0] + b[1] - a[0] - a[1]); };
 let waited = 0;
-const quiet = async () => { for (;;) { const l = await load(); if (l < 15 || waited > 240) return l; waited += 0.7; } };
+const quiet = async () => { for (;;) { const l = await load(); if (l < 15 || waited > 240 || flag('--busy')) return l; waited += 0.7; } };
 
 mkdirSync(home, { recursive: true });
 py('from cadtools import install; install.sync()');
@@ -43,12 +44,12 @@ for i, x in enumerate((-15, 15)):
 a.export(os.path.join(os.path.dirname(os.path.abspath(__file__)), "small.cad4ai"))
 `);
 }
-const any = (a, b) => a + Math.floor(Math.random() * (b - a));   // a value not used before: a used one is remembered geometry
+const any = (a, b) => (a + Math.random() * (b - a)).toFixed(2);   // a value not used before: a used one is remembered geometry (whole numbers ran out: 180 widths)
 const cases = {
-  cube: [house, 'dum.py', 'dum@V1-vnejsi.cad4ai', 'dum.py', /(\nKRYCHLE_A = )\d+/, () => any(100, 1200)],
-  window: [house, 'dum.py', 'dum@V1-vnejsi.cad4ai', 'lib_layout.py', /("OKNO_POKOJ_B_JIH", "S", 1400, )\d+/, () => any(2420, 2600)],   // (2684 fails in the script of the house itself: a console 0 mm long)
-  wall: [house, 'dum.py', 'dum@V1-vnejsi.cad4ai', 'dum.py', /(\nX_LIVING = )\d+/, () => any(8200, 8500)],
-  small: [small, 'small.py', 'small.cad4ai', 'small.py', /(\nLENGTH = )\d+/, () => any(70, 160)],
+  cube: [house, 'dum.py', 'dum@V1-vnejsi.cad4ai', 'dum.py', /(\nKRYCHLE_A = )[\d.]+/, () => any(100, 1200)],
+  window: [house, 'dum.py', 'dum@V1-vnejsi.cad4ai', 'lib_layout.py', /("OKNO_POKOJ_B_JIH", "S", 1400, )[\d.]+/, () => any(2420, 2600)],   // (2684 fails in the script of the house itself: a console 0 mm long)
+  wall: [house, 'dum.py', 'dum@V1-vnejsi.cad4ai', 'dum.py', /(\nX_LIVING = )[\d.]+/, () => any(8200, 8500)],
+  small: [small, 'small.py', 'small.cad4ai', 'small.py', /(\nLENGTH = )[\d.]+/, () => any(70, 160)],
 };
 cases.cold = cases.cube;
 const [dir, script, modelName, file, regex, value] = cases[CASE], model = join(dir, modelName);

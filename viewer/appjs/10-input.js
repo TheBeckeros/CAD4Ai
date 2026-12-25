@@ -477,12 +477,12 @@ async function openFile() {
 // A saved project carries what the viewer keeps for its model. Each save has an id: a save this browser
 // has not seen yet (first open, or saved on another PC) replaces what this browser kept for the model;
 // what it already saw is left alone, so later work here is not undone on reload.
-async function seedProjectState(info) {
+async function seedProjectState(info, answer) {
   const flag = 'cadp.seeded:' + info.path;
   let seen = null;
   try { seen = localStorage.getItem(flag); } catch { return; }
-  let st = {};
-  try { st = await api('/api/project-state'); } catch { return; }
+  const st = await answer;      // asked for when the loading began
+  if (!st) return;
   if (!st.storage && !st.scene) return;   // not a saved project
   const id = st.id || st.saved || '1';
   if (seen === id || (seen && !st.id)) return;   // seen already (older projects without an id: once)

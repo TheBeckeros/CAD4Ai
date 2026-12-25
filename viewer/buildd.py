@@ -65,7 +65,7 @@ class Tee:
 
 def main():
     import runner   # imports CadQuery
-    from cadtools import collide, expect, live, native, speed, warm  # noqa: F401 - what a build uses, imported before the first one
+    from cadtools import aside, collide, expect, live, native, speed, warm  # noqa: F401 - what a build uses, imported before the first one
     speed.KEEP_MB = 400
     srv = socket.socket()
     srv.bind(("127.0.0.1", 0))
@@ -78,6 +78,7 @@ def main():
     os.replace(p + f".{os.getpid()}.tmp", p)
     with contextlib.suppress(OSError):
         os.remove(warm.starting())     # here: nobody waits for one on its way any more
+    aside.start()     # the first build does not wait for them
 
     def listen():
         while True:
@@ -128,6 +129,7 @@ def main():
 
 
 def build(runner, warm, c, f, req):
+    from cadtools import aside
     done, lock = threading.Event(), threading.Lock()
 
     def send(d):
@@ -150,7 +152,7 @@ def build(runner, warm, c, f, req):
         os.environ.update(req["env"])
         r = runner.run(req["script"], out=Tee(send, "o"), err=Tee(send, "e"), argv=req.get("argv") or [], cwd=req.get("cwd"))
         if r["ok"]:
-            warm.remember(req["script"], time.time() - t)
+            warm.remember(req["script"], time.time() - t, aside.last_quality(req["script"]))
         done.set()
         send({"end": r["code"]})
     except (OSError, ValueError):

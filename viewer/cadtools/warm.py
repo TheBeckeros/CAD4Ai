@@ -40,13 +40,13 @@ def _run_file(script):
     return os.path.join(_home(), "cache", "hook", "builds", k + ".json")
 
 
-def remember(script, seconds):
-    """How long the last good build took."""
+def remember(script, seconds, quality=None):
+    """How long the last good build took, and the mesh quality of its model (aside.py)."""
     p = _run_file(script)
     try:
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p, "w", encoding="utf-8") as f:
-            json.dump({"script": os.path.abspath(script), "s": round(seconds, 1)}, f)
+            json.dump({"script": os.path.abspath(script), "s": round(seconds, 1), "q": quality}, f)
     except OSError:
         pass
 
@@ -56,6 +56,14 @@ def last_seconds(script):
         with open(_run_file(script), encoding="utf-8") as f:
             return float(json.load(f)["s"])
     except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def last_quality(script):
+    try:
+        with open(_run_file(script), encoding="utf-8") as f:
+            return json.load(f).get("q")
+    except (OSError, ValueError, AttributeError):
         return None
 
 
@@ -237,6 +245,9 @@ def hand_over():
 
     def done():   # built here: next time it is known how long it takes, and the warm process is there
         if getattr(sys, "last_type", None) is None and "cadquery" in sys.modules:
+            if secs is not None and secs <= MAX_S:
+                start(viewer)   # the warm process did not come or was busy. What it took here says nothing about it: on a loaded
+                return          # PC a house took 50 s so, noted that, and was kept out of the warm process (7 s) the next time too
             remember(script, time.time() - t0)
             if time.time() - t0 <= MAX_S:
                 start(viewer)

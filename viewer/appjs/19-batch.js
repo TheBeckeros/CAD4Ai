@@ -15,7 +15,8 @@ function batchLook(p, out) {
   let same = true, i = 0;
   const put = x => { if (out[i] !== x) { out[i] = x; same = false; } i++; };
   put(p.group.visible && p.mesh.visible); put(m); put(c.r); put(c.g); put(c.b); put(m.transparent); put(m.wireframe);
-  put(p.edgesObj.visible); put(p.edgesObj.material.color.getHex()); put(p.geo.attributes.color.version); put(g.x); put(g.y); put(g.z);
+  const e = p.edgesObj.material.color;   // (not getHex: it converts to sRGB, a third of this function's time)
+  put(p.edgesObj.visible); put(e.r); put(e.g); put(e.b); put(p.geo.attributes.color.version); put(g.x); put(g.y); put(g.z);
   put(p.group.children.length > 3); put(!!p.uncut);
   return same;
 }
@@ -132,16 +133,43 @@ function mergeParts(parts) {
   }
   return objs;
 }
+/** An update of the model: the chunks whose parts all stayed (02-model reuses unchanged parts) stay merged, the other parts get new
+ *  ones. All of them anew meant 7000 draw calls for the first picture of a changed house and a second of merging after it. */
+function batchUpdate(now) {
+  const at = new Map(model.parts.map((p, i) => [p, i])), kept = new Map();
+  for (const ch of BATCH.chunks) {
+    const k = at.get(ch.parts[0]);
+    if (ch.objs && k !== undefined && ch.parts.every((p, j) => model.parts[k + j] === p)) kept.set(k, ch); else batchSplit(ch);
+  }
+  BATCH.chunks = []; BATCH.parts = model.parts;
+  for (let k = 0; k < model.parts.length;) {
+    const ch = kept.get(k);
+    if (ch) {
+      BATCH.chunks.push(ch); k += ch.parts.length;
+      for (const p of ch.set) { p.pose.updateMatrixWorld(true); if (p.group.children.length <= 3) p.pose.removeFromParent(); }   // loading put it back into the scene
+      for (const g of ch.objs) {   // the numbers of its parts may have moved on: the angle of the hatching
+        const K = g.objs[0].geometry.attributes.capK;
+        let v = 0, moved = false;
+        for (const p of g.parts) { const n = p.geo.attributes.position.count; if (K.array[v] !== p.index) { K.array.fill(p.index, v, v + n); moved = true; } v += n; }
+        if (moved) K.needsUpdate = true;
+      }
+      continue;
+    }
+    let end = k;
+    while (end < model.parts.length && end - k < BATCH.size && !kept.has(end)) end++;
+    const parts = model.parts.slice(k, end);
+    BATCH.chunks.push({ parts, looks: parts.map(() => []), moved: parts.map(() => now), at: now, objs: null, set: new Set(), left: new Set() });
+    k = end;
+  }
+}
 /** Before every drawn frame. */
 function batchTick(now) {
   if (BATCH.parts !== model.parts) {
-    batchClear();
-    if (!BATCH.on || model.parts.length < BATCH.min || model.parts.reduce((s, p) => s + p.an.nTri, 0) > BATCH.maxTris) return;
-    BATCH.parts = model.parts;
-    for (let k = 0; k < model.parts.length; k += BATCH.size) {
-      const parts = model.parts.slice(k, k + BATCH.size);
-      BATCH.chunks.push({ parts, looks: parts.map(() => []), moved: parts.map(() => now), at: now, objs: null, set: new Set(), left: new Set() });
-    }
+    const on = BATCH.on && model.parts.length >= BATCH.min && model.parts.reduce((s, p) => s + p.an.nTri, 0) <= BATCH.maxTris;
+    // many updates with parts added leave small chunks behind: then all anew
+    if (!on || BATCH.chunks.length > 1.5 * model.parts.length / BATCH.size + 4) batchClear();
+    if (!on) return;
+    batchUpdate(now);
   }
   let one = false;
   for (const ch of BATCH.chunks) {

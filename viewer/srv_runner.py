@@ -2,6 +2,7 @@
 
 Split out of server.py; server.py re-exports every name, so `server.X` still works."""
 import contextlib
+import gc
 import json
 from collections import OrderedDict
 import os
@@ -23,8 +24,9 @@ from srv_base import HERE, RUNNER_IDLE, RUN_LOCK, STATE, current, model_stat, op
 from srv_history import copy_native_version, inherit_history, snapshot_if_changed  # noqa: E402,F401
 
 
-def native_mesh_pack(path, *, convert=False, shapes_dir=None):
-    """Assemble cached local meshes here and leave OCC conversion and tessellation to another process."""
+def native_mesh_pack(path, *, convert=False, shapes_dir=None, have=None):
+    """Assemble cached local meshes here and leave OCC conversion and tessellation to another process.
+    `have`: the tag of the pack the page holds already (native._pack)."""
     from cadtools import native
     if native.MESH_MEMO is None:
         native.MESH_MEMO = OrderedDict()
@@ -36,14 +38,19 @@ def native_mesh_pack(path, *, convert=False, shapes_dir=None):
             pass
     folder = native.from_step(path, cached_only=True) if convert else path
     if folder:
+        looks = gc.isenabled()
+        gc.disable()     # a pack makes thousands of small lists and no rubbish: Python looked for some a quarter of its time
         try:
-            cached = native.pack(folder, cached_only=True, shapes_dir=shapes_dir)
+            cached = native.pack(folder, cached_only=True, shapes_dir=shapes_dir, have=have)
             if cached is not None:
                 return cached
         except FileNotFoundError:
             if not convert:
                 raise
             # A conversion of a newer STEP may have pruned this cached folder.
+        finally:
+            if looks:
+                gc.enable()
     code = (
         "import sys; from cadtools import native; "
         "path = native.from_step(sys.argv[1]) if sys.argv[2] == 'step' else sys.argv[1]; "

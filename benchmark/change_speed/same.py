@@ -110,6 +110,20 @@ print(json.dumps(out))"""
                     all(abs(x - y) < 0.01 for x, y in zip(got[h][k], man["shapes"][h][k])))]
 
 
+def same_mesh(p, q):
+    """The same faces, points, normals and number of triangles. (The mesh of a build is made from its own shape, the server's from the
+    text: 44 of 3546 meshes of the house then divide some faces along other diagonals, in 3.40 too.)"""
+    a, b = open(p, "rb").read(), open(q, "rb").read()
+    if a == b:
+        return True
+    import numpy as np
+    sys.path.insert(0, VIEWER)
+    from cadtools import native
+    A, B = native._read_local_mesh(a), native._read_local_mesh(b)
+    return len(A) == len(B) and all(x[0] == y[0] and np.allclose(x[1], y[1], atol=1e-4)
+                                    and np.allclose(x[2], y[2], atol=1e-4) for x, y in zip(A, B))
+
+
 def main():
     args = sys.argv[1:]
     exact = "--exact" in args
@@ -135,19 +149,42 @@ def main():
         with open(p, "w", encoding="utf-8", newline="") as f:
             f.write(s.replace(old, new))
 
-    def run_fast():
-        build(fast, name, env)
+    warm = {**env, "CAD4AI_WARM": "1"}
+
+    def meshes(d):
+        """The model as somebody looks at it: with the meshes the page asks for."""
+        code = "import sys; from cadtools import native; [native.pack(p) for p in sys.argv[1:]]"
+        subprocess.run([sys.executable, "-B", "-c", code, *[os.path.join(d, m) for m in models(d)]], cwd=VIEWER, env=env, check=True)
+
+    def run_fast():     # the way of a real change: on screen, in the warm process, with its helpers
+        for _ in range(3):      # (one that took more than warm.MAX_S does not go to the warm process the next time)
+            t = time.time()
+            build(fast, name, warm)
+            if time.time() - t < 30:
+                break
+        meshes(fast)
+        time.sleep(8)   # the warm process and its helpers get ready
         change(fast)
-        return build(fast, name, env)
+        out = build(fast, name, warm)
+        code = "import json, sys; from cadtools import timeline; print(json.dumps([(r['warm'], r.get('aside')) for r in (timeline.read(p, 1)[-1] for p in sys.argv[1:])]))"
+        r = subprocess.run([sys.executable, "-B", "-c", code, *[os.path.join(fast, m) for m in models(fast)]], cwd=VIEWER, env=env, capture_output=True, text=True)
+        print("  fast: [in the warm process, shapes from its helpers]:", r.stdout.strip() or r.stderr[-300:], flush=True)
+        return out
 
     def run_full():
         change(full)
         return build(full, name, {**env, **({"CAD4AI_LATER": "0"} if exact else {"CAD4AI_NOCACHE": "1"})})
     try:
-        with ThreadPoolExecutor(2) as ex:
+        with ThreadPoolExecutor(1 if exact else 2) as ex:    # exact: both share the store, and two computing the same new cut at once number it differently
             a, b = ex.submit(run_fast), ex.submit(run_full)
             a, b = a.result(), b.result()
         bad = compare(fast, full, exact)
+        meshes(full)
+        for m in models(full):
+            u, v = (os.path.join(d, m, "mesh") for d in (fast, full))
+            both = [f for f in os.listdir(v) if os.path.isfile(os.path.join(u, f))]
+            print(f"  {m}: {len(both)} meshes of {len(os.listdir(v))} made on both sides")
+            bad += [f"mesh {f} differs" for f in both if not same_mesh(os.path.join(u, f), os.path.join(v, f))]
         bad += [f"printed: {x!r} x {y!r}" for x, y in zip(a, b) if x != y] + ([f"printed {len(a)} x {len(b)} lines"] if len(a) != len(b) else [])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

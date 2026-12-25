@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.41.0] - 2026-12-25
+
+A changed wall on the screen sooner.
+
+### Changed
+- **New shapes are measured, meshed and written out by two helper processes** beside the running script (`cadtools/aside.py`), so the save of
+  a changed house takes 0.5 s instead of 2. They belong to the warm build process and end with it. Off: `CAD4AI_ASIDE=0`.
+- **An update brings the page only the meshes it does not have**, and the server opens new mesh files side by side: 1.3 -> 0.4 s. Off:
+  `CAD4AI_SHORT_PACK=0`.
+- An update of a big model keeps what is drawn merged; every update took all of it apart and drew 3600 parts one by one.
+- House of 3646 parts, from the start of the script to the picture: a window wider 7.3 -> 4.6 s, one part 2.4 s, after a pause 5.0 s.
+
+### Fixed
+- A build that had to run in its own process, because the PC was too busy for the warm one to come in time, no longer keeps the next builds
+  out of the warm process.
+
 ## [3.40.0] - 2026-12-25
 
 The first change after a pause.

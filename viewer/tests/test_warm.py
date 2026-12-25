@@ -139,8 +139,17 @@ try:
     kill(leave=False)
     with open(info + ".starting", "w", encoding="utf-8") as f:
         f.write(str(time.time() - 7))
+    sys.path.insert(0, HERE)
+    from cadtools import warm
+    os.environ["CAD4AI_HOME"] = home
+    noted = warm._run_file(script)
+    with open(noted, encoding="utf-8") as f:
+        before = f.read()
     r, pid, t = run()
     assert r.returncode == 0 and pid is not None and t < 20
+    with open(noted, encoding="utf-8") as f:
+        # (it noted 50 s on a loaded PC and the next build, too slow for the warm process by that, ran on its own as well)
+        assert f.read() == before, "a build that waited in vain says how long builds take"
 
     # a prompt in the folder of a model that was built gets the process ready; elsewhere nothing starts
     def prompt(cwd):

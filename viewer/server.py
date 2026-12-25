@@ -399,7 +399,7 @@ class Handler(BaseHTTPRequestHandler):
                 from cadtools import native
                 path = (q.get("path") or [""])[0]
                 if native.is_native(path):
-                    return self._send(200, native_mesh_pack(path), "application/octet-stream")
+                    return self._send(200, native_mesh_pack(path, have=(q.get("have") or [None])[0]), "application/octet-stream")
                 if not path.lower().endswith((".step", ".stp")) or not os.path.isfile(path):
                     return self._send(404, {"error": "not found"})
                 return self._send(200, native_mesh_pack(path, convert=True), "application/octet-stream")  # STEP: once

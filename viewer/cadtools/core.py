@@ -672,7 +672,8 @@ class PartBrep:
     @property
     def data(self):
         if self._data is None:
-            self._data = brep_text(self.comp)
+            from . import aside
+            self._data = aside.text(self) or brep_text(self.comp)
         return self._data
 
     @property

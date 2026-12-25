@@ -142,7 +142,8 @@ def run(script, source=None, out=None, err=None, argv=None, cwd=None):
 
 def forget():
     """The shapes of the last run go: a house left 150 MB behind each time."""
-    from cadtools import core, native, speed
+    from cadtools import aside, core, native, speed
+    aside.forget()
     core.PART_BREP.clear()
     core._COMPOUNDS.clear()
     core._LOCAL.clear()

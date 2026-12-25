@@ -77,4 +77,29 @@ run(1000); builds = 0; last = ch().objs;
 run(5000, count); assert.equal(builds, 0, 'a chunk with one visible part comes to rest');
 assert(d.pose.parent === scene, 'and that part is drawn');
 model.parts = [d]; batchTick(t); assert.equal(BATCH.chunks.length, 0);
+
+// an update of the model: a chunk whose parts all stayed is not merged again (the first picture of a changed house drew 3600 parts one
+// by one), also when a part before it moved their numbers on; one with a new part is.
+{
+  BATCH.size = 3;
+  const load = parts => { model.parts = parts; parts.forEach((p, i) => { p.index = i; scene.add(p.pose); }); batchTick(t); };   // as loadModel does
+  const one = [0, 2, 4, 6, 8, 10].map(part);
+  load(one); run(1000);
+  const [, second] = BATCH.chunks, objs = second.objs;
+  assert(objs && BATCH.chunks[0].objs);
+  const gone = one[1], fresh = part(2);
+  gone.pose.removeFromParent();      // disposePart
+  load([one[0], fresh, part(3), one[2], one[3], one[4], one[5]]);
+  assert(BATCH.chunks.includes(second) && second.objs === objs, 'the unchanged chunk is still the same object');
+  assert.equal(objs[0].objs[0].parent, scene);
+  assert(second.parts.every(p => !p.pose.parent), 'its parts are drawn by it alone');
+  assert.deepEqual([...new Set(objs[0].objs[0].geometry.attributes.capK.array)], [4, 5, 6], 'and it knows their new numbers');
+  assert(one[0].pose.parent === scene && one[0].mesh.layers.mask === 1, 'a part of a chunk that changed is drawn itself');
+  assert.deepEqual(BATCH.chunks.flatMap(c => c.parts), model.parts, 'every part is in one chunk');
+  one[4].mat.color.set(0xff0000); batchTick(t); assert.equal(second.objs, null, 'its looks are still watched');
+  run(1500); assert(BATCH.chunks.every(c => c.parts.length < 2 || c.objs));
+  assert.equal(model.parts.filter(p => p.pose.parent).length, BATCH.chunks.filter(c => c.parts.length === 1).length);
+  for (let k = 0; k < 40; k++) { load([part(k), ...model.parts]); run(700); }
+  assert(BATCH.chunks.length <= 1.5 * model.parts.length / BATCH.size + 6, `${BATCH.chunks.length} chunks for ${model.parts.length} parts`);
+}
 console.log('OK');

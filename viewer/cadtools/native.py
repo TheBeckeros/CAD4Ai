@@ -20,8 +20,10 @@ import sys
 import tempfile
 import threading
 import time
+from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 
-from . import core, fsutil, later, threads, timeline
+from . import aside, core, fsutil, later, threads, timeline
 
 EXT = ".cad4ai"
 MANIFEST = "manifest.json"
@@ -236,19 +238,25 @@ def _put_shape(sdir, shape):
 PROPS = ("solids", "faces", "vol", "area", "com", "bbox")
 
 
-def _known(part, subs, prev, sdir):
+def _known(part, subs, prev, there):
     """The hash of a part without geometry (core.PartBrep) that the model holds already, measured and written, else None. Not for
-    one with coloured faces, nor for one that may have thread marks of this run (threads.py): those are read off the geometry."""
+    one with coloured faces, nor for one that may have thread marks of this run (threads.py): those are read off the geometry.
+    `there`: the files of its shapes folder (asked one by one: 50 ms for a house)."""
     h = part.memo.get()
     h = h and h[:16]
     e = prev.get(h) if h else None
-    if subs or not isinstance(e, dict) or not all(k in e for k in PROPS) or not os.path.isfile(os.path.join(sdir, h + ".brep")):
+    if subs or not isinstance(e, dict) or not all(k in e for k in PROPS) or h + ".brep" not in there:
         return None
     if threads.MARKS or threads.SCOPED:
         have = later.radii(part.shapes)
         if have is None or threads.radii().intersection(have):
             return None
     return h
+
+
+def _part(shape):
+    """The core.PartBrep of a leaf's shape, or None."""
+    return shape if isinstance(shape, core.PartBrep) else core.compound_brep(shape)
 
 
 def _shape_entry(shape, fmap):
@@ -297,11 +305,13 @@ def _write_locked(folder, name, leaves, source=None, known=None):
     except (OSError, ValueError, AttributeError):
         prev = {}
     prev = {**(known or {}), **prev}
-    shapes, instances, done, fcs = {}, [], {}, {}
+    shapes, instances, done, fcs, unmeasured = {}, [], {}, {}, []
+    there = set(os.listdir(sdir))      # (under the lock: nobody takes one away meanwhile)
+    aside.rest((_part(lf["shape"]) for lf in leaves), prev)
     for lf in leaves:
         shp = lf["shape"]
         if id(shp) not in done and isinstance(shp, core.PartBrep):
-            h = _known(shp, lf["subs"], prev, sdir)
+            h = _known(shp, lf["subs"], prev, there)
             if h is not None:     # as in the manifest before: nothing of it is looked at
                 if h not in shapes:
                     shapes[h] = {k: prev[h][k] for k in (*PROPS, "threads") if prev[h].get(k) is not None or k in PROPS}
@@ -313,7 +323,9 @@ def _write_locked(folder, name, leaves, source=None, known=None):
             if h not in shapes:
                 e = prev.get(h)
                 ok = isinstance(e, dict) and all(k in e for k in PROPS)
-                shapes[h] = {k: e[k] for k in PROPS} if ok else _shape_entry(shp, fmap)
+                shapes[h] = {k: e[k] if ok else None for k in PROPS}
+                if not ok:
+                    unmeasured.append((h, asked, fmap))
                 # cosmetic threads {face index: [pitch, r, start, axis, length]}; a shape re-saved by another process keeps them
                 th = threads.entries(shp, fmap) or (e.get("threads") if ok else None)
                 if th:
@@ -329,6 +341,8 @@ def _write_locked(folder, name, leaves, source=None, known=None):
         if fc != shapes[h]["face_colors"]:
             ins["face_colors"] = fc
         instances.append(ins)
+    for h, shp, fmap in unmeasured:     # last: the helpers (aside.py) go on with them while the texts are written
+        shapes[h].update(aside.entry(_part(shp)) or _shape_entry(core.real(shp), fmap))
     man = {"format": "cad4ai", "v": 1, "name": name, "units": "mm", "saved": time.strftime("%Y-%m-%dT%H:%M:%S"),
            "plugin": _plugin_version(), "source": _source(folder) if source is None else source, "shapes": shapes,
            "instances": instances}
@@ -357,10 +371,11 @@ def _mesh_new(folder, man, shapes, budget=4.0):
     started a Python of its own for them: 3 to 4 s after every save of a changed part. What is not done in `budget` seconds it still
     does itself."""
     try:
+        q, end = _mesh_quality(list(_named_instances(man))), time.time() + budget
+        aside.quality(q)
         there = set(os.listdir(os.path.join(folder, "mesh")))
         if not there or os.environ.get("CAD4AI_OUT"):
             return
-        q, end = _mesh_quality(list(_named_instances(man))), time.time() + budget
         todo = [h for h in shapes if f"{h}-q{q}.bin" not in there]
         if len(todo) > len(shapes) / 2 and len(todo) > 50:   # nearly all new (another size of the model): not in a save
             return
@@ -368,10 +383,13 @@ def _mesh_new(folder, man, shapes, budget=4.0):
         for h in todo:
             if time.time() > end:
                 break
-            # on a copy: the shape of the script stays without triangles
-            s = core.real(shapes[h])
-            own = speed._shape_of(speed._bytes(s.wrapped if hasattr(s, "wrapped") else s)).wrapped
-            _write_mesh_cache(os.path.join(folder, "mesh", f"{h}-q{q}.bin"), _local_mesh_blob(own, 2 ** (q / 4) / 1000))
+            blob = aside.mesh(_part(shapes[h]), q)
+            if blob is None:
+                # on a copy: the shape of the script stays without triangles
+                s = core.real(shapes[h])
+                own = speed._shape_of(speed._bytes(s.wrapped if hasattr(s, "wrapped") else s)).wrapped
+                blob = _local_mesh_blob(own, 2 ** (q / 4) / 1000)
+            _write_mesh_cache(os.path.join(folder, "mesh", f"{h}-q{q}.bin"), blob)
     except Exception:  # noqa: BLE001 - only a head start for the viewer, never a reason for a failed save
         pass
 
@@ -550,18 +568,15 @@ def boxes(path):
 def _mesh_quality(instances):
     """Quarter-octave bins of model deflection in micrometres; local meshes use the binned value."""
     import numpy as np
-    minima, maxima = [], []
-    for ins, shape, _ in instances:
-        if shape["bbox"] is None:
-            continue
-        bounds = np.asarray(shape["bbox"], dtype=float).reshape(2, 3)
-        mx = np.asarray(ins["m"], dtype=float)
-        r = mx[:, :3]
-        center = r @ bounds.mean(axis=0) + mx[:, 3]
-        half_extent = np.abs(r) @ ((bounds[1] - bounds[0]) * 0.5)
-        minima.append(center - half_extent)
-        maxima.append(center + half_extent)
-    diag = np.linalg.norm(np.max(maxima, axis=0) - np.min(minima, axis=0)) if minima else 0.0
+    rows = [(ins["m"], shape["bbox"]) for ins, shape, _ in instances if shape["bbox"] is not None]
+    diag = 0.0
+    if rows:    # all at once: a house of 3646 parts took 58 ms one by one, 7 ms so; the save and the server both ask
+        mx = np.array([m for m, _ in rows], dtype=float)
+        lo, hi = np.moveaxis(np.array([b for _, b in rows], dtype=float).reshape(-1, 2, 3), 1, 0)
+        r = mx[:, :, :3]
+        center = np.einsum("nij,nj->ni", r, (lo + hi) / 2) + mx[:, :, 3]
+        half_extent = np.einsum("nij,nj->ni", np.abs(r), (hi - lo) / 2)
+        diag = np.linalg.norm((center + half_extent).max(axis=0) - (center - half_extent).min(axis=0))
     return round(4 * math.log2(max(1e-4, 0.0015 * diag) * 1000))
 
 
@@ -571,7 +586,8 @@ def _mesh_blob(header, arrays):
     return b"".join([struct.pack("<I", len(head)), head, bytes(-len(head) % 4), *arrays])
 
 
-def _local_mesh_blob(shape, deflection):
+def _local_mesh_blob(shape, deflection, parallel=True):
+    """(`parallel` or not: the same bytes, compared over the 3546 shapes of a house)"""
     import numpy as np
     from OCP.BRep import BRep_Tool
     from OCP.BRepLib import BRepLib_ToolTriangulatedShape
@@ -580,7 +596,7 @@ def _local_mesh_blob(shape, deflection):
     from OCP.TopLoc import TopLoc_Location
 
     fmap = _face_map(shape)
-    BRepMesh_IncrementalMesh(shape, deflection, False, MESH_ANGLE, True)
+    BRepMesh_IncrementalMesh(shape, deflection, False, MESH_ANGLE, parallel)
     parts, arrays = [], []
     for solid in core.solids_of(shape):
         positions, normals, triangles, ranges = [], [], [], []
@@ -697,14 +713,36 @@ def _shape_mesh_file(folder, h, quality, cached_only, shapes_dir):
     return _read_local_mesh(blob)
 
 
-def _pack(folder, cached_only, shapes_dir):
+def _read_ahead(folder, hashes, quality, shapes_dir):
+    """The meshes that are not in memory yet, read side by side: the first opening of a file just written takes 6 to 20 ms on Windows
+    (the virus scanner looks at it), one after another a second for the 47 of a wider window. What cannot be read is left to _pack."""
+    if MESH_MEMO is None:
+        return
+    with _MEMO_LOCK:
+        new = [h for h in hashes if (h, quality) not in MESH_MEMO]
+    if len(new) > 1:
+        with ThreadPoolExecutor(16) as ex:
+            list(ex.map(lambda h: _shape_mesh(folder, h, quality, True, shapes_dir), new))
+
+
+PACKED = OrderedDict()   # tag -> the ids of the meshes a pack held (the last few): what the page that names it has
+PACKED_MAX = 8
+
+
+def _pack(folder, cached_only, shapes_dir, have=None):
     """Pack v2: every solid's mesh once (in its shape's frame) + the parts placing it (3x4 matrix, colours). The
-    browser places the copies itself (app.js unpackMesh): a model of many equal parts sends each mesh once."""
+    browser places the copies itself (app.js unpackMesh): a model of many equal parts sends each mesh once.
+    `have`: the tag of the pack the page holds: its meshes are only named (a wider window of a house sent 21 MB for 1). A tag that is
+    not known here gets everything."""
+    short = os.environ.get("CAD4AI_SHORT_PACK") != "0"
+    known = PACKED.get(have) if have and short else None
     man = _model_manifest(folder)
     instances = list(_named_instances(man))
     quality = man["mesh_q"] if "mesh_q" in man else _mesh_quality(instances)   # mesh_q: a live view (live.py)
+    if short:
+        _read_ahead(folder, {i["shape"] for i, _, _ in instances}, quality, shapes_dir)
     meshes = {}
-    heads, arrays, parts = [], [], []
+    heads, faces, arrays, parts = [], [], [], []
     for ins, shape, names in instances:
         h = ins["shape"]
         if h not in meshes:
@@ -715,13 +753,18 @@ def _pack(folder, cached_only, shapes_dir):
             for k, (head, positions, normals, index) in enumerate(local):
                 ids.append(len(heads))
                 # id: the same mesh in the next pack has the same id, so the page keeps what it made of it
-                heads.append({"id": f"{h}-{quality}-{k}", "np": head["np"], "nn": head["nn"], "ni": head["ni"],
-                              "fr": [[first, last] for first, last, _ in head["fr"]], "faces": [f for _, _, f in head["fr"]]})
-                th = shape.get("threads") or {}
-                found = [[k, *th[f]] for k, f in enumerate(heads[-1]["faces"]) if f in th]
+                mid = f"{h}-{quality}-{k}"
+                if known and mid in known:      # the page has its arrays and its faces
+                    heads.append({"id": mid, "have": 1})
+                else:
+                    heads.append({"id": mid, "np": head["np"], "nn": head["nn"], "ni": head["ni"],
+                                  "fr": [[first, last] for first, last, _ in head["fr"]]})
+                    arrays.extend((positions.astype("<f4").tobytes(), normals.astype("<f4").tobytes(), index))
+                faces.append(head["fr"])
+                th = shape.get("threads")
+                found = [[j, *th[f]] for j, (_, _, f) in enumerate(head["fr"]) if f in th] if th else None
                 if found:
                     heads[-1]["th"] = found     # [face range, pitch, r, start, axis, length] in the shape's frame
-                arrays.extend((positions.astype("<f4").tobytes(), normals.astype("<f4").tobytes(), index))
             meshes[h] = ids
         ids = meshes[h]
         if len(ids) != len(names):
@@ -730,16 +773,21 @@ def _pack(folder, cached_only, shapes_dir):
         face_colors = ins.get("face_colors", shape.get("face_colors", {}))
         m = [x for row in ins["m"] for x in row]
         for name, mi in zip(names, ids):
-            fc = [_linear_rgb(face_colors.get(f)) for f in heads[mi]["faces"]]
+            fc = [_linear_rgb(face_colors.get(f)) for _, _, f in faces[mi]] if face_colors else ()
             parts.append({"name": name, "path": list(ins.get("path") or []), "color": color, "mesh": mi, "m": m,
                           "fc": fc if any(fc) else None})
     # Hide the common enclosing assembly in the parts tree, as for the browser's STEP reader.
     common = list(os.path.commonprefix([part["path"] for part in parts])) if parts else []
     for part in parts:
         part["path"] = part["path"][len(common):]
-    for hd in heads:
-        del hd["faces"]
-    return _mesh_blob({"v": 2, "meshes": heads, "parts": parts}, arrays)
+    ids = frozenset(hd["id"] for hd in heads)
+    tag = hashlib.sha1("|".join(sorted(ids)).encode()).hexdigest()[:16]
+    with _MEMO_LOCK:
+        PACKED[tag] = ids
+        PACKED.move_to_end(tag)
+        while len(PACKED) > PACKED_MAX:
+            PACKED.popitem(last=False)
+    return _mesh_blob({"v": 2, "tag": tag, "meshes": heads, "parts": parts}, arrays)
 
 
 def expand_pack(blob):
@@ -769,17 +817,17 @@ def expand_pack(blob):
     return _mesh_blob({"v": 1, "parts": parts}, arrays)
 
 
-def pack(path, *, cached_only=False, shapes_dir=None):
-    """Build the browser's v1 mesh pack. History can supply a shared shapes_dir beside its mesh cache.
+def pack(path, *, cached_only=False, shapes_dir=None, have=None):
+    """Build the browser's v1 mesh pack. History can supply a shared shapes_dir beside its mesh cache. `have`: see _pack.
 
     The cache-only path never imports OCCT and returns None on a miss.
     """
     folder = folder_of(path)
     try:
-        return _pack(folder, cached_only, shapes_dir)
+        return _pack(folder, cached_only, shapes_dir, have)
     except FileNotFoundError:
         # A save can replace the manifest and prune an old shape while the pack is reading it.
-        return _pack(folder, cached_only, shapes_dir)
+        return _pack(folder, cached_only, shapes_dir, have)
 
 
 def prebuilt_pack_path(path):

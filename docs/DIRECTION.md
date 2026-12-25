@@ -1,6 +1,6 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.40.0 -->
+<!-- reviewed: 3.41.0 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
@@ -20,7 +20,7 @@ Every doubt is decided by four principles:
 | **P3 Works, not just fits** | collisions, attach, access, retain, function, joints, insight / cad-review with agents, fault benchmark T1-T9 | checks run after every export | the cad-review loop and review / scan / ask / mutate were used 0 times in 90 days; attach false "floating" on the house (#66, #71) |
 | **P4 Moves** | automatic motion from one word, SolidCraft joints, energy chains | 25 of 25 scenarios right, house 27.5 s, remote 37 s | chains do not bend their cables in SolidCraft; freeform hinges have no distance screen |
 | **P5 Learns** | self-enhance (log, lessons, miners, roadmap), solution memory (cases, recipes), orientation + `cad4ai can`, lean repo | the loops exist and catch their own faults | the effect is not measured yet (web searches, scratch scripts per session); recipes barely recorded |
-| **P6 Fast enough for the flow** | speed cache, `@cached_part`, incremental collisions, hook budgets, workers | hooks ~0.35 s; from the start of the script to the picture: one part of the house 2.8 s, a window made wider 7 s, the first change after a pause 5.6 s, a small model 0.3 s (`benchmark/change_speed/`); known geometry is made only when somebody looks at it (`later.py`) | window: 5 s (new shapes, meshes and the page are 3.7 s of it); checks of the house ~95 s in the background, none by itself for variants |
+| **P6 Fast enough for the flow** | speed cache, `@cached_part`, incremental collisions, hook budgets, workers | hooks ~0.35 s; from the start of the script to the picture: one part of the house 2.4 s, a window made wider 4.6 s, the first change after a pause 5.0 s, a small model 0.3 s (`benchmark/change_speed/`); known geometry is made only when somebody looks at it (`later.py`) | a live change with a person timed end to end; the cuts of a wall (1.3 s, on all cores already); checks of the house ~95 s in the background, none by itself for variants |
 
 ## 3. The arc (how it got here)
 | Versions | Stage | What it added |
@@ -47,7 +47,7 @@ Every doubt is decided by four principles:
 | 3.34 | Small screens | panels of any width, buttons of a row always visible, collapse all, display style of a sub-assembly |
 | 3.35 | No waiting | a wish in words -> `where` -> warm build -> picture; sections of big models at full speed, hatched, dragged in the view |
 | 3.36 | It fits | every counterpart tool cut, filled with its part and measured; one standard for part, table and check; a shaft from a list; bearing life |
-| 3.39-3.40 | Only what changed | a rebuild makes only the geometry a change touches; every build leaves a time line up to the picture; a warm process ready after a pause |
+| 3.39-3.41 | Only what changed | a rebuild makes only the geometry a change touches; every build leaves a time line up to the picture; a warm process ready after a pause; new shapes finished by helpers while the script goes on |
 
 **The pattern (use it to predict):** every stage built a capability, then found it was not USED - the tables in 0 of
 102 models, the review loop never run, 17 of 49 commands untouched for 90 days, lessons left in scratch folders. The
@@ -73,7 +73,8 @@ parameter was dropped before it was built, the script's own arithmetic is 0.4 of
 Dead ends (with the number that killed them): adaptive volume integration everywhere (40x slower), the mesh volume as
 the answer (worse than OCCT on a capsule), `BRepExtrema_ShapeProximity` (no Python binding for its result), world-box
 filters for turned parts (a door went through a rod again), caching by `id(shape.TShape())` (wrong answers), the
-distance screen for analytic parts (plain slides 2-4x slower). Details in `benchmark/*/README.md`.
+distance screen for analytic parts (plain slides 2-4x slower), threads for kernel work (they keep Python's lock: 8 as slow as 1), the next
+cuts of a script guessed and begun in another process (0 of 5 right, and its faces are numbered differently). Details in `benchmark/*/README.md`.
 
 ## 5. The frontier (next steps, each with its hypothesis and measure)
 | # | Step | Pillar | Hypothesis | Measure |

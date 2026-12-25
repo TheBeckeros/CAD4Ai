@@ -94,4 +94,20 @@ await loadNotes(false);
 notes = [{ ...notes[0], statusNote: 'after' }];
 await loadNotes(false);
 assert.equal(draws, 2);
-console.log('OK (picking, staged swap, per-instance state, disposal, note updates)');
+
+// Vertex colours that come out as they are are not sent to the graphics card again: every update of the model did, for all parts, which also
+// broke all merged chunks (19-batch). A colour painted over them (a map, paint) is still taken away.
+{
+  const src = part('06-parts').replace(/\r\n/g, '\n');
+  const resetVertexColors = run({ THREE }, src.slice(src.indexOf('const ownColor'), src.indexOf('function applyPartLook')) + 'return resetVertexColors;');
+  const geo = new THREE.BufferGeometry(), color = new THREE.Color(0x336699), at = geo.attributes;
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(9).fill(1), 3));
+  geo.setAttribute('faceId', new THREE.BufferAttribute(new Float32Array([0, 0, 1]), 1));
+  const p = { geo, color, defaultColor: color.clone(), baseCol: null, paint: new Map(), paintRev: 0, vSig: '' };
+  resetVertexColors(p); assert.equal(at.color.version, 0); assert(p.vSig);
+  at.color.array[4] = 0.2; resetVertexColors(p); assert.equal(at.color.version, 1); assert.deepEqual([...at.color.array], Array(9).fill(1));
+  p.paint.set(1, 0xff0000); resetVertexColors(p); assert.equal(at.color.version, 2);
+  assert.deepEqual([...at.color.array].slice(6), [1, 0, 0]); assert(p.vtint);
+  resetVertexColors(p); assert.equal(at.color.version, 2);
+}
+console.log('OK (picking, staged swap, per-instance state, disposal, note updates, vertex colours)');

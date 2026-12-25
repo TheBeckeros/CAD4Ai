@@ -282,6 +282,7 @@ def _latest_same(cur, hdir, revision):
 _SOON = {}     # model -> the thread that stores its version
 _SOON_LOCK = threading.Lock()
 _SLOW = set()
+PICTURE_FIRST = 0.5   # [s] the copy of a big model starts after the page has its meshes: both at once slow each other down
 
 
 def snapshot_soon(cur, wait=0.2):
@@ -291,6 +292,8 @@ def snapshot_soon(cur, wait=0.2):
     box = {}
 
     def go(cur=dict(cur)):
+        if key in _SLOW:
+            time.sleep(PICTURE_FIRST)
         try:
             box["v"] = snapshot_if_changed(cur)
         except Exception as e:  # noqa: BLE001 - told to the one who asked, or tried again with the next question

@@ -79,7 +79,7 @@ def begin(script=None):
         _CUR = {"id": t["id"], "ev": list(t["ev"]), "warm": True}
     except (ValueError, KeyError, TypeError):
         _CUR = {"id": os.urandom(5).hex(), "ev": [] if script else [["python", process_start()]], "warm": bool(script)}
-    _CUR.update(files={}, model=None)
+    _CUR.update(files={}, model=None, aside=0)
     _LAST = time.time()
     _CUR["ev"].append(["go", _LAST])
 
@@ -87,6 +87,12 @@ def begin(script=None):
 def mark(name):
     if _CUR is not None:
         _CUR["ev"].append([name, time.time()])
+
+
+def helped():
+    """A shape came from a helper process (aside.py)."""
+    if _CUR is not None:
+        _CUR["aside"] += 1
 
 
 def part(chain):
@@ -118,7 +124,7 @@ def end():
     cur, _CUR = _CUR, None
     if cur and cur["model"]:
         cur["ev"].append(["end", time.time()])
-        write(cur["model"], {"src": "build", "id": cur["id"], "ms": cur["ms"], "warm": cur["warm"], "ev": cur["ev"],
+        write(cur["model"], {"src": "build", "id": cur["id"], "ms": cur["ms"], "warm": cur["warm"], "aside": cur["aside"], "ev": cur["ev"],
                              "files": {k: round(v, 3) for k, v in cur["files"].items()}})
 
 
@@ -139,7 +145,7 @@ def read(model, n=5):
         t0, first = b["ev"][0][1], {}
         for k, t in ev:
             first.setdefault(k, round(t - t0, 3))
-        out.append({"id": b["id"], "ms": b["ms"], "warm": b["warm"], "t0": t0, "files": b["files"], "ev": first})
+        out.append({"id": b["id"], "ms": b["ms"], "warm": b["warm"], "aside": b.get("aside", 0), "t0": t0, "files": b["files"], "ev": first})
     return out
 
 

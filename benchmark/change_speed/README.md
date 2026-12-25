@@ -38,7 +38,7 @@ No bookkeeping of which function reads which parameter is needed, and no change 
 | | runs | off | on | goal |
 |---|---|---|---|---|
 | cube | 5 | 6.65 (6.47 .. 8.28) | **2.83** (2.63 .. 3.16) | 3, met |
-| window | 4 | 10.69 (8.73 .. 10.97) | **7.01** (6.53 .. 7.14) | 5, not met |
+| window | 4 | 10.69 (8.73 .. 10.97) | **7.01** (6.53 .. 7.14) | 5, met in 3.41 (4.6) |
 | cold | 3 | 9.62 (9.57 .. 9.63) | **7.00** (6.92 .. 7.68) | 6, met by the next section (5.6) |
 | small model | 7 | 0.30 (0.26 .. 0.34) | 0.33 (0.30 .. 0.91) | 0.5, met; no difference beyond the spread |
 
@@ -70,6 +70,46 @@ turn, two rounds of 3 runs, medians, start to picture: **7.13 and 7.03 -> 5.62 a
   whether that process runs.
 - Not done: keeping the process alive for good (340 MB) or loading CadQuery without VTK and ezdxf (about 1 s of its import): not needed for the goal.
 - To measure an older version from `git archive`, copy `viewer/vendor/` into it: it is not in git.
+
+### A wider window: the save and the page (3.41)
+3.40 and 3.41 in turn on a quiet PC, two rounds, median (min .. max) [s], start to picture; every goal is met:
+
+| | 3.40 | 3.41 | goal |
+|---|---|---|---|
+| window, round 1 (4 and 5 runs) | 7.42 (7.02 .. 10.47) | **4.71** (4.57 .. 6.70) | 5 |
+| window, round 2 | 7.23 (6.93 .. 15.61) | **4.57** (3.66 .. 9.28) | 5 |
+| cube (4 runs) | 2.79 | 2.39 (2.08 .. 5.45) | 3 |
+| after a pause (3 runs) | 5.57 | 4.98 (4.96 .. 8.03) | 6 |
+| small model (5 runs) | 0.33 | 0.32 (0.27 .. 0.38) | 0.5 |
+
+Cube, pause and small model of 3.40 are the runs above, not in turn. With another program taking 40 to 100 % of the PC the window takes 7 to 25 s in both.
+
+What it was, each found by measuring its section, not by looking at the code:
+- **Fetching, 1.3 s for 1 MB of news**: not the transfer. The first opening of a file just written costs 6 to 20 ms on Windows (most likely
+  the virus scanner), and the server opened 47 new meshes one after another; 16 threads read them in a tenth. Then the pack: it names the meshes the page
+  has (`native._pack`, `have`) instead of sending 21 MB. Both off: `CAD4AI_SHORT_PACK=0`.
+- **Measuring, meshing, writing out new shapes, 1.7 s**: the kernel's calls keep Python's lock, 8 threads take as long as one. Two helper processes
+  (`cadtools/aside.py`) do it while the script goes on; save 2.0 -> 0.5 s. Three were no faster, a lower priority neither. 150 MB each
+  (630 with numpy's own threads). Off: `CAD4AI_ASIDE=0`. Same results: 3554 shapes of the house measured from their bytes give the same
+  numbers; the text is the same whenever the shape read back writes the same bytes again (3606 of 3681 shapes, no exception), else the
+  builder writes it; meshes on one core or many are the same bytes (3546 shapes).
+- **The first picture, 0.22 s**: every update wrote the vertex colours of all parts again, which broke all merged chunks, so 3600 parts were
+  drawn one by one. Colours that come out the same are left alone now, and a chunk whose parts all stayed is kept (`batchUpdate`): 0.10 s.
+- Three questions to the server one after another (reference mesh, project state) go out with the first; the copy into the history waits
+  half a second for the picture.
+
+What holds the rest: the cuts of the wall, 1.2 to 1.4 s of the script, on all cores already. Tried and dropped:
+- Settings of the kernel (no history, no check for inverted solids, oriented boxes): at most 8 %, within the spread.
+- A cut computed aside while the script goes on: the script counts the pieces of every cut at once (`len(shape.Solids())`).
+- The next cuts guessed from the last run and begun in the helpers: right in 0 of 5 cases (the consoles move, so the number of tools
+  changes), and a cut from another process numbers its faces differently (4 of 5): builds would no longer be repeatable.
+
+Traps: the live view (`live_steps`) runs in a script that is not started through the warm process and makes every shape real: measure
+with `CAD4AI_LIVE=0`. Whole numbers for the width ran out (180 values), remembered cuts made runs 1.7 s faster than they are:
+`measure.mjs` takes hundredths now. `same.py` builds through the warm process and says how many shapes came from the helpers; with `--exact`
+one after the other, because two builds that compute the same cut at the same time number it differently. The same model on 2026-12-25:
+window and `X_LIVING` (73 shapes from helpers) with `--exact`, milling machine `BEAM_Y`, small model. Meshes made from a shape and from its text may
+divide a face along another diagonal (44 of 3546, in 3.40 too).
 
 ## Results 2026-12-25 (16 threads, integrated AMD graphics)
 

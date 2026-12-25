@@ -209,7 +209,7 @@ function setSectionOn(on) {
 const ownColor = p => p.color.getHex() === p.defaultColor.getHex();
 const paintSig = p => `${p.baseCol && ownColor(p) ? 'step' : p.color.getHex()}:${p.paintRev}`;
 function resetVertexColors(p) {
-  const arr = p.geo.attributes.color.array;
+  const own = p.geo.attributes.color.array, arr = new Float32Array(own.length);
   p.faceTint = !!p.baseCol && ownColor(p);
   p.vtint = p.faceTint || p.paint.size > 0;
   if (!p.vtint) arr.fill(1);
@@ -222,7 +222,10 @@ function resetVertexColors(p) {
     }
   }
   p.vSig = paintSig(p);
-  p.geo.attributes.color.needsUpdate = true;
+  // as it was (a part that an update of the model left alone): nothing to send to the graphics card, and its merged chunk stays (19-batch)
+  let k = 0;
+  while (k < arr.length && own[k] === arr[k]) k++;
+  if (k < arr.length) { own.set(arr); p.geo.attributes.color.needsUpdate = true; }
 }
 function applyPartLook(p) {
   if (DASH) return;
