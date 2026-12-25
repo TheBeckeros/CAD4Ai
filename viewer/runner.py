@@ -63,17 +63,20 @@ def _exec_source(script, source):
         sys.modules["__main__"] = main
 
 
-def run(script, source=None):
+def run(script, source=None, out=None, err=None, argv=None, cwd=None):
+    """`out`, `err`: where the script prints (buildd.py sends it on); without them the end of it is in the result."""
     from cadtools import native
+    from cadtools.insight import record
 
-    folder = os.path.dirname(os.path.abspath(script))
-    out, err = io.StringIO(), io.StringIO()
+    record.reset()   # what an earlier script of this process added
+    folder, args, start = os.path.dirname(os.path.abspath(script)), argv or [], cwd
+    out, err = out or io.StringIO(), err or io.StringIO()
     code, t0 = 0, time.time()
     cwd, argv = os.getcwd(), sys.argv
     path_before = list(sys.path)   # the whole import path comes back after the run: this process is shared by projects
     sys.path.insert(0, folder)
-    os.chdir(folder)
-    sys.argv = [script]
+    os.chdir(start or folder)
+    sys.argv = [script, *args]
     # CadQuery's patched export functions survive between runs. A pure CadQuery script must still write STEP.
     real_import, real_import_module = builtins.__import__, importlib.import_module
     previous_redirect = native._RUN_REDIRECT
@@ -125,8 +128,20 @@ def run(script, source=None):
                 mods.append(os.path.abspath(f))
                 del sys.modules[name]
         LAST_MODULES[:] = mods
-    return {"ok": code == 0, "code": code, "stdout": out.getvalue()[-4000:], "stderr": err.getvalue()[-4000:],
+    text = lambda s: s.getvalue()[-4000:] if isinstance(s, io.StringIO) else ""  # noqa: E731
+    return {"ok": code == 0, "code": code, "stdout": text(out), "stderr": text(err),
             "ms": int((time.time() - t0) * 1000), "warm": True}
+
+
+def forget():
+    """The shapes of the last run go: a house left 150 MB behind each time."""
+    import gc
+    from cadtools import core, native
+    core.PART_BREP.clear()
+    core._COMPOUNDS.clear()
+    core._LOCAL.clear()
+    native._FRESH.clear()
+    gc.collect()
 
 
 def run_preview(script, values, out):
@@ -187,6 +202,11 @@ def main():
         return
     _out.write(RESULT + json.dumps({"ready": True}) + "\n")
     _out.flush()
+    try:
+        from cadtools import speed
+        speed.KEEP_MB = 400   # the remembered operations stay in memory between the runs
+    except Exception:  # noqa: BLE001 - only speed
+        pass
     for line in sys.stdin:
         try:
             req = json.loads(line)
@@ -195,6 +215,7 @@ def main():
             res = {"ok": False, "code": 1, "stdout": "", "stderr": f"runner: {e}", "ms": 0, "warm": True}
         _out.write(RESULT + json.dumps(res) + "\n")
         _out.flush()
+        forget()
 
 
 if __name__ == "__main__":

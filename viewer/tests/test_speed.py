@@ -214,3 +214,48 @@ def test_installed_once():
 
 if __name__ == "__main__":     # run_all.py and CI run every file as a script
     sys.exit(pytest.main([__file__, "-q", "-p", "no:cacheprovider"]))
+
+
+# ---------------------------------------------------------------- 3.35: a house rebuilt in 81 s instead of 15
+
+def test_prune_keeps_the_many_small_ones(store):
+    """By time alone one night of big organic shapes threw out all results of a house."""
+    for i in range(300):
+        store.put(b"house%d" % i, os.urandom(500))
+    for i in range(20):
+        store.put(b"organic%d" % i, os.urandom(400_000))
+    store.flush()
+    store._open().execute("update ops set t = t - 864000 where length(d) < 1000")   # the house: ten days ago
+    store._open().execute("update ops set t = t - 3600 * 20 where length(d) > 1000")
+    n = store.prune(6)
+    left = [k for k, in store._open().execute("select k from ops")]
+    assert n and sum(k.startswith(b"house") for k in left) == 300 and len(left) > 300
+
+
+def test_entries_are_packed_and_old_ones_read(store):
+    data = b"\n Open CASCADE " + b"0 1 2 3 " * 5000
+    store.put(b"k", data)
+    store.flush()
+    raw, = store._open().execute("select d from ops where k = ?", (b"k",)).fetchone()
+    assert raw.startswith(speed.PACKED) and len(raw) < len(data) / 5 and store.get(b"k") == data
+    store._open().execute("insert or replace into ops values (?, ?, 0)", (b"old", data))     # written by 3.34
+    assert store.get(b"old") == data
+
+
+def test_a_flat_box_does_not_ask_the_store(store, monkeypatch):
+    asked = []
+    monkeypatch.setattr(store, "get", lambda k: asked.append(k))
+    b = _box(4, (1, 2, 3)).BoundingBox()
+    assert not asked and abs(b.xmin - 1) < 1e-6 and abs(b.xmax - 5) < 1e-6
+    cq.Solid.makeSphere(3).BoundingBox()
+    assert asked
+
+
+def test_a_lasting_process_keeps_results_in_memory(store, monkeypatch):
+    monkeypatch.setattr(speed, "KEEP_MB", 50)
+    tool = cq.Solid.makeCylinder(2, 30, V(5, 5, -5))
+    a = _box().cut(tool)
+    store.flush()
+    monkeypatch.setattr(store, "_open", lambda: 1 / 0)      # no question to the disk
+    b, d = _delta(lambda: _box().cut(cq.Solid.makeCylinder(2, 30, V(5, 5, -5))))
+    assert d["hit"] == 1 and speed._bytes(a.wrapped) == speed._bytes(b.wrapped)

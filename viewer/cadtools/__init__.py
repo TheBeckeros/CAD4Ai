@@ -102,6 +102,20 @@ def _follow_source():
 _follow_source()
 
 
+def _warm():
+    """A model script built before runs in the warm process instead (warm.py); then this one ends here."""
+    if "cadquery" in sys.modules or not getattr(sys.modules.get("__main__"), "__file__", None):
+        return
+    try:
+        from . import warm
+        warm.hand_over()
+    except Exception:  # noqa: BLE001 - never break an import of the tools
+        pass
+
+
+_warm()
+
+
 if "cadquery" in sys.modules:
     _install()
 elif not any(type(f).__name__ == "_Finder" and getattr(f, "__module__", "") == __name__ for f in sys.meta_path):

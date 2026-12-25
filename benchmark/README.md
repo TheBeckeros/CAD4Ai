@@ -4,6 +4,7 @@
 |---|---|
 | `models/frezka/`, `models/legpress/` | big models: speed (`frezka/bench.py`, `cycle/`) and what the checks say about a real design |
 | `models/dum/` | container house (~2000 parts): the script and its libraries, a big real model |
+| `change_speed/` | from a change of a script to the picture; frames of the viewer with a section (the house, real graphics card) |
 | `cycle/`, `motion_speed/`, `sc_chains/` | measuring scripts with their README: edit cycle, motion search, SolidCraft energy chains |
 
 Only models and the scripts that measure them live here: no project documents, calculations or drawings, and per model

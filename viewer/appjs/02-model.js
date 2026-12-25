@@ -126,7 +126,8 @@ function buildPart(src, i, count) {
     geo.attributes.color.array.set(baseCol);
   }
   // an open surface (a sheet) has no inside to hide its back faces: draw both sides
-  const po = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...(an.open ? { side: THREE.DoubleSide } : {}) };
+  const po = { stencilWrite: true, stencilZPass: THREE.ReplaceStencilOp, polygonOffset: true,   // stencil 0: no cut face here (25-section)
+ polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...(an.open ? { side: THREE.DoubleSide } : {}) };
   const mats = {
     shaded: new THREE.MeshStandardMaterial({ color, metalness: 0.15, roughness: 0.62, vertexColors: true, ...po }),
     matcap: new THREE.MeshMatcapMaterial({ color, matcap: MATCAP.clay, vertexColors: true, ...po }),
@@ -137,7 +138,8 @@ function buildPart(src, i, count) {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.raycast = partRaycast;
   mesh.castShadow = mesh.receiveShadow = !an.open;   // a one-sided sheet shadowing itself gave dark blotches (acne)
-  const cap = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: $('secCapColor').value, side: THREE.BackSide }));
+  const cap = new THREE.Mesh(geo, capMaterial(i));   // the cut face (25-section)
+  cap.onBeforeRender = () => cap.material.color.copy(mesh.material.color);
   cap.visible = false;
   // model edges
   const seg = [];
@@ -145,6 +147,7 @@ function buildPart(src, i, count) {
   const eg = new THREE.BufferGeometry();
   eg.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3));
   const edgesObj = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: SKIN3.edge }));
+  edgesObj.renderOrder = 2;   // after the depth of the cut faces
   const group = new THREE.Group();
   group.add(mesh, cap, edgesObj);
   group.userData.part = i;
@@ -192,7 +195,7 @@ function disposePart(p) {
   for (const g of p.faceHl.values()) g.dispose();
   p.faceHl.clear();
   p.geo.dispose(); p.edgesObj.geometry.dispose();
-  for (const m of partMaterials(p)) { clipMats.delete(m); m.dispose(); }
+  for (const m of partMaterials(p)) m.dispose();
 }
 function disposeModel(next = []) {
   setHover(null);
@@ -292,6 +295,7 @@ async function loadModel(info, keepCamera) {
   model.reused = DASH ? 0 : next.reduce((n, p, i) => (kept.has(p) ? (reusePart(p, i), n + 1) : n), 0);
   if (!DASH) for (const p of model.parts) {
     for (const m of partMaterials(p)) clipMat(m);
+    p.uncut = false;
     const k = keepVis.get(p.stateKey);
     if (k && keepCamera) { p.visible = k.visible; if (k.color) p.color.copy(k.color); p.transp = k.transp; p.mode = k.mode; applyPartLook(p); }
     scene.add(p.pose);
@@ -323,6 +327,7 @@ async function loadModel(info, keepCamera) {
   renderSelection(); loadParams(); loadVersions(); loadNotes(true); loadMotion(); loadVariants(); loadExplode(); loadMarkers(); loadPartsMeta();
   if (ghost.id) loadGhost(ghost.id);
   renderSavedViews(); restoreMeas(); restorePaint();
+  if (!DASH) renderCuts();
   homeAfterLoad(info, keepCamera); thumbLater(); loadCages();
   invalidate(1500);
   if (paramT) {

@@ -651,9 +651,12 @@ body.dash #bar .cap,body.dash #bar .sp{display:none}
             </div>
             <div class="row"><input type="range" id="secOff" min="0" max="1" step="0.001" value="0.5"></div>
             <div class="row"><input type="number" id="secOffN" step="0.1"> <span class="muted">mm</span>
-              <button id="secMinus" class="icon ghost">−</button><button id="secPlus" class="icon ghost">+</button>
-              <select id="secStep" title="Step"><option>0.1</option><option selected>1</option><option>5</option></select>
-              <button id="secFlip" class="ghost" title="Flip which side is cut away">⇅ Flip</button></div>
+              <button id="secMinus" class="icon ghost" title="One step back (,)" aria-label="One step back">−</button><button id="secPlus" class="icon ghost" title="One step on (.)" aria-label="One step on">+</button>
+              <select id="secStep" title="Step"><option value="auto" selected>auto</option><option>0.1</option><option>1</option><option>5</option><option>10</option><option>50</option><option>100</option><option>500</option></select></div>
+            <div class="row"><button id="secFlip" class="ghost" title="Cut away the other side (Shift+X)">⇅ Flip</button>
+              <button id="secLook" class="ghost" title="Look straight at the cut">Look at cut</button>
+              <button id="secMid" class="ghost" title="Move the cut through the middle of what is selected">Through selection</button></div>
+            <div class="row"><label title="Only a slice behind the plane stays, like a floor plan"><input type="checkbox" id="secSlabOn"> Slice</label><input type="number" id="secSlab" value="100" min="0.001" step="10" style="width:80px" aria-label="Thickness of the slice"> <span class="muted">mm thick</span></div>
             <h4>More planes</h4>
             <div class="d muted">Keep this plane, then move the cut elsewhere: every kept plane cuts too.</div>
             <div id="secExtra"></div>
@@ -665,8 +668,15 @@ body.dash #bar .cap,body.dash #bar .sp{display:none}
             <div class="row"><button id="secBoxFit" class="ghost">Fit to visible parts</button><button id="secBoxSel" class="ghost">Fit to selection</button></div>
           </div>
           <h4>Display</h4>
-          <div class="row"><label><input type="checkbox" id="secPlane" checked> Plane</label><label><input type="checkbox" id="secOutline" checked> Outline</label>
-            <label><input type="checkbox" id="secCap" checked> Fill</label><input type="color" id="secCapColor" value="#d97757"></div>
+          <div class="row"><label title="The plane and the arrow that drags it"><input type="checkbox" id="secPlane" checked> Plane and handle</label><label><input type="checkbox" id="secOutline" checked> Outline</label></div>
+          <div class="row"><label><input type="checkbox" id="secCap" checked> Fill</label><select id="secFill" aria-label="Colour of the cut face"><option value="part">part colours</option><option value="one">one colour</option></select><input type="color" id="secCapColor" value="#d97757" aria-label="Fill colour">
+            <label title="Every part at an angle of its own"><input type="checkbox" id="secHatch" checked> Hatching</label></div>
+          <h4>Not cut</h4>
+          <div class="row"><label title="As on a drawing: bolts, nuts and pins stay whole"><input type="checkbox" id="secWholeFast"> Fasteners</label><button id="secWholeSel" class="ghost" title="The selected parts stay whole">+ Selected parts</button></div>
+          <div class="row"><span id="secWholeN" class="d muted grow"></span><button id="secWholeClear" class="ghost" style="display:none">Cut them again</button></div>
+          <h4>Saved cuts</h4>
+          <div id="secCuts"></div>
+          <div class="row"><input type="text" id="secName" placeholder="Name (optional)" class="grow" style="min-width:0" aria-label="Name of the cut"><button id="secSave" class="ghost">Save cut</button></div>
           <div id="secInfo" class="d muted"></div>
         </div>
         <!-- ANALYZE -->
@@ -874,7 +884,7 @@ body.dash #bar .cap,body.dash #bar .sp{display:none}
       <kbd>R</kbd><span>Reload the model from disk and redraw (when the display glitches)</span>
       <kbd>1–4</kbd><span>Iso · front · top · right</span>
       <kbd>P</kbd><span>Orthographic / perspective</span>
-      <kbd>X</kbd><span>Section on / off</span>
+      <kbd>X</kbd><span>Section on / off · Shift+X the other side · , . one step</span>
       <kbd>[ ]</kbd><span>Previous / next design variant</span>
       <kbd>Esc</kbd><span>Clear selection, close menus</span>
       <span style="color:var(--text)">Right-click</span><span>Part menu: hide, isolate, transparency, look at face, related parameters, quick change</span>

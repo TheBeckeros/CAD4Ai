@@ -8,16 +8,34 @@ function eventPx(ev) {
   const r = renderer.domElement.getBoundingClientRect();
   return { x: ev.clientX - r.left, y: ev.clientY - r.top, w: r.width, h: r.height };
 }
-function isClipped(world) { return activePlanes().some(pl => pl.distanceToPoint(world) < -1e-6); }
+/** Cut away by the section; `p`: the part the point belongs to (one the section leaves whole is never cut). */
+function isClipped(world, p) { return !p?.uncut && CLIP.some(pl => pl.distanceToPoint(world) < -1e-6); }
+/** Where the ray enters what the section leaves: the distance along it (0: no cut in front) and the plane. */
+function cutEntry(ray) {
+  let t = 0, plane = null;
+  for (const pl of CLIP) {
+    const k = pl.normal.dot(ray.direction), at = k > 1e-9 ? -pl.distanceToPoint(ray.origin) / k : 0;
+    if (at > t) { t = at; plane = pl; }
+  }
+  return { t, plane };
+}
+/** The first surface under the cursor. On the cut face of a part: that part, `cut: true` and the point on the plane. */
 function faceHit(ev) {
   const px = eventPx(ev);
   ndc.set((px.x / px.w) * 2 - 1, -(px.y / px.h) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
-  const meshes = model.parts.filter(p => p.visible).map(p => p.mesh);
+  const caps = CLIP.length > 0 && $('secCap').checked, meshes = [];
+  for (const p of model.parts) if (p.visible) { meshes.push(p.mesh); if (caps && !p.uncut && !p.an.open) meshes.push(p.cap); }
   for (const h of raycaster.intersectObjects(meshes, false)) {
-    if (isClipped(h.point)) continue;
-    const part = h.object.userData.part;
+    const part = h.object.userData.part ?? h.object.parent.userData.part;
     const p = model.parts[part];
+    if (isClipped(h.point, p)) continue;
+    if (h.object === p.cap) {   // from inside: the material was cut where the ray came through the plane
+      const { t, plane } = cutEntry(raycaster.ray);
+      if (!plane) continue;
+      const world = raycaster.ray.at(t, new THREE.Vector3()), local = toLocal(part, world);
+      return { part, cut: true, faceId: -1, local: [local.x, local.y, local.z], world, distance: t, normal: plane.normal.clone().negate().toArray(), vertex: h.face.a };
+    }
     const fid = p.geo.attributes.faceId.getX(h.face.a);
     const local = toLocal(part, h.point);
     const n = h.face.normal.clone().transformDirection(h.object.matrixWorld);
@@ -29,8 +47,8 @@ function toScreen(world, px) {
   const v = world.clone().project(camera);
   return { x: (v.x + 1) / 2 * px.w, y: (1 - v.y) / 2 * px.h, z: v.z };
 }
-function visibleAt(world, hit) {
-  if (isClipped(world)) return false;
+function visibleAt(world, hit, p) {
+  if (isClipped(world, p)) return false;
   if (!hit) return true;
   const d = camera === ortho
     ? world.clone().sub(camera.position).dot(camera.getWorldDirection(new THREE.Vector3()))
@@ -55,7 +73,7 @@ function pickAt(ev, filter, hit = faceHit(ev)) {
         const s = toScreen(w, px);
         if (s.z < -1 || s.z > 1) continue;
         const d = Math.hypot(s.x - px.x, s.y - px.y);
-        if (d < tolV && (!best || d < best.d) && visibleAt(w, hit)) best = { d, type: 'vertex', part: p.index, id: v.id, local: [...v.p] };
+        if (d < tolV && (!best || d < best.d) && visibleAt(w, hit, p)) best = { d, type: 'vertex', part: p.index, id: v.id, local: [...v.p] };
       }
     }
   }
@@ -89,7 +107,7 @@ function pickAt(ev, filter, hit = faceHit(ev)) {
             // Screen-space interpolation is not linear along a perspective ray.
             const u = lo + (hi - lo) * t * wa / ((1 - t) * wb + t * wa);
             const local = new THREE.Vector3().fromArray(e.points[k - 1]).lerp(new THREE.Vector3().fromArray(e.points[k]), u);
-            if (visibleAt(local.clone().applyMatrix4(matrix), hit)) best = { d, type: 'edge', part: p.index, id: e.id, local: local.toArray() };
+            if (visibleAt(local.clone().applyMatrix4(matrix), hit, p)) best = { d, type: 'edge', part: p.index, id: e.id, local: local.toArray() };
           }
         }
       }
@@ -97,7 +115,8 @@ function pickAt(ev, filter, hit = faceHit(ev)) {
   }
   if (best) return best;
   if (!hit || filter === 'vertex' || filter === 'edge') return null;
-  if (filter === 'part') return { type: 'part', part: hit.part, id: hit.part, local: hit.local };
+  if (filter === 'part' || (hit.cut && filter === 'auto')) return { type: 'part', part: hit.part, id: hit.part, local: hit.local };
+  if (hit.cut) return null;   // the cut is no face of the part
   return { type: 'face', part: hit.part, id: hit.faceId, local: hit.local, normal: hit.normal };
 }
 
@@ -146,13 +165,14 @@ function highlight(pick, color, strong) {
   } else if (pick.type === 'part') {
     obj = new THREE.Mesh(p.geo, clipMat(new THREE.MeshBasicMaterial({ color, transparent: true, opacity: strong ? 0.28 : 0.18, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
   }
+  if (obj && p.uncut) obj.material.clippingPlanes = null;
   if (obj) p.group.add(obj);
   return obj;
 }
 function dropObj(o) {
   if (!o) return;
   o.parent?.remove(o);
-  if (o.material) { clipMats.delete(o.material); lineMats.delete(o.material); o.material.dispose(); }
+  if (o.material) { lineMats.delete(o.material); o.material.dispose(); }
   if (o.geometry && (o.isLine2 || o.isPoints || o.userData.ownGeo)) o.geometry.dispose();
 }
 let hoverObj = null, hoverKey = '';

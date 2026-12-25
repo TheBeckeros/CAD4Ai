@@ -21,16 +21,13 @@ def system_info():
     import platform
     info = {"python": sys.version.split()[0], "platform": platform.platform(), "cpus": os.cpu_count(),
             "app_folder": APP_ROOT, "app_home": assist.APP_HOME}
-    try:
-        import cadquery
-        info["cadquery"] = cadquery.__version__
-    except Exception:  # noqa: BLE001
-        info["cadquery"] = None
-    try:
-        import OCP
-        info["ocp"] = getattr(OCP, "__version__", "?")
-    except Exception:  # noqa: BLE001
-        info["ocp"] = None
+    from importlib import metadata   # not by importing them: every page asks at its start, and the import held the server for 4 s
+    for key, package in (("cadquery", "cadquery"), ("ocp", "cadquery-ocp")):
+        try:
+            info[key] = metadata.version(package)
+        except metadata.PackageNotFoundError:   # installed another way (conda): looked for without importing
+            from importlib.util import find_spec
+            info[key] = "?" if find_spec({"ocp": "OCP"}.get(key, key)) else None
     try:
         import ctypes
 

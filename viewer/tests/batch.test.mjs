@@ -7,10 +7,10 @@ import { threeFile, skipUnlessThree } from './three_path.mjs';
 skipUnlessThree('batch.test.mjs');
 const THREE = await import(pathToFileURL(threeFile).href);
 const src = readFileSync(new URL('../appjs/19-batch.js', import.meta.url), 'utf8');
-const scene = new THREE.Scene(), model = { parts: [] }, clipMats = new Set();
+const scene = new THREE.Scene(), model = { parts: [] }, clipMats = new Set(), capMat = new THREE.MeshBasicMaterial();
 const BATCH = { min: 3, size: 100, rest: 400, maxTris: 1e6, layer: 7, on: true, parts: null, chunks: [] };
-const { batchTick } = new Function('THREE', 'scene', 'model', 'clipMats', 'BATCH', 'raycaster', 'invalidate', 'clipMat', 'threadShader',
-  src + '; return { batchTick };')(THREE, scene, model, clipMats, BATCH, new THREE.Raycaster(), () => {}, m => { clipMats.add(m); return m; }, null);
+const { batchTick } = new Function('THREE', 'scene', 'model', 'clipMats', 'BATCH', 'raycaster', 'invalidate', 'clipMat', 'threadShader', 'capOf',
+  src + '; return { batchTick };')(THREE, scene, model, clipMats, BATCH, new THREE.Raycaster(), () => {}, m => { clipMats.add(m); return m; }, null, g => new THREE.Mesh(g, capMat));
 function part(x) {
   const geo = new THREE.BoxGeometry(1, 1, 1), n = geo.attributes.position.count;
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
@@ -32,6 +32,22 @@ assert.equal(ch().set.size, 4);
 assert.equal(model.parts.filter(p => p.pose.parent).length, 0, 'merged parts leave the scene');
 const box = new THREE.Box3().setFromBufferAttribute(ch().objs[0].objs[0].geometry.attributes.position);
 assert(Math.abs(box.min.x + 0.5) < 1e-6 && Math.abs(box.max.x - 6.5) < 1e-6, 'the copy stands where the parts stand');
+
+// a section that is turned on (the fill of every part becomes visible) needs no new merge: it did, and cost 500 ms on a house and
+// two draw calls a part from then on. A part the section leaves whole is merged apart from the others.
+{
+  const was = ch().objs, cap = was[0].cap;
+  assert(cap && cap.geometry === was[0].objs[0].geometry && cap.material === capMat && cap.parent === scene, 'the chunk has cut faces of its own');
+  for (const p of model.parts) p.cap.visible = true;
+  run(1000);
+  assert.equal(ch().objs, was, 'the section does not break the chunk');
+  assert.equal(model.parts.filter(p => p.pose.parent).length, 0);
+  a.uncut = b.uncut = true; run(1000);
+  assert.deepEqual(ch().objs.map(g => [g.parts.length, !!g.cap]).sort(), [[2, false], [2, true]]);
+  assert(ch().objs.find(g => !g.cap).objs.every(o => o.material.clippingPlanes === null));
+  a.uncut = b.uncut = false; for (const p of model.parts) p.cap.visible = false;
+  run(1000); assert.equal(ch().objs.length, 1);
+}
 
 let builds = 0, last = null;
 const count = () => { if (ch().objs && ch().objs !== last) { builds++; last = ch().objs; } };

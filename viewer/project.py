@@ -237,11 +237,16 @@ def copy_native_version(source_manifest, source_shapes, target_manifest, target_
     for h in shapes:
         if not re.fullmatch(r"[0-9a-f]{16}", h):
             raise ValueError(f"invalid shape hash: {h}")
-        name = h + ".brep"
-        target = os.path.join(target_shapes, name)
-        if os.path.isfile(target):
-            continue
-        fsutil.atomic_copy(os.path.join(source_shapes, name), target)
+    have = set(os.listdir(target_shapes))   # one listing instead of a question per file (a house has 3500)
+    todo = [h + ".brep" for h in shapes if h + ".brep" not in have]
+    put = lambda name: fsutil.atomic_copy(os.path.join(source_shapes, name), os.path.join(target_shapes, name))  # noqa: E731
+    if len(todo) > 16:   # a small file is mostly waiting (the virus scanner opens each one)
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(8) as ex:
+            list(ex.map(put, todo))
+    else:
+        for name in todo:
+            put(name)
     fsutil.atomic_write(target_manifest, data)
 
 

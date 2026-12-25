@@ -20,13 +20,16 @@ import os
 import struct
 import threading
 import time
+import zlib
 
 from . import core
 
 DIR = os.path.join(core.CACHE, "ops")
 VERSION = 1            # layout of keys and data
 MIN_BOX = 0.0005       # [s] a faster bounding box costs less than its lookup next time
-MAX_MB = 1500          # the store is trimmed to 2/3 of this, oldest use first
+MAX_MB = 1500          # the store is trimmed to 2/3 of this, see prune()
+KEEP_MB = 0            # a process that builds again and again (buildd, the viewer's runner) keeps this much in memory
+PACKED = b"CZ1\0"      # a compressed entry starts with this (a third of the size; 1 ms per 400 kB to read)
 STATS = {"hit": 0, "miss": 0, "box_hit": 0, "box": 0}
 
 
@@ -39,6 +42,7 @@ class _Store:
     def __init__(self, path):
         self.path, self.db, self.pid, self.off = path, None, None, False
         self.new, self.used, self.lock = {}, set(), threading.RLock()
+        self.ram, self.ram_size = {}, 0
 
     def _open(self):
         if self.db is None or self.pid != os.getpid():
@@ -58,6 +62,8 @@ class _Store:
                 return None
             d = self.new.get(key)
             if d is None:
+                d = self.ram.get(key)
+            if d is None:
                 try:
                     row = self._open().execute("select d, t from ops where k = ?", (key,)).fetchone()
                 except Exception:  # noqa: BLE001 - see the class
@@ -66,15 +72,29 @@ class _Store:
                 if row is None:
                     return None
                 d = row[0]
+                if d.startswith(PACKED):
+                    try:
+                        d = zlib.decompress(d[len(PACKED):])
+                    except zlib.error:
+                        return None
                 if time.time() - row[1] > 86400:
                     self.used.add(key)
+                self._hold(key, d)
             return d
+
+    def _hold(self, key, d):
+        if KEEP_MB:
+            if self.ram_size > KEEP_MB * 1e6:
+                self.ram, self.ram_size = {}, 0
+            self.ram[key] = d
+            self.ram_size += len(d) + 100
 
     def put(self, key, data):
         with self.lock:
             if self.off:
                 return
             self.new[key] = data
+            self._hold(key, data)
             if len(self.new) >= 500:
                 self.flush()
 
@@ -85,8 +105,9 @@ class _Store:
             t = int(time.time())
             try:
                 db = self._open()
+                rows = [(k, PACKED + zlib.compress(d, 1) if len(d) > 1000 else d, t) for k, d in self.new.items()]
                 db.execute("begin immediate")
-                db.executemany("insert or replace into ops values (?, ?, ?)", [(k, d, t) for k, d in self.new.items()])
+                db.executemany("insert or replace into ops values (?, ?, ?)", rows)
                 db.executemany("update ops set t = ? where k = ?", [(t, k) for k in self.used])
                 db.execute("commit")
             except Exception:  # noqa: BLE001 - see the class
@@ -94,7 +115,9 @@ class _Store:
             self.new, self.used = {}, set()
 
     def prune(self, max_mb=MAX_MB):
-        """Drop the entries used longest ago until the store is under 2/3 of max_mb. Returns how many."""
+        """Trim the store to 2/3 of max_mb; returns how many entries went. First go those with the largest size x time since
+        their last use: by time alone one night of organic shapes (1 GB) threw out a house of 9000 small results (70 MB), and
+        its next build took 81 s instead of 15."""
         with self.lock:
             try:
                 db = self._open()
@@ -102,7 +125,8 @@ class _Store:
                 if total <= max_mb * 1e6:
                     return 0
                 out = []
-                for k, n in db.execute("select k, length(d) from ops order by t").fetchall():
+                for k, n in db.execute("select k, length(d) from ops order by (? - t + 3600) * (length(d) + 200) desc",
+                                       (int(time.time()),)).fetchall():
                     if total <= max_mb * 1e6 * 2 / 3:
                         break
                     out.append((k,))
@@ -355,9 +379,28 @@ def _box(real):
     return BoundingBox
 
 
+def _plain(w):
+    """A few flat faces: its box takes 20 us, asking the store for it (which never has it, see MIN_BOX) 170."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_SurfaceType
+    from OCP.TopAbs import TopAbs_ShapeEnum
+    from OCP.TopExp import TopExp
+    from OCP.TopTools import TopTools_IndexedMapOfShape
+    from OCP.TopoDS import TopoDS
+    m = TopTools_IndexedMapOfShape()
+    TopExp.MapShapes_s(w, TopAbs_ShapeEnum.TopAbs_FACE, m)
+    return 0 < m.Extent() <= 12 and all(
+        BRepAdaptor_Surface(TopoDS.Face_s(m.FindKey(i)), False).GetType() == GeomAbs_SurfaceType.GeomAbs_Plane
+        for i in range(1, m.Extent() + 1))
+
+
 def _stored_box(real, shape, tolerance):
     key = None
-    if _on():
+    try:
+        plain = _plain(shape.wrapped)
+    except Exception:  # noqa: BLE001 - no shape: the real one says what it thinks of that
+        plain = False
+    if _on() and not plain:
         try:
             h = _hash("box")
             h.update(shape_key(shape))
@@ -378,13 +421,14 @@ def _stored_box(real, shape, tolerance):
     t = time.perf_counter()
     box = real(shape, tolerance)
     STATS["box"] += 1
-    if key is not None and time.perf_counter() - t >= MIN_BOX and not box.wrapped.IsVoid():
+    slow = time.perf_counter() - t >= MIN_BOX
+    if key is not None and (slow or KEEP_MB) and not box.wrapped.IsVoid():
         b = box.wrapped
         gap = b.GetGap()
         b.SetGap(0.0)
         v = b.Get()
         b.SetGap(gap)
-        STORE.put(key, struct.pack("<7d", *v, gap))
+        (STORE.put if slow else STORE._hold)(key, struct.pack("<7d", *v, gap))
     return box
 
 

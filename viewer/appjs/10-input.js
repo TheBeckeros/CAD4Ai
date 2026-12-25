@@ -185,7 +185,7 @@ cvs.addEventListener('pointermove', ev => {
     if (surface) lastHitDepth = viewDepth(surface.world);
     if (h && tool === 'select' && jointOfPart(h.part)) cvs.style.cursor = 'grab';
     if (pk) { const inf = entityInfo(pk); $('hover').textContent = `${inf.title}: ${inf.desc} · point ${fmtv(pk.local)}${threadAt(model.parts[pk.part], pk.local)}`; }
-    else if (h) $('hover').textContent = `point ${fmtv(h.local)} · ${model.parts.length > 1 ? model.parts[h.part].name + ' · ' : ''}face #${h.faceId}${anaReadout(h)}`;
+    else if (h) $('hover').textContent = `point ${fmtv(h.local)} · ${model.parts.length > 1 ? model.parts[h.part].name + ' · ' : ''}${h.cut ? 'cut face' : `face #${h.faceId}${anaReadout(h)}`}`;
     else $('hover').textContent = '';
   });
 });
@@ -323,12 +323,13 @@ function restoreView(v) {
     if (state) { q.transp = state[1] < 1; applyPartLook(q); }
   }
   if (v.explode !== undefined) { explode = v.explode; $('explode').value = explode; $('explodeV').textContent = Math.round(explode / 1.5 * 100) + ' %'; applyExplode(); }
+  if (v.cut) applySectionState(v.cut);
   renderParts();
 }
 $('svSave').onclick = () => {
   const all = savedViews();
   all.push({ name: $('svName').value.trim() || `View ${all.length + 1}`, pos: camera.position.toArray(), target: controls.target.toArray(), up: camera.up.toArray(),
-    ortho: camera === ortho, zoom: ortho.zoom, explode, parts: Object.fromEntries(model.parts.map(q => [q.stateKey, [q.visible, partAlpha(q)]])) });
+    ortho: camera === ortho, zoom: ortho.zoom, explode, cut: sectionState(), parts: Object.fromEntries(model.parts.map(q => [q.stateKey, [q.visible, partAlpha(q)]])) });
   storeViews(all); $('svName').value = ''; renderSavedViews(); renderParts();
 };
 $('svName').onkeydown = e => { if (e.key === 'Enter') $('svSave').click(); };
@@ -375,13 +376,13 @@ function composeShot() {
 // ---- save project: model, script, exports, history, notes and a viewer copy into one folder (project.py)
 // What only this browser keeps (dimensions, saved views, paint, markers) goes along in viewer-state.json and is
 // loaded back the first time the saved project is opened.
-const STATE_KEYS = ['meas', 'views', 'paint', 'markers'];
+const STATE_KEYS = ['meas', 'views', 'paint', 'markers', 'cuts'];
 // The scene as it is on screen: hidden / transparent parts and their edge mode, explode, joint positions and
 // the Display menu (part colours go with the paint). Applied back when a saved project opens.
 function sceneState() {
   const parts = {};
   for (const p of model.parts) if (!p.visible || p.transp || p.mode) parts[p.stateKey] = { v: p.visible, t: p.transp, m: p.mode };
-  return { parts, explode, joints: { ...motion.values }, display: { ...display, axes: undefined } };
+  return { parts, explode, ...DASH ? {} : { cut: sectionState() }, joints: { ...motion.values }, display: { ...display, axes: undefined } };
 }
 let pendingScene = null;   // {scene, camera} from a project's viewer-state.json, applied once its model is built
 function applySceneState({ scene, camera: cam }) {
@@ -398,6 +399,7 @@ function applySceneState({ scene, camera: cam }) {
     flyTo(new THREE.Vector3(...cam.position), new THREE.Vector3(...cam.target), new THREE.Vector3(...(cam.up || [0, 0, 1])), false);
   }
   renderParts(); updateSection();
+  if (scene?.cut && !DASH) applySectionState(scene.cut);
 }
 function openPackAndGo() {
   if (!model.info) return toast('No model is loaded.', true);
@@ -593,7 +595,7 @@ $('selSection').onclick = () => {
   const f = model.parts[s.part].an.faces[s.id];
   section.mode = 'face'; section.n.copy(dirToWorld(s.part, f.normal));
   section.d = section.n.dot(toWorld(s.part, f.centroid));
-  syncSecMode();
+  faceCut(); syncSecMode();
   setSectionOn(true); openTab('sect');
 };
 
@@ -617,7 +619,8 @@ $('measComp').onchange = () => { measDirty = true; };
 $('measClear').onclick = clearMeasurements;
 
 // --- section
-$('secOn').onchange = e => setSectionOn(e.target.checked);
+const toggleSection = on => { if (on && section.mode !== 'box') faceCut(); setSectionOn(on); };
+$('secOn').onchange = e => toggleSection(e.target.checked);
 document.querySelectorAll('#secAxis button').forEach(b => b.onclick = () => {
   if (b.dataset.a === 'face') {
     const s = selection.find(x => x.type === 'face' && model.parts[x.part].an.faces[x.id].type === 'plane');
@@ -629,6 +632,7 @@ document.querySelectorAll('#secAxis button').forEach(b => b.onclick = () => {
   syncSecMode();
   if (section.mode === 'box') { if (section.box.isEmpty() || !section.box.intersectsBox(model.bbox ?? section.box)) section.box.copy(visibleBox()).expandByScalar(model.radius * 0.01); renderSecBox(); }
   else if (section.mode !== 'face') { const [lo, hi] = sectionRange(sectionNormal()); section.d = (lo + hi) / 2; }
+  if (section.mode !== 'box') faceCut();
   if (!section.on) setSectionOn(true); else updateSection();
 });
 function syncSecMode() {
@@ -636,6 +640,10 @@ function syncSecMode() {
   $('secCustom').style.display = section.mode === 'custom' ? 'block' : 'none';
   $('secPlaneCtl').style.display = section.mode === 'box' ? 'none' : '';
   $('secBoxCtl').style.display = section.mode === 'box' ? '' : 'none';
+  $('secFlip').classList.toggle('on', section.flip);
+  $('secAz').value = section.az; $('secAzV').textContent = section.az + '°'; $('secEl').value = section.el; $('secElV').textContent = section.el + '°';
+  $('secSlabOn').checked = section.slab > 0; if (section.slab) $('secSlab').value = section.slab;
+  $('secWholeFast').checked = section.wholeFast;
 }
 $('secKeep').onclick = () => {
   if (!section.on) return toast('Turn the section on first.', true);
@@ -655,10 +663,6 @@ $('secAz').oninput = e => { section.az = +e.target.value; $('secAzV').textConten
 $('secEl').oninput = e => { section.el = +e.target.value; $('secElV').textContent = section.el + '°'; updateSection(); };
 $('secOff').oninput = e => { const [lo, hi] = sectionRange(sectionNormal()); section.d = lo + (+e.target.value) * (hi - lo); if (!section.on) setSectionOn(true); else updateSection(); };
 $('secOffN').onchange = e => { section.d = +e.target.value; if (!section.on) setSectionOn(true); else updateSection(); };
-$('secMinus').onclick = () => { section.d -= +$('secStep').value; updateSection(); };
-$('secPlus').onclick = () => { section.d += +$('secStep').value; updateSection(); };
-for (const id of ['secPlane', 'secOutline', 'secCap']) $(id).onchange = () => updateSection();
-$('secCapColor').oninput = e => { for (const p of model.parts) p.cap.material.color.set(e.target.value); };
 
 // --- versions
 $('ghostOff').onclick = clearGhost;
@@ -719,7 +723,10 @@ addEventListener('keydown', e => {
   else if (k === 'f') $('bFit').click();
   else if (k === 'r') reloadModel();
   else if (k === 'p') setOrtho(camera !== ortho);
-  else if (k === 'x') setSectionOn(!section.on);
+  else if (k === 'x' && e.shiftKey && section.on) $('secFlip').click();
+  else if (k === 'x') toggleSection(!section.on);
+  else if (k === ',' && section.on) moveCut(-1);
+  else if (k === '.' && section.on) moveCut(1);
   else if (k === 'enter' && markDraft?.type === 'area') finishMarkDraft();
   else if (k === 'enter') openNote();
   else if (k === '1') setView('iso'); else if (k === '2') setView('front'); else if (k === '3') setView('top'); else if (k === '4') setView('right');

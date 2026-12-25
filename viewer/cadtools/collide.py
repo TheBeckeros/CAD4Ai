@@ -115,7 +115,8 @@ _W = {}
 
 
 def _init(step):
-    _W["m"] = {i.name: i for i in core.load(step)}
+    from . import native
+    _W["m"] = native.Some(step) if native.is_native(step) else {i.name: i for i in core.load(step)}
 
 
 def _job(pairs):
@@ -264,7 +265,9 @@ def check(step, limit=0.5, names=None, parallel=True):
         slow = len(todo) > 2 and sum(free.heavy(i.shape) for i in model) > 1      # freeform pairs take seconds each
         if parallel and (len(todo) > 8 or slow) and core.spawn_safe():
             n = max(1, min(len(todo) if slow else len(todo) // 4, (os.cpu_count() or 2) - 1, 6 if len(todo) <= 24 else 99))
-            chunks = [todo[i::n] for i in range(n)]
+            # pairs of one part stay together (a worker reads fewer shapes), in pieces small enough to share the slow ones out
+            size = 1 if slow else max(4, len(todo) // (4 * n) + 1)
+            chunks = [todo[i:i + size] for i in range(0, len(todo), size)]
             from concurrent.futures import ProcessPoolExecutor
             with ProcessPoolExecutor(max_workers=n, initializer=_init, initargs=(step,)) as ex:
                 for res in ex.map(_job, chunks):

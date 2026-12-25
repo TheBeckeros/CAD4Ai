@@ -21,4 +21,12 @@ for (const [cam, target, center, r] of [[5000, 0, 0, 1000], [300, 290, 0, 1000],
   const step = look * look / (p.near * 2 ** 24);
   assert(step < look * 3e-5, `depth step ${step} mm at ${look} mm`);
 }
+{ // from outside, near lies just before the model: a sheet of 1 mm at 40 m has a front and a back (a section's fill came through it)
+  const persp = { near: 0.01, far: 1e7, updateProjectionMatrix() {}, position: vec(40000) };
+  const run2 = (explode, s) => new Function('camera', 'persp', 'ortho', 'model', 'controls', 'explode', 'xplan', `${body}; fitDepth();`)(persp, persp, {},
+    { center: vec(0), radius: 10000, bbox: { distanceToPoint: p => p.x - 9000 } }, { target: vec(0) }, explode, { s });
+  run2(0, 0);
+  assert(persp.near < 40000 - 9000 - 2000 && 31000 ** 2 / (persp.near * 2 ** 24) < 0.01, 'near ' + persp.near);
+  run2(1, 0); assert(persp.near <= 3000, 'exploded parts are not cut away');
+}
 console.log('OK');

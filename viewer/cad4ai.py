@@ -40,6 +40,7 @@
   cad4ai sc       notes|selection M.cad4ai    what the person noted / selected there;  resolve M ID --reason "..."
   cad4ai index    [folders..]  /  cad4ai find "text"      search your own CadQuery scripts
   cad4ai can      [WORDS..] [--full]          does the plugin already do this? no words: orientation; --full: everything
+  cad4ai where    M.cad4ai "window room b"    which source lines, parameters and parts it is: before a change, instead of searching
   cad4ai standard M.cad4ai                    custom parts that match a standard one by shape (design rule 21)
   cad4ai setup    [--fix]                     is CAD4Ai set up on this PC? (a new PC: setup/setup.ps1 does everything)
 Results are cached (~/.CAD4Ai/cache); a second call on an unchanged file is instant.
@@ -188,6 +189,11 @@ def cmd_after(a):
             mat = info.get("material") if isinstance(info, dict) else None
             if mat and not core.density_info(mat)[1]:
                 unknown.setdefault(mat, []).append(name)
+        if len(unknown) > 3:   # a house said it in 45 lines after every export
+            first = sorted(unknown, key=lambda k: -len(unknown[k]))
+            L.append(f"  mass: {len(unknown)} materials of {sum(map(len, unknown.values()))} parts are not in the density table, counted as "
+                     f"steel {core.STEEL_DEFAULT}: {', '.join(first[:8])}{' ...' if len(first) > 8 else ''} (a known name in parts.json, or core.DENSITY)")
+            unknown = {}
         for mat, names in unknown.items():
             L.append(f"  mass: material '{mat}' is not in the density table, counted as steel {core.STEEL_DEFAULT}: "
                      f"{', '.join(names[:5])}{' ...' if len(names) > 5 else ''} (a known name in parts.json, or core.DENSITY)")
@@ -810,6 +816,16 @@ def cmd_setup(a):
     core.emit(setupcheck.check(fix=a.fix))
 
 
+def cmd_where(a):
+    """Parts, source lines and parameters that fit a few everyday words: the place to change, in one question."""
+    from cadtools import where
+    r = where.where(a.model, a.words)
+    if a.json:
+        core.emit(r)
+    else:
+        _text(where.text(r))
+
+
 def cmd_standard(a):
     """Custom parts that match a standard one by shape (design rule 21)."""
     from cadtools import standard
@@ -1078,6 +1094,9 @@ def main(argv=None):
     s.add_argument("--force", action="store_true", help="replace an existing target folder")
     s = add("index", cmd_index)
     s.add_argument("folders", nargs="*")
+    s = add("where", cmd_where, "model")
+    s.add_argument("words", nargs="+")
+    s.add_argument("--json", action="store_true")
     add("standard", cmd_standard, "step")
     s = add("setup", cmd_setup)
     s.add_argument("--fix", action="store_true", help="install missing packages, create the app folder and its lib copy")

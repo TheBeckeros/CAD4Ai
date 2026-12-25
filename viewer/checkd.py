@@ -99,6 +99,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    import cc_hook
+    cc_hook.below_normal()   # checks never slow down the viewer or a build
     import cadquery  # noqa: F401 - the expensive import, done once
     from cadtools import core, native  # noqa: F401
     srv = HTTPServer(("127.0.0.1", 0), Handler)

@@ -33,6 +33,7 @@ A technique, a limit of a tool or a measured number goes into the reference file
 read it, the measuring scripts go to `benchmark/<topic>/` with a README, and `learn` logs it (its `todo` names what is missing).
 Before adding a line to a SKILL.md ask whether a strong model would get it wrong without the line. Facts about our tools: yes. General
 engineering advice: no. Better than a line is a check, a validation or a default that makes the line unnecessary.
+A slow viewer, rebuild or hook: `benchmark/change_speed/README.md` (what cost what, how to measure, where the profilers lie).
 
 ## Ideas
 `analyze` ranks patterns (repeated scripts, unused functions, checks that keep firing). They are patterns, not designs: read the

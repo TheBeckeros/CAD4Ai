@@ -193,6 +193,7 @@ from srv_history import (  # noqa: E402,F401
     prune_history,
     restore_legacy_geometry,
     snapshot_if_changed,
+    snapshot_soon,
     variants_of,
 )
 from srv_notes import (  # noqa: E402,F401
@@ -324,7 +325,7 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/latest":
                 cur = current()
                 if cur:
-                    cur["version"] = snapshot_if_changed(cur)
+                    cur["version"] = snapshot_soon(cur)
                     recent_touch(cur["path"])
                     pv = active_preview(cur)
                     if pv:  # path and side files stay those of the model
@@ -1159,6 +1160,7 @@ class ViewerServer(ThreadingHTTPServer):
     """One server per port. Python's default (SO_REUSEADDR) lets a second process listen on the same port on Windows:
     two servers answered the page in turns, the old one with old code. A taken port must fail, then hand_over() helps."""
     allow_reuse_address = os.name != "nt"
+    request_queue_size = 128   # a page asks for some thirty files at once; with Python's 5 a busy PC refused some and the page stayed empty
 
     def server_bind(self):
         if os.name == "nt":

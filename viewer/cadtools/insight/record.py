@@ -23,15 +23,39 @@ _STD = {}      # part name -> {"standard", "type", "pieces"} of a part placed fr
 _PKG = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def reset():
+    """A process that runs script after script starts each with an empty record: a part kept the line it had in the first run."""
+    _CUTS.clear()
+    _ORIGIN.clear()
+    _STD.clear()
+
+
+def _origins():
+    """{part: "file.py:line"}. A project's own helper adds its parts on one line (house.add(...) for 3646 of them): there the line that
+    called the helper is named, which is the place to change."""
+    out = dict(_ORIGIN)
+    for _ in range(3):
+        by = {}
+        for name, chain in out.items():
+            by.setdefault(chain[0], []).append(name)
+        for names in by.values():
+            up = {out[n][1] for n in names if len(out[n]) > 1}
+            if len(names) >= 5 and len(up) >= 3:
+                for n in names:
+                    if len(out[n]) > 1:
+                        out[n] = out[n][1:]
+    return {n: c[0] for n, c in out.items()}
+
+
 def _caller():
-    f = sys._getframe(2)
-    while f is not None:
+    f, out = sys._getframe(2), []
+    while f is not None and len(out) < 4:
         fn = f.f_code.co_filename
         low = fn.replace("\\", "/").lower()
         if not (os.path.abspath(fn).startswith(_PKG) or "/cadquery/" in low or "/site-packages/" in low or fn.startswith("<")):
-            return f"{os.path.basename(fn)}:{f.f_lineno}"
+            out.append(f"{os.path.basename(fn)}:{f.f_lineno}")
         f = f.f_back
-    return None
+    return out
 
 
 def install():
@@ -95,7 +119,7 @@ def safe_cut(shape, tools, *, target, carriers=None, load_bearing=None, quiet=Fa
         load_bearing = shape_class(size, v0) in ("rod", "tube")
     rec = {"target": target, "tools": [{"bbox": _bb(t), "carrier": c} for t, c in hit],
            "vol_before": round(v0, 3), "vol_after": round(v1, 3), "solids_before": n0, "solids_after": n1,
-           "load_bearing": bool(load_bearing), "bbox_after": _bb(r), "origin": _caller()}
+           "load_bearing": bool(load_bearing), "bbox_after": _bb(r), "origin": (_caller() or [None])[0]}
     _CUTS.append(rec)
     if not quiet:
         loss = (v0 - v1) / v0 if v0 > 0 else 0.0
@@ -116,7 +140,7 @@ def flush(folder):
     if not _CUTS and not _ORIGIN:
         return None
     p = core.side_base(folder) + ".build.json"
-    data = {"origin": dict(_ORIGIN), "cuts": _CUTS}
+    data = {"origin": _origins(), "cuts": list(_CUTS)}
     if _STD:
         old = read(folder)
         was = {n: v for n, v in (old.get("library_was") or {}).items() if n in _STD}

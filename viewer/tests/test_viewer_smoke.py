@@ -46,7 +46,7 @@ S.STATE["data"] = tempfile.mkdtemp()
 S.PROJ.vendor([], offline=True)
 S.STATE["vendor_ok"] = True
 S.open_model(native.save(a, os.path.join(tmp, "smoke.cad4ai")))
-srv = S.ThreadingHTTPServer(("127.0.0.1", 0), S.Handler)
+srv = S.ViewerServer(("127.0.0.1", 0), S.Handler)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 base = f"http://127.0.0.1:{srv.server_address[1]}/"
 

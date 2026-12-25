@@ -21,7 +21,10 @@ function activePlanes() {
     out.push(new THREE.Plane(new THREE.Vector3(1, 0, 0), -a.x), new THREE.Plane(new THREE.Vector3(-1, 0, 0), b.x),
       new THREE.Plane(new THREE.Vector3(0, 1, 0), -a.y), new THREE.Plane(new THREE.Vector3(0, -1, 0), b.y),
       new THREE.Plane(new THREE.Vector3(0, 0, 1), -a.z), new THREE.Plane(new THREE.Vector3(0, 0, -1), b.z));
-  } else out.push(section.plane);
+  } else {
+    out.push(section.plane);
+    if (section.slab > 0) out.push(new THREE.Plane(section.plane.normal.clone().negate(), section.slab - section.plane.constant));
+  }
   return out;
 }
 function planeLabel(pl) {
@@ -80,14 +83,15 @@ function sectionNormal() {
 }
 function sectionRange(n) {
   let lo = Infinity, hi = -Infinity;
-  const point = new THREE.Vector3();
   for (const p of model.parts) {
     if (!p.visible) continue;
-    const b = p.bbox, matrix = partWorldMatrix(p.index);
-    for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) {
-      const d = point.set(x, y, z).applyMatrix4(matrix).dot(n);
-      lo = Math.min(lo, d); hi = Math.max(hi, d);
-    }
+    // the box along n: its centre plus the half sizes seen in that direction (this runs for every step of a drag)
+    const { min: a, max: b } = p.bbox, e = partWorldMatrix(p.index).elements;
+    const x = e[0] * n.x + e[1] * n.y + e[2] * n.z, y = e[4] * n.x + e[5] * n.y + e[6] * n.z, z = e[8] * n.x + e[9] * n.y + e[10] * n.z;
+    const c = e[12] * n.x + e[13] * n.y + e[14] * n.z + (x * (a.x + b.x) + y * (a.y + b.y) + z * (a.z + b.z)) / 2;
+    const r = (Math.abs(x) * (b.x - a.x) + Math.abs(y) * (b.y - a.y) + Math.abs(z) * (b.z - a.z)) / 2;
+    if (c - r < lo) lo = c - r;
+    if (c + r > hi) hi = c + r;
   }
   if (!isFinite(lo)) { lo = -1; hi = 1; }
   return [lo, hi];
@@ -102,16 +106,22 @@ function updateSection(fromModel) {
   section.t = hi > lo ? (section.d - lo) / (hi - lo) : 0.5;
   const nn = section.flip ? n.clone().negate() : n;
   section.plane.set(nn, section.flip ? section.d : -section.d);
-  const all = activePlanes(), planes = all.length ? all : null;
-  for (const m of clipMats) { if ((m.clippingPlanes?.length || 0) !== (planes?.length || 0)) m.needsUpdate = true; m.clippingPlanes = planes; }
-  for (const p of model.parts) p.cap.visible = section.on && $('secCap').checked && p.visible;
+  CLIP.splice(0, Infinity, ...activePlanes());
+  if (fromModel) applyWhole();
+  const caps = section.on && $('secCap').checked;
+  capMerged.visible = caps;
+  for (const p of model.parts) p.cap.visible = caps && p.visible && !p.uncut && !p.an.open;
   secPlaneMesh.visible = section.on && $('secPlane').checked && section.mode !== 'box';
   secBoxHelper.visible = section.on && $('secPlane').checked && section.mode === 'box';
-  const s = model.radius * 2.6;
-  secPlaneMesh.scale.set(s, s, 1);
+  // the rectangle shows the size of the model in the plane, a little larger
   const center = model.center.clone().addScaledVector(n, section.d - n.dot(model.center));
   secPlaneMesh.position.copy(center);
+  secPlaneMesh.up.set(0, Math.abs(n.z) > 0.99 ? 1 : 0, Math.abs(n.z) > 0.99 ? 0 : 1);
   secPlaneMesh.lookAt(center.clone().add(n));
+  const half = model.bbox ? model.bbox.getSize(new THREE.Vector3()).multiplyScalar(0.5) : new THREE.Vector3(1, 1, 1), ax = new THREE.Vector3();
+  const across = k => { ax.setFromMatrixColumn(secPlaneMesh.matrix, k); return 2 * (Math.abs(ax.x) * half.x + Math.abs(ax.y) * half.y + Math.abs(ax.z) * half.z) + model.radius * 0.1; };
+  secPlaneMesh.scale.set(1, 1, 1); secPlaneMesh.updateMatrix();
+  secPlaneMesh.scale.set(across(0), across(1), 1);
   $('secOff').value = section.t;
   $('secOffN').value = r2(section.d);
   $('secOffN').min = r2(lo); $('secOffN').max = r2(hi);
@@ -129,10 +139,8 @@ function buildOutline() {
   if (!section.on || !$('secOutline').checked) return;
   const planes = activePlanes();
   const seg = [];
-  const parts = model.parts.filter(p => p.visible).map(p => {
-    const matrix = partWorldMatrix(p.index);
-    return { p, matrix, inverse: matrix.clone().invert() };
-  });
+  const parts = model.parts.filter(p => p.visible && !p.uncut), localPlane = new THREE.Plane(), inverse = new THREE.Matrix4(), at = new THREE.Vector3();
+  let cut = 0;
   // each plane's cut, trimmed by the other planes so only the visible outline remains
   const trim = (a, b, others) => {
     for (const q of others) {
@@ -143,32 +151,40 @@ function buildOutline() {
     return [a, b];
   };
   for (const pl of planes) {
-    const others = planes.filter(q => q !== pl);
-    for (const { p, matrix, inverse } of parts) {
-      const localPlane = pl.clone().applyMatrix4(inverse);
-      if (!localPlane.intersectsBox(p.bbox)) continue;
+    const others = planes.filter(q => q !== pl), N = pl.normal;
+    for (const p of parts) {
+      const matrix = partWorldMatrix(p.index), e = matrix.elements, { min: lo, max: hi } = p.bbox;
+      // most parts are far from the plane: their box says so without an inverse matrix
+      const x = e[0] * N.x + e[1] * N.y + e[2] * N.z, y = e[4] * N.x + e[5] * N.y + e[6] * N.z, z = e[8] * N.x + e[9] * N.y + e[10] * N.z;
+      const mid = e[12] * N.x + e[13] * N.y + e[14] * N.z + pl.constant + (x * (lo.x + hi.x) + y * (lo.y + hi.y) + z * (lo.z + hi.z)) / 2;
+      if (Math.abs(mid) > (Math.abs(x) * (hi.x - lo.x) + Math.abs(y) * (hi.y - lo.y) + Math.abs(z) * (hi.z - lo.z)) / 2 + 1e-6) continue;
+      localPlane.copy(pl).applyMatrix4(inverse.copy(matrix).invert());
+      const before = seg.length;
       p.geo.boundsTree.shapecast({
         intersectsBounds: box => localPlane.intersectsBox(box),
         intersectsTriangle: ({ a, b, c }) => {
           const da = localPlane.distanceToPoint(a), db = localPlane.distanceToPoint(b), dc = localPlane.distanceToPoint(c);
           if ((da > 0) === (db > 0) && (db > 0) === (dc > 0)) return false;
-          const out = [];
+          const start = seg.length;
           const edge = (p1, p2, d1, d2) => {
-            if ((d1 > 0) !== (d2 > 0)) out.push(p1.clone().lerp(p2, d1 / (d1 - d2)).applyMatrix4(matrix));
+            if ((d1 > 0) !== (d2 > 0)) { at.copy(p1).lerp(p2, d1 / (d1 - d2)).applyMatrix4(matrix); seg.push(at.x, at.y, at.z); }
           };
           edge(a, b, da, db); edge(b, c, db, dc); edge(c, a, dc, da);
-          if (out.length === 2) {
-            const s2 = others.length ? trim(out[0], out[1], others) : out;
+          if (seg.length !== start + 6) seg.length = start;
+          else if (others.length) {
+            const s2 = trim(new THREE.Vector3().fromArray(seg, start), new THREE.Vector3().fromArray(seg, start + 3), others);
+            seg.length = start;
             if (s2) seg.push(...s2[0].toArray(), ...s2[1].toArray());
           }
           return false;
         },
       });
+      if (seg.length > before) cut++;
     }
   }
   if (!seg.length) { $('secInfo').textContent = 'The section does not cut the model.'; return; }
   const g = new LineSegmentsGeometry(); g.setPositions(seg);
-  outlineObj = new LineSegments2(g, lineMat({ color: 0xf0c27a, linewidth: 2.5, depthTest: false }));
+  outlineObj = new LineSegments2(g, lineMat({ color: 0xf0c27a, linewidth: 1.6, depthTest: false }));
   outlineObj.renderOrder = 9;
   scene.add(outlineObj);
   if (planes.length > 1) { $('secInfo').textContent = section.mode === 'box' ? `Box ${fmtv(section.box.min.toArray())} … ${fmtv(section.box.max.toArray())} mm` : `${planes.length} planes cut the model`; return; }
@@ -177,9 +193,11 @@ function buildOutline() {
   const n = pl.normal, u = new THREE.Vector3().crossVectors(n, Math.abs(n.x) < 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).normalize(), w = new THREE.Vector3().crossVectors(n, u);
   let u0 = Infinity, u1 = -Infinity, w0 = Infinity, w1 = -Infinity;
   for (let i = 0; i < seg.length; i += 3) { const q = new THREE.Vector3(seg[i], seg[i + 1], seg[i + 2]); const a = q.dot(u), b = q.dot(w); u0 = Math.min(u0, a); u1 = Math.max(u1, a); w0 = Math.min(w0, b); w1 = Math.max(w1, b); }
-  $('secInfo').textContent = `Section at ${section.mode === 'face' || section.mode === 'custom' ? 'plane' : section.mode.toUpperCase() + ' ='} ${fmtn(section.d)} mm · outline ${fmtn(u1 - u0)} × ${fmtn(w1 - w0)} mm`;
+  $('secInfo').textContent = `Section at ${section.mode === 'face' || section.mode === 'custom' ? 'plane' : section.mode.toUpperCase() + ' ='} ${fmtn(section.d)} mm · outline ${fmtn(u1 - u0)} × ${fmtn(w1 - w0)} mm · cuts ${cut} part${cut === 1 ? '' : 's'}`;
 }
-function setSectionOn(on) { section.on = on; $('secOn').checked = on; updateSection(); }
+function setSectionOn(on) {
+  if (!on) { for (const h of secHandles) h.g.visible = false; capDepth.visible = false; }
+  section.on = on; $('secOn').checked = on; updateSection(); }
 
 // ===================================================== parts, exploded view
 /** Vertex colours back to the part's own look: STEP face colours while the part keeps its STEP colour, otherwise white (the material colour shows). */
@@ -326,6 +344,7 @@ async function loadPartsMeta() {
   partsMeta = {};
   if (model.info?.parts) { try { partsMeta = (await api('/api/parts')).parts || {}; } catch (e) { toast('parts.json: ' + e.message, true); } }
   renderParts();
+  if (section.on && section.wholeFast) updateSection(true);   // which parts are fasteners is known now
 }
 function partInfo(p) {
   const m = partsMeta[p.name] || {};

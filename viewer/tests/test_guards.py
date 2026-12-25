@@ -15,7 +15,7 @@ sys.path.insert(0, VIEWER)
 import project as P  # noqa: E402
 
 # 1. pack list
-NOT_PACKED = {"cc_hook.py", "checkd.py"}      # run from the plugin, not part of a project's viewer copy
+NOT_PACKED = {"cc_hook.py", "checkd.py", "buildd.py"}     # run from the plugin, not part of a project's viewer copy
 files = sorted(f for f in os.listdir(VIEWER) if os.path.isfile(os.path.join(VIEWER, f)) and f.endswith((".py", ".js", ".html")))
 missing = [f for f in files if f not in P.VIEWER_FILES and f not in NOT_PACKED]
 assert not missing, f"not in project.VIEWER_FILES (a saved project's viewer would break): {missing}"

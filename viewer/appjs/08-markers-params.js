@@ -154,7 +154,7 @@ function setPaintColor(hex) {
 }
 function paintAt(ev) {
   const h = faceHit(ev);
-  if (!h) return;
+  if (!h || (h.cut && $('paintMode').value !== 'part')) return;
   const p = model.parts[h.part];
   if ($('paintMode').value === 'part') {
     if ('#' + p.color.getHexString() === paintColor) return;

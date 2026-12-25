@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.35.0] - 2026-12-25
+
+From a wish to the picture in seconds, and sections one can work with. Numbers: `benchmark/change_speed/`.
+
+### Added
+- **Sections**: the cut face in the colours of the parts, each hatched at its own angle (or one colour, without hatching); an arrow in the view drags the plane, six of them the box;
+  *Slice* keeps only a layer behind the plane (a floor plan); fasteners or chosen parts can stay whole; *Look at cut*, *Through selection*, steps up to 500 mm or automatic;
+  saved cuts, and saved views and projects keep the section. Shift+X shows the other side, `,` and `.` move by a step. A click on the cut face selects the part (which layer of a wall is it).
+- **`cad4ai where M "window room b"`**: the source lines, parameters and parts to change for a wish in everyday words, 0.6 s on a house of ten files.
+- **Warm builds**: `python model.py` of a script built before runs in a process that has CadQuery and the remembered operations in memory (2 parts 3.2 -> 0.2 s, a house 13 -> 5.7 s).
+  Same output, arguments, folder and exit code; `CAD4AI_WARM=0` turns it off.
+
+### Changed
+- A section turned on costs a big model nothing: a house of 4608 parts 43 -> 9 ms a frame. The side towards the camera is the one cut away.
+- After a save of a changed part the viewer shows it in 1.2 to 1.4 s (4 to 5 before); a house opens in 5.5 s (11 to 24).
+- The hook does not wait for checks that took longer than its patience the last time, and all background checks run below normal priority.
+- The report after an export says materials without a density in one line when there are many.
+- `<model>.build.json` names the line that called a project's own helper instead of the line inside the helper.
+
+### Fixed
+- The store of remembered operations was trimmed by age alone: big shapes of one evening threw out all results of another project (its next build took 81 s instead of 15). Entries are compressed too.
+- Edges behind a cut face were drawn over it.
+- The warm runner of the Parameters tab kept the shapes of every run in memory, and the origin of a part from the first run.
+
 ## [3.34.0] - 2026-12-25
 
 The model browser and the panels fit a small screen.

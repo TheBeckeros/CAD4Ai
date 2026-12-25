@@ -645,6 +645,7 @@ def job(_ev):
     except (OSError, ValueError):
         return
     cancel, t0 = jp[:-5] + ".cancel", time.time()
+    below_normal()   # and the workers it starts: the viewer and the next build of the script go first
     warm = _warm_after(j["step"], cancel)   # the warm check process (checkd.py): no imports, unchanged shapes known
     if warm == "cancelled":
         _drop(jp, ".cancel", ".out.json")
@@ -663,6 +664,44 @@ def job(_ev):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"text": text, "key": j.get("key"), "done": time.time()}, f, ensure_ascii=False)
     os.replace(tmp, jp[:-5] + ".out.json")
+    try:
+        os.makedirs(os.path.dirname(_took_file(j["step"])), exist_ok=True)
+        with open(_took_file(j["step"]), "w", encoding="utf-8") as f:
+            json.dump({"step": j["step"], "s": round(time.time() - t0, 1)}, f)
+    except OSError:
+        pass
+
+
+def below_normal():
+    """Priority of this process (its children inherit it) under that of what the person looks at."""
+    try:
+        if os.name == "nt":
+            import ctypes
+            k = ctypes.windll.kernel32
+            k.GetCurrentProcess.restype = ctypes.c_void_p
+            k.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+            k.SetPriorityClass(k.GetCurrentProcess(), 0x4000)
+        else:
+            os.nice(5)
+    except (OSError, AttributeError):
+        pass
+
+
+def _took_file(step):
+    return os.path.join(APP_HOME, "cache", "hook", "took", hashlib.sha1(os.path.normcase(os.path.abspath(step)).encode()).hexdigest()[:16] + ".json")
+
+
+def _patience(steps, wait):
+    """Seconds to wait for the checks of these exports. A model whose checks took longer than the wait last time will not make it now
+    either: a house let every small change stand for the full 25 s, with the report still not there."""
+    for p in steps:
+        try:
+            with open(_took_file(p), encoding="utf-8") as f:
+                if json.load(f)["s"] > wait:
+                    return min(wait, 1.0)
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return wait
 
 
 def _warm_after(step, cancel):
@@ -994,7 +1033,7 @@ def post(ev):
         wait = float(os.environ.get("CAD4AI_HOOK_WAIT", "25"))
     except ValueError:
         wait = 25.0
-    end = time.time() + wait
+    end = time.time() + _patience(steps[:2], wait)
     while time.time() < end and any(_result(jp) is None for _, jp in jobs):
         time.sleep(0.2)
     for p, jp in jobs:
@@ -1017,6 +1056,12 @@ def edit(ev):
     p = (ev.get("tool_input") or {}).get("file_path", "")
     if not p.lower().endswith(".py") or not os.path.isfile(p) or not _is_cq(p):
         return
+    try:   # the script is likely to run next: its warm process gets ready meanwhile
+        sys.path.insert(0, HERE)
+        from cadtools import warm
+        warm.start(HERE)
+    except Exception:  # noqa: BLE001
+        pass
     txt = _run_cli(["lint", p], timeout=30)
     if txt and "no issues" not in txt:
         out({"hookSpecificOutput": {"hookEventName": ev.get("hook_event_name") or "PostToolUse",

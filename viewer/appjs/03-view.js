@@ -52,7 +52,10 @@ function fitDepth() {
     if (Math.abs(ortho.far / o - 1) > 0.1) { ortho.near = -o; ortho.far = o; ortho.updateProjectionMatrix(); }
     return;
   }
-  const near = Math.max(1e-5, look / 400, (d - r * 3) * 0.3), far = Math.max(d + r * 12, look * 2);
+  // the nearer the plane lies before the model, the finer the depth: from afar the front and back of a 1 mm sheet fell together and the
+  // fill of a section came through the roof. Room is left for a door that opens; exploded parts are anywhere.
+  const gap = model.bbox && !explode && !xplan.s ? model.bbox.distanceToPoint(camera.position) - r * 0.25 : 0;
+  const near = Math.max(1e-5, look / 400, (d - r * 3) * 0.3, gap * 0.8), far = Math.max(d + r * 12, look * 2);
   if (Math.abs(persp.near / near - 1) > 0.1 || Math.abs(persp.far / far - 1) > 0.1) { persp.near = near; persp.far = far; persp.updateProjectionMatrix(); }
 }
 function fitTo(sphere) {
@@ -114,10 +117,10 @@ function drawFrame() {
   labelRenderer.render(scene, camera);
 }
 function renderMain() {
+  if (section.on) sectionFrame();
   if (!display.ao || display.look === 'xray') { renderer.render(scene, camera); return; }
   if (!composer || gtao.camera !== camera) setupAO();
-  const pl = activePlanes();
-  gtao.normalMaterial.clippingPlanes = pl.length ? pl : null;   // the cut-away part must not darken the rest
+  gtao.normalMaterial.clippingPlanes = CLIP;   // the cut-away part must not darken the rest
   composer.render();
 }
 function setupAO() {

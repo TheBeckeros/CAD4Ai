@@ -76,7 +76,8 @@ The browser renders the meshes with three.js and preserves the B-rep face bounda
 - **Measure like a modern CAD**: auto mode, point–point with snapping to edge midpoints and circle centres,
   angle, Ø / R, single feature (area, length, radius), minimum distance between parts, pitch of parallel axes,
   ΔX ΔY ΔZ legs. Dimensions stay readable at any zoom and can be dragged, copied and deleted.
-- **Sections**: X / Y / Z, through a face, at any angle or as a section box; several kept planes at once.
+- **Sections**: X / Y / Z, through a face, at any angle or as a section box; drag the arrow in the view. Hatched cut faces in the
+  colours of the parts, slices, parts left whole, several kept planes at once, saved cuts.
 - **Analysis overlays**: wall thickness, draft angle and 3D-printing overhang, coloured on the model.
 - **Paint** faces or whole parts. Notes then refer to "the purple face".
 - **Markers** with a description of the feature under each point.

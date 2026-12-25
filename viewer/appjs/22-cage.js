@@ -87,7 +87,7 @@ async function cageOn() {
 function cageOff() {
   if (cage.group) {
     scene.remove(cage.group);
-    for (const o of cage.group.children) { o.geometry.dispose(); clipMats.delete(o.material); o.material.dispose(); }
+    for (const o of cage.group.children) { o.geometry.dispose(); o.material.dispose(); }
     cage.group = null;
   }
   const back = model.parts.filter(p => cage.hid.has(p.stateKey));   // by key: the model may have been built anew

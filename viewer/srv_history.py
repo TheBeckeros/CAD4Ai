@@ -279,6 +279,41 @@ def _latest_same(cur, hdir, revision):
     return None
 
 
+_SOON = {}     # model -> the thread that stores its version
+_SOON_LOCK = threading.Lock()
+_SLOW = set()
+
+
+def snapshot_soon(cur, wait=0.2):
+    """The version of the model as it is now, stored in the background when that takes longer than `wait` seconds (then None: a later
+    question gets it). The page waited for the copies of a house's shapes before it could draw: 8 s to open it, 4 s for every change."""
+    key = os.path.normcase(os.path.abspath(cur["path"]))
+    box = {}
+
+    def go(cur=dict(cur)):
+        try:
+            box["v"] = snapshot_if_changed(cur)
+        except Exception as e:  # noqa: BLE001 - told to the one who asked, or tried again with the next question
+            box["e"] = e
+    try:   # the common case: every question of the page
+        same = _latest_same(cur, history_dir(cur["path"]), _snapshot_revision(cur)[0])
+    except OSError:
+        same = None
+    if same:
+        return same
+    with _SOON_LOCK:
+        th = _SOON.get(key)
+        if th is not None and th.is_alive():
+            return None
+        th = _SOON[key] = threading.Thread(target=go, daemon=True)
+        th.start()
+    th.join(0 if key in _SLOW else wait)
+    (_SLOW.add if th.is_alive() else _SLOW.discard)(key)   # a big model does not wait again
+    if "e" in box:
+        raise box["e"]
+    return box.get("v")
+
+
 def snapshot_if_changed(cur):
     """Store new geometry versions while holding the model lock and then the history lock."""
     if not cur:

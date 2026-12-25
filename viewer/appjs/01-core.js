@@ -19,7 +19,7 @@ const DASH = new URLSearchParams(location.search).has('dash');
 let dashSel = new Set();   // names of the parts selected in SolidCraft (18-dash.js)
 const renderer = DASH
   ? { domElement: document.createElement('canvas'), shadowMap: {}, setPixelRatio() {}, setSize() {}, render() {} }
-  : new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  : new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(devicePixelRatio);
 renderer.localClippingEnabled = true;
 view.appendChild(renderer.domElement);
@@ -90,8 +90,10 @@ const MATCAP = {
   })(),
 };
 let composer = null, gtao = null, renderPass = null;
-const clipMats = new Set();
-function clipMat(m) { clipMats.add(m); const pl = activePlanes(); m.clippingPlanes = pl.length ? pl : null; return m; }
+// The planes that cut now (updateSection fills it). Every material that can be cut holds this one array and three.js looks at its
+// length itself, so moving the cut or turning it on touches no material (a house has 23 000 of them).
+const CLIP = [];
+function clipMat(m) { m.clippingPlanes = CLIP; return m; }
 
 function resize() {
   const w = view.clientWidth, h = view.clientHeight;
@@ -117,7 +119,8 @@ const measurements = [];    // see addMeasurement
 let measPicks = [];
 let measSel = null;          // id of the selected dimension (label click or list click), Delete removes it
 let measDirty = false;       // redraw all dimensions on the next frame (camera moved, display changed)
-const section = { on: false, mode: 'z', flip: false, t: 0.5, d: 0, n: new THREE.Vector3(0, 0, 1), plane: new THREE.Plane(), az: 0, el: 90, extra: [], box: new THREE.Box3() };
+const section = { on: false, mode: 'z', flip: false, t: 0.5, d: 0, n: new THREE.Vector3(0, 0, 1), plane: new THREE.Plane(), az: 0, el: 90, extra: [], box: new THREE.Box3(),
+  slab: 0, whole: new Set(), wholeFast: false };   // slab: only this many mm behind the plane stay; whole: stateKeys of parts that are not cut
 const display = { edges: true, wire: false, grid: false, axes: false, look: 'shaded', shadow: false, ao: false, cube: true, triad: true, pivot: false, alpha: 0.4 }; // alpha: opacity of parts marked transparent
 let explode = 0;
 const xplan = { def: null, error: '', mode: 'radial', s: 0, playing: false, last: 0, modelPath: '', trails: new THREE.Group() };

@@ -1,0 +1,17 @@
+const W = ms => new Promise(r => setTimeout(r, ms)), out = {}, gl = renderer.getContext(), px = new Uint8Array(4);
+const fin = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+const med = a => +a.sort((x, y) => x - y)[a.length >> 1].toFixed(1);
+const dbg = gl.getExtension('WEBGL_debug_renderer_info'); out.gpu = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
+const frame = () => { const t = performance.now(); if (needOutline) { needOutline = false; buildOutline(); } const t1 = performance.now(); batchTick(performance.now()); renderer.info.reset(); renderMain(); const c = renderer.info.render.calls; fin(); return [performance.now() - t, t1 - t, c]; };
+const orbit = n => { const a = []; let c = 0; for (let i = 0; i < n; i++) { camera.position.applyAxisAngle(new THREE.Vector3(0, 0, 1), .01); camera.lookAt(controls.target); camera.updateMatrixWorld(); const f = frame(); a.push(f[0]); c = f[2]; } return { ms: med(a), max: +Math.max(...a).toFixed(1), calls: c }; };
+const settle = async () => { const t = performance.now(); let n = 0; while (performance.now() - t < 15000) { await W(60); if (BATCH.chunks.length && BATCH.chunks.every(c => c.objs)) { if (++n > 4) break; } else n = 0; } return Math.round(performance.now() - t); };
+out.mergeWait = await settle(); out.plain = orbit(15);
+setView('iso', false); section.mode = 'x'; syncSecMode();
+let t = performance.now(); setSectionOn(true); out.turnOnUpdate = +(performance.now() - t).toFixed(1); out.turnOnFrame = frame().map(x => +x.toFixed(1));
+out.sectionJustOn = orbit(8); out.sectionMergeWait = await settle(); out.section = orbit(15);
+const drag = n => { const u = [], f = [], o = []; for (let i = 0; i < n; i++) { const t = performance.now(); $('secOff').value = .3 + i * .012; $('secOff').oninput({ target: $('secOff') }); u.push(performance.now() - t); const x = frame(); f.push(x[0]); o.push(x[1]); } return { update: med(u), frame: med(f), ofItOutline: med(o), max: +Math.max(...f).toFixed(1) }; };
+out.dragFirst = drag(3); out.dragX = drag(15);
+section.mode = 'z'; syncSecMode(); updateSection(); out.dragZ = drag(15);
+$('secCap').checked = false; updateSection(); frame(); await settle(); out.noFill = orbit(10); $('secCap').checked = true;
+section.mode = 'y'; section.flip = true; $('secOff').value = .5; $('secOff').oninput({ target: $('secOff') }); await settle();
+out.info = $('secInfo').textContent; return out;

@@ -1,6 +1,6 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.34.0 -->
+<!-- reviewed: 3.35.0 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
@@ -15,12 +15,12 @@ Every doubt is decided by four principles:
 ## 2. Pillars (what serves the north star, how far it is, what is missing)
 | Pillar | Serves it | State (3.20) | Gap |
 |---|---|---|---|
-| **P1 Sees and measures** | native `.cad4ai`, viewer, `cad4ai` CLI (query, collide, section, views --focus/--clip), SolidCraft | strong; Claude measures by CLI, not by scripts | viewer slow on 4600 parts (self-enhance #74); SolidCraft is the main window for big models |
+| **P1 Sees and measures** | native `.cad4ai`, viewer, `cad4ai` CLI (query, collide, section, views --focus/--clip), SolidCraft | strong; Claude measures by CLI, not by scripts | 4600 parts: 9 ms a frame, also with a section (3.35); opening them 5.5 s |
 | **P2 Nothing from memory** | library (137 families, place/cut/bolt_joint), engineering tables (62 functions), `sheet`, `form`, rule 21 + `cad4ai standard` | the data is rich; since 3.19 the standard check brings it to every export | usage was near zero (tables in 0 of 102 scripts); own families not in the orientation; holes vs screws, bushings not checked |
 | **P3 Works, not just fits** | collisions, attach, access, retain, function, joints, insight / cad-review with agents, fault benchmark T1-T9 | checks run after every export | the cad-review loop and review / scan / ask / mutate were used 0 times in 90 days; attach false "floating" on the house (#66, #71) |
 | **P4 Moves** | automatic motion from one word, SolidCraft joints, energy chains | 25 of 25 scenarios right, house 27.5 s, remote 37 s | chains do not bend their cables in SolidCraft; freeform hinges have no distance screen |
 | **P5 Learns** | self-enhance (log, lessons, miners, roadmap), solution memory (cases, recipes), orientation + `cad4ai can`, lean repo | the loops exist and catch their own faults | the effect is not measured yet (web searches, scratch scripts per session); recipes barely recorded |
-| **P6 Fast enough for the flow** | speed cache, `@cached_part`, incremental collisions, hook budgets, workers | hooks ~0.35 s, house rebuild ~25 s | the house model load (20-40 s) is the floor |
+| **P6 Fast enough for the flow** | speed cache, `@cached_part`, incremental collisions, hook budgets, workers | hooks ~0.35 s; a window of the house made wider is on the screen in 10 to 12 s, a small model in 1 s (`benchmark/change_speed/`) | the script runs whole: a build that runs only what a change touches; checks of the house ~95 s in the background |
 
 ## 3. The arc (how it got here)
 | Versions | Stage | What it added |
@@ -45,6 +45,7 @@ Every doubt is decided by four principles:
 | 3.32 | Try it | `reach`: real keys at every screw, fingers at buttons, knobs and handles, drawn in the viewer; `function` names what it could not judge |
 | 3.33 | Standing | `stand`: tilt, push and weight that tip it over; checks after an export keep what did not change, freeform distances faster and exact |
 | 3.34 | Small screens | panels of any width, buttons of a row always visible, collapse all, display style of a sub-assembly |
+| 3.35 | No waiting | a wish in words -> `where` -> warm build -> picture; sections of big models at full speed, hatched, dragged in the view |
 
 **The pattern (use it to predict):** every stage built a capability, then found it was not USED - the tables in 0 of
 102 models, the review loop never run, 17 of 49 commands untouched for 90 days, lessons left in scratch folders. The

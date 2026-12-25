@@ -299,6 +299,7 @@ def _write_locked(folder, name, leaves, source=None, known=None):
     man = {"format": "cad4ai", "v": 1, "name": name, "units": "mm", "saved": time.strftime("%Y-%m-%dT%H:%M:%S"),
            "plugin": _plugin_version(), "source": _source(folder) if source is None else source, "shapes": shapes,
            "instances": instances}
+    _mesh_new(folder, man, {h: shp for shp, h, _ in done.values()})
     fsutil.atomic_write(os.path.join(folder, MANIFEST), json.dumps(man, ensure_ascii=False, separators=(",", ":")))
     for sub, h_of in (("shapes", lambda f: f[:-5] if f.endswith(".brep") else None),
                       ("mesh", lambda f: f.split("-", 1)[0] if f.endswith(".bin") else None)):
@@ -313,6 +314,29 @@ def _write_locked(folder, name, leaves, source=None, known=None):
                 except OSError:
                     pass  # open in a reader (Windows): the next save removes it
     return {h: shp for shp, h, _ in done.values()}
+
+
+def _mesh_new(folder, man, shapes, budget=4.0):
+    """The meshes of the new shapes of a model that is looked at (it has meshes), made here, where the kernel is loaded. The viewer
+    started a Python of its own for them: 3 to 4 s after every save of a changed part. What is not done in `budget` seconds it still
+    does itself."""
+    try:
+        there = set(os.listdir(os.path.join(folder, "mesh")))
+        if not there or os.environ.get("CAD4AI_OUT"):
+            return
+        q, end = _mesh_quality(list(_named_instances(man))), time.time() + budget
+        todo = [h for h in shapes if f"{h}-q{q}.bin" not in there]
+        if len(todo) > len(shapes) / 2 and len(todo) > 50:   # nearly all new (another size of the model): not in a save
+            return
+        from . import speed
+        for h in todo:
+            if time.time() > end:
+                break
+            # on a copy: the shape of the script stays without triangles
+            own = speed._shape_of(speed._bytes(shapes[h].wrapped if hasattr(shapes[h], "wrapped") else shapes[h])).wrapped
+            _write_mesh_cache(os.path.join(folder, "mesh", f"{h}-q{q}.bin"), _local_mesh_blob(own, 2 ** (q / 4) / 1000))
+    except Exception:  # noqa: BLE001 - only a head start for the viewer, never a reason for a failed save
+        pass
 
 
 # ---------------------------------------------------------------- load
@@ -352,12 +376,20 @@ def _mkey(m):
     return ",".join(repr(round(x, 6) + 0.0) for row in m for x in row)
 
 
+def _located(shape, m):
+    if m == IDENTITY:
+        return shape
+    from OCP.gp import gp_Trsf
+    from OCP.TopLoc import TopLoc_Location
+    t = gp_Trsf()
+    t.SetValues(*m[0], *m[1], *m[2])
+    return shape.Moved(TopLoc_Location(t))
+
+
 def load(path, side=None):
     """Native model -> list[core.Inst]: solids placed in the assembly, named as the STEP read names them, `fp` =
     shape hash + rounded matrix (no measuring), `info` from <name>.parts.json beside the folder (beside `side`
     instead: the STEP a cached conversion was made from)."""
-    from OCP.gp import gp_Trsf
-    from OCP.TopLoc import TopLoc_Location
     folder = folder_of(path)
     fresh = _FRESH.pop(folder, {})
     for retry in (False, True):
@@ -374,13 +406,31 @@ def load(path, side=None):
     out, used = [], {}
     for ins in m["instances"]:
         h, mx = ins["shape"], ins["m"]
-        shp = shapes[h]
-        if mx != IDENTITY:
-            t = gp_Trsf()
-            t.SetValues(*mx[0], *mx[1], *mx[2])
-            shp = shp.Moved(TopLoc_Location(t))
+        shp = _located(shapes[h], mx)
         core.add_leaf(out, used, info, ins["name"], shp, h, "/".join(ins.get("path") or []), f"{h}|{_mkey(mx)}")
     return out
+
+
+class Some:
+    """Solids of a model read one by one as they are asked for, {name: core.Inst}, named as `load` names them. A worker process with
+    100 pairs of a house read all of its 3500 shapes first: fifteen of them at once, half a minute of work each."""
+
+    def __init__(self, path):
+        self.folder, self.got = folder_of(path), {}
+        self.info = core.parts_info(self.folder)
+        self.at = {n: (ins, found) for ins, _, found in _named_instances(_model_manifest(self.folder)) for n in found}
+
+    def __getitem__(self, name):
+        if name not in self.got:
+            ins, found = self.at[name]
+            shp, one = _located(_shape_by_hash(self.folder, ins["shape"]), ins["m"]), []
+            core.add_leaf(one, {}, self.info, ins["name"], shp, ins["shape"], "/".join(ins.get("path") or []), f"{ins['shape']}|{_mkey(ins['m'])}")
+            if len(one) != len(found):
+                raise ValueError(f"wrong solid count for shape {ins['shape']}")
+            for i, n in zip(one, found):
+                i.name = n
+                self.got[n] = i
+        return self.got[name]
 
 
 # ---------------------------------------------------------------- viewer mesh pack
@@ -502,10 +552,16 @@ def _local_mesh_blob(shape, deflection):
             trsf = loc.Transformation()
             reverse = face.Orientation() == TopAbs_REVERSED
             start, first = len(positions), len(triangles)
-            for k in range(1, tri.NbNodes() + 1):
-                positions.append(tri.Node(k).Transformed(trsf).Coord())
-                direction = tri.Normal(k).Transformed(trsf)
-                normals.append((direction.Reversed() if reverse else direction).Coord())
+            if loc.IsIdentity():   # the usual face: nothing to move, half the calls
+                for k in range(1, tri.NbNodes() + 1):
+                    positions.append(tri.Node(k).Coord())
+                    direction = tri.Normal(k)
+                    normals.append((direction.Reversed() if reverse else direction).Coord())
+            else:
+                for k in range(1, tri.NbNodes() + 1):
+                    positions.append(tri.Node(k).Transformed(trsf).Coord())
+                    direction = tri.Normal(k).Transformed(trsf)
+                    normals.append((direction.Reversed() if reverse else direction).Coord())
             for k in range(1, tri.NbTriangles() + 1):
                 a, b, c = tri.Triangle(k).Get()
                 triangles.append((start + a - 1, start + (c if reverse else b) - 1, start + (b if reverse else c) - 1))

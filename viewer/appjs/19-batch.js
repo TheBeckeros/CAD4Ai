@@ -16,16 +16,16 @@ function batchLook(p, out) {
   const put = x => { if (out[i] !== x) { out[i] = x; same = false; } i++; };
   put(p.group.visible && p.mesh.visible); put(m); put(c.r); put(c.g); put(c.b); put(m.transparent); put(m.wireframe);
   put(p.edgesObj.visible); put(p.edgesObj.material.color.getHex()); put(p.geo.attributes.color.version); put(g.x); put(g.y); put(g.z);
-  put(p.cap.visible || p.group.children.length > 3);
+  put(p.group.children.length > 3); put(!!p.uncut);
   return same;
 }
 const batchable = p => p.group.visible && p.mesh.visible && !p.an.open && !p.mat.transparent && !p.mat.wireframe && (p.mat === p.mats.shaded || p.mat === p.mats.matcap);
 
 function batchSplit(ch) {
   if (!ch.objs) return;
-  for (const g of ch.objs) for (const o of g.objs) { o.removeFromParent(); o.geometry.dispose(); clipMats.delete(o.material); o.material.dispose(); }
+  for (const g of ch.objs) for (const o of g.objs) { o.removeFromParent(); o.geometry.dispose(); if (o !== g.cap) o.material.dispose(); }
   ch.objs = null;
-  for (const p of ch.set) { p.mesh.layers.set(0); p.edgesObj.layers.set(0); if (!p.pose.parent && model.parts[p.index] === p) scene.add(p.pose); }
+  for (const p of ch.set) { p.mesh.layers.set(0); p.edgesObj.layers.set(0); p.cap.layers.set(0); if (!p.pose.parent && model.parts[p.index] === p) scene.add(p.pose); }
   ch.set = new Set();
 }
 function batchClear() {
@@ -38,11 +38,16 @@ function batchMerge(ch, now) {
   ch.parts.forEach((p, k) => {
     if (!batchable(p)) return;
     if (now - ch.moved[k] <= BATCH.rest) { ch.left.add(p); return; }   // its look keeps changing: it stays on its own
-    const key = p.pose.matrix.elements.join();
+    const key = p.pose.matrix.elements.join() + !!p.uncut;   // a part the section leaves whole has materials of its own
     if (groups.has(key)) groups.get(key).push(p); else groups.set(key, [p]);
   });
   for (const parts of groups.values()) if (parts.length > 1) {
     const g = { parts, objs: mergeParts(parts) };
+    if (!parts[0].uncut) {   // the cut faces: the same mesh, one material for all chunks, so a section needs no new merge
+      g.cap = capOf(g.objs[0].geometry);
+      g.cap.raycast = () => {}; g.cap.matrixAutoUpdate = false;
+      g.objs.push(g.cap); scene.add(g.cap);
+    }
     ch.objs.push(g);
     batchPose(g);
     for (const p of parts) ch.set.add(p);
@@ -69,7 +74,7 @@ function mergeParts(parts) {
     nv += p.geo.attributes.position.count; ni += p.geo.index.count; threads ||= !!p.geo.attributes.threadO;
     if (p.edgesObj.visible) ne += p.edgesObj.geometry.attributes.position.count;
   }
-  const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), C = new Float32Array(nv * 3), I = new Uint32Array(ni), E = new Float32Array(ne * 3);
+  const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), C = new Float32Array(nv * 3), K = new Float32Array(nv), I = new Uint32Array(ni), E = new Float32Array(ne * 3);
   const O = threads ? new Float32Array(nv * 4) : null, A = threads ? new Float32Array(nv * 3) : null;
   let v = 0, i = 0, e = 0;
   const M = new THREE.Matrix4();
@@ -85,6 +90,7 @@ function mergeParts(parts) {
       }
     };
     move(a.position.array, P, v * 3, n, 1); move(a.normal.array, N, v * 3, n, 0);
+    K.fill(p.index, v, v + n);   // which part: the angle of its hatching
     const cs = a.color.array;
     for (let k = 0; k < n * 3; k += 3) { C[v * 3 + k] = cs[k] * col.r; C[v * 3 + k + 1] = cs[k + 1] * col.g; C[v * 3 + k + 2] = cs[k + 2] * col.b; }
     if (a.threadO) {
@@ -99,7 +105,7 @@ function mergeParts(parts) {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(C, 3)); geo.setIndex(new THREE.BufferAttribute(I, 1));
+  geo.setAttribute('color', new THREE.BufferAttribute(C, 3)); geo.setAttribute('capK', new THREE.BufferAttribute(K, 1)); geo.setIndex(new THREE.BufferAttribute(I, 1));
   const mat = parts[0].mat.clone();
   mat.color.setRGB(1, 1, 1);
   if (threads) {
@@ -112,15 +118,17 @@ function mergeParts(parts) {
   if (ne) {
     const eg = new THREE.BufferGeometry();
     eg.setAttribute('position', new THREE.BufferAttribute(E, 3));
-    objs.push(new THREE.LineSegments(eg, clipMat(parts[0].edgesObj.material.clone())));
+    const lines = new THREE.LineSegments(eg, clipMat(parts[0].edgesObj.material.clone()));
+    lines.renderOrder = parts[0].edgesObj.renderOrder;
+    objs.push(lines);
   }
-  for (const o of objs) { o.raycast = () => {}; o.matrixAutoUpdate = false; scene.add(o); }
+  for (const o of objs) { if (parts[0].uncut) o.material.clippingPlanes = null; o.raycast = () => {}; o.matrixAutoUpdate = false; scene.add(o); }
   for (const p of parts) {
-    p.mesh.layers.set(BATCH.layer); p.edgesObj.layers.set(BATCH.layer);
-    // nothing of the part is drawn: out of the scene, whose walk took 25 ms a frame for 4600 parts. A section fill or a
+    p.mesh.layers.set(BATCH.layer); p.edgesObj.layers.set(BATCH.layer); p.cap.layers.set(BATCH.layer);
+    // nothing of the part is drawn: out of the scene, whose walk took 25 ms a frame for 4600 parts. A
     // highlight hangs on the part's group, then it stays. Its matrices are up to date for the ray that picks.
     p.pose.updateMatrixWorld(true);
-    if (!p.cap.visible && p.group.children.length <= 3) p.pose.removeFromParent();
+    if (p.group.children.length <= 3) p.pose.removeFromParent();
   }
   return objs;
 }
