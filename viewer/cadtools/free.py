@@ -267,21 +267,28 @@ def distance(a, b, starts=8):
     for i in picked:
         if best is not None and d[i] > best[0] + slack:
             break
-        p, last = A[i], math.inf
-        for _ in range(30):
+        p, last, here, steps = A[i], math.inf, None, []
+        for n in range(60):
             r = onto(p, fb)
             if r is None:
                 break
             s = onto(r[1], fa)
             if s is None:
                 break
+            if here is None or s[0] < here[0]:
+                here = (s[0], (s[1] + r[1]) / 2)
+            steps.append(s[1] - p)
             p = s[1]
-            if last - s[0] < 1e-7:
-                last = min(last, s[0])
+            if abs(last - s[0]) < 1e-7:
                 break
             last = s[0]
-        if last < math.inf and (best is None or last < best[0]):
-            best = (last, (p + r[1]) / 2)
+            if n % 5 == 4:      # nearly parallel surfaces: the steps shrink by a steady share, so go where they lead (0.004 mm off after 30 steps before)
+                x, y = np.linalg.norm(steps[-2]), np.linalg.norm(steps[-1])
+                q = y / x if x > 1e-12 else 0
+                if .2 < q < .995:
+                    p, last = p + steps[-1] * q / (1 - q), math.inf
+        if here and (best is None or here[0] < best[0]):
+            best = here
         if best is not None and best[0] < 1e-6:
             break
     return best
