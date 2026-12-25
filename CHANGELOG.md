@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- A rebuild stays whole on the screen: the saved model is shown and every changed part takes its new shape as it is built (before: a minute of nothing, then the first
+  parts of an empty model). Nothing is written while the parts come out as saved. Setting "Live geometry steps": "Rebuilds from zero" keeps the old way.
+
 ## [3.30.0] - 2026-12-25
 
 Flat blanks, assembly drawings, foreign STEP files.

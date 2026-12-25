@@ -40,7 +40,7 @@ const SETTINGS_UI = [
     t: { basic: 'ok:Recommended. Catches broken solids in ~5 s, no tokens.', full: 'warn:No tokens, just slower (+5–30 s). Worth it when parts move.', off: 'bad:Faster, but broken geometry goes unnoticed. Saves no tokens.' },
     x: 'Runs on this computer, <em>no tokens</em>. “Validity and volume” checks every solid (BRepCheck) and the volume change against the last rebuild (about 5 s for the panel). “+ collisions” also runs the collision analysis of the Analyze tab and colours the touching places.' },
   { sec: 'While a script runs' },
-  { k: 'live.steps', label: 'Live geometry steps', opts: [['new', 'New models'], ['always', 'Rebuilds too'], ['off', 'Parts only']],
+  { k: 'live.steps', label: 'Live geometry steps', opts: [['new', 'New models'], ['always', 'Rebuilds from zero'], ['off', 'Parts only']],
     t: { new: 'ok:Recommended. No tokens, at most about 8 % of the run.', always: 'ok:No tokens. During a rebuild the saved model gives way to the steps.', off: 'ok:Only finished parts appear. No tokens either way.' },
     x: 'Every extrusion, loft, cut or fillet appears the moment it is computed. Very quick steps come several at once.' },
   { sec: 'Storage' },

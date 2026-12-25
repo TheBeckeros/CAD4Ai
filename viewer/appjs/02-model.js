@@ -317,7 +317,7 @@ async function loadModel(info, keepCamera) {
   $('overlay').style.display = 'none';
   const vol = model.parts.reduce((s, p) => s + p.an.volume, 0);
   $('title').innerHTML = `<b>${esc(info.name)}</b><div class="d">${fmtn(size.x)} × ${fmtn(size.y)} × ${fmtn(size.z)} mm · volume ${fmtn(vol, 1)} mm³${model.parts.length > 1 ? ` · ${model.parts.length} parts` : ''}</div>`;
-  $('src').textContent = (info.live ? `LIVE, ${info.live.n} parts, not saved · ` : info.preview ? 'PREVIEW, not saved · ' : '') + source;
+  $('src').textContent = (info.live ? (info.live.over != null ? `REBUILDING, ${info.live.over} part${info.live.over === 1 ? '' : 's'} changed so far, not saved · ` : `LIVE, ${info.live.n} parts, not saved · `) : info.preview ? 'PREVIEW, not saved · ' : '') + source;
   $('loading').classList.remove('on');
   if (!DASH) renderParts();   // loadPartsMeta draws them as well, in a moment
   renderSelection(); loadParams(); loadVersions(); loadNotes(true); loadMotion(); loadVariants(); loadExplode(); loadMarkers(); loadPartsMeta();
@@ -417,7 +417,7 @@ async function checkLatestOnce() {
       try {
         await loadModel(info, same);
         model.failed = null;
-        if (info.live) toast(`LIVE: ${info.live.part ?? ''} (${info.live.n})`);
+        if (info.live) toast(info.live.over != null ? `Rebuilding: ${info.live.over} part${info.live.over === 1 ? '' : 's'} changed so far` : `LIVE: ${info.live.part ?? ''} (${info.live.n})`);
         else if (same && info.path === cur.path) toast('Model updated');
       } catch (err) {
         // model.info stays what is drawn: the scene still shows the previous model, so its identity (tabs, markers,

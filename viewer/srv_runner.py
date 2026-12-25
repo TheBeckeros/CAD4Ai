@@ -234,9 +234,9 @@ def show_live(cur):
         t = model_stat(lv["model"]).st_mtime * 1000
     except (OSError, KeyError):   # the run has just ended
         return
-    for k in ("motion", "motionMtimeMs", "explode", "explodeMtimeMs"):   # they name parts that are not there yet
+    for k in ("motion", "motionMtimeMs", "explode", "explodeMtimeMs") if lv["over"] is None else ():   # they name parts that are not there yet
         cur.pop(k, None)
-    cur.update(step=lv["model"], stepMtimeMs=t, format="cad4ai", live={"part": lv["part"], "n": lv["n"]})
+    cur.update(step=lv["model"], stepMtimeMs=t, format="cad4ai", live={"part": lv["part"], "n": lv["n"], "over": lv["over"]})
     if lv["new"]:   # a model that has not been saved yet
         for k in ("parts", "partsMtimeMs", "version"):
             cur.pop(k, None)

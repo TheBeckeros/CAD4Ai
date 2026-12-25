@@ -6,6 +6,9 @@ The script needs nothing: Assembly.add and the operations are watched. The parts
 saved model of the same script until the script exports or ends. The saved model is never touched, so a run that
 fails leaves it as it was.
 
+A rebuild (a saved model with its meshes is there): the live model is the saved one, and each part takes its new shape
+the moment it is built (over()). Nothing is written while all of them come out as saved.
+
 Cost: at most one write per GAP seconds and never more than SHARE of the run, so a script that builds everything
 first and adds it at the end pays almost nothing. Off: CAD4AI_LIVE=0, sandbox runs (CAD4AI_OUT), the plugin's own
 tools, the warm runner.
@@ -25,6 +28,7 @@ GAP = 0.7       # [s] shortest time between two writes
 SHARE = 0.08    # part of the run the live view may use (0.25 cost a 30 s rebuild 8 s)
 WAIT = 60.0     # [s] a script that has a saved model (a rebuild) shows nothing live before this: the whole model stays on
                 # screen instead of its first 80 parts, and most rebuilds are done by then
+REBUILD = 4.0   # [s] with the saved model at hand its parts are swapped one by one, so nothing disappears: from here on
 HEAVY = 3000   # [faces] a part with more is not computed for the live view
 KEEP = 1800    # [s] a left-over folder of an ended run is removed after this long; an older state is not shown
 
@@ -89,7 +93,8 @@ def active(script, folder=None):
             continue
         model = os.path.join(d, "live.cad4ai")
         if os.path.isfile(os.path.join(model, "manifest.json")):
-            best = {"model": model, "script": st["script"], "new": new, "part": st.get("part"), "n": st.get("n"), "t": st["t"]}
+            best = {"model": model, "script": st["script"], "new": new, "part": st.get("part"), "n": st.get("n"), "t": st["t"],
+                    "over": st.get("over")}
     return best
 
 
@@ -108,7 +113,8 @@ class Live:
         stem = glob.escape(os.path.splitext(os.path.abspath(script))[0])   # its own model or its variants (<stem>@<label>)
         saved = glob.glob(stem + ".cad4ai") or glob.glob(stem + "@*.cad4ai")
         self.mode = live_steps.mode()
-        self.wait = WAIT if saved and self.mode != "always" else 0.0
+        self.base = self._base() if self.mode != "always" else None
+        self.wait = REBUILD if self.base else WAIT if saved and self.mode != "always" else 0.0
         self.paused = False   # after an export: its checks compute too, that is not the model being built
         self.spent = 0.0
         self.last = 0.0
@@ -121,8 +127,67 @@ class Live:
         self.inside = set()  # assemblies that were added to another one
         self.shapes, self.done = {}, {}
         self.quality, self.meshed, self.copied = 0, set(), {}
+        self.laid = False
         self.drafts = {}    # name -> entry of show()
         self.bench = live_steps.Bench()
+
+    def _base(self):
+        """The saved model to rebuild over, or None: (manifest, mesh quality, [mesh files])."""
+        from . import native
+        folder = os.path.splitext(self.script)[0] + ".cad4ai"
+        try:
+            man = native.read_manifest(folder)
+            q = native._mesh_quality(list(native._named_instances(man)))
+            files = [(h, f"{h}-q{q}.bin") for h in {i["shape"] for i in man["instances"]}]
+            there = set(os.listdir(os.path.join(folder, "mesh")))
+        except (OSError, ValueError, KeyError):
+            return None
+        return (man, q, files, folder) if files and all(n in there for _, n in files) else None
+
+    def _lay(self):
+        """The files of the saved model beside the live ones (links: both sides only ever replace files, never write into them)."""
+        man, q, files, folder = self.base
+        for sub, names in (("mesh", [n for _, n in files]), ("shapes", [h + ".brep" for h, _ in files])):
+            os.makedirs(os.path.join(self.model, sub), exist_ok=True)
+            for n in names:
+                a, b = os.path.join(folder, sub, n), os.path.join(self.model, sub, n)
+                if not os.path.exists(b):
+                    try:
+                        os.link(a, b)
+                    except OSError:
+                        fsutil.atomic_copy(a, b)
+        self.quality = q
+        self.meshed |= {(h, q) for h, _ in files}
+        self.laid = True
+
+    def over(self, built, drafts):
+        """The saved instances with the built ones in their places: (instances, number of those that differ). A part of an
+        assembly not yet added to its parent, or a draft, has no place of its own yet: it stands where the saved one does."""
+        man, free = self.base[0], {}
+        out = list(man["instances"])
+        top = [list(i.get("path") or []) for i in out]
+        for k, i in enumerate(out):
+            free.setdefault(i["name"], []).append(k)
+        changed = 0
+        for b in built:
+            path, at = list(b.get("path") or []), free.get(b["name"], [])
+            k = next((k for k in at if top[k][1:] == path[1:]), None)
+            if k is None:
+                k = next((k for k in at if len(top[k]) > len(path)), at[0] if at else None)
+            if k is None:
+                if b["name"] not in drafts:      # a new part
+                    out.append({**b, "path": top[0][:1] + path[1:]})
+                    changed += 1
+                continue
+            at.remove(k)
+            old = out[k]
+            waits = b["name"] in drafts or len(path) < len(top[k])
+            # many scripts give the colour just before the export: a colour alone is no change yet
+            new = {**b, "path": top[k], "m": old["m"] if waits else b["m"], "color": b.get("color") or old.get("color")}
+            if new["shape"] != old["shape"] or new["m"] != old["m"]:
+                out[k] = new
+                changed += 1
+        return out, changed
 
     def step(self, name, used, made):
         if self.bench.put(name, used(), live_steps._shapes(made)):
@@ -190,14 +255,22 @@ class Live:
                 if e["leaves"]:
                     part = e["leaves"][-1]["name"]
             ins += e["leaves"]
+        over = None
+        if ins and self.base:
+            if not self.laid:
+                self._lay()
+            ins, over = self.over(ins, set(self.drafts) - names)
+            if not over and not self.shown:   # all as saved so far: the saved model stays on the screen
+                ins = []
         if ins:
             used = {i["shape"] for i in ins}   # a replaced draft leaves its shape behind
             man = {"format": "cad4ai", "v": 1, "name": "live", "units": "mm", "saved": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                   "plugin": None, "source": {}, "shapes": {h: s for h, s in self.shapes.items() if h in used}, "instances": ins}
+                   "plugin": None, "source": {}, "shapes": {h: s for h, s in {**(self.base[0]["shapes"] if self.base else {}), **self.shapes}.items() if h in used},
+                   "instances": ins}
             # meshed here, so the server need not start a process for it; in whole octaves that only grow, so a
             # growing model does not mesh its finished parts again and again
             q = native._mesh_quality(list(native._named_instances(man)))
-            self.quality = man["mesh_q"] = max(self.quality, octave(q))
+            self.quality = man["mesh_q"] = self.quality if self.base else max(self.quality, octave(q))
             for shp, h in list(self.done.values()):
                 if h in used and (h, self.quality) not in self.meshed:
                     self.meshed.add((h, self.quality))
@@ -213,7 +286,7 @@ class Live:
             self.bench.send(self)
             if not self.bench.ready(self):   # else the helper shows them together with the bench
                 fsutil.atomic_write(os.path.join(self.model, "manifest.json"), json.dumps(man, ensure_ascii=False))
-                self._state(part=part, n=len(ins))
+                self._state(part=part, n=len(ins), **({"over": over} if self.base else {}))
             self.writes += 1
         self.last = time.time()
         self.spent += self.last - t0
@@ -271,6 +344,7 @@ class Live:
             self.shown = False
         self.paused = True
         self.reset()
+        self.base = self._base() if self.base else None      # the next variant is built over what was saved now
 
 
 _LIVE = None
@@ -336,7 +410,7 @@ def install_watch():
 
 def watching():
     """Is a step of the script to be shown? (Not inside add() or the live view's own work, nor after the export.)"""
-    return _LIVE is not None and not _DEPTH[0] and not _LIVE.paused and time.time() - _LIVE.started >= _LIVE.wait
+    return _LIVE is not None and not _LIVE.base and not _DEPTH[0] and not _LIVE.paused and time.time() - _LIVE.started >= _LIVE.wait
 
 
 def before_step():
