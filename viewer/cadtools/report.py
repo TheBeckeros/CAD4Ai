@@ -65,7 +65,8 @@ def tools(step):
     if not _block.ready():
         return []
     r = reach.check(step)
-    return reach.text(r) if any(b["kind"] == "design" for b in r["blocked"]) else []
+    h = reach.hands(step)
+    return (reach.text(r) if any(b["kind"] == "design" for b in r["blocked"]) else []) + (reach.hand_text(h) if h["blocked"] else [])
 
 
 def build(step, full=False):

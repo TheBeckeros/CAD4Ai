@@ -621,7 +621,8 @@ def cmd_reach(a):
     """Can a real tool get at every screw and nut and turn it (cadtools/reach.py)."""
     from cadtools import reach
     r = reach.check(a.step)
-    core.emit({**r, "text": reach.text(r)})
+    h = reach.hands(a.step)
+    core.emit({**r, "hands": h, "text": reach.text(r) + reach.hand_text(h)})
 
 
 def cmd_unfold(a):

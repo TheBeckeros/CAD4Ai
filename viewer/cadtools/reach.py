@@ -247,6 +247,160 @@ def check(step):
     return core.cached(step, "reach", "v2", go)
 
 
+# a large adult hand without a glove [mm], rounded; not a table of a standard
+FINGER = 8.0        # radius of a finger tip
+FINGERS = 11.0      # radius of the fingers round a bar
+PALM = 80.0         # width of four fingers
+BITE = 4.0          # a knob is held by this much of its height
+WRAP = 230          # [deg] free round a bar
+CONTROL = [("button", re.compile(r"button|btn|tla[cč][ií]t|(?<![a-z])key_?cap|kl[aá]vesa", re.I)),
+           ("knob", re.compile(r"knob|knofl[ií]k|dial(?![a-z])|to[cč][ií]tko|thumb.?wheel|handwheel|ru[cč]n[ií].?kolo", re.I)),
+           ("handle", re.compile(r"handle|madlo|dr[zž]adlo|(?<![a-z])grip(?!per)", re.I))]
+NOT_CONTROL = re.compile(r"screw|[sš]roub|bolt|(?<![a-z])nut|matic|washer|podlo[zž]|spring|pru[zž]in|pcb|cap_?screw|holder|dr[zž][aá]k|mount|base|housing|case|hole|M\d", re.I)
+
+
+def _free_run(ok):
+    run = best = 0
+    for v in np.r_[ok, ok]:
+        run = run + 1 if v else 0
+        best = max(best, run)
+    return min(best, len(ok)) * 360 / len(ok)
+
+
+def _button(V, near, axes):
+    """A finger tip on the button, coming from where it is pressed: (works, blockers)."""
+    why = {}
+    for d in axes:
+        h = V @ d
+        c = V[h > h.max() - .3]
+        o = (c.min(0) + c.max(0)) / 2
+        o = o + d * (h.max() - o @ d)
+        p, r = _rod(o + d * FINGER, o + d * 60, FINGER)
+        hit = near(o, 80).hits([p], [r], [np.zeros(len(p))], 1)[0]
+        if hit < 0:
+            return True, {}
+        why[int(hit)] = why.get(int(hit), 0) + 1
+    return False, why
+
+
+def _axis(V):
+    """Middle, main axes (longest first) and half sizes of a cloud of points."""
+    c = (V.min(0) + V.max(0)) / 2
+    lo_hi = V.max(0) - V.min(0)
+    order = np.argsort(-lo_hi)
+    return c, np.eye(3)[order], lo_hi[order] / 2
+
+
+def _knob(shape, V, near):
+    """Thumb and finger on opposite sides, with room to turn 60 degrees."""
+    g = alike.signature(shape)
+    if not g:
+        return None, {}
+    o, z = np.array(g["o"]), np.array(g["z"])
+    h, w = (V - o) @ z, None
+    w = np.linalg.norm(V - o - h[:, None] * z, axis=1).max()
+    x, y = _frame(z)
+    why, n = {}, 360 // STEP
+    for end, d in ((h.max(), z), (h.min(), -z)):
+        P, R, G = [], [], []
+        for k in range(n):
+            a = math.radians(k * STEP)
+            q = o + (x * math.cos(a) + y * math.sin(a)) * (w + FINGER)
+            p, r = _rod(q + z * end + d * (FINGER - BITE), q + z * end + d * 50, FINGER)
+            P.append(p), R.append(r), G.append(np.full(len(p), k))
+        hit = near(o + z * end, w + 90).hits(P, R, G, n)
+        ok = hit < 0
+        if _free_run(ok & np.roll(ok, n // 2)) >= 60:
+            return True, {}
+        for v in hit[~ok]:
+            why[int(v)] = why.get(int(v), 0) + 1
+    return False, why
+
+
+def _handle(V, near):
+    """Four fingers round the bar at one place along it: enough of the way round must be free (the palm or a rail's support takes the rest)."""
+    c0, ax, half = _axis(V)
+    if half[0] * 2 < PALM + 10:
+        return None, {}      # two fingers' work, not judged
+    n, why = 360 // STEP, {}
+    room = half[0] - PALM / 2
+    for s in np.linspace(-room, room, max(3, min(9, int(half[0] * 2 / PALM)))):
+        c = c0 + ax[0] * s
+        t = (V - c) @ ax[0]
+        m = V[np.abs(t) < PALM / 2 + 1]
+        if len(m) < 3:
+            m = V      # a straight bar has points at its ends only
+        u, v = (m - c) @ ax[1], (m - c) @ ax[2]
+        c = c + ax[1] * (u.max() + u.min()) / 2 + ax[2] * (v.max() + v.min()) / 2
+        e1, e2 = (u.max() - u.min()) / 2, (v.max() - v.min()) / 2
+        P, R, G = [], [], []
+        for k in range(n):
+            a = math.radians(k * STEP)
+            q = c + ax[1] * math.cos(a) * (e1 + FINGERS) + ax[2] * math.sin(a) * (e2 + FINGERS)
+            w = PALM / 2 - FINGERS
+            p, r = _rod(q - ax[0] * w, q + ax[0] * w, FINGERS)
+            P.append(p), R.append(r), G.append(np.full(len(p), k))
+        hit = near(c, 200).hits(P, R, G, n)
+        if _free_run(hit < 0) >= WRAP:
+            return True, {}
+        for b in hit[hit >= 0]:
+            why[int(b)] = why.get(int(b), 0) + 1
+    return False, why
+
+
+def hands(step):
+    """{"checked": {kind: n}, "blocked": [{part, kind, by}]} for the controls, known by their names; one inside its own body counts by its other parts."""
+    def go():
+        from . import motion
+        info, scene = alike.info(step), None
+        press = {}
+        try:
+            import json
+            with open(motion.motion_file(step), encoding="utf-8") as f:
+                for j in json.load(f).get("joints") or []:
+                    if j.get("type") == "prismatic" and j.get("axis"):
+                        a = np.array(j["axis"], float)
+                        a = a / np.linalg.norm(a) * (1 if (j.get("max") or 0) >= -(j.get("min") or 0) else -1)      # the way it goes in
+                        press.update({p: [-a] for p in j.get("parts") or []})
+        except (OSError, ValueError, KeyError):
+            pass
+        done, blocked, seen = {}, [], set()
+        for i in core.load(step):
+            kind = next((k for k, w in CONTROL if w.search(i.owner)), None)
+            if not kind or i.owner in seen or NOT_CONTROL.search(i.owner) or (info.get(i.owner) or {}).get("type") in ("fastener", "bearing", "spring", "seal"):
+                continue
+            seen.add(i.owner)
+            if scene is None:
+                scene, at = _scene(step)
+            skip = np.zeros(len(at), bool)
+            skip[at[i.owner]] = True
+            near = lambda o, size, skip=skip: _Near(scene, skip, o, size)      # noqa: E731
+            V = np.asarray(core.mesh(i.shape, .1)[0], float)
+            if kind == "button":
+                ok, by = _button(V, near, press.get(i.owner) or [d * s for d in np.eye(3) for s in (1, -1)])
+            else:
+                ok, by = _knob(i.shape, V, near) if kind == "knob" else _handle(V, near)
+            if ok is None:
+                continue
+            done[kind] = done.get(kind, 0) + 1
+            if not ok:
+                blocked.append({"part": i.owner, "kind": kind, "by": [scene[4][p] for p in sorted(by, key=lambda p: -by[p])][:3]})
+        return {"ok": True, "checked": done, "blocked": blocked}
+    return core.cached(step, "hands", f"v1:{core.side_stamp(step, '.motion.json')}", go)
+
+
+HAND = {"button": f"a finger tip ({2 * FINGER:g} mm) does not get to it", "knob": "thumb and finger do not get round it far enough to turn it",
+        "handle": f"no room for the fingers round it ({2 * FINGERS:g} mm)"}
+
+
+def hand_text(r):
+    if not r["checked"]:
+        return []
+    if not r["blocked"]:
+        return ["hands: OK (" + ", ".join(f"{n} {k}{'s' if n > 1 else ''}" for k, n in r["checked"].items()) + ": fingers get there)"]
+    return [f"hands: {len(r['blocked'])} control(s) out of reach"] + [f"  {b['part']}: {HAND[b['kind']]}, in the way {', '.join(b['by'])}" for b in r["blocked"][:6]]
+
+
 def text(r, limit=6):
     des, later = [b for b in r["blocked"] if b["kind"] == "design"], [b for b in r["blocked"] if b["kind"] == "later"]
     L = []

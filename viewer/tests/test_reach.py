@@ -30,6 +30,29 @@ def one(m):
     return (r["blocked"] or [{"kind": "ok", "by": []}])[0], r
 
 
+def hands():
+    def ask(name, **parts):
+        a = cq.Assembly(name=name)
+        for n, s in parts.items():
+            a.add(s, name=n)
+        return reach.hands(native.save(a, os.path.join(D, name + ".cad4ai")))
+    lid = box(120, 80, 10)
+    btn = cq.Workplane().circle(5).extrude(8)
+    # flush in a plate: a finger tip gets there; at the bottom of a hole of 11 mm it does not
+    assert not ask("b1", PLATE=lid.faces(">Z").workplane().hole(10.6), BUTTON=btn.translate((0, 0, 2.5)))["blocked"]
+    r = ask("b2", PLATE=box(120, 80, 30).cut(cq.Workplane().circle(5.5).extrude(40).translate((0, 0, 2))), BUTTON=btn.translate((0, 0, 2)))
+    assert [(b["part"], b["by"]) for b in r["blocked"]] == [("BUTTON", ["PLATE"])] and "finger tip" in reach.hand_text(r)[1], r
+    knob = cq.Workplane().circle(15).extrude(15).translate((0, 0, 10))
+    assert not ask("k1", PLATE=lid, KNOB=knob)["blocked"]
+    well = box(120, 80, 40).cut(cq.Workplane().circle(18).extrude(50).translate((0, 0, 10)))
+    assert ask("k2", PLATE=well, KNOB=knob)["blocked"], "3 mm round a knob sunk in a well"
+    bar = cq.Workplane("YZ").circle(8).extrude(130).translate((-65, 0, 0))
+    r = ask("h1", DOOR=box(300, 200, 10, (0, 0, -60)), HANDLE=bar)
+    assert r["checked"] == {"handle": 1} and not r["blocked"], r
+    assert ask("h2", DOOR=box(300, 200, 10, (0, 0, -25)), HANDLE=bar)["blocked"], "7 mm behind the bar"
+    assert ask("n", PLATE=lid)["checked"] == {} and reach.hand_text(ask("n", PLATE=lid)) == []
+
+
 def main():
     plate = box(200, 200, 10).faces(">Z").workplane().hole(6.6)
     b, r = one(model("open", plate))
@@ -59,6 +82,7 @@ def main():
     slot = plate.union(box(200, 10, 80, (0, 11, 10))).union(box(200, 10, 80, (0, -11, 10))).union(box(200, 40, 10, (0, 0, 20)))
     b, _ = one(model("slot", slot, code="ISO 4017 M6x16"))
     assert b["kind"] == "design", b
+    hands()
     print("test_reach: ok")
 
 
