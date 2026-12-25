@@ -68,10 +68,10 @@ inform and rarely block (the Stop hook blocks once per tool family); releases lo
 the solution memory is private (`~/.CAD4Ai`), lessons go into the public plugin; standard first (rule 21, 3.19).
 Precision before width (3.36): on the real models all 10 findings of the standard check were false; a new check runs over saved
 real models before it ships, and the share of useful findings decides. Library and tables are DIN by default, ČSN on request.
-Dead ends (with the number that killed them): adaptive volume integration everywhere (40x slower), the mesh volume as
-the answer (worse than OCCT on a capsule), `BRepExtrema_ShapeProximity` (no Python binding for its result), world-box
 Partial rebuild (3.39): the script always runs whole and known operations give shapes without geometry; tracking which function reads which
 parameter was dropped before it was built, the script's own arithmetic is 0.4 of 4.9 s.
+Dead ends (with the number that killed them): adaptive volume integration everywhere (40x slower), the mesh volume as
+the answer (worse than OCCT on a capsule), `BRepExtrema_ShapeProximity` (no Python binding for its result), world-box
 filters for turned parts (a door went through a rod again), caching by `id(shape.TShape())` (wrong answers), the
 distance screen for analytic parts (plain slides 2-4x slower). Details in `benchmark/*/README.md`.
 
