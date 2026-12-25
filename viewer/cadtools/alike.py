@@ -67,7 +67,7 @@ def signature(shape):
         b = core.exact_bbox(shape) if hasattr(core, "exact_bbox") else _box(shape)
         ends = [b[k], b[k + 3]]
     return {"ext": sorted(ext), "int": sorted(inn), "len": max(ends) - min(ends), "ends": sorted({round(e - min(ends), 3) for e in ends}),
-            "flats": flats, "cone": cone, "round": ball}
+            "flats": flats, "cone": cone, "round": ball, "o": o, "z": z, "span": (min(ends), max(ends))}
 
 
 def _box(shape):

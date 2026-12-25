@@ -79,6 +79,8 @@ def warm():
     us = [{"tri": box + [0, 0, 2 * k], "names": [str(k)], "info": {}} for k in range(2)]
     z = np.array([0.0, 0, 1])
     _graph(us, [z])[3](1, np.array([True, False]), np.array([z, -z]), 0, 1.0)
+    from . import reach
+    reach.warm()
     _block.done()
 
 

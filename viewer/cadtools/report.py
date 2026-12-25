@@ -36,6 +36,7 @@ def assembly(step, parts_n, max_parts=5000):
                       ("attach / access", lambda: attach.text(step, attach.attach(step), attach.access(step))),
                       ("inspect", inspect),
                       ("assembly", lambda: assembled(step) if parts_n <= 150 else []),
+                      ("reach", lambda: tools(step) if parts_n <= 150 else []),
                       ("retain", lambda: retain.text(retain.retain(step))),
                       ("function", lambda: function.text(function.check(step, budget=20)) if parts_n <= 400 else [])):
         try:
@@ -56,6 +57,15 @@ def assembled(step):
     names = ", ".join(r["locked"][:6]) + (" …" if len(r["locked"]) > 6 else "")
     return [f"assembly: {len(r['locked'])} part(s) cannot be put in or taken out as modelled: {names} (base {r['base']}; straight moves only: "
             "a part that is tilted in, or bends, is reported too). Look: cad4ai assembly M"]
+
+
+def tools(step):
+    """Only screws no tool can turn; the rest: `cad4ai reach`. Its kernel is prepared with that of the assembly check, which says when it is not."""
+    from . import _block, reach
+    if not _block.ready():
+        return []
+    r = reach.check(step)
+    return reach.text(r) if any(b["kind"] == "design" for b in r["blocked"]) else []
 
 
 def build(step, full=False):

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Can the key get there?** (`cad4ai reach M`): hex keys (ISO 2936), sockets and spanners in real sizes are put on every screw and nut and turned. A fault when the parts
+  the screw holds leave no room; otherwise which part has to wait. After an export of up to 150 parts Claude is told the faults.
+
 ### Fixed
 - `function`: a full turn in a hand-written motion.json no longer asks for an end stop (three crank mechanisms); "OK (reach 0 checked ...)" is "nothing checked"; bearings,
   gears and cranks without any described motion are named as not judged; a crash of the motion step is reported, no longer swallowed.

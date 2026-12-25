@@ -617,6 +617,13 @@ def cmd_assembly(a):
     core.emit(assemble.assembly(a.step, a.base, a.write, a.limit))
 
 
+def cmd_reach(a):
+    """Can a real tool get at every screw and nut and turn it (cadtools/reach.py)."""
+    from cadtools import reach
+    r = reach.check(a.step)
+    core.emit({**r, "text": reach.text(r)})
+
+
 def cmd_unfold(a):
     """The flat blank of a bent sheet part from its shape (cadtools/unfold.py)."""
     from cadtools import unfold
@@ -1010,6 +1017,7 @@ def main(argv=None):
     s.add_argument("--base", help="the part everything is put on (default: the largest)")
     s.add_argument("--write", action="store_true", help="<model>.explode.json for the viewer: play the disassembly, exploded view")
     s.add_argument("--limit", type=int, default=60, help="steps in the answer")
+    add("reach", cmd_reach, "step")
     s = add("unfold", cmd_unfold, "step", "part")
     s.add_argument("--out", help=".dxf: CUT = outline and holes, BEND = bend lines")
     s = add("fits", cmd_fits, "step")
