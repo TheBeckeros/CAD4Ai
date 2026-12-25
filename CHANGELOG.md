@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.33.0] - 2026-12-25
+
+Does it stand? And shorter waits after an export.
+
 ### Added
 - **Does it stand?** (`cad4ai stand M --load PART=KG`): support, centre of mass, the tilt, the push at the top and the weight on the edge that tip it over, also with every
   door open and drawer out. After an export Claude is told when a movement of the product throws it over.
