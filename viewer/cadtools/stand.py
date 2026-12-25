@@ -11,7 +11,7 @@ import numpy as np
 from . import core
 
 G = 9.81
-FLOOR = .3          # [mm] this close to the lowest point stands on the floor
+FLOOR = .05         # [mm] this close to the lowest point stands on the floor
 TILT = 10.0         # [deg] IEC 60335-1, 20.1: a household appliance must stand on a plane inclined by this much
 
 
@@ -117,7 +117,7 @@ def check(step, loads=None):
                     p = p @ T[:3, :3].T + T[:3, 3]
                 pts.append(p)
             com, pts = M @ c / M.sum() - [0, 0, floor], np.concatenate(pts) - [0, 0, floor]
-            return _judge(float(M.sum()), com, H, pts) if area > 1 else None
+            return _judge(float(M.sum()), com, H, pts) if area > max(1, .005 * box) else None
         out["home"] = pose({})
         try:
             with open(motion.motion_file(step), encoding="utf-8") as f:
@@ -142,7 +142,7 @@ def check(step, loads=None):
                 out["poses"].append(worst)
         out["poses"].sort(key=lambda r: r["tilt"])
         return out
-    return core.cached(step, "stand", f"v1:{sorted(loads.items())}:{core.side_stamp(step, '.motion.json')}", go)
+    return core.cached(step, "stand", f"v2:{sorted(loads.items())}:{core.side_stamp(step, '.motion.json')}", go)
 
 
 def _matrix(j, v):
