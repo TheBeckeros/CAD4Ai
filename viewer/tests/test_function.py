@@ -91,6 +91,19 @@ def main():
         assert function.text({"issues": [], "checked": {"path": "2 joints"}})[0].startswith("function: OK (path")
         assert "nothing checked" in function.text({"issues": [], "checked": {"path": "0 joints"}})[0]      # not a pass
         assert len(function.text(function.check(bf))) <= 7
+        assert "nothing checked" in function.text({"issues": [], "checked": {"joints": "reach 0 checked, shear 0 checked"}})[0]
+        assert "OK" in function.text({"issues": [], "checked": {"joints": "reach 10 checked, shear 0 checked"}})[0]
+
+        # a shaft in a bearing that nobody made turn: said once; a full turn of a hand-written motion needs no stop
+        a = cq.Assembly(name="sh")
+        a.add(cq.Workplane().circle(16).circle(7.5).extrude(9), name="LOZISKO_6002")
+        a.add(cq.Workplane().circle(7.5).extrude(40), name="HRIDEL")
+        sh = native.save(a, os.path.join(tmp, "sh.cad4ai"))
+        assert any("motion NOT judged" in x and "LOZISKO_6002" in x for x in function.text(function.check(sh)))
+        with open(os.path.join(tmp, "sh.motion.json"), "w", encoding="utf-8") as h:
+            json.dump({"joints": [{"name": "HRIDEL", "type": "revolute", "parts": ["HRIDEL"], "origin": [0, 0, 0], "axis": [0, 0, 1], "min": 0, "max": 360}]}, h)
+        r = function.check(sh)
+        assert not any("NOT judged" in x for x in function.text(r)) and not [i for i in r["issues"] if "no stop" in i["why"]], r
 
     print("test_function ok")
 

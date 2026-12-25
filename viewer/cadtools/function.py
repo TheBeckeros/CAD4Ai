@@ -178,7 +178,7 @@ def path(step, motion_data=None, budget=None):
         ends = {"max": hi + probe, "min": lo - probe}
         if jt == "press":
             ends.pop("min")
-        if jt == "rotate" and (hi - lo) >= 359:
+        if kind != "slide" and (hi - lo) >= 359:      # a full turn needs no stop, also in a hand-written motion.json
             ends = {}
         stops = {}
         if budget and time.time() - t0 > 2 * budget:
@@ -413,22 +413,39 @@ def check(step, max_parts=400, budget=None):
             res["issues"] += r["issues"]
             res["checked"]["bricks"] = (f"{r['boxes']} boxes of {r['custom']} custom parts" +
                                         (", layout (not an assembly)" if r.get("layout") else ""))
+        if not ((md or {}).get("joints")):      # nothing moves, though parts are there that exist only to let something move
+            res["still"] = sorted({core.variant_base(p["name"]).split("#")[0] for p in d["parts"]
+                                   if p.get("type") == "bearing" or MOVER.search(p["name"])})
         # a check that crashed is neither a pass nor a found fault: the result is incomplete (not ok, not cached)
         res["complete"] = not res["errors"]
         res["ok"] = res["complete"] and not any(i["level"] == "fail" for i in res["issues"])
         return res
-    return core.cached(step, "function", f"v2:b{budget}:m{max_parts}:{core.side_stamp(step, '.motion.json', '.limits.json')}:{_user_limits_stamp()}:" +
+    return core.cached(step, "function", f"v3:b{budget}:m{max_parts}:{core.side_stamp(step, '.motion.json', '.limits.json')}:{_user_limits_stamp()}:" +
                        core.module_version(__name__), go)
 
 
+MOVER = re.compile(r"lo[zž]isk|bearing|ozuben|(?<![a-z])gear(?!box.?case)|pastorek|pinion|(?<![a-z])pant(?![a-z])|z[aá]v[eě]s|hinge|carriage|voz[ií]k|"
+                   r"ball.?screw|kladk|pulley|řemenic|remenic|belt(?![a-z])|kliku|klik[ay](?![a-z])|crank", re.I)
+
+
 def text(res):
+    """The lines of the report, and what was not judged: a machine whose motion nobody described is no working one yet."""
+    L = _text(res)
+    if (res or {}).get("still"):
+        s = res["still"]
+        L.append(f"function: motion NOT judged: no part has a \"motion\" key in parts.json, yet these are made to move: {', '.join(s[:4])}"
+                 + (f" and {len(s) - 4} more" if len(s) > 4 else ""))
+    return L
+
+
+def _text(res):
     """Condensed lines for the hook report: one line when fine, else one line per issue (max 6)."""
     if not res:
         return []
     if res.get("complete") is False:
         return [f"function: INCOMPLETE, a check crashed (not a pass): " + "; ".join(res["errors"][:3])] + [f"  [{i['check']}/{i['level']}] {i['part']}: {i['why']}" for i in res["issues"][:4]]
     if not res["issues"]:
-        done = [f"{k}: {v}" for k, v in res["checked"].items() if not re.match(r"0 |no machine", str(v))]
+        done = [f"{k}: {v}" for k, v in res["checked"].items() if not re.match(r"0 |no machine", str(v)) and (not re.search(r" \d+ checked", str(v)) or re.search(r" [1-9]\d* checked", str(v)))]
         return ["function: OK (" + ", ".join(done) + ")" if done else "function: nothing checked (no motion, no \"adjust\" and no machine type: whether it works is not judged)"]
     stops = [i for i in res["issues"] if i["why"].startswith("no stop at")]
     rest = [i for i in res["issues"] if i not in stops]

@@ -220,8 +220,8 @@ def cmd_after(a):
         from cadtools.sc import bridge
         if r and r.get("ok") and not r.get("same") and bridge.enabled(a.step):
             bridge.start_sync(a.step)   # the save's own sync ran before these joints were derived
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as e:  # noqa: BLE001
+        L.append(f"  motion: not checked ({type(e).__name__}: {e})")
     from cadtools import report
     L += ["  " + x for x in report.assembly(a.step, d["parts_n"], a.max_parts)]
     try:

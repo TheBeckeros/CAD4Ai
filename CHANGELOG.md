@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- `function`: a full turn in a hand-written motion.json no longer asks for an end stop (three crank mechanisms); "OK (reach 0 checked ...)" is "nothing checked"; bearings,
+  gears and cranks without any described motion are named as not judged; a crash of the motion step is reported, no longer swallowed.
+
 ## [3.31.0] - 2026-12-25
 
 Rebuilds stay on the screen, nameless parts are known by their shape.
