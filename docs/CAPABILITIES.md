@@ -90,7 +90,8 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
   `routing.Router` (cables, hoses, pipes), `echain` (energy chains bolted at both ends).
 - **Threads**: cosmetic only (`threads`, `screws.mark_thread`): a smooth face with a pitch mark, the viewer draws the helix.
 - **Recognition**: `alike` (a nameless part of a foreign STEP known by its shape as a standard screw, nut, washer or bearing; neznámý šroub, cizí STEP; used by every check).
-- **Speed and records**: `cache` (`@cached_part`), `speed` (remembered booleans), `live` and `live_steps` (parts and every
+- **Speed and records**: `cache` (`@cached_part`), `speed` (remembered booleans), `later` (known geometry is made only when somebody looks at it; off:
+  `CAD4AI_LATER=0`), `timeline` (where the time of a build went, up to the picture: `python -B timeline.py MODEL`), `live` and `live_steps` (parts and every
   geometry step appear while the script runs; setting `live.steps`: new | always | off), `expect` (design intent in the script), `params` (the UPPER_CASE parameter block), `guard`, `explain`,
   `native` (the `.cad4ai` folder format), `function_limits` (size bounds per machine type), `selfenhance` (the log).
 

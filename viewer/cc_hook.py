@@ -1047,6 +1047,13 @@ def post(ev):
                            "No need to wait or to run them yourself.")
     if len(steps) > 2:
         reports.append(f"[CAD4Ai] +{len(steps) - 2} more changed models not checked")
+    if steps:
+        try:   # the hook's part of the change's time line
+            sys.path.insert(0, HERE)
+            from cadtools import timeline
+            timeline.write(steps[0], {"src": "hook", "ms": _model_mtime(steps[0]) * 1000, "ev": [["start", now], ["end", time.time()]]})
+        except Exception:  # noqa: BLE001 - only a measurement
+            pass
     if reports:
         txt = deliver_text([x if isinstance(x, tuple) else (None, x) for x in reports], str(ev.get("session_id") or ""), now, 3500)
         out({"hookSpecificOutput": {"hookEventName": event, "additionalContext": txt}})

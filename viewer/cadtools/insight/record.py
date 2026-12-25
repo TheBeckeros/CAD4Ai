@@ -17,6 +17,8 @@ import json
 import os
 import sys
 
+from .. import timeline
+
 _CUTS = []
 _ORIGIN = {}
 _STD = {}      # part name -> {"standard", "type", "pieces"} of a part placed from the library (parts.place)
@@ -76,6 +78,7 @@ def install():
                 o = _caller()
                 if o:
                     _ORIGIN[name] = o
+                    timeline.part(o)
             if name and getattr(obj, "_cad4ai_std", None):
                 _STD[name] = obj._cad4ai_std
         except Exception:  # noqa: BLE001 - never break a model script

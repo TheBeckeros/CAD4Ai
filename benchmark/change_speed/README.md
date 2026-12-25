@@ -9,6 +9,55 @@ and how fast the viewer draws it, with a section too. Always on a **copy** of th
 `serve.py` is the viewer's server with a home of its own; the page runs in a headless Chrome on the real graphics card. Set `DUM_VARIANTA=1`.
 Run nothing beside it: a test suite in the background doubles every number (the first runs of 2026-12-25 showed 30 s for 9).
 
+## By sections: `measure.mjs`
+Every build leaves a time line (`viewer/cadtools/timeline.py`; `python -B timeline.py MODEL` prints the last one; 3.5 ms for the house, off:
+`CAD4AI_TIMELINE=0`). `measure.mjs CASE` changes a copy in a home of its own, run by run, and prints the sections; first
+`node measure.mjs cube --prepare` (once, fills the caches). `turns.py TRANSCRIPT words` splits a turn with Claude into tools and model.
+
+3.37.0 before any change, 2026-12-25, house V1, median of 5 runs (min .. max) [s]:
+
+| | cube | cube, page hidden, checks started | window | cold: no warm process | small model |
+|---|---|---|---|---|---|
+| Python starts, hands over | 0.19 | 0.20 | 0.18 | 3.77 | 0.16 |
+| script builds | 4.86 | 5.39 | 6.80 | 6.33 | 0.04 |
+| save (parts, shapes, meshes, manifest) | 0.69 | 0.67 | 2.71 | 0.81 | 0.02 |
+| page is told | 0.05 | 0.69 | 0.05 | 0.12 | 0.08 |
+| page fetches, makes, draws | 0.76 | 0.42 (no frame) | 1.07 | 0.66 | 0.03 |
+| **start to picture** | **6.70** (6.1 .. 8.2) | **7.68** (6.7 .. 9.3) | **11.04** (9.8 .. 13.3) | **11.81** (9.4 .. 12.1) | **0.35** (0.31 .. 0.42) |
+
+- "checks started" covers only the first minute of the checks: each export replaces the job of the one before, none came to its end.
+- The hook passes over variants (`name@label`), so exports of the house start no checks at all; `--checks` starts the job itself.
+- A real turn ("remove the cube", 102 s): tools 74.7 s, model 27.7 s; one of its two builds (20.3 s) ran with the old value.
+
+### Known geometry is made only when somebody looks at it (`viewer/cadtools/later.py`, 2026-12-25)
+Of the 4.9 s of the script only 0.4 s were its own arithmetic (sampled); the rest made, read, moved and measured shapes that came out as
+before. So the script still runs whole, and an operation with known inputs gives a shape without geometry, with the digest of its result.
+No bookkeeping of which function reads which parameter is needed, and no change can be missed: another value is another key. Off:
+`CAD4AI_LATER=0`. Runs in turn with it on and off (`measure.mjs CASE --against CAD4AI_LATER=0`), median (min .. max) [s], start to picture:
+
+| | runs | off | on | goal |
+|---|---|---|---|---|
+| cube | 5 | 6.65 (6.47 .. 8.28) | **2.83** (2.63 .. 3.16) | 3, met |
+| window | 4 | 10.69 (8.73 .. 10.97) | **7.01** (6.53 .. 7.14) | 5, not met |
+| cold | 3 | 9.62 (9.57 .. 9.63) | **7.00** (6.92 .. 7.68) | 6, not met |
+| small model | 7 | 0.30 (0.26 .. 0.34) | 0.33 (0.30 .. 0.91) | 0.5, met; no difference beyond the spread |
+
+- "Off" has the rarer garbage collection too (`runner.run`): alone 2.55 -> 2.18 s for a whole run of the cube (5 runs each, no overlap).
+- What holds the window: script 3.3 (new geometry of the wall), shapes and meshes 2.0, the page 1.7. Cold: 2.7 before the script starts.
+- The milling machine (1092 parts) gains nothing: 1.31 on, 1.30 off.
+- After the save `expect()` loaded the whole model; it makes only the parts it names now (`core.WaitingInst`).
+- An `import` inside a function costs about 3 us and the runner's tracking of imports more: none in the paths taken 40 000 times.
+- **The same model?** `same.py SCRIPT FILE OLD NEW` builds a change fast and in full in two copies and compares parts, placement, colours,
+  volumes, boxes, records and output. No difference on 2026-12-25: house with the cube and with `X_LIVING` 8350 -> 8290 (3531 shape files the
+  same as without `later.py`), house `X_LIVING`, milling machine `BEAM_Y` and the small model against builds that remember nothing.
+  With nothing remembered the files may differ in the numbering of faces (parallel booleans), the measured parts may not. Two builds that
+  compute the same new operation at the same time also number differently: repeat `--exact` once.
+- 291 shape files of the house have a text other than the digest they are named after, with and without `later.py`: the text depends on which
+  faces a compound shares, the name on the first writing. Read and measured anew they are what the manifest says.
+- Measure only on a quiet PC: another session's build made the window take 34 s. `measure.mjs` waits for less than 15 % load before each run
+  and prints it. While others edit the repository, measure from a copy of `viewer/` and this folder: a changed file restarts the warm process.
+- The house itself: `OKNO_POKOJ_B_JIH` up to x = 2684 ends its script (a console 0 mm long), in 3.37 too.
+
 ## Results 2026-12-25 (16 threads, integrated AMD graphics)
 
 | | 3.34 | 3.35 |
@@ -34,7 +83,7 @@ Run nothing beside it: a test suite in the background doubles every number (the 
 - **Bounding boxes**: asking the store for the box of a plain block cost eight times the box.
 - **The page** waited for the copy of the version into the history (3500 files) and for a second Python that meshed the new shapes.
 - A profile lied twice: cProfile books C calls on the wrong Python line here, and a sampling thread sees mostly calls that release the
-  interpreter. Wrapping the suspects with `perf_counter` gave the truth. The garbage collector, the first suspect, takes 0.2 s.
+  interpreter. Wrapping the suspects with `perf_counter` gave the truth. The garbage collector, the first suspect, takes 0.2 s (measured again later: 0.4 s).
 - Splitting blobs from the index of the SQLite store: no gain (72 instead of 71 us a read).
 - Collision workers read only the parts of their pairs now; the check of a changed window still takes about 60 s, nearly all of it
   distances of wall-sized parts to their hundreds of neighbours. It runs below normal priority, nobody waits for it.

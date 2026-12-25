@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.39.0] - 2026-12-25
+
+A rebuild makes only the geometry that changed.
+
+### Changed
+- **Known geometry is made only when somebody looks at it** (`cadtools/later.py`): the script runs whole, but an operation whose
+  inputs were seen before gives a shape without geometry; the save recognises the unchanged part by its digest. House of 3646 parts, from
+  the start of the script to the picture: one part changed 6.7 -> 2.8 s, a window wider 10.7 -> 7.0 s, the first change after a pause
+  9.6 -> 7.0 s. Small models and the milling machine take as long as before. Off: `CAD4AI_LATER=0`.
+- `expect()` makes only the parts it names, not the whole model again.
+- The warm process looks for unused Python objects after the run instead of 300 times during it.
+
+### Added
+- A time line of every build up to the picture (`cadtools/timeline.py`), and in `benchmark/change_speed/`: `measure.mjs` (sections of a
+  change, before and after in turn), `same.py` (is a fast rebuild the same model as a full build), `turns.py` (tools and model time of a turn).
+
 ## [3.38.0] - 2026-12-25
 
 The library's sizes against a second source, and designations one can order by.

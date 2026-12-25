@@ -18,11 +18,12 @@ import hashlib
 import io
 import os
 import struct
+import sys
 import threading
 import time
 import zlib
 
-from . import core
+from . import core, later
 
 DIR = os.path.join(core.CACHE, "ops")
 VERSION = 1            # layout of keys and data
@@ -43,6 +44,19 @@ class _Store:
         self.path, self.db, self.pid, self.off = path, None, None, False
         self.new, self.used, self.lock = {}, set(), threading.RLock()
         self.ram, self.ram_size = {}, 0
+        self.notes = later.Notes(self)
+
+    def load_entry(self, key):
+        """One entry read past the memory (the notes of later.py)."""
+        with self.lock:
+            if key in self.new:
+                return self.new[key]
+            try:
+                row = self._open().execute("select d from ops where k = ?", (key,)).fetchone()
+                d = row[0] if row else None
+                return zlib.decompress(d[len(PACKED):]) if d is not None and d.startswith(PACKED) else d
+            except Exception:  # noqa: BLE001 - see the class
+                return None
 
     def _open(self):
         if self.db is None or self.pid != os.getpid():
@@ -140,12 +154,14 @@ class _Store:
 
     def close(self):
         with self.lock:
+            self.notes.save()
             self.flush()
             if self.db is not None and self.pid == os.getpid():
                 self.db.close()
             self.db = None
 
 
+later.speed = sys.modules[__name__]
 STORE = _Store(os.path.join(DIR, "ops.sqlite"))
 atexit.register(STORE.close)
 
@@ -174,6 +190,9 @@ def _handle(w):
 
 def shape_key(shape):
     """Digest of a shape's geometry, kept with the object while that is the same (`IsEqual`)."""
+    waits = later.waits(shape)
+    if waits is not None:
+        return waits.digest
     w = shape.wrapped
     if w is None or w.IsNull():
         raise _NoKey
@@ -187,9 +206,15 @@ def shape_key(shape):
 
 def _describe(h, v, owner):
     """Feed one argument into the hash; _NoKey when it cannot be described exactly."""
-    import cadquery as cq
     if v is None or isinstance(v, (bool, int, float, str)):
         h.update(f"{type(v).__name__}:{v!r};".encode())
+        return
+    cq = later.cq
+    if cq is None:
+        import cadquery as cq
+    if isinstance(v, cq.Shape):
+        i = owner(v) if owner else 0
+        h.update(b"i%d;" % i if i else b"s" + shape_key(v))
     elif isinstance(v, (list, tuple)):
         h.update(b"[")
         for x in v:
@@ -197,9 +222,6 @@ def _describe(h, v, owner):
         h.update(b"]")
     elif isinstance(v, cq.Vector):
         h.update(("v" + repr(v.toTuple())).encode())
-    elif isinstance(v, cq.Shape):
-        i = owner(v) if owner else 0
-        h.update(b"i%d;" % i if i else b"s" + shape_key(v))
     else:
         raise _NoKey
 
@@ -242,12 +264,22 @@ class _TextMemo:
         self.key = key
 
     def get(self):
-        d = STORE.get(self.key) if self.key else None
-        return d.hex() if d is not None and len(d) == 20 else None
+        if not self.key:
+            return None
+        d = STORE.notes.get(self.key) if later.on() else None
+        if d is None:
+            d = STORE.get(self.key)
+            if d is None or len(d) != 20:
+                return None
+            if later.on():
+                STORE.notes.put(self.key, d)
+        return d.hex()
 
     def put(self, sha1):
         if self.key:
             STORE.put(self.key, bytes.fromhex(sha1))
+            if later.on():
+                STORE.notes.put(self.key, bytes.fromhex(sha1))
 
 
 def text_memo(shapes):
@@ -275,8 +307,22 @@ def _shape_of(data):
     return cq.Shape.cast(s)
 
 
-def _remember(key, run, cls=None):
-    """The stored result of `key`, else run() stored. `cls`: class of the result (None: what the shape is)."""
+def _remember(key, run, cls=None, again=None):
+    """The stored result of `key`, else run() stored. `cls`: class of the result (None: what the shape is). `again()` gives the
+    run of an operation on its inputs as they are now: a result that is known then comes without its geometry (later.py)."""
+    if again is not None and later.on():
+        try:
+            def make():
+                same = again()
+                return lambda: _remember(key, same, cls)
+            out = later.recall(key, make)
+        except Exception:  # noqa: BLE001 - as without the note
+            out = None
+        if out is not None:
+            STATS["hit"] += 1
+            return out
+        return later.note(key, _remember(key, run, cls))
+
     def give(data):
         out = _shape_of(data)
         if cls is not None and type(out) is not cls:
@@ -323,7 +369,11 @@ def _bool_op(real):
             except Exception:  # noqa: BLE001 - not describable: compute
                 key = None
         run = lambda: real(self, args, tools, op, *rest, **kw)  # noqa: E731
-        return _carry(run() if key is None else _remember(key, run), [self] + args + tools)   # (a compound is given as its solids)
+
+        def again():
+            s, a, t = later._still(self), later._still(args), later._still(tools)
+            return lambda: real(s, a, t, op, *rest, **kw)
+        return _carry(run() if key is None else _remember(key, run, None, again), [self] + args + tools)   # (a compound is given as its solids)
     return op_
 
 
@@ -375,7 +425,11 @@ def _method(real, name, owned=False, same_class=False):
             except Exception:  # noqa: BLE001 - not describable (or an iterator, which is not read here): compute
                 key = None
         run = lambda: real(self, *a, **kw)  # noqa: E731
-        return _carry(run() if key is None else _remember(key, run, type(self) if same_class else None), [self])
+
+        def again():
+            s, b, k = later._still(self), later._still(a), {n: later._still(v) for n, v in kw.items()}
+            return lambda: real(s, *b, **k)
+        return _carry(run() if key is None else _remember(key, run, type(self) if same_class else None, again), [self])
     return method
 
 
@@ -393,7 +447,11 @@ def _class_method(real, name):
             except Exception:  # noqa: BLE001 - as above
                 key = None
         run = lambda: real(cls, *a, **kw)  # noqa: E731
-        return run() if key is None else _remember(key, run)
+
+        def again():
+            b, k = later._still(a), {n: later._still(v) for n, v in kw.items()}
+            return lambda: real(cls, *b, **k)
+        return run() if key is None else _remember(key, run, None, again)
     return method
 
 
@@ -402,12 +460,40 @@ def _class_method(real, name):
 def _box(real):
     def BoundingBox(self, tolerance=None):
         memo = self.__dict__.get("_cad4ai_box")
-        if memo is not None and memo[1] == tolerance and memo[0].IsEqual(self.wrapped):
+        if memo is not None and memo[1] == tolerance and "wrapped" in self.__dict__ and memo[0].IsEqual(self.wrapped):
             return memo[2]
+        digest = later.digest(self) if later.on() else None
+        if digest is not None:
+            v = STORE.notes.get(("box", digest, tolerance))
+            if v is not None:
+                STATS["box_hit"] += 1
+                return _box_of(v)
         box = _stored_box(real, self, tolerance)
+        if digest is not None and not box.wrapped.IsVoid():
+            STORE.notes.put(("box", digest, tolerance), _box_values(box))
         self.__dict__["_cad4ai_box"] = (_handle(self.wrapped), tolerance, box)
         return box
     return BoundingBox
+
+
+def _box_of(values):
+    from OCP.Bnd import Bnd_Box
+    from cadquery import BoundBox
+    *v, gap = values
+    b = Bnd_Box()
+    b.Update(*v)
+    b.SetGap(gap)
+    return BoundBox(b)
+
+
+def _box_values(box):
+    """(xmin, ymin, zmin, xmax, ymax, zmax, gap): what _box_of makes the same box from."""
+    b = box.wrapped
+    gap = b.GetGap()
+    b.SetGap(0.0)
+    v = b.Get()
+    b.SetGap(gap)
+    return (*v, gap)
 
 
 def _plain(w):
@@ -439,14 +525,9 @@ def _stored_box(real, shape, tolerance):
             key = h.digest()
             data = STORE.get(key)
             if data is not None:
-                from OCP.Bnd import Bnd_Box
-                import cadquery as cq
-                *v, gap = struct.unpack("<7d", data)
-                b = Bnd_Box()
-                b.Update(*v)
-                b.SetGap(gap)
+                box = _box_of(struct.unpack("<7d", data))
                 STATS["box_hit"] += 1
-                return cq.BoundBox(b)
+                return box
         except Exception:  # noqa: BLE001 - measure it
             pass
     t = time.perf_counter()
@@ -454,12 +535,7 @@ def _stored_box(real, shape, tolerance):
     STATS["box"] += 1
     slow = time.perf_counter() - t >= MIN_BOX
     if key is not None and (slow or KEEP_MB) and not box.wrapped.IsVoid():
-        b = box.wrapped
-        gap = b.GetGap()
-        b.SetGap(0.0)
-        v = b.Get()
-        b.SetGap(gap)
-        (STORE.put if slow else STORE._hold)(key, struct.pack("<7d", *v, gap))
+        (STORE.put if slow else STORE._hold)(key, struct.pack("<7d", *_box_values(box)))
     return box
 
 
@@ -480,12 +556,12 @@ def _entities(real):
 
 # ---------------------------------------------------------------- install
 
-def _wrap(owner, name, make):
+def _wrap(owner, name, make, mark="_cad4ai"):
     raw = owner.__dict__.get(name)
     if raw is None:
         return
     real = raw.__func__ if isinstance(raw, classmethod) else raw
-    if getattr(real, "_cad4ai", False):
+    if getattr(real, mark, False):
         return
     w = make(real)
     for a in ("__name__", "__qualname__", "__doc__"):
@@ -493,7 +569,7 @@ def _wrap(owner, name, make):
             setattr(w, a, getattr(real, a))
         except (AttributeError, TypeError):
             pass
-    w._cad4ai = True
+    setattr(w, mark, True)
     setattr(owner, name, classmethod(w) if isinstance(raw, classmethod) else w)
 
 
@@ -508,6 +584,7 @@ def install():
         _wrap(cq.Shape, "_bool_op", _bool_op)
         _wrap(cq.Shape, "clean", lambda f: _method(f, "clean", same_class=True))
         _wrap(cq.Workplane, "_findType", _found)
+        later.install(_wrap)     # before _moved, which marks what comes out of it
         for n in ("translate", "rotate", "mirror", "moved", "located", "transformShape", "copy"):
             _wrap(cq.Shape, n, _moved)
         _wrap(cq.Solid, "sweep",lambda f: _class_method(f, "sweep"))

@@ -175,7 +175,8 @@ def test_store_survives_the_process_and_damage(tmp_path):
     c.close()
 
 
-def test_damaged_entry_is_computed_again(store):
+def test_damaged_entry_is_computed_again(store, monkeypatch):
+    monkeypatch.setenv("CAD4AI_LATER", "0")     # the store itself; with shapes made later: test_later.py
     r = _box().cut(_box(4))
     for k in list(store.new):
         store.new[k] = b"rubbish"

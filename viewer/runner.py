@@ -10,6 +10,7 @@ OpenCascade writes straight to the file descriptor arrives as other lines and is
 """
 import builtins
 import contextlib
+import gc
 import importlib
 import io
 import json
@@ -65,10 +66,11 @@ def _exec_source(script, source):
 
 def run(script, source=None, out=None, err=None, argv=None, cwd=None):
     """`out`, `err`: where the script prints (buildd.py sends it on); without them the end of it is in the result."""
-    from cadtools import native
+    from cadtools import native, timeline
     from cadtools.insight import record
 
     record.reset()   # what an earlier script of this process added
+    timeline.begin(script)
     folder, args, start = os.path.dirname(os.path.abspath(script)), argv or [], cwd
     out, err = out or io.StringIO(), err or io.StringIO()
     code, t0 = 0, time.time()
@@ -90,6 +92,9 @@ def run(script, source=None, out=None, err=None, argv=None, cwd=None):
             return result
         return importing
 
+    # Python looks for unused objects 300 times while a house is built: seldom instead, 2.55 -> 2.18 s. forget() cleans up after the run.
+    often = gc.get_threshold()
+    gc.set_threshold(100000, 20, 100)
     builtins.__import__ = track_import(real_import)
     importlib.import_module = track_import(real_import_module)
     try:
@@ -106,12 +111,14 @@ def run(script, source=None, out=None, err=None, argv=None, cwd=None):
         traceback.print_exc(file=err)
         code = 1
     finally:
+        gc.set_threshold(*often)
         builtins.__import__ = real_import
         importlib.import_module = real_import_module
         ex = sys.modules.get("cadtools.expect")  # design-intent checks of this run (see cadtools/expect.py)
         if ex is not None:
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), contextlib.suppress(Exception):
                 ex.flush()
+        timeline.end()
         os.chdir(cwd)
         sys.argv = argv
         native._RUN_REDIRECT = previous_redirect
@@ -135,12 +142,12 @@ def run(script, source=None, out=None, err=None, argv=None, cwd=None):
 
 def forget():
     """The shapes of the last run go: a house left 150 MB behind each time."""
-    import gc
-    from cadtools import core, native
+    from cadtools import core, native, speed
     core.PART_BREP.clear()
     core._COMPOUNDS.clear()
     core._LOCAL.clear()
     native._FRESH.clear()
+    speed.STORE.notes.end()
     gc.collect()
 
 

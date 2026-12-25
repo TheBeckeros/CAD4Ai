@@ -3,7 +3,9 @@ import os
 import sys
 import tempfile
 
-os.environ.update(CAD4AI_HOME=tempfile.mkdtemp(), CAD4AI_SC_SERVE="0", CAD4AI_NO_RESPAWN="1")
+if "cad4ai-speed" not in os.environ.get("CAD4AI_HOME", ""):   # measure.mjs brings a home of its own
+    os.environ["CAD4AI_HOME"] = tempfile.mkdtemp()
+os.environ.update(CAD4AI_SC_SERVE="0", CAD4AI_NO_RESPAWN="1")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "viewer"))
 import server as S  # noqa: E402
 

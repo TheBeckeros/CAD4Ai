@@ -482,6 +482,21 @@ class Inst:
         return (self.info or {}).get("material", "")
 
 
+class WaitingInst(Inst):
+    """A solid of a part that was just saved without its geometry (later.py): made when a check asks for the shape."""
+    __slots__ = ("_make", "_shape")
+
+    @property
+    def shape(self):
+        if self._shape is None:
+            self._shape, self._make = self._make(), None
+        return self._shape
+
+    @shape.setter
+    def shape(self, make):
+        self._make, self._shape = (make, None) if callable(make) else (None, make)
+
+
 def variant_base(path):
     """`path` without the variant label of its file name: m/assy@red.cad4ai -> m/assy. Only the file name is split:
     an "@" in a parent folder (m@site/assy.cad4ai) is part of the folder, not a variant."""
@@ -557,6 +572,20 @@ def add_leaf(out, used, info, nm, shape, key, path, fp=None):
                         fp if fp is None or len(solids) == 1 else f"{fp}#{i + 1}"))
 
 
+def add_waiting(out, used, info, nm, place, count, key, path, fp):
+    """add_leaf for a part whose geometry is not made: place() gives its placed shape, `count` is its number of solids."""
+    owner, names = leaf_names(used, nm, count)
+    got = []
+
+    def solid(i):
+        if not got:
+            got.extend(solids_of(place()))
+        return got[i]
+    for i, name in enumerate(names):
+        out.append(WaitingInst(name, lambda i=i: solid(i), f"{key}:{i}", _info_for(info, nm), path, owner,
+                               fp if count == 1 else f"{fp}#{i + 1}"))
+
+
 _LOADED = {}
 
 
@@ -627,10 +656,18 @@ class PartBrep:
     that text (remembered over runs by the geometry: a save of an unchanged part writes nothing)."""
 
     def __init__(self, obj, shapes):
-        import cadquery as cq
         from . import speed
-        self.obj, self.comp, self._data = obj, cq.Compound.makeCompound(shapes).wrapped, None
-        self.memo = speed.text_memo(shapes)
+        self.obj, self.shapes, self._comp, self._data = obj, list(shapes), None, None
+        self.memo = speed.text_memo(self.shapes)
+
+    @property
+    def comp(self):
+        """The compound; made when it is asked for (an unchanged part of a rebuild never is: later.py)."""
+        if self._comp is None:
+            import cadquery as cq
+            self._comp = cq.Compound.makeCompound(self.shapes).wrapped
+            _COMPOUNDS[id(self._comp)] = self
+        return self._comp
 
     @property
     def data(self):
@@ -664,8 +701,12 @@ def part_brep(obj, shapes):
     hit = PART_BREP.get(id(obj))
     if hit is None or hit.obj is not obj:
         hit = PART_BREP[id(obj)] = PartBrep(obj, shapes)
-        _COMPOUNDS[id(hit.comp)] = hit
     return hit
+
+
+def real(shape):
+    """The TopoDS shape of a leaf (native._leaves gives a PartBrep for one whose geometry is not made yet)."""
+    return shape.comp if isinstance(shape, PartBrep) else shape
 
 
 def compound_brep(shape):

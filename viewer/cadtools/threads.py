@@ -166,18 +166,23 @@ def find(shape):
     return [x for x in _scan(shape) if x[5]]
 
 
+def radii():
+    """The radii of all marked faces: a shape without a cylinder of one of them has no mark."""
+    return {k[1] for k in MARKS} | {k[1][1] for k in SCOPED}
+
+
 def _scan(shape):
     """find() with the faces said to be plain (pitch 0)."""
     if not MARKS and not SCOPED:
         return []
     from .famreg import _sig as solid_sig
-    radii = {k[1] for k in MARKS} | {k[1][1] for k in SCOPED}
+    marked = radii()
     out = []
     for so in shape.Solids():
         ss = None
         for f in so.Faces():
             ad, cyl = _cyl(f)
-            if ad is None or round(cyl.Radius(), 4) not in radii:
+            if ad is None or round(cyl.Radius(), 4) not in marked:
                 continue
             k = _sig(f, cyl)
             ss = ss or solid_sig(so)

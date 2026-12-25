@@ -246,7 +246,18 @@ function partState(saved, p) {
   return saved?.[p.stateKey] ?? (saved && Object.hasOwn(saved, p.name) ? saved[p.name] : undefined);
 }
 
+/** The page's part of a change's time line (cadtools/timeline.py): sent once the new picture is drawn. */
+let pageTimes = null;
+const pageMark = name => pageTimes?.push([name, Date.now()]);
+function pageDrawn(info) {
+  const ev = pageTimes;
+  pageTimes = null;
+  if (!ev || info.live || info.preview) return;
+  const send = () => { ev.push([document.hidden ? 'hidden' : 'frame', Date.now()]); api('/api/timeline', { ms: info.mtimeMs, ev }).catch(() => { }); };
+  if (document.hidden) send(); else requestAnimationFrame(() => requestAnimationFrame(send));   // a hidden page draws no frames
+}
 async function loadModel(info, keepCamera) {
+  pageTimes = [['told', Date.now()]];
   if (model.info && tabKey(model.info.path) !== tabKey(info.path)) rememberTabCamera();
   $('loading').classList.add('on');
   let srcs, source, exact = false;
@@ -276,7 +287,9 @@ async function loadModel(info, keepCamera) {
       srcs = srcs.concat([{ name: refPath.split(/[\\/]/).pop().replace(/\.stl$/i, ''), positions: Float32Array.from(geo.attributes.position.array), normals: null, index: null, faceRanges: null, color: new THREE.Color(0x8fb4ff) }]);
     }
   }
+  pageMark('fetched');
   const next = stageParts(srcs);  // the current scene stays intact if any part fails
+  pageMark('staged');
   await seedProjectState(info);
   if (ghost.id && model.info && tabKey(model.info.path) !== tabKey(info.path)) clearGhost();
   if (!keepCamera) isolated = null;
@@ -330,6 +343,7 @@ async function loadModel(info, keepCamera) {
   if (!DASH) renderCuts();
   homeAfterLoad(info, keepCamera); thumbLater(); loadCages();
   invalidate(1500);
+  pageMark('placed'); pageDrawn(info);
   if (paramT) {
     const tot = (performance.now() - paramT.t0 + paramT.script) / 1000;
     renderParamsState(`${paramT.preview ? 'Preview, not saved. ' : ''}Done in ${tot.toFixed(1)} s (script ${(paramT.script / 1000).toFixed(2)} s${paramT.warm === false ? ', cold start' : ''}, model reload ${((performance.now() - paramT.t0) / 1000).toFixed(1)} s): ${paramT.changes.join(', ')}`);

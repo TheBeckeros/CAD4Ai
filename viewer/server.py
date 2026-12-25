@@ -624,6 +624,13 @@ class Handler(BaseHTTPRequestHandler):
                 note_opened(path)
                 return self._send(200, {"ok": True, "path": path})
 
+            if url.path == "/api/timeline":   # when the page had the change on the screen (cadtools/timeline.py)
+                cur, ev = current(), body.get("ev")
+                if cur and isinstance(ev, list) and len(ev) < 20:
+                    from cadtools import timeline
+                    timeline.write(cur["path"], {"src": "page", "ms": float(body["ms"]),
+                                                 "ev": [[str(k)[:30], float(t) / 1000] for k, t in ev]})
+                return self._send(200, {"ok": True})
             if url.path == "/api/open":
                 path = os.path.abspath(body.get("path") or (parse_qs(url.query).get("path") or [""])[0])
                 if not is_model(path):

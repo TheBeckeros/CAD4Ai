@@ -181,7 +181,9 @@ def _send(info, script):
         with c:
             c.settimeout(3)
             f = c.makefile("rw", encoding="utf-8", newline="\n")
-            f.write(json.dumps({"key": info["key"], "script": script, "argv": sys.argv[1:], "cwd": os.getcwd(), "env": dict(os.environ)}) + "\n")
+            from . import timeline
+            f.write(json.dumps({"key": info["key"], "script": script, "argv": sys.argv[1:], "cwd": os.getcwd(),
+                                "env": {**os.environ, "CAD4AI_TL": timeline.ticket()}}) + "\n")
             f.flush()
             if not json.loads(f.readline() or "{}").get("ok"):
                 return None

@@ -35,6 +35,11 @@ def _ordered_selectors():
 
 
 def _install():
+    import atexit
+    from . import timeline
+    if timeline._CUR is None and getattr(sys.modules.get("__main__"), "__file__", None):
+        timeline.begin()   # a script in its own process; the warm ones begin with each script (runner.run)
+        atexit.register(timeline.end)   # registered first, so it runs after the checks of expect()
     _ordered_selectors()
     from . import speed
     speed.install()

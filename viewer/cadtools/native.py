@@ -21,7 +21,7 @@ import tempfile
 import threading
 import time
 
-from . import core, fsutil, threads
+from . import core, fsutil, later, threads, timeline
 
 EXT = ".cad4ai"
 MANIFEST = "manifest.json"
@@ -89,7 +89,10 @@ def save(obj, path):
     elif out := os.environ.get("CAD4AI_OUT"):
         folder = os.path.join(out, os.path.basename(folder))
     stem = os.path.splitext(os.path.basename(folder))[0]
-    shapes = _write(folder, stem, _leaves(obj, stem), source=source)
+    timeline.mark("built")
+    leaves = _leaves(obj, stem, waiting=True)
+    timeline.mark("leaves")
+    shapes = _write(folder, stem, leaves, source=source)
     lv = sys.modules.get(__package__ + ".live")
     if lv is not None:
         lv.finish()
@@ -106,6 +109,7 @@ def save(obj, path):
         rc.flush(folder)
     from . import speed
     speed.STORE.close()   # the build is done: its operations are kept for the next run, the file is let go
+    timeline.mark("exported")
     return folder
 
 
@@ -136,9 +140,10 @@ def leaf_name(cands, path, solids_before, stem):
     return stem if not path else f"part{solids_before + 1}"
 
 
-def _leaves(obj, stem):
+def _leaves(obj, stem, waiting=False):
     """The leaves of a model as its STEP export has them: name, shape at identity (a node's shapes as one compound),
-    world placement, colour, sub-shape colours [(subshape, colour)], names of the enclosing assemblies."""
+    world placement, colour, sub-shape colours [(subshape, colour)], names of the enclosing assemblies.
+    `waiting`: a part whose shapes have no geometry yet (later.py) comes as its core.PartBrep instead."""
     import cadquery as cq
     from OCP.TopLoc import TopLoc_Location
     if isinstance(obj, (cq.Workplane, cq.Shape)):
@@ -147,7 +152,13 @@ def _leaves(obj, stem):
         return [{"name": stem, "shape": comp, "loc": TopLoc_Location(), "color": None, "subs": [], "path": []}]
     if not isinstance(obj, cq.Assembly):
         raise TypeError(f"cannot save {type(obj).__name__} as a model")
-    out, comps, n = [], {}, [0]
+    out, comps, uncounted, n = [], {}, [], [0]
+
+    def before():
+        """Solids of the parts so far; counted only for a part that has no name of its own."""
+        n[0] += sum(len(core.solids_of(core.real(s))) for s in uncounted)
+        uncounted.clear()
+        return n[0]
 
     def walk(node, loc, path):
         loc = loc * node.loc
@@ -155,18 +166,18 @@ def _leaves(obj, stem):
             path = [stem]  # a lone root part sits in an assembly named after the file, as in its STEP
         # a name the script gave is the user's own (BODY, Body): only an empty one is replaced; the generic-name
         # rule is for what foreign STEP writers put in (leaf_name below, used by the STEP conversion)
-        nm = node.name if not TRANSLATOR.match(node.name or "") else leaf_name((node.name,), path, n[0], stem)
+        nm = node.name if not TRANSLATOR.match(node.name or "") else leaf_name((node.name,), path, before(), stem)
         if node.obj is not None and node.shapes:
             k = id(node.obj)
             if k not in comps:  # one compound per part object: its copies share the shape (and its hash)
-                c = core.part_brep(node.obj, node.shapes).comp
-                comps[k] = (node.obj, c, len(core.solids_of(c)))
+                c = core.part_brep(node.obj, node.shapes)
+                comps[k] = (node.obj, c if waiting and c.shapes and all(later.waits(s) for s in c.shapes) else c.comp)
             out.append({"name": f"{node.name}_part" if node.children else nm, "shape": comps[k][1],
                         "loc": loc.wrapped, "color": node.color,
                         "subs": [(s.wrapped, c) for s, c in node._subshape_colors.items()],
                         # a node with own shape and children holds it as "<name>_part"
                         "path": path + [nm] if node.children else path})
-            n[0] += comps[k][2]
+            uncounted.append(comps[k][1])
         for ch in node.children:
             walk(ch, loc, path + [nm])
     walk(obj, cq.Location(), [])
@@ -225,6 +236,21 @@ def _put_shape(sdir, shape):
 PROPS = ("solids", "faces", "vol", "area", "com", "bbox")
 
 
+def _known(part, subs, prev, sdir):
+    """The hash of a part without geometry (core.PartBrep) that the model holds already, measured and written, else None. Not for
+    one with coloured faces, nor for one that may have thread marks of this run (threads.py): those are read off the geometry."""
+    h = part.memo.get()
+    h = h and h[:16]
+    e = prev.get(h) if h else None
+    if subs or not isinstance(e, dict) or not all(k in e for k in PROPS) or not os.path.isfile(os.path.join(sdir, h + ".brep")):
+        return None
+    if threads.MARKS or threads.SCOPED:
+        have = later.radii(part.shapes)
+        if have is None or threads.radii().intersection(have):
+            return None
+    return h
+
+
 def _shape_entry(shape, fmap):
     vol, area, com = core.props(shape)
     bb = core.bbox(shape)
@@ -274,7 +300,14 @@ def _write_locked(folder, name, leaves, source=None, known=None):
     shapes, instances, done, fcs = {}, [], {}, {}
     for lf in leaves:
         shp = lf["shape"]
+        if id(shp) not in done and isinstance(shp, core.PartBrep):
+            h = _known(shp, lf["subs"], prev, sdir)
+            if h is not None:     # as in the manifest before: nothing of it is looked at
+                if h not in shapes:
+                    shapes[h] = {k: prev[h][k] for k in (*PROPS, "threads") if prev[h].get(k) is not None or k in PROPS}
+                done[id(shp)] = (shp, h, None)
         if id(shp) not in done:
+            asked, shp = shp, core.real(shp)
             fmap = _face_map(shp)
             h = _put_shape(sdir, shp)
             if h not in shapes:
@@ -285,11 +318,11 @@ def _write_locked(folder, name, leaves, source=None, known=None):
                 th = threads.entries(shp, fmap) or (e.get("threads") if ok else None)
                 if th:
                     shapes[h]["threads"] = th
-            done[id(shp)] = (shp, h, fmap)  # the shape is kept so its id is not reused meanwhile
-        _, h, fmap = done[id(shp)]
+            done[id(asked)] = (asked, h, fmap)  # the shape is kept so its id is not reused meanwhile
+        shp, h, fmap = done[id(lf["shape"])]
         k = (id(shp), id(lf["subs"]))  # a STEP part label's instances share one list of coloured sub-shapes
         if k not in fcs:
-            fcs[k] = _face_colors(fmap, lf["subs"])
+            fcs[k] = _face_colors(fmap or _face_map(core.real(shp)), lf["subs"]) if lf["subs"] else {}
         fc = fcs[k]
         shapes[h].setdefault("face_colors", fc)  # the shape's colours are its first instance's
         ins = {"name": lf["name"], "shape": h, "m": _matrix(lf["loc"]), "color": _rgb(lf["color"]), "path": lf["path"]}
@@ -299,8 +332,11 @@ def _write_locked(folder, name, leaves, source=None, known=None):
     man = {"format": "cad4ai", "v": 1, "name": name, "units": "mm", "saved": time.strftime("%Y-%m-%dT%H:%M:%S"),
            "plugin": _plugin_version(), "source": _source(folder) if source is None else source, "shapes": shapes,
            "instances": instances}
+    timeline.mark("shapes")
     _mesh_new(folder, man, {h: shp for shp, h, _ in done.values()})
+    timeline.mark("meshes")
     fsutil.atomic_write(os.path.join(folder, MANIFEST), json.dumps(man, ensure_ascii=False, separators=(",", ":")))
+    timeline.saved(folder)
     for sub, h_of in (("shapes", lambda f: f[:-5] if f.endswith(".brep") else None),
                       ("mesh", lambda f: f.split("-", 1)[0] if f.endswith(".bin") else None)):
         try:
@@ -333,7 +369,8 @@ def _mesh_new(folder, man, shapes, budget=4.0):
             if time.time() > end:
                 break
             # on a copy: the shape of the script stays without triangles
-            own = speed._shape_of(speed._bytes(shapes[h].wrapped if hasattr(shapes[h], "wrapped") else shapes[h])).wrapped
+            s = core.real(shapes[h])
+            own = speed._shape_of(speed._bytes(s.wrapped if hasattr(s, "wrapped") else s)).wrapped
             _write_mesh_cache(os.path.join(folder, "mesh", f"{h}-q{q}.bin"), _local_mesh_blob(own, 2 ** (q / 4) / 1000))
     except Exception:  # noqa: BLE001 - only a head start for the viewer, never a reason for a failed save
         pass
@@ -406,8 +443,12 @@ def load(path, side=None):
     out, used = [], {}
     for ins in m["instances"]:
         h, mx = ins["shape"], ins["m"]
-        shp = _located(shapes[h], mx)
-        core.add_leaf(out, used, info, ins["name"], shp, h, "/".join(ins.get("path") or []), f"{h}|{_mkey(mx)}")
+        path, fp = "/".join(ins.get("path") or []), f"{h}|{_mkey(mx)}"
+        if isinstance(shapes[h], core.PartBrep):   # just saved, its geometry never made: a check of three parts makes three
+            core.add_waiting(out, used, info, ins["name"], lambda s=shapes[h], mx=mx: _located(s.comp, mx),
+                             m["shapes"][h]["solids"], h, path, fp)
+            continue
+        core.add_leaf(out, used, info, ins["name"], _located(shapes[h], mx), h, path, fp)
     return out
 
 
