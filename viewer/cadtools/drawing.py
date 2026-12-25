@@ -827,7 +827,8 @@ def _title_block(sh, name, material, mass, scale, extra, count, nm, lang):
             sh.line([(x + cx, yy), (x + cx + cw, yy), (x + cx + cw, yy + h), (x + cx, yy + h), (x + cx, yy)], "dim")
             big = head == t["part"]
             sh.text(x + cx + 1.2, yy + h - 2.4, head, 1.6)
-            sh.text(x + cx + 1.2, yy + 1.4, val, 3.2 if big else 2.4, bold=big)
+            size = min(3.2 if big else 2.4, (cw - 2) / max(1, .72 * len(str(val))))      # a long name gets smaller, it does not run over the next field
+            sh.text(x + cx + 1.2, yy + 1.4, val, size, bold=big)
         yy += h
     sh.line([(x, y), (x, yy), (W - 10, yy)], "frame")
     # first angle symbol
@@ -836,6 +837,75 @@ def _title_block(sh, name, material, mass, scale, extra, count, nm, lang):
     a = np.linspace(0, 2 * math.pi, 37)
     for r in (1.6, 2.6):
         sh.line(np.c_[cx + 10 + r * np.cos(a), cy + r * np.sin(a)], "dim")
+
+
+def blank(step, name, sheet=None, lang="en"):
+    """The sheet with the flat blank of a bent part, or None when it is no bent sheet."""
+    from . import unfold
+    try:
+        inst, u = unfold.of(step, name)
+    except unfold.NoBlank:
+        return None
+    if not u["bends"]:
+        return None
+    info, f = inst.info or {}, lambda v: _fmt(v, lang)
+    geo = {"vis": [], "thin": [], "hid": [], "axis": []}
+    ext = Extent([np.array([0, u["size"][0]]), np.array([0, u["size"][1]]), np.array([0, u["t"]])])
+    ext.axes = tuple(np.eye(3))
+    v = View("front", np.eye(3), geo, ext)
+    v.xs, v.ys, rounds, arcs = [0, u["size"][0]], [0, u["size"][1]], {}, {}
+    for w in [u["face"].outerWire(), *u["face"].innerWires()]:
+        for e in w.Edges():
+            line = e.geomType() == "LINE"
+            q = np.array([(p.x, p.y) for p in e.positions(np.linspace(0, 1, 2 if line else 49))])
+            geo["vis"].append(q)
+            if line and e.Length() > .05:
+                for k, to in ((0, v.xs), (1, v.ys)):
+                    if abs(q[0][k] - q[1][k]) < 1e-3:
+                        to.append(q[0][k])
+            elif e.geomType() == "CIRCLE" and e.IsClosed():
+                c = e.arcCenter()
+                rounds.setdefault(round(2 * e.radius(), 2), []).append((c.x, c.y))
+                _cross(v, (c.x, c.y), e.radius())
+                v.xs.append(c.x)
+                v.ys.append(c.y)
+            elif e.geomType() == "CIRCLE":
+                arcs.setdefault(round(e.radius(), 1), []).append(tuple(q[len(q) // 2]))
+    for rad, at in arcs.items():
+        v.notes.append((max(at, key=lambda p: p[1] + 1e-3 * p[0]), 1e-6, (f"{len(at)}× " if len(at) > 1 else "") + f"R{f(rad)}"))
+    for d, at in rounds.items():
+        v.notes.append((max(at, key=lambda p: p[1] + 1e-3 * p[0]), d / 2, (f"{len(at)}× " if len(at) > 1 else "") + f"⌀{f(d)}"))
+    for b in u["bends"]:
+        a, c = np.array(b["a"]), np.array(b["b"])
+        geo["axis"].append(np.array([a, c]))
+        (v.xs if abs(a[0] - c[0]) < 1e-3 else v.ys if abs(a[1] - c[1]) < 1e-3 else []).append(a[0] if abs(a[0] - c[0]) < 1e-3 else a[1])
+    names = [sheet] if sheet else ["A4", "A3", "A2"]
+    for nm in names:
+        W, Hh = SHEETS[nm]
+        s = next((q for q in SCALES if _fits({"front": v}, q, W - 20, Hh - 20)), SCALES[-1])
+        if s >= .2 or nm == names[-1]:
+            break
+    sh = Sheet(W, Hh)
+    sh.line([(10, 10), (W - 10, 10), (W - 10, Hh - 10), (10, Hh - 10), (10, 10)], "frame")
+    left, _, above = v.room(s)
+    o = (12 + left, Hh - 12 - above - v.size(s)[1])
+    v.draw(sh, *o, s, lang)
+    for p in geo["axis"]:
+        sh.line(np.clip(p * s, -2.5, v.size(s) + 2.5) + o, "axis")
+    word = {"UP": "nahoru", "DOWN": "dolů"} if lang == "cs" else {"UP": "up", "DOWN": "down"}
+    for b in u["bends"]:
+        a, c = np.array(b["a"]) * s + o, np.array(b["b"]) * s + o
+        rot = math.degrees(math.atan2(*(c - a)[::-1]))
+        if rot > 90.01 or rot <= -89.99:
+            a, c, rot = c, a, rot - math.copysign(180, rot)
+        n = np.array([-math.sin(math.radians(rot)), math.cos(math.radians(rot))])
+        sh.text(*((a + c) / 2 + n * .8), f"{word[b['dir']]} {f(b['angle'])}° R{f(b['r'])}", 2.2, "middle", rot)
+    g = u["area"] * u["t"] * core.density_of(info.get("material")) / 1000
+    extra = {**(info.get("drawing") or {}), "notes": []}
+    t = {"en": ("flat blank", "developed by DIN 6935; the workshop's own bend allowance wins"), "cs": ("rozvin", "rozvinuto podle DIN 6935, přednost má vlastní přídavek dílny")}[lang]
+    _title_block(sh, f"{inst.owner}: {t[0]}, t {f(u['t'])}", info.get("material") or "?", f"{f(g / 1000)} kg" if g >= 100 else f"{f(g)} g", f"{f(s)}:1" if s >= 1 else f"1:{f(1 / s)}", extra, _count(step, inst), nm, lang)
+    sh.text(14, 14, t[1])
+    return sh
 
 
 def write(step, names, out, sheet=None, lang="en"):
@@ -854,6 +924,10 @@ def write(step, names, out, sheet=None, lang="en"):
             sh.dxf(out)
         else:
             pages.append((sh, sh.svg()))
+        b = blank(step, n, None, lang) if ext == ".html" else None
+        if b is not None:                              # a bent sheet: its blank on a page of its own
+            pages.append((b, b.svg()))
+            r["blank"] = True
     if ext == ".svg":
         fsutil.atomic_write(out, pages[0][1])
     elif ext == ".html":

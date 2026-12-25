@@ -47,6 +47,7 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
 | In what order it goes together, sub-assemblies, what cannot be assembled; exploded view without tokens (postup montáže, rozklad, návod, exploded view) | `assembly M [--write] [--base PART]` (`cadtools/assemble.py`, kernel `_block`) | cad-explode |
 | A workshop drawing of a made part: views, section, dimensions, holes, threads, title block (výkres, kóty, dílenský výkres, DXF, drawing) | `drawing M [PART ...] [--out F.svg|.dxf|.html] [--sheet A3] [--lang cs]` (`cadtools/drawing.py`) | cad-tools |
 | The whole assembly on paper: item numbers, parts list, exploded picture for a manual (výkres sestavy, pozice, kusovník, návod k montáži) | `drawing M --assembly` or `--exploded` (`cadtools/asmdraw.py`) | cad-tools |
+| The flat blank of a bent sheet part from its shape, also a foreign STEP (rozvin plechu, DXF na laser, unfold) | `unfold M PART [--out F.dxf]` (`cadtools/unfold.py`) | cad-tools |
 | Which fits a part needs, from the bearings, pins, seals and keys on it (uložení, tolerance, k6, H7, lícování) | `fits M [PART]` (`cadtools/fits.py`); the drawing writes them in brackets until confirmed | cad-tools |
 | Surface quality, form numbers | `form` (continuity, curvature, fairness, draft, metrics, render) | cad-form |
 | Whole-design review | `inspect`, `review`, `scan`, `understand`, `ask`, `contract`, `hotspots`, `mutate` | cad-review |

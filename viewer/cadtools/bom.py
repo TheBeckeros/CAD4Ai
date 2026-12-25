@@ -57,7 +57,8 @@ def _pieces(step):
         s = man["shapes"][ins["shape"]]
         i = core._info_for(info, ins["name"]) or {}
         b = s.get("bbox") or [0] * 6
-        out.append({"name": ins["name"], "where": i.get("subassembly") or "/".join((ins.get("path") or [])[1:]), "shape": ins["shape"], "info": i,
+        thin = 2 * (s.get("vol") or 0) / s["area"] if s.get("area") else 0      # a sheet: about its thickness
+        out.append({"name": ins["name"], "bent": .3 < thin < 9 and min(b[k + 3] - b[k] for k in range(3)) > 2.5 * thin, "where": i.get("subassembly") or "/".join((ins.get("path") or [])[1:]), "shape": ins["shape"], "info": i,
                     "vol": s.get("vol") or 0.0, "box": sorted((b[k + 3] - b[k] for k in range(3)), reverse=True)})
     return out
 
@@ -211,6 +212,8 @@ def bom(step, bar=BAR, kerf=KERF, sets=1, lang="en"):
         sheet = i.get("sheet") or {}
         r = {"name": name, "all": [p["name"] for p in ps], "n": len(ps) * sets, "material": mat or None, "size": [round(x, 1) for x in ps[0]["box"]],
              "kg_each": round(ps[0]["vol"] * rho / 1e6, 3), "how": i.get("process"), "where": _places(ps)}
+        if ps[0]["bent"]:
+            r["bent"] = True                           # perhaps a bent sheet: `unfold` knows
         if sheet.get("flat"):
             r["blank"] = {"t": sheet["t"], "flat": sheet["flat"], "bends": len(sheet.get("bends") or [])}
         out["make"].append(r)
