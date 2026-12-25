@@ -41,6 +41,14 @@ def main():
             bad.append(f"seat moved by {shift}: {r['kind']} (expected {kind}), depth {r.get('depth_max')}, overlap {r.get('overlap_mm3')}")
         if kind == "clearance" and not (0 < r["d"] <= 0.5 / math.cos(0)):
             bad.append(f"seat moved by {shift}: distance {r['d']}")
+    # a ball in a freeform shell, in the middle and off it: the bounded search finds the same nearest place
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_NurbsConvert
+    shell = cq.Workplane().sphere(60).cut(cq.Workplane().sphere(50)).cut(cq.Workplane().box(200, 200, 100, centered=(True, True, False)).translate((0, 0, 30)))
+    shell = BRepBuilderAPI_NurbsConvert(shell.val().wrapped, True).Shape()
+    for at, want in ((0, 10.0), (-7, 3.0)):
+        r = free.distance(shell, cq.Workplane().sphere(40).translate((0, 0, at)).val().wrapped)
+        if r is None or abs(r[0] - want) > 1e-3:
+            bad.append(f"ball in a shell at {at}: {r} (expected {want})")
     if bad:
         print("FAIL\n  " + "\n  ".join(bad))
         return 1

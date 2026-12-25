@@ -248,8 +248,13 @@ def distance(a, b, starts=8):
     A, B = _samples(a)[0], _samples(b)[0]
     if not len(A) or not len(B):
         return None
-    d, j = cKDTree(B).query(A)
+    # half a million points of a lamp shade, most of them far from the small part in it, where a search is dearest (12 s). A few
+    # points say how far the nearest can be at most; only starts within `slack` of the best are used below, nothing beyond is looked for
+    tree, slack = cKDTree(B), 0.02 * np.ptp(A, 0).max() + 1
+    few = tree.query(A[::max(1, len(A) // 300)])[0].min()
+    d, _ = tree.query(A, distance_upper_bound=few + slack + 1e-6)
     order, picked = np.argsort(d), []
+    order = order[:np.isfinite(d).sum()]
     apart = np.ptp(A, 0).max() / 25
     for i in order[:4000]:
         if all(np.linalg.norm(A[i] - A[k]) > apart for k in picked):
@@ -260,7 +265,7 @@ def distance(a, b, starts=8):
     onto = lambda p, near: near(p)  # noqa: E731
     best = None
     for i in picked:
-        if best is not None and d[i] > best[0] + 0.02 * np.ptp(A, 0).max() + 1:
+        if best is not None and d[i] > best[0] + slack:
             break
         p, last = A[i], math.inf
         for _ in range(30):

@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 - `function` keeps the answer for every joint whose parts and surroundings did not change; joints the hook had no time for are done at the next export (a controller with
   five freeform buttons: 26 s every time and never finished, now 0 s unless a button changes). `assembly`, `reach` and `stand` share one mesh (freeform lamp: 18 to 11 s).
+- Distances from big freeform parts: the search for the nearest place is bounded (lamp shade against its bulb 12 to 0.5 s, same result).
 
 ## [3.32.0] - 2026-12-25
 
