@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.32.0] - 2026-12-25
+
+Can the key and the hand get there?
+
 ### Added
 - **Can the key get there?** (`cad4ai reach M`): hex keys (ISO 2936), sockets and spanners in real sizes are put on every screw and nut and turned. A fault when the parts
   the screw holds leave no room; otherwise which part has to wait. After an export of up to 150 parts Claude is told the faults. The same for hands: a finger tip at buttons,
