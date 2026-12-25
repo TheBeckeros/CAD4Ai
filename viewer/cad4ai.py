@@ -41,6 +41,7 @@
   cad4ai index    [folders..]  /  cad4ai find "text"      search your own CadQuery scripts
   cad4ai can      [WORDS..] [--full]          does the plugin already do this? no words: orientation; --full: everything
   cad4ai where    M.cad4ai "window room b"    which source lines, parameters and parts it is: before a change, instead of searching
+  cad4ai change   M.cad4ai NAME=350 | lib.py:89 "old" "new" ...   change values in the source, check them, build: one command
   cad4ai standard M.cad4ai                    custom parts that match a standard one by shape (design rule 21)
   cad4ai setup    [--fix]                     is CAD4Ai set up on this PC? (a new PC: setup/setup.ps1 does everything)
 Results are cached (~/.CAD4Ai/cache); a second call on an unchanged file is instant.
@@ -826,6 +827,15 @@ def cmd_where(a):
         _text(where.text(r))
 
 
+def cmd_change(a):
+    """Change values in the model's source, check that they are written, build: one command."""
+    from cadtools import change
+    code, lines = change.change(a.model, a.changes, a.env)
+    _text(lines)
+    if code:
+        sys.exit(code)
+
+
 def cmd_standard(a):
     """Custom parts that match a standard one by shape (design rule 21)."""
     from cadtools import standard
@@ -1097,6 +1107,9 @@ def main(argv=None):
     s = add("where", cmd_where, "model")
     s.add_argument("words", nargs="+")
     s.add_argument("--json", action="store_true")
+    s = add("change", cmd_change, "model")
+    s.add_argument("changes", nargs="+", help='NAME=VALUE, or FILE.py:LINE "old text" "new text"; as many as belong to one build')
+    s.add_argument("--env", action="append", default=[], help="NAME=VALUE for the script (default: as its last build had), or none")
     add("standard", cmd_standard, "step")
     s = add("setup", cmd_setup)
     s.add_argument("--fix", action="store_true", help="install missing packages, create the app folder and its lib copy")

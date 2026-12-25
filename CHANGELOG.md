@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.42.0] - 2026-12-25
+
+Change and build in one command.
+
+### Added
+- **`cad4ai change M WALL_T=350`** or `change M lib.py:89 "old" "new"` (several at once): writes the values into the model's source, reads them
+  back, builds, and says which parts changed. When one change does not fit, nothing is written and nothing is built. The script gets the
+  arguments and environment variables of its last build (a variant stays that variant). Before, it took a read, an edit and a run.
+- `where` prints that command with the file, line or parameter it found.
+
 ## [3.41.0] - 2026-12-25
 
 A changed wall on the screen sooner.

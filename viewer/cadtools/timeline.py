@@ -9,6 +9,7 @@ noting a point costs microseconds. Off: CAD4AI_TIMELINE=0. Read it: python -B ti
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 
@@ -68,6 +69,18 @@ def ticket():
     return json.dumps({"id": os.urandom(5).hex(), "ev": [["python", process_start()], ["ask", time.time()]]})
 
 
+def asks(script):
+    """Names of the environment variables a script asks for itself (`change` builds it with those of the last time). Not the plugin's own,
+    and never one that looks like a secret."""
+    try:
+        with open(script, encoding="utf-8") as f:
+            names = re.findall(r"(?:environ(?:\.get\(|\[)|getenv\()\s*[\"'](\w+)[\"']", f.read())
+    except (OSError, ValueError, TypeError):
+        return []
+    return [n for n in dict.fromkeys(names) if not n.startswith("CAD4AI_") and not re.search("KEY|TOKEN|SECRET|PASS|CREDENTIAL", n, re.I)
+            and n not in ("HOME", "USERPROFILE", "TEMP", "TMP", "PATH", "APPDATA", "LOCALAPPDATA")]
+
+
 def begin(script=None):
     """A build starts in this process."""
     global _CUR, _LAST
@@ -79,7 +92,8 @@ def begin(script=None):
         _CUR = {"id": t["id"], "ev": list(t["ev"]), "warm": True}
     except (ValueError, KeyError, TypeError):
         _CUR = {"id": os.urandom(5).hex(), "ev": [] if script else [["python", process_start()]], "warm": bool(script)}
-    _CUR.update(files={}, model=None, aside=0)
+    script = script or getattr(sys.modules.get("__main__"), "__file__", None)
+    _CUR.update(files={}, model=None, aside=0, env={k: os.environ[k] for k in asks(script) if k in os.environ})
     _LAST = time.time()
     _CUR["ev"].append(["go", _LAST])
 
@@ -124,7 +138,7 @@ def end():
     cur, _CUR = _CUR, None
     if cur and cur["model"]:
         cur["ev"].append(["end", time.time()])
-        write(cur["model"], {"src": "build", "id": cur["id"], "ms": cur["ms"], "warm": cur["warm"], "aside": cur["aside"], "ev": cur["ev"],
+        write(cur["model"], {"src": "build", "run": {"argv": sys.argv[1:], "env": cur["env"]}, "id": cur["id"], "ms": cur["ms"], "warm": cur["warm"], "aside": cur["aside"], "ev": cur["ev"],
                              "files": {k: round(v, 3) for k, v in cur["files"].items()}})
 
 
@@ -145,7 +159,7 @@ def read(model, n=5):
         t0, first = b["ev"][0][1], {}
         for k, t in ev:
             first.setdefault(k, round(t - t0, 3))
-        out.append({"id": b["id"], "ms": b["ms"], "warm": b["warm"], "aside": b.get("aside", 0), "t0": t0, "files": b["files"], "ev": first})
+        out.append({"id": b["id"], "run": b.get("run"), "ms": b["ms"], "warm": b["warm"], "aside": b.get("aside", 0), "t0": t0, "files": b["files"], "ev": first})
     return out
 
 

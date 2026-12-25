@@ -82,7 +82,8 @@ Bent sheet metal: `cadtools.sheet` (real radii, flat blank by DIN 6935). A part 
 | Need | Command |
 |---|---|
 | Any geometry question, many per call | `query M "bbox P" "dist A B" "overlap A B" "faces P >Z" "holes P" "section P Z=120" "at x,y,z" "largest 5"` |
-| Where to change it: source lines, parameters, parts for a wish in words | `where M "okno pokoj b"`, then edit and run in one message |
+| Where to change it: source lines, parameters, parts for a wish in words | `where M "okno pokoj b"` |
+| Change values and build at once (not Edit and then the script): checked first, built as the last time (`--env NAME=VALUE`) | `change M WALL_T=350`, `change M lib.py:89 "1400, 2600" "1200, 2800"`, several in one call; bigger edits: Edit, then run |
 | What is in it / what changed | `summary M`, `diff M` |
 | Collisions, what holds each part, screws reachable, shaft parts retained, function | `collide`, `attach`, `access`, `retain`, `function` |
 | Pictures: whole, a detail, a cut | `views M [--highlight A] [--focus PART_] [--clip "y>=0"]`, then Read the PNG |

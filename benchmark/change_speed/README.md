@@ -111,6 +111,13 @@ one after the other, because two builds that compute the same cut at the same ti
 window and `X_LIVING` (73 shapes from helpers) with `--exact`, milling machine `BEAM_Y`, small model. Meshes made from a shape and from its text may
 divide a face along another diagonal (44 of 3546, in 3.40 too).
 
+### A live change, and `change` (3.42)
+"Make the window in room B 1600" on the real house, 2026-12-25, no viewer open: 34 s from the prompt to the saved model. Before the build about
+6 s of tools (`where` 1.7, Read 0.2, Edit 1.5 + 1.7, a guarded build that rightly did not start 0.7), the rest Claude thinking and writing. The
+build took 14.7 s, not 4.6: the first of this model with 3.39+, nothing noted yet; the same script again 1.8 s.
+- `cad4ai change` edits, reads back and builds in one call: 0.35 s before the script starts (4 runs: 4.8 to 5.1 s in all, the script alone
+  4.3 to 4.5 s). With `where` (0.7 s) about 1.1 s of tools instead of 6; goal 2 s. Not yet seen in a live turn, hooks not counted.
+
 ## Results 2026-12-25 (16 threads, integrated AMD graphics)
 
 | | 3.34 | 3.35 |

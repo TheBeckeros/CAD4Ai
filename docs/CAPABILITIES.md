@@ -22,7 +22,7 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
 - AUTOMATIC: a failing script gets a diagnosis; an export gets validity, diff, expect(), collisions, what holds each part,
   screw access and motion reported back. Zero collisions does not prove that it works, and a check can be wrong too.
 - CHANGE of an existing model, fast: `where M "window room b"` names the source lines, parameters and parts (instead of searching
-  the files); then edit and run the script in ONE message. The viewer shows it on export; big checks report later, do not wait for them.
+  the files); then `change M WALL_T=350` or `change M lib.py:89 "old" "new"` edits, checks and builds in ONE command. The viewer shows it on export; big checks report later, do not wait for them.
 - FIND: `cad4ai can <words>` (Czech or English) searches commands, tables and the part library. Syntax and conventions:
   skill cad-tools, before the first model.
 <!-- brief: end -->
@@ -35,6 +35,7 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
 | Collisions / clearances (kolize), fastener reach and shear | `collide`, `joints` | cad-tools |
 | Does it hold, come apart, work (not only fit); a shaft that slides out of its housing, a shaft seal the wrong way round (gufero obráceně, posuvná hřídel; `cadtools/axial.py`, in `retain`) | `attach`, `access`, `retain`, `function`, `verify` | cad-tools, design-rules 4, 11, 18 |
 | Where is it made: the line, parameter and parts to change for a wish in everyday words (kde to je v kódu, uprav okno, změň rozměr, find in script) | `where M "okno pokoj b"` (`cadtools/where.py`) | cad-tools |
+| Change a value and build, in one command (uprav a postav, změň rozměr, edit and rebuild); nothing is built when an edit does not fit | `change M WALL_T=350`, `change M lib.py:89 "old" "new"`, several at once (`cadtools/change.py`) | cad-tools |
 | Rebuilds that take a second instead of a fresh Python (rychlost, pomalý skript, warm) | by itself: `python model.py` runs in the warm process `viewer/buildd.py` once it was built before (`cadtools/warm.py`; off: `CAD4AI_WARM=0`) | cad-tools |
 | Edit parts.json / motion.json | `set` (validated; never a json script), `partsjson`, `motion` | cad-tools |
 | Script fails, or check before running | `doctor`, `lint` | cad-tools |

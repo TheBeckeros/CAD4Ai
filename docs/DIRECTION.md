@@ -1,6 +1,6 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.41.0 -->
+<!-- reviewed: 3.42.0 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
@@ -47,7 +47,7 @@ Every doubt is decided by four principles:
 | 3.34 | Small screens | panels of any width, buttons of a row always visible, collapse all, display style of a sub-assembly |
 | 3.35 | No waiting | a wish in words -> `where` -> warm build -> picture; sections of big models at full speed, hatched, dragged in the view |
 | 3.36 | It fits | every counterpart tool cut, filled with its part and measured; one standard for part, table and check; a shaft from a list; bearing life |
-| 3.39-3.41 | Only what changed | a rebuild makes only the geometry a change touches; every build leaves a time line up to the picture; a warm process ready after a pause; new shapes finished by helpers while the script goes on |
+| 3.39-3.42 | Only what changed | a rebuild makes only the geometry a change touches; every build leaves a time line up to the picture; a warm process ready after a pause; new shapes finished by helpers while the script goes on; `change` edits, checks and builds in one command |
 
 **The pattern (use it to predict):** every stage built a capability, then found it was not USED - the tables in 0 of
 102 models, the review loop never run, 17 of 49 commands untouched for 90 days, lessons left in scratch folders. The

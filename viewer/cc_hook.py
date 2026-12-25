@@ -804,14 +804,21 @@ def _output_text(ev):
     return "\n".join(parts)
 
 
+def _scripts_in(ev):
+    """The .py files a command names, and the one `cad4ai change` built (it prints it)."""
+    cmd = str((ev.get("tool_input") or {}).get("command", ""))
+    out = [next(g for g in m.groups() if g) for m in PY_IN_CMD.finditer(cmd)]
+    if "cad4ai" in cmd and " change " in cmd:
+        out = re.findall(r"^script: (.+\.py)\s*$", _output_text(ev), re.M) + out
+    return out
+
+
 def _failed_script(ev, cwd):
     """(script, traceback text) of a CadQuery script the command ran, if its output shows a traceback."""
     text = _output_text(ev)
     if "Traceback" not in text:
         return None
-    cmd = str((ev.get("tool_input") or {}).get("command", ""))
-    for m in PY_IN_CMD.finditer(cmd):
-        p = next(g for g in m.groups() if g)
+    for p in _scripts_in(ev):
         p = p if os.path.isabs(p) else os.path.join(cwd, p)
         if os.path.isfile(p) and not os.path.basename(p).startswith((".cad4ai_", "cad4ai", "cc_hook")) and _is_cq(p):
             return p, text
@@ -820,10 +827,8 @@ def _failed_script(ev, cwd):
 
 def _script_dirs(ev, cwd):
     """Folders of the CadQuery scripts a shell command ran."""
-    cmd = str((ev.get("tool_input") or {}).get("command", ""))
     out = []
-    for m in PY_IN_CMD.finditer(cmd):
-        p = next(g for g in m.groups() if g)
+    for p in _scripts_in(ev):
         p = p if os.path.isabs(p) else os.path.join(cwd, p)
         d = os.path.dirname(os.path.abspath(p))
         if d not in out and os.path.isfile(p) and _is_cq(p):

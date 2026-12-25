@@ -48,7 +48,7 @@ def _script(path):
 def where(path, words):
     script, man = _script(path)
     stems = _stems(words)
-    out = {"ok": bool(script and stems), "script": script, "words": stems, "parts": [], "lines": [], "params": []}
+    out = {"ok": bool(script and stems), "script": script, "model": os.path.abspath(path), "words": stems, "parts": [], "lines": [], "params": []}
     if not out["ok"]:
         out["error"] = "no words to look for" if script else "the script of this model is not known; give the .py instead"
         return out
@@ -133,6 +133,11 @@ def text(r):
     if r["parts"]:
         out.append(f"{r['parts_n']} parts, by the line that adds them:")
         out += [f"  {g['at']}: {g['n']}x {', '.join(g['names'])}{' ...' if g['n'] > 3 else ''}" for g in r["parts"]]
+    if r["lines"] or r["params"]:
+        cli = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "cad4ai.py")
+        what = [f'{r["lines"][0]["at"]} "old text" "new text"'] if r["lines"] else []
+        what += [f"{r['params'][0]['name']}=VALUE"] if r["params"] else []
+        out.append(f'change it, check it and build in ONE command (several changes at once too): python "{cli}" change "{r["model"]}" ' + "   or   ".join(what))
     if len(out) == 1:
         out.append("nothing fits these words; fewer or other words (names in the model: cad4ai summary M)")
     return out
