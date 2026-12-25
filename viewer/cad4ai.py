@@ -617,6 +617,12 @@ def cmd_assembly(a):
     core.emit(assemble.assembly(a.step, a.base, a.write, a.limit))
 
 
+def cmd_fits(a):
+    """Fits proposed for made parts from the bearings, pins, seals and keys that sit on them (cadtools/fits.py)."""
+    from cadtools import fits
+    core.emit(fits.report(a.step, a.part))
+
+
 def cmd_drawing(a):
     """Workshop drawings of made parts, measured on the shape (cadtools/drawing.py)."""
     from cadtools import bom, drawing
@@ -996,6 +1002,8 @@ def main(argv=None):
     s.add_argument("--base", help="the part everything is put on (default: the largest)")
     s.add_argument("--write", action="store_true", help="<model>.explode.json for the viewer: play the disassembly, exploded view")
     s.add_argument("--limit", type=int, default=60, help="steps in the answer")
+    s = add("fits", cmd_fits, "step")
+    s.add_argument("part", nargs="?")
     s = add("drawing", cmd_drawing, "step")
     s.add_argument("parts", nargs="*", help="part names; none = every made part, a page each")
     s.add_argument("--out", help=".svg or .dxf of one part, .html of several to print")

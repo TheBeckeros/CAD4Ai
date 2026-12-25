@@ -38,7 +38,7 @@ assert r["scale"] == "1:1" and r["sheet"] == "A4" and not r["turned"], r
 assert {"0", "10", "35", "90", "100", "60", "50", "30", "20", "11"} <= set(t), t                        # edges, holes, depth of the counterbore
 assert "4× ⌀9, ⌀15 ↧9 through" in t and "⌀30 through" in t and "⌀6 ↧25" in t and "4× R6" in t, t
 assert "M6 through" in t and not any(re.match(r"⌀5 ", x) for x in t), t                                                          # the tapped hole is a thread, not a bore of 5 mm
-assert any("material" in x for x in r["ask"]) and any("fits" in x for x in r["ask"]) and "?" in t
+assert any("material" in x for x in r["ask"]) and "?" in t
 
 t, r, sh = texts("SHAFT", lang="cs")
 assert r["turned"] and r["views"] == ["front"] and {"0", "40", "70", "105"} <= set(t) and "104" not in t, t

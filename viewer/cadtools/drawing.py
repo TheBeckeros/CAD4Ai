@@ -7,6 +7,7 @@ tolerances come from parts.json ("drawing": {"fits": {"25": "k6"}, "tolerance": 
 import html
 import math
 import os
+import re
 
 import numpy as np
 
@@ -16,8 +17,8 @@ SHEETS = {"A4": (297, 210), "A3": (420, 297), "A2": (594, 420)}
 SCALES = (10, 5, 2, 1, .5, .2, .1, .05, .02)
 H = 2.5           # [mm] height of the figures
 GAP = 4.0         # [mm] between two labels of a row
-T = {"en": {"thru": "through", "mat": "Material", "mass": "Mass", "scale": "Scale", "tol": "General tolerances", "sheet": "Sheet", "part": "Part", "n": "Pieces", "ra": "Surface", "edges": "Edges"},
-     "cs": {"thru": "skrz", "mat": "Materiál", "mass": "Hmotnost", "scale": "Měřítko", "tol": "Všeobecné tolerance", "sheet": "List", "part": "Díl", "n": "Kusů", "ra": "Povrch", "edges": "Hrany"}}
+T = {"en": {"thru": "through", "mat": "Material", "mass": "Mass", "scale": "Scale", "tol": "General tolerances", "sheet": "Sheet", "part": "Part", "n": "Pieces", "ra": "Surface", "edges": "Edges", "prop": "Fits in brackets are proposals"},
+     "cs": {"thru": "skrz", "mat": "Materiál", "mass": "Hmotnost", "scale": "Měřítko", "tol": "Všeobecné tolerance", "sheet": "List", "part": "Díl", "n": "Kusů", "ra": "Povrch", "edges": "Hrany", "prop": "Uložení v závorkách je návrh k potvrzení"}}
 
 
 # ---------------------------------------------------------------- what the part is
@@ -119,6 +120,28 @@ def _frame(shape, sf, turned):
     lead = lambda v: v * (1 if v[int(np.argmax(np.abs(v)))] > 0 else -1)  # noqa: E731
     x, y = lead(x), lead(y)
     return np.array([x, y, np.cross(x, y)])
+
+
+class Fits:
+    """Fits by diameter as parts.json states them; else what fits.py proposes for that very seat, in brackets."""
+
+    def __init__(self, given, proposed):
+        self.given, self.proposed, self.used = given, proposed, []
+
+    def __call__(self, d, bore, at, axis=None):
+        k = f"{round(d, 3):g}"
+        if k in self.given:
+            return f" {self.given[k]}"
+        got = []
+        for r in self.proposed:
+            u = np.array(r["dir"])
+            if abs(r["d"] - d) < .03 and (r["kind"] == "bore") == bore and np.linalg.norm(np.cross(np.array(at) - np.array(r["foot"]), u)) < .05 \
+                    and r["t0"] - .1 <= np.array(at) @ u <= r["t1"] + .1:
+                got.append(r)
+        if not got:
+            return ""
+        self.used += [g for g in got if g not in self.used]
+        return f" ({'/'.join(dict.fromkeys(g['fit'] for g in got))})"
 
 
 # ---------------------------------------------------------------- views
@@ -247,7 +270,7 @@ def _holes(shape, marks):
             for t0, t1, r in (reversed(run) if flip else run):
                 th = next((m for m in marks if abs(abs(np.dot(m["a"], a)) - 1) < 1e-4 and np.linalg.norm(np.cross(m["o"] - o, a)) < .02 and abs(m["r"] - r) < .15 * r
                            and m["lo"](o, a) < t1 - .01 and m["hi"](o, a) > t0 + .01), None)
-                steps.append({"d": 2 * r, "depth": abs((t0 if flip else t1) - top), "thread": th and th["text"], "thread_len": th and th["len"]})
+                steps.append({"d": 2 * r, "depth": abs((t0 if flip else t1) - top), "mid": abs((t0 + t1) / 2 - top), "thread": th and th["text"], "thread_len": th and th["len"]})
             holes.append({"axis": out, "at": o + a * top, "steps": steps, "through": open_lo and open_hi, "r": max(p[2] for p in run)})
     pins = [c for c in cyl if not c["concave"] and c["ang"] >= 1.9 * math.pi]
     return holes, pins, cyl
@@ -287,9 +310,9 @@ def _hole_text(h, n, lang, fits):
     bits = []
     for s in h["steps"]:
         last = s is h["steps"][-1]
-        d = s["thread"] or f"⌀{f(s['d'])}" + (f" {fits[k]}" if (k := f"{s['d']:g}") in fits else "")
+        d = s["thread"] or f"⌀{f(s['d'])}" + fits(s["d"], True, h["at"] - h["axis"] * s["mid"])
         if s is not main:
-            bits.append(f"⌀{f(s['d'])}" + ("" if last and h["through"] else f" ↧{f(s['depth'])}"))
+            bits.append(d + ("" if last and h["through"] else f" ↧{f(s['depth'])}"))
         elif h["through"]:
             bits.insert(0, d + (f" ↧{f(s['thread_len'])}" if s["thread"] and s["thread_len"] < s["depth"] - .5 and len(h["steps"]) == 1 else ""))
         else:
@@ -494,7 +517,11 @@ def drawing(step, name, sheet=None, lang="en"):
     inst = core.find(core.load(step), [name])[0]
     shape, info = inst.shape, inst.info or {}
     extra = info.get("drawing") or {}
-    fits, ask = {str(k): v for k, v in (extra.get("fits") or {}).items()}, []
+    from . import fits as F
+    seats, open_ = F.seats(step)
+    ask = [a for a in open_ if inst.owner in a.split(" on ")[0].split(" and ")]
+    fits = Fits({str(k): v for k, v in (extra.get("fits") or {}).items()}, seats.get(inst.owner) or [])
+    extra = {**extra, "notes": [*(extra.get("notes") or []), *F.rules(step, inst.owner, lang)]}
     sf = _surfaces(shape)
     turned = _axis_of(sf)
     holes, pins, cyl = _holes(shape, _marks(inst, step))
@@ -530,7 +557,7 @@ def drawing(step, name, sheet=None, lang="en"):
                 continue
             t = sorted((foot + d * c[k]) @ X for k in ("t0", "t1"))
             ends += t
-            front.notes.append((((t[0] + t[1]) / 2, yc + c["r"]), 1e-6, f"⌀{f(2 * c['r'])}" + (f" {fits[k]}" if (k := f"{round(2 * c['r'], 3):g}") in fits else "")))
+            front.notes.append((((t[0] + t[1]) / 2, yc + c["r"]), 1e-6, f"⌀{f(2 * c['r'])}" + fits(2 * c["r"], c["concave"], foot + d * (c["t0"] + c["t1"]) / 2)))
         cones, bev = _chamfers(sf, X, o), []
         for t0, t1, rr, ang in cones:
             bev += [t0, t1]
@@ -572,14 +599,13 @@ def drawing(step, name, sheet=None, lang="en"):
         for c in pins:      # round pins of a part that is not turned: their diameter where they are seen as circles
             d, foot = np.array(c["dir"]), np.array(c["foot"])
             if lying is not None and abs(d @ X) > .9999:       # beside the shaft, as for a turned part
-                t, k = ((foot + d * c["t0"]) @ X + (foot + d * c["t1"]) @ X) / 2, f"{round(2 * c['r'], 3):g}"
-                front.notes.append(((t, float(foot @ Y) + c["r"]), 1e-6, f"⌀{f(2 * c['r'])}" + (f" {fits[k]}" if k in fits else "")))
+                t = ((foot + d * c["t0"]) @ X + (foot + d * c["t1"]) @ X) / 2
+                front.notes.append(((t, float(foot @ Y) + c["r"]), 1e-6, f"⌀{f(2 * c['r'])}" + fits(2 * c["r"], False, foot + d * (c["t0"] + c["t1"]) / 2)))
                 front.geo.setdefault("axis", []).append(np.array([[front.lo[0] - 3, foot @ Y], [front.hi[0] + 3, foot @ Y]]))
                 continue
             v = next((v for v in views.values() if abs(d @ v.R[2]) > .9999), None)
             if v is not None:
-                k = f"{round(2 * c['r'], 3):g}"
-                v.notes.append((tuple(v.R[:2] @ foot), c["r"], f"⌀{f(2 * c['r'])}" + (f" {fits[k]}" if k in fits else "")))
+                v.notes.append((tuple(v.R[:2] @ foot), c["r"], f"⌀{f(2 * c['r'])}" + fits(2 * c["r"], False, foot + d * (c["t0"] + c["t1"]) / 2)))
                 _cross(v, v.R[:2] @ foot, c["r"])
         for v in views.values():
             v.notes = _same(v.notes)
@@ -594,9 +620,7 @@ def drawing(step, name, sheet=None, lang="en"):
         ask.append("no material")
     if not extra.get("tolerance"):
         ask.append("general tolerance not given (parts.json drawing.tolerance), ISO 2768-m written as the usual choice")
-    seats = [s for s in sf if s[0] == "cyl"]
-    if seats and not fits:
-        ask.append("no fits given (parts.json drawing.fits, e.g. {\"25\": \"k6\"}): seats of bearings, pins and slides need them")
+    ask += dict.fromkeys(f"⌀{g['d']:g} {g['fit']} is proposed ({g['why']}): confirm it in parts.json drawing.fits" for g in fits.used)
     if extra.get("ra") is None:
         ask.append("no surface roughness given (parts.json drawing.ra)")
 
@@ -804,6 +828,8 @@ def _title(sh, inst, info, extra, s, nm, lang, f, count):
     a = np.linspace(0, 2 * math.pi, 37)
     for r in (1.6, 2.6):
         sh.line(np.c_[cx + 10 + r * np.cos(a), cy + r * np.sin(a)], "dim")
+    if any("(" in str(v[2]) and re.search(r"\([a-zA-Z]{1,2}\d", str(v[2])) for k, _, v in sh.items if k == "text"):
+        extra = {**extra, "notes": [*(extra.get("notes") or []), t["prop"]]}
     for i, n in enumerate(extra.get("notes") or []):
         sh.text(14, 14 + 4 * i, n)
 

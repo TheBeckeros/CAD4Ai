@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Workshop drawings** (`cad4ai drawing M [PART]`, Build window): views in first angle projection with hidden edges, a section when the inside matters, running
   dimensions, diameters, holes with depth, counterbore and thread, corner radii, chamfers, a picture in space, a title block; SVG, DXF, or a page per part to print. Every
   number is measured on the exact shape; fits, tolerances and roughness are taken from parts.json or asked for. 23 made parts of a milling machine in 37 s.
+- **Fits proposed** (`cad4ai fits M`): bearing seats, dowel pins, shaft seals, keyed hubs, keyways and ring grooves with the reason and its assumption; on the
+  drawing in brackets until a person confirms them. Two made parts on one diameter are asked about.
 - **Order of assembly, computed** (`cad4ai assembly M [--write]`, "Work out the order" in the Build window and the exploded view): in what order and direction
   the parts go together, which of them form sub-assemblies on the bench, and what cannot be put together as modelled. No tokens; a milling
   machine of 1092 parts takes 72 s. With `--write` the viewer plays it and shows an exploded view in which nothing overlaps.
