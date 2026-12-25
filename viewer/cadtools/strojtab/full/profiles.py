@@ -174,7 +174,8 @@ BAR_FLAT = {12: [5, 6, 7, 8], 14: [5, 6, 7, 8], 16: [5, 6, 7, 8, 10], 18: [5, 6,
 for _b in (35, 40, 45, 50, 55, 60, 65, 70, 80, 90, 100, 110, 120, 130, 140, 150):
     BAR_FLAT[_b] = list(_FLAT_H)
 # sheets: thin ČSN 42 5301 thicknesses; thick ČSN 42 5310 step rule
-SHEET_THIN = [0.5, 0.55, 0.6, 0.7, 0.8, 0.9, 1.0, 1.3, 1.5, 1.8, 2.0, 2.2, 2.5, 2.8]
+# 1.2 is not in the book's row; it is an ordinary cold-rolled thickness in the trade
+SHEET_THIN = [0.5, 0.55, 0.6, 0.7, 0.8, 0.9, 1.0, 1.2, 1.3, 1.5, 1.8, 2.0, 2.2, 2.5, 2.8]
 SHEET_THICK_STEPS = [(3, 5, 0.5), (5, 26, 1.0), (20, 60, 2.0), (60, 200, 5.0)]
 SHEET_FORMATS = [(1000, 2000), (1250, 2500), (1500, 3000), (1600, 3200), (2000, 4000)]
 

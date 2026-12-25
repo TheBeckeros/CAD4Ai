@@ -357,8 +357,8 @@ def cached(path, tool, args, fn, version=None):
         res = fn()
         if isinstance(res, dict):
             res.setdefault("seconds", round(time.time() - t0, 1))
-            if res.get("complete") is False:
-                return res  # an incomplete result (a check could not run) is not kept: the next call tries again
+            if res.pop("again", False) or res.get("complete") is False:
+                return res  # incomplete (a check could not run, or ran out of time and gets further next time): not kept, tried again
         tmp = cp + f".{os.getpid()}.tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(res, f, ensure_ascii=False)

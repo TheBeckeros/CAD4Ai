@@ -79,6 +79,24 @@ def run(a):
         retain.retain(m)
         if not calls:
             return "a part put in the shaft's way did not make the check look again"
+        # no time for one of two shafts: the next look at the same model judges it instead of repeating "not judged"
+        for n, w in unit("free").items():
+            asm.add(w.translate((200, 0, 0)), name=n + "_2")
+        asm.export(m)
+        scaffold.fill_parts_json(m, False)
+
+        def slow(u, *a):
+            if u["shaft"] == "SHAFT_2":
+                raise TimeoutError
+            return real(u, *a)
+        asm.add(cq.Workplane().circle(5).extrude(2).translate((0, 0, 121)), name="NEAR")      # so that the first shaft is judged anew
+        asm.export(m)
+        axial._free_way = slow
+        first = retain.retain(m)
+        axial._free_way = real
+        second = retain.retain(m)
+        if first.get("not_judged") != ["SHAFT_2"] or second.get("not_judged") or ("SHAFT_2", "floats") not in [(x["part"], x["kind"]) for x in second["issues"]]:
+            return f"a late shaft is not judged at the next look: {first.get('not_judged')}, then {second.get('not_judged')} {second['issues']}"
     got = sorted((x["part"], x["kind"]) for x in r["issues"])
     if got != sorted(WANT[case]) or r.get("complete") is False:
         return f"{case}{' turned' if up else ''}: expected {WANT[case]}, got {[(x['part'], x['kind'], x['note']) for x in r['issues']]} {r.get('unverified', '')}"

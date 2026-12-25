@@ -21,20 +21,20 @@ s = shaft([("bearing", "6205-2RS"), ("shoulder", 8), ("hub", 32, 30), ("d", 25, 
 gear = s.hubs[0].cut_hub(gear); s.add_to(assy, "SH")   # collars, grooves, keys and parts are placed; s.stations: where what is
 ```
 `cut(.., "cbore")`: `at` is the head's seat, as in place(); with `anchor="flush"` in both it is the surface above the sunk head.
-Library (138 families, `cad4ai std find "<Czech or English words>"` gives the code, `std info CODE` the
+Library (139 families, `cad4ai std find "<Czech or English words>"` gives the code, `std info CODE` the
 dimensions, anchors, tools, source): Šrouby - hex 4017/4014/fine 8765/8676/HV 14399-4/flange 4162, socket
 4762/7984/10642/7380, slotted 1207/1580/2009/2010, cross 7045/7046, Torx 14580/14583/14581, square DIN 478/479,
 wing DIN 316, eye DIN 580, shoulder 7379, set screws 4026-4029 / 4766, 7434-7436, studs DIN 938/939/835/940,
 rod DIN 976, self-tapping 7049/7050/1479 (ST4.2x16). Matice - 4032/4035/4033, fine 8673/8675, HV, nyloc
-7040/985/10512, all-metal 7042, cap DIN 1587/917, square 557/562, flange 6923, wing 315, coupling 6334,
+7040/985/10511/10512, all-metal 7042, cap DIN 1587/917, square 557/562, flange 6923, wing 315, coupling 6334,
 T-slot 508, KM. Podložky - 7089/7090/7092/7093, HV DIN 6916, spring DIN 127, tooth 6797/6798, tab 93/463/432,
 MB, taper 434/435, timber 436/440. Čepy - 2338/8734/8735, taper 2339, spring 8752/13337, grooved 8740,
 rivets 1051/661/15977, clevis 2341 A/B, split pin 1234, fork DIN 71752. Pera DIN 6885 A/B/C, Woodruff 6888.
 Kroužky DIN 471/472/6799. Těsnění O-ring, DIN 3760, DIN 7603. Profily IPE/HEA/HEB/HEM/IPN/UPN/UPE, L, RHS/SHS/
 CHS, FL, KR, ICUSTOM, ALU 4040. Ložiska 60/62/63/618/619/6xx (-2RS/-2Z), 72/73 B, 12/13/22/23, 511/512, NU/NJ/N,
 302/303/322, HK, plain bush `ISO 4379 20x24x20`. Převody GEAR m z b d [beta x] (involute), RACK, SPROCKET 08B-1 z17; gear_pair() in
-cadtools.lib_gears. Values are "unverified" (typed from general knowledge; profiles checked by kg/m): fine
-for design, say so when the user needs exact catalogue values.
+cadtools.lib_gears. `std info` gives the status of a size: "two sources" (a second table agrees), else
+"unverified" (profiles: checked by kg/m): say so when the user needs exact catalogue values. Property class: `"grade": "8.8"` in parts.json.
 Pohony (catalogue values, lib_motion): linear guides HIWIN HGR15..65 (`HGR20x1000`, `HGR20T` bottom mount,
 tool `tap`) and carriages `HGH20CA/HA`, `HGL25CA`, `HGW25CC/CA/CB/HC` (placed in the rail's frame, tool
 `clearance`); ball screw nuts `SFU1605` (1205..3210, tools `housing_bore`, `flange_tap`); shafts

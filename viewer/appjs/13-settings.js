@@ -95,7 +95,7 @@ $('plUpdate').onclick = async () => {
 // ---- Settings tabs: everything the plugin contains (libraries, candidates, rules, tools, skills, data)
 let plugCat = null, libSel = null;
 const libOpen = new Set();   // open categories of the library tree
-const stBadge = st => `<span class="badge ${({ verified: 'ok', formula: 'info', vendor: 'warn', unverified: 'warn' })[st] || ''}">${esc(st || '?')}</span>`;
+const stBadge = st => `<span class="badge ${({ verified: 'ok', 'two sources': 'ok', formula: 'info', vendor: 'warn', unverified: 'warn' })[st] || ''}">${esc(st || '?')}</span>`;
 const lvBadge = lv => `<span class="badge ${({ mandatory: 'bad', check: 'info', default: 'ok', convention: 'warn' })[lv] || ''}">${esc(lv)}</span>`;
 async function loadCatalog(force) {
   if (plugCat && !force) return plugCat;

@@ -305,7 +305,8 @@ def _custom_i_parse(g, token, kw):
     h, b, tw, tf = vals
     r = F.num(g.get("r"), 0.0)
     L = float(kw.get("L") or 1000)
-    return {"h": h, "b": b, "tw": tw, "tf": tf, "r": r, "L": L, "size": f"I {h:g}x{b:g}x{tw:g}x{tf:g}", "profile": "I custom", "type": "purchased"}
+    return {"h": h, "b": b, "tw": tw, "tf": tf, "r": r, "L": L, "size": f"I {h:g}x{b:g}x{tw:g}x{tf:g}", "profile": "I custom", "type": "purchased",
+            "std_code": f"ICUSTOM {h:g}x{b:g}x{tw:g}x{tf:g}x{r:g}"}
 
 
 register(Family("I custom", "Vlastní I profil (h x b x tw x tf [x r])", "Konstrukční prvky/Vlastní", words=["ICUSTOM", "I-PROFIL"],

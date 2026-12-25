@@ -85,6 +85,38 @@ class Family:
         return self.anchor_fn(d) if self.anchor_fn else {"origin": (0, 0, 0), "axis": "+Z"}
 
 
+# Families whose sizes a second source gives too: {family: the sizes it does not have, or gives differently}. Kept true by
+# tests/test_second_source.py (public tables) and the engineering tables (bearings); a new or changed size must agree or be listed.
+TWO_SOURCES = {
+    **{k: () for k in ("ISO 4017", "ISO 4014", "ISO 4762", "ISO 10642", "ISO 7380", "DIN 7984", "ISO 1207", "ISO 1580", "ISO 2009",
+                       "ISO 14580", "ISO 14583", "ISO 4026", "ISO 4027", "ISO 4028", "ISO 4029", "DIN 478", "DIN 479", "DIN 580", "ISO 4032",
+                       "ISO 4035", "ISO 7040", "DIN 985", "ISO 10511", "DIN 1587", "DIN 917", "DIN 6923", "DIN 508", "ISO 7089", "ISO 7090",
+                       "ISO 7089 HV300", "ISO 7092", "ISO 7093", "DIN 6916", "DIN 6797 A", "DIN 6797 J", "DIN 6798 A", "DIN 6798 J", "DIN 93",
+                       "DIN 463", "DIN 432", "DIN 434", "DIN 435", "DIN 436", "DIN 440", "ISO 8752", "ISO 15977", "DIN 6885", "DIN 472",
+                       "ISO 15 self-aligning")},
+    "ISO 7379": ("6", "12"), "ISO 7045": ("M2.5", "M3", "M5"), "ISO 7049": ("ST3.9",), "ISO 7050": ("ST3.9",), "ISO 1479": ("ST4.2",),
+    "ISO 7042": ("M4",), "DIN 557": ("M3", "M4"), "DIN 562": ("M12", "M16"), "DIN 6334": ("M5",), "DIN 315": ("M12",),
+    "DIN 127": ("M30",), "ISO 13337": ("1", "1.5"), "DIN 6799": ("1.9",), "DIN 471": ("90",),
+    "DIN 981": ("KM7", "KM8", "KM9", "KM10", "KM11", "KM12"),
+    "ISO 15 deep groove": ("623", "624", "625", "626", "627", "628", "629", "608", "609", "607", "606", "605", "604", "688", "689", "686",
+                           "685", "684", "695", "696", "697", "698", "699"),
+    "ISO 15 angular contact": ("7300", "7301", "7302", "7309", "7310", "7311", "7312"),
+    "ISO 15 cylindrical roller": ("NU319",), "ISO 355 tapered roller": ("30310", "32204", "32205"),
+}
+
+
+def status(f, d=None):
+    """How far the sizes can be trusted: the family's own status, "two sources" when a second table gives the same (for one size when
+    `d`, its dimensions, are given). Equal is not proven: both may copy one mistake, so it is not called verified."""
+    if f.status != "unverified" or f.id not in TWO_SOURCES:
+        return f.status
+    d = d or {}
+    size = str(d.get("size") or "")
+    v = next((x for x in (d.get("km"), d.get("ds"), d.get("bearing"), size if size.startswith(("M", "ST")) else None, d.get("d")) if x), "")
+    key = f"{v:g}" if isinstance(v, (int, float)) else str(v).split("-")[0].split(" ")[0]
+    return "unverified" if key in TWO_SOURCES[f.id] else "two sources"
+
+
 def std_code(fid, d):
     """Canonical code of a part for parts.json 'standard' (ISO 4017 M8x30, IPE 200x1500, 6204-2RS, KM4 ...)."""
     sz = str(d.get("pitch_code") or d.get("size") or "")
@@ -386,7 +418,7 @@ def find(query, k=8):
         if size and re.search(r"M\d", ex):
             ex = re.sub(r"M\d+(\.\d+)?", size, ex, count=1)
         out.append({"family": f.id, "title": f.title, "path": f.path, "example": ex, "score": score,
-                    "status": f.status})
+                    "status": status(f)})
     out.sort(key=lambda x: -x["score"])
     return out[:k]
 
@@ -427,7 +459,7 @@ def tree():
     for fid in _ORDER:
         f = FAMILIES[fid]
         out.append({"id": f.id, "title": f.title, "path": f.path, "columns": f.columns, "rows": f.rows,
-                    "codes": [row_code(f, r) for r in f.rows], "example": f.example, "source": f.source, "status": f.status,
+                    "codes": [row_code(f, r) for r in f.rows], "example": f.example, "source": f.source, "status": status(f),
                     "note": f.note, "aliases": " ".join([f.aliases] + f.nums + f.words), "tools": sorted(f.tools),
                     "origin": "built-in"})
     return out

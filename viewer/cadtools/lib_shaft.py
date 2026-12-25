@@ -65,7 +65,8 @@ def _key_parse(g, token, kw):
     t1, t2, lo, hi = F.table(KEYS, key, "DIN 6885")
     if not L:
         raise ValueError("length missing: write e.g. DIN 6885 A 8x7x40")
-    return {"form": form, "b": b, "h": h, "L": L, "t1": t1, "t2": t2, "shaft": f"{lo}..{hi}", "size": f"{b:g}x{h:g}x{L:g}", "type": "custom"}
+    return {"form": form, "b": b, "h": h, "L": L, "t1": t1, "t2": t2, "shaft": f"{lo}..{hi}", "size": f"{b:g}x{h:g}x{L:g}", "type": "custom",
+            "std_code": f"DIN 6885 {form} {b:g}x{h:g}x{L:g}"}
 
 
 def _key_outline(b, L, form, z0, h):

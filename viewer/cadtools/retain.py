@@ -442,7 +442,7 @@ def retain(step):
             if own not in axes:
                 axes[own] = _axis(_body(own, owners[own]).shape)
             return axes[own]
-        n, unjudged = 0, []
+        n, unjudged, further = 0, [], False
         if "bearing" in kinds.values():
             from .collide import fingerprint
             uf = sf[:-5] + ".units.json"
@@ -467,8 +467,9 @@ def retain(step):
                 with open(tmp, "w", encoding="utf-8") as f:
                     json.dump({"v": ver, "units": known}, f, ensure_ascii=False)
                 os.replace(tmp, uf)
+                further = True       # shafts judged now are known next time, which leaves the time to those that were late
         return core.finish({"ok": True, "checked": len(cands), "units": n, "reused": reused, "issues": issues,
-                            **({"not_judged": unjudged} if unjudged else {})}, mark)
+                            **({"not_judged": unjudged} if unjudged else {}), **({"again": True} if unjudged and further else {})}, mark)
     if _catalog(step):   # parts shown side by side (library sheet): a set screw has no hub to hold, nothing to check
         return {"ok": True, "checked": 0, "issues": [], "catalog": True}
     res = core.cached(step, "retain", "v6", go)

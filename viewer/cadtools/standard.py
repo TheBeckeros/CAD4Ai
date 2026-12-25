@@ -6,7 +6,7 @@ check(step) -> {"ok", "checked": n custom parts, "findings": [{part, kind, stand
     hex   (six faces round an axis)      -> nearest ISO 4032 nut
     plate (flat, planes and holes only)  -> nearest standard sheet thickness (strojtab.light.sheet)
 Features by the tables: circlip grooves, keyseats (right by DIN or by ČSN), undercuts, seats and shoulders of bearings,
-groups of screw holes with no screw.
+groups of screw holes with no screw, library screws, pins and keys in a length nobody sells.
 A part is left alone when it is a library part (a standard in parts.json, a purchased type, a name the library
 reads) or has "custom_reason" in parts.json. The check names the standard; the design decides (rule 21: adapt the
 design around the standard size, or give the reason)."""
@@ -415,6 +415,55 @@ def _empty_screw_holes(model):
     return out
 
 
+SHOULDER_L = [10, 12, 16, 20, 25, 30, 35, 40, 50, 60, 70, 80, 90, 100, 120]       # ISO 7379
+
+
+def lengths_of(family, path):
+    """The lengths a screw, pin or key of this family is sold in, or None (rods and profiles are cut to length)."""
+    from .strojtab.full import fasteners2, keys, pins
+    if family == "ISO 7379":
+        return SHOULDER_L
+    if family == "DIN 6885":
+        return sorted({6, *keys.LENGTHS})
+    if family in ("ISO 7049", "ISO 7050", "ISO 1479", "DIN 580"):
+        return None                       # self-tapping: another series (9.5, 13, 16, 19 ...); an eye bolt has one length
+    if path.startswith("Šrouby/") and family != "DIN 976":
+        return fasteners2.SCREW_LENGTHS
+    if family in ("ISO 2338", "ISO 8734", "ISO 8735"):
+        return pins.PIN_LENGTHS
+    if family in ("ISO 8752", "ISO 13337"):
+        return pins.SPRING_PIN_LENGTHS
+    if family.startswith("ISO 2341"):
+        return pins.CLEVIS_LENGTHS
+    return None
+
+
+def _length_findings(model):
+    """Library screws, pins and keys in a length nobody sells (M8x33): once for each designation."""
+    from . import famreg
+    parts = {}
+    for i in model:
+        code = (i.info or {}).get("standard")
+        if code and not (i.info or {}).get("custom_reason"):
+            parts.setdefault(str(code), {})[i.owner] = 1
+    out = []
+    for code, names in parts.items():
+        try:
+            f, d = famreg.lookup(code)
+        except (ValueError, KeyError):
+            continue
+        L = d and (d.get("ls") or d.get("L"))
+        row = lengths_of(f.id, f.path) if L else None
+        if not row or L > row[-1] or any(abs(x - L) < 1e-6 for x in row):
+            continue
+        near = [str(f"{x:g}") for x in (max([x for x in row if x < L], default=None), min(x for x in row if x > L)) if x]
+        name = next(iter(names))
+        out.append({"part": name, "kind": "length", "standard": f"{f.id} length {' or '.join(near)}",
+                    "text": f"{name}{f' and {len(names) - 1} more' if len(names) > 1 else ''}: {code} is not sold {L:g} mm long: "
+                            f"take {' or '.join(near)} mm, or say in parts.json \"custom_reason\" that it is cut to length"})
+    return out
+
+
 def _groove_findings(name, shape):
     from .strojtab import light as st
     out = []
@@ -500,7 +549,7 @@ def check(step):
             if f and owner not in seen:
                 seen.add(owner)
                 out.append({"part": owner, "kind": c[0], "standard": f[0], "text": f[1]})
-        for fn in (_bearing_findings, *(() if building else (_empty_screw_holes,))):
+        for fn in (_bearing_findings, _length_findings, *(() if building else (_empty_screw_holes,))):
             try:
                 out += fn(model)
             except Exception:  # noqa: BLE001
@@ -511,7 +560,7 @@ def check(step):
     import hashlib
     import json
     pj = hashlib.sha1(json.dumps(core.parts_info(step), sort_keys=True, default=str).encode()).hexdigest()[:12]
-    return core.cached(step, "standard", f"v2|{pj}", go)  # a custom_reason added in parts.json counts at once
+    return core.cached(step, "standard", f"v3|{pj}", go)  # a custom_reason added in parts.json counts at once
 
 
 def text(r, limit=6):

@@ -85,4 +85,18 @@ with open(os.path.join(d, "foreign.parts.json"), "w", encoding="utf-8") as h:
 r = B.bom(m2)
 assert [(x["code"], x["n"]) for x in r["buy"]] == [("ISO 4762 M6x20", 3), ("6206", 1)] and [x["name"] for x in r["make"]] == ["Bracket"], r["buy"]
 assert any("read from their names" in x and x.startswith("3 ") for x in r["open"]), r["open"]
+# a screw is ordered with its property class: asked once for all sizes that lack it, taken from "standard" or "grade"
+g = cq.Assembly(name="grades")
+given = {"S1": {"standard": "ISO 4762 M8x20"}, "S2": {"standard": "ISO 4762 M8x20 12.9"}, "S3": {"standard": "ISO 4762 M8x20", "grade": "A2-70"},
+         "S4": {"standard": "ISO 4762 M8x20 A4-80"}, "W1": {"standard": "ISO 7089 M8"}, "S5": {"standard": "ISO 4762 M10x8.8"}}
+for k, name in enumerate(given):
+    g.add(part("ISO 7089 M8" if name == "W1" else "ISO 4762 M8x20"), name=name, loc=cq.Location((40 * k, 0, 0)))
+m3 = native.save(g, os.path.join(d, "grades.cad4ai"))
+with open(os.path.join(d, "grades.parts.json"), "w", encoding="utf-8") as h:
+    json.dump({"parts": {k: {"type": "fastener", **v} for k, v in given.items()}}, h)
+r = B.bom(m3)
+assert "ISO 4762 M8x20 A2-70" in [x["code"] for x in r["buy"]] and len(r["buy"]) == 6, r["buy"]
+ask, = [x for x in r["open"] if "property class" in x]
+assert "2 sizes: ISO 4762 M8x20, ISO 4762 M10x8.8" in ask, ask           # a length of 8.8 mm is no class
+assert not B.GRADE.search("ISO 1479 ST4.8x19") and B.GRADE.search("ISO 4017 M8x30-8.8") and not B._threaded("DIN 580 M12")
 print("test_bom: ok")

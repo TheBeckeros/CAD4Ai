@@ -131,6 +131,11 @@ def _legacy_find(query, k=6):
 
 
 def _status(fam):
+    from . import famreg
+    famreg.load()
+    rf = famreg.FAMILIES.get({"bearing": "ISO 15 deep groove", "key": "DIN 6885", "O-ring": "ISO 3601"}.get(fam, fam))
+    if rf:
+        return famreg.status(rf)
     key = {"bearing": "ISO 15", "key": "DIN 6885", "O-ring": "ISO 3601"}.get(fam, fam)
     return SOURCES.get(key, ("", "unverified"))[1]
 
@@ -192,7 +197,7 @@ def info(code):
     from . import famreg
     rf = famreg.FAMILIES.get(d.get("family") or "")
     if rf:
-        src = (rf.source, rf.status)
+        src = (rf.source, famreg.status(rf, d))
         d = {k: v for k, v in d.items() if k != "row"}
         out = {"code": code, "family": rf.id, "title": rf.title, "path": rf.path, "dims": d, "anchors": rf.anchors(d),
                "tools": sorted(rf.tools), "source": src[0], "status": src[1], "note": rf.note}

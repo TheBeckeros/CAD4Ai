@@ -81,7 +81,8 @@ def _gear_parse(g, token, kw):
     mt = m / math.cos(math.radians(beta))
     dims = {"m": m, "z": z, "b": b, "bore": bore, "beta": beta, "x": x, "alpha": 20.0, "d": round(mt * z, 3),
             "da": round(mt * z + 2 * m * (1 + x), 3), "df": round(mt * z - 2 * m * (1.25 - x), 3), "size": f"m{m:g} z{z}", "type": "custom",
-            "hub_d": kw.get("hub_d"), "hub_l": kw.get("hub_l"), "keyway": kw.get("keyway")}
+            "hub_d": kw.get("hub_d"), "hub_l": kw.get("hub_l"), "keyway": kw.get("keyway"),
+            "std_code": f"GEAR m{m:g} z{z} b{b:g}" + (f" d{bore:g}" if bore else "") + (f" beta{beta:g}" if beta else "") + (f" x{x:g}" if x else "")}
     if z < 17 and x == 0:
         dims["warning"] = f"z={z} < 17 undercuts without profile shift (x >= {round((17 - z) / 17, 2)})"
     return dims
@@ -128,7 +129,7 @@ def _rack_parse(g, token, kw):
     b = float(g.get("b") or kw.get("b") or 10 * m)
     L = float(g.get("L") or kw.get("L") or 100)
     h = float(g.get("h") or kw.get("h") or max(2.25 * m + 3 * m, 6 * m))
-    return {"m": m, "b": b, "L": L, "h": h, "size": f"m{m:g} L{L:g}", "type": "custom"}
+    return {"m": m, "b": b, "L": L, "h": h, "size": f"m{m:g} L{L:g}", "type": "custom", "std_code": f"RACK m{m:g} b{b:g} L{L:g} h{h:g}"}
 
 
 def _rack(d):
@@ -174,7 +175,8 @@ def _spr_parse(g, token, kw):
     dp = p / math.sin(math.pi / z)
     return {"chain": ch, "strands": strands, "p": p, "d1": d1, "b1": b1, "z": z, "bore": bore, "dp": round(dp, 3),
             "df": round(dp - d1, 3), "da": round(dp + 1.25 * p - d1 - 0.5 * (1.25 * p - p * (1 - 1.6 / z)), 3),
-            "bf": round((0.93 if p <= 12.7 else 0.95) * b1, 2), "size": f"{ch}-{strands} z{z}", "type": "custom"}
+            "bf": round((0.93 if p <= 12.7 else 0.95) * b1, 2), "size": f"{ch}-{strands} z{z}", "type": "custom",
+            "std_code": f"SPROCKET {ch}-{strands} z{z}" + (f" d{bore:g}" if bore else "")}
 
 
 def _sprocket(d):

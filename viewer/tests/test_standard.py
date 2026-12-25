@@ -154,6 +154,21 @@ for part in ("BORE_OK", "OIL_GROOVE", "ROD_LONG", "KABEL_1", "FLANGE_SCREWED"):
     if part in s6:
         bad.append(f"{part} must be left alone: {s6[part]}")
 
+# a library part in a length nobody sells; a sheet of 1.2 mm is an ordinary one
+q = cq.Assembly()
+codes = {"SCR_ODD_1": "ISO 4762 M8x33", "SCR_ODD_2": "ISO 4762 M8x33", "SCR_OK": "ISO 4762 M8x30", "KEY_ODD": "DIN 6885 A 8x7x41", "PIN_ODD": "ISO 2338 8x33",
+         "SHOULDER_OK": "ISO 7379 10x40", "ROD_OK": "DIN 976 M8x133", "EYE_OK": "DIN 580 M12", "SCR_CUT": "ISO 4017 M8x33"}
+for k, (name, code) in enumerate(codes.items()):
+    q.add(place(code, at=(40 * k, 0, 0)), name=name)
+q.add(cq.Workplane().box(100, 60, 1.2).translate((0, 200, 0)), name="PLECH_12")
+m7 = native.save(q, os.path.join(d, "lengths.cad4ai"))
+with open(os.path.join(d, "lengths.parts.json"), "w", encoding="utf-8") as f:
+    json.dump({"parts": {**{n: {"standard": c} for n, c in codes.items()}, "SCR_CUT": {"standard": "ISO 4017 M8x33", "custom_reason": "cut to length"},
+                         "PLECH_12": {"material": "S235"}}}, f)
+s7 = {x["part"]: x for x in standard.check(m7)["findings"]}
+if set(s7) != {"SCR_ODD_1", "KEY_ODD", "PIN_ODD"} or "32 or 35 mm" not in s7["SCR_ODD_1"]["text"] or "1 more" not in s7["SCR_ODD_1"]["text"]:
+    bad.append(f"lengths nobody sells: {[x['text'] for x in s7.values()]}")
+
 if bad:
     print("FAIL\n  " + "\n  ".join(bad))
     sys.exit(1)

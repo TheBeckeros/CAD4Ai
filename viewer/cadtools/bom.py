@@ -36,9 +36,24 @@ ASK = {
     "chain": ("{}: energy chain without maker and type", "{}: energetický řetěz bez výrobce a typu"),
     "bar": ("{}: a piece of {:.0f} mm is longer than the bar ({:.0f} mm)", "{}: kus {:.0f} mm je delší než tyč ({:.0f} mm)"),
     "read": ("{} parts: the designation was read from their names or their shape, there is no parts.json", "{} dílů: označení je přečtené z názvu nebo tvaru, parts.json k nim není"),
+    "grade": ("screws and nuts without a property class (8.8, 10.9, A2-70 ...) and coating, {} sizes: {} (add it to \"standard\" or as \"grade\" in parts.json)",
+              "šrouby a matice bez třídy pevnosti (8.8, 10.9, A2-70 …) a povrchu, {} velikostí: {} (doplnit do \"standard\" nebo jako \"grade\" v parts.json)"),
     "nomat": ("{}: no material", "{}: chybí materiál"),
     "rho": ("{}: density of \"{}\" unknown, its mass is counted as steel", "{}: hustota materiálu „{}“ není známá, hmotnost je počítaná jako ocel"),
 }
+
+
+GRADE = re.compile(r"\bA[1-8]L?\b|(?<![a-z\d.])(?:4\.[68]|5\.[68]|6\.8|8\.8|9\.8|10\.9|12\.9)(?![x\d.])|\b\d\dH\b|\b(?:class|tř\.?|třída)\s*\d+", re.I)
+
+
+def _threaded(code):
+    """A screw or a nut one orders by its strength: its standard says none (EN 14399 does: 10.9), a self-tapping one has none."""
+    from . import famreg
+    try:
+        f, d = famreg.lookup(code)
+    except (ValueError, KeyError):
+        return False
+    return bool(f) and f.path.startswith(("Šrouby/", "Matice/")) and "14399" not in f.id and f.id != "DIN 580" and not d.get("km") and not str(d.get("size")).startswith("ST")
 
 
 def _stem(names):
@@ -159,6 +174,8 @@ def bom(step, bar=BAR, kerf=KERF, sets=1, lang="en"):
     for p in pieces:
         i, code = p["info"], str(p["info"].get("standard") or "").strip()
         kind = i.get("type") or ("purchased" if code else "custom")
+        if code and i.get("grade") and str(i["grade"]) not in code:
+            code += f" {i['grade']}"
         if p["name"] in chain:
             chains.setdefault(chain[p["name"]], []).append(p)
             continue
@@ -207,6 +224,9 @@ def bom(step, bar=BAR, kerf=KERF, sets=1, lang="en"):
         out["buy"].append({"code": f"energy chain, {links} links" + (f" of {pitch:g} mm" if pitch else ""), "name": name, "n": sets, "kind": "purchased", "where": _places(ps[:1]), "all": [p["name"] for p in ps]})
         if not any(p["info"].get("standard") not in (None, "", "energy chain") for p in ps):
             doubt("chain", name)
+    weak = sorted({key for k, key, _ in buy if k == "code" and not GRADE.search(key) and _threaded(key)}, key=_natural)
+    if weak:
+        doubt("grade", len(weak), ", ".join(weak[:4]) + (" …" if len(weak) > 4 else ""))
     order = {t: i for i, t in enumerate(("fastener", "bearing", "seal", "spring", "purchased", "electrical"))}
     out["buy"].sort(key=lambda r: (order.get(r["kind"], 9), r["code"] is None, _natural(r["code"] or r["name"]), [-x for x in r.get("size") or []]))
 

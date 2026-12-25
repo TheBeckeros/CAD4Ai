@@ -98,7 +98,7 @@ RULES = [
      "text": "Every library part has its main axis on local +Z; screws: head seat at Z=0, shank to -Z (countersunk: head top at Z=0); other parts: bottom at Z=0. place(code, at, up, anchor, spin).",
      "where": "cadtools/parts.py"},
     {"group": "Library", "title": "Value status", "level": "info",
-     "text": "Each table carries its source and status: unverified (typed from general knowledge), vendor (maker values differ), formula (computed from the standard's definition), verified (checked by a person).",
+     "text": "Each table carries its source and status: unverified (typed from general knowledge), two sources (a second table gives the same sizes), vendor (maker values differ), formula (computed from the standard's definition), verified (checked by a person).",
      "where": "cadtools/parts.py SOURCES"},
     {"group": "Scripts", "title": "Parameters", "level": "mandatory",
      "text": "Sizes as UPPER_CASE parameters at the top, one per line, plain number with a comment: NAME = 5.5  # what [mm] lo..hi, grouped under # --- Group --- lines. Computed values are not editable in the viewer.",

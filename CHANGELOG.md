@@ -6,6 +6,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.38.0] - 2026-12-25
+
+The library's sizes against a second source, and designations one can order by.
+
+### Changed (models with these codes are built differently)
+- 68 families were compared with a second source (public tables, for bearings the engineering tables). Wrong and corrected:
+  all-metal lock nuts **ISO 7042** (M12 is 13.3 mm high, not 14.9), square head screws **DIN 478 / 479** (DIN 478 had the spanner
+  sizes of hexagon heads), low cap nuts **DIN 917**, tab washers **DIN 93 / 432 / 463**, blind rivets **ISO 15977**, heads of
+  self-tapping screws **ISO 7049 / 7050 / 1479**; single sizes of ISO 7093 (M5, M20, M24), DIN 127 M8, DIN 436, DIN 508 slot 8,
+  DIN 562 M10, DIN 7984 (M16, M20), slot depths of ISO 2009.
+- Gone: ISO 7042 M3 and DIN 917 M20 (in no source). **ISO 10511** is a family of its own: thinner than DIN 985 from M8 up.
+
+### Added
+- Shoulder screws ISO 7379 with 6.5, 13 and 25 mm (6 and 12 are not in the standard; they stay, marked in `std info`), DIN 478 M24,
+  DIN 917 M24, blind rivet d3, sheet 1.2 mm.
+- `std info` and the library window say **"two sources"** where a second table gives the same size, "unverified" where not.
+- The standard check names library screws, pins and keys in a **length nobody sells** (M8x33: 32 or 35).
+- `bom` asks once for the **property class and coating** of screws and nuts; `"grade": "A2-70"` in parts.json or the class in
+  the designation answers it.
+
+### Fixed
+- Designations that were no code or lost a size: `ISO 7379 10x40` came out as "ISO 7379 M8x53", keys without their form,
+  T-slot nuts without the slot, gears, racks and sprockets without width or bore.
+- `retain`: a shaft there was no time for is judged at the next look at the same model (it stayed "not judged" until a change).
+
+### Tests
+- `test_second_source` (sizes, status, every family's designation opens the same part again); `test_bom`, `test_standard`.
+
 ## [3.37.0] - 2026-12-25
 
 A bearing unit judged as a whole.

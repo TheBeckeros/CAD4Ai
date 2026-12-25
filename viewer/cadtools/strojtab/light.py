@@ -110,6 +110,7 @@ def _din_key(b, h):
 
 
 def woodruff(d, h=None):
+    """Úsečové pero (Woodruff key) for shaft d: key b x h, its diameter, seat depth in shaft and hub."""
     return R(_K.woodruff(d, h))
 
 
@@ -385,6 +386,7 @@ def tr_thread(d, P=None):
 
 
 def washer(size):
+    """Plochá podložka (plain washer) for a thread size: hole, outside diameter, thickness."""
     from .full import fasteners as FA
     return R(FA.washer(size))
 
@@ -454,6 +456,7 @@ def cotter(for_d=None, d0=None, kind="clevis"):
 
 
 def spring_washer(size, section="square"):
+    """Pružná podložka, pérová (spring lock washer) for a thread size: diameters and section."""
     from .full import pins as PI
     return R(PI.spring_washer(size, section))
 
@@ -485,6 +488,7 @@ def timing_pulley(kind, z, width=None):
 
 
 def timing_center_distance(kind, z1, z2, Lw):
+    """Osová vzdálenost řemenic (centre distance) of two timing pulleys z1, z2 for a toothed belt of length Lw."""
     from .full import drives2 as D2
     return D2.timing_center_distance(kind, z1, z2, Lw)
 
@@ -664,10 +668,12 @@ def profile_bar(code, length):
 
 # ------------------------------------------------------------------ shaft ends, centres, gaps
 def shaft_end(d):
+    """Konec hřídele (cylindrical shaft end) of diameter d: standard lengths, long and short."""
     return R(_S.shaft_end(d))
 
 
 def center_hole(shaft_d, kind="A"):
+    """Středicí důlek (centre hole for the lathe) for a shaft of this diameter, form A, B or R."""
     return R(_S.center_hole(_S.center_for_shaft(shaft_d), kind))
 
 

@@ -18,19 +18,21 @@ HIGH = {"M5": 5.1, "M6": 5.7, "M8": 7.5, "M10": 9.3, "M12": 12, "M14": 14.1, "M1
 HVN = {"M12": (22, 10), "M16": (27, 13), "M20": (32, 16), "M22": (36, 18), "M24": (41, 20), "M27": (46, 22), "M30": (50, 24)}
 NYLOC = {"M3": 4.5, "M4": 6, "M5": 6.8, "M6": 8, "M8": 9.5, "M10": 11.9, "M12": 14.9, "M14": 17, "M16": 19.1, "M20": 22.8, "M24": 27.1}
 NYLOC_LOW = {"M3": 4, "M4": 5, "M5": 5, "M6": 6, "M8": 8, "M10": 10, "M12": 12, "M14": 14, "M16": 16, "M20": 20, "M24": 24}
-# cap nut DIN 1587 (high): s, h total, thread depth ; DIN 917 (low): s, h, thread depth
+NYLOC_THIN = {"M3": 3.9, "M4": 5, "M5": 5, "M6": 6, "M8": 6.76, "M10": 8.56, "M12": 10.23, "M14": 11.32, "M16": 12.42, "M20": 14.9, "M24": 17.8}
+METAL_LOCK = {"M4": 4.2, "M5": 5.1, "M6": 6, "M8": 8, "M10": 10, "M12": 13.3, "M14": 14.1, "M16": 16.4, "M20": 20.3, "M24": 23.9}   # M4: DIN 980
+# cap nut DIN 1587 (high): s, h total, thread depth ; DIN 917 (low): s, h, thread depth (min)
 CAP = {"M4": (7, 8, 5.4), "M5": (8, 10, 6.4), "M6": (10, 12, 7.5), "M8": (13, 15, 9.5), "M10": (17, 18, 11.5), "M12": (19, 22, 14),
        "M16": (24, 28, 18), "M20": (30, 34, 22), "M24": (36, 42, 26)}
-CAP_LOW = {"M4": (7, 5.5, 3.5), "M5": (8, 6.5, 4), "M6": (10, 7.5, 5), "M8": (13, 9.5, 6.5), "M10": (17, 11.5, 8), "M12": (19, 13.5, 10),
-           "M16": (24, 17, 13), "M20": (30, 22, 16)}
+CAP_LOW = {"M4": (7, 5.5, 4.16), "M5": (8, 7, 4.96), "M6": (10, 9, 6.71), "M8": (13, 12, 9.21), "M10": (16, 14, 10.65), "M12": (18, 16, 13.15),
+           "M16": (24, 20, 16.65), "M24": (36, 30, 23.58)}
 SQN = {"M3": (5.5, 2.4), "M4": (7, 3.2), "M5": (8, 4), "M6": (10, 5), "M8": (13, 6.5), "M10": (17, 8), "M12": (19, 10), "M16": (24, 13)}
-SQN_LOW = {"M3": (5.5, 1.8), "M4": (7, 2.2), "M5": (8, 2.7), "M6": (10, 3.2), "M8": (13, 4), "M10": (17, 5), "M12": (19, 6), "M16": (24, 8)}
+SQN_LOW = {"M3": (5.5, 1.8), "M4": (7, 2.2), "M5": (8, 2.7), "M6": (10, 3.2), "M8": (13, 4), "M10": (16, 5), "M12": (19, 6), "M16": (24, 8)}
 FLANGEN = {"M5": (8, 5, 11.8, 1.0), "M6": (10, 6, 14.2, 1.1), "M8": (13, 8, 17.9, 1.2), "M10": (15, 10, 21.8, 1.5), "M12": (18, 12, 26, 1.8),
            "M16": (24, 16, 34.5, 2.4), "M20": (30, 20, 42.8, 3.0)}
 WINGN = {"M4": (20, 10.5), "M5": (26, 13), "M6": (33, 17), "M8": (39, 20), "M10": (51, 25), "M12": (65, 33.5)}
 COUPLING = {"M5": (8, 15), "M6": (10, 18), "M8": (13, 24), "M10": (17, 30), "M12": (19, 36), "M16": (24, 48), "M20": (30, 60)}
 # DIN 508 T-slot nut by slot width a: thread, b head width, h total, k head height, l length
-TSLOT = {8: ("M6", 13, 10, 5, 13), 10: ("M8", 15, 12, 6, 15), 12: ("M10", 18, 14, 7, 18), 14: ("M12", 22, 16, 8, 22),
+TSLOT = {8: ("M6", 13, 10, 6, 13), 10: ("M8", 15, 12, 6, 15), 12: ("M10", 18, 14, 7, 18), 14: ("M12", 22, 16, 8, 22),
          18: ("M16", 28, 20, 10, 28), 22: ("M20", 35, 28, 14, 35)}
 # DIN 981 KM bearing lock nut: thread d x P, outer d1, width B, slot b x h
 KM = {"KM0": (10, 0.75, 18, 4, 3, 2), "KM1": (12, 1, 22, 4, 3, 2), "KM2": (15, 1, 25, 5, 4, 2), "KM3": (17, 1, 28, 5, 4, 2),
@@ -140,9 +142,11 @@ def _nyloc(low=False, metal=False):
 LOCKT = "Šestihranná matice - samojistná"
 nut_family("ISO 7040", "Samojistná matice s plastovým kroužkem", LOCKT, ["ISO 7040", "DIN 982"], NYLOC, _nyloc(), ["h"],
            "ISO 7040 M8", "samojistná pojistná matice nylon nyloc plastový kroužek lock nut")
-nut_family("DIN 985", "Samojistná matice nízká s plastovým kroužkem", LOCKT, ["DIN 985", "ISO 10511"], NYLOC_LOW, _nyloc(True), ["h"],
+nut_family("DIN 985", "Samojistná matice nízká s plastovým kroužkem", LOCKT, ["DIN 985"], NYLOC_LOW, _nyloc(True), ["h"],
            "DIN 985 M8", "samojistná pojistná matice nízká nylon nyloc lock nut")
-nut_family("ISO 7042", "Samojistná matice celokovová", LOCKT, ["ISO 7042", "DIN 980"], NYLOC, _nyloc(metal=True), ["h"],
+nut_family("ISO 10511", "Samojistná matice tenká s plastovým kroužkem", LOCKT, ["ISO 10511"], NYLOC_THIN, _nyloc(True), ["h"],
+           "ISO 10511 M8", "samojistná pojistná matice tenká nízká nylon nyloc thin lock nut", note="Thinner than DIN 985 from M8 up.")
+nut_family("ISO 7042", "Samojistná matice celokovová", LOCKT, ["ISO 7042", "DIN 980"], METAL_LOCK, _nyloc(metal=True), ["h"],
            "ISO 7042 M10", "samojistná celokovová all metal lock nut stover")
 nut_family("ISO 10512", "Samojistná matice s plastovým kroužkem, jemný závit", "Šestihranná matice - samojistná - jemný závit",
            ["ISO 10512"], NYLOC, _nyloc(), ["h"], "ISO 10512 M10x1.25", "samojistná nyloc jemný závit fine lock nut", fine=True)
@@ -240,7 +244,8 @@ def _tslot_parse(g, token, kw):
     if g.get("d") and f"M{float(g['d']):g}" != th:
         raise ValueError(f"DIN 508 slot {a}: thread {th}")
     from .std import THREAD
-    return {"size": th, "d": float(th[1:]), "P": THREAD[th][0], "tap": THREAD[th][1], "a": a, "b": b, "h": h, "k": k, "l": l, "m": h}
+    return {"size": th, "d": float(th[1:]), "P": THREAD[th][0], "tap": THREAD[th][1], "a": a, "b": b, "h": h, "k": k, "l": l, "m": h,
+            "std_code": f"DIN 508 {th}x{a}"}
 
 
 def _tslot(d):

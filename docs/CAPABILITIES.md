@@ -67,7 +67,7 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
 ## 2. "I need a part or a standard feature" -> library, never modelled by hand
 - **A shaft with its bearings, hub, key and circlips** (Czech: hřídel, náboj, uložení, osazení, spojení hřídele s nábojem): `cadtools.shaft`
   (`shaft([...])`, `hub_joint(d, L)`), example in library.md. Which bearing for a load and life (životnost, únosnost): `st.bearing_for`.
-- **Standard parts, 138 families** (Czech: šrouby, matice, podložky, čepy, nýty, pera, kroužky, ložiska, převody,
+- **Standard parts, 139 families** (Czech: šrouby, matice, podložky, čepy, nýty, pera, kroužky, ložiska, převody,
   ozubená kola, řetězová kola, profily, vedení, kuličkový šroub, spojka, motor)
   (`from cadtools.parts import place, cut, bolt_joint, drill, apply_colors`):
   screws `lib_screws`, nuts `lib_nuts`, washers `lib_washers`, pins and rivets `lib_pins`, keys and circlips `lib_shaft`,
