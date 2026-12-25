@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.29.0] - 2026-12-25
+
+From a model to the workshop: order of assembly, drawings of made parts, proposed fits.
+
 ### Added
 - **Workshop drawings** (`cad4ai drawing M [PART]`, Build window): views in first angle projection with hidden edges, a section when the inside matters, running
   dimensions, diameters, holes with depth, counterbore and thread, corner radii, chamfers, a picture in space, a title block; SVG, DXF, or a page per part to print. Every

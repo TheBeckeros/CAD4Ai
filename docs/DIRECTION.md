@@ -1,6 +1,6 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.28.0 -->
+<!-- reviewed: 3.29.0 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
@@ -39,6 +39,7 @@ Every doubt is decided by four principles:
 | 3.26 | Watch it being built | every geometry step of a running script in the viewer, drawn by a helper process |
 | 3.27 | The viewer as a CAD window | start page with pictures, browser tree, named versions, `cad4ai app`; an update of 1130 parts in 0.3 s, a frame in 4 ms |
 | 3.28 | A design one can hold and make | the person pulls an organic body in the view, lattices and strut nets, buy / cut / make lists with open questions |
+| 3.29 | From the model to the workshop | order of assembly with sub-assemblies, workshop drawings, fits proposed from what sits on a part |
 
 **The pattern (use it to predict):** every stage built a capability, then found it was not USED - the tables in 0 of
 102 models, the review loop never run, 17 of 49 commands untouched for 90 days, lessons left in scratch folders. The
