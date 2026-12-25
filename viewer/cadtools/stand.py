@@ -79,7 +79,7 @@ def check(step, loads=None):
         P, M, C, owner, no_mat = [], [], [], [], set()
         info = core.parts_info(step)
         for i in core.load(step):
-            V, F = core.mesh(i.shape, .2)
+            V, F = core.fine(i)
             if not len(V):
                 continue
             mat = (core._info_for(info, i.owner) or i.info or {}).get("material")

@@ -199,7 +199,7 @@ def _scene(step):
     for i in model:
         if i.flexible:
             continue
-        V, F = core.mesh(i.shape, .1)
+        V, F = core.fine(i)
         if len(F):
             T.append(np.asarray(V, float)[np.asarray(F)])
             who.append(np.full(len(F), at[i.owner]))
@@ -398,7 +398,7 @@ def hands(step):
             def near(o, size, skip=skip, tried=tried):
                 tried.append(_Near(scene, skip, o, size))
                 return tried[-1]
-            V = np.asarray(core.mesh(i.shape, .1)[0], float)
+            V = np.asarray(core.fine(i)[0], float)
             if kind == "button":
                 ok, by = _button(V, near, press.get(i.owner) or [d * s for d in np.eye(3)[::-1] for s in (1, -1)])
             else:

@@ -34,7 +34,7 @@ def _units(step):
         u = out.setdefault(key, {"key": key, "names": [], "info": scaffold.known(key, {**(i.info or {}), **(core._info_for(info, key) or {})}), "tri": [], "shapes": [], "solids": []})
         if o not in u["names"]:
             u["names"].append(o)
-        V, F = core.mesh(i.shape, 0.05)
+        V, F = core.fine(i)
         if len(F):
             u["tri"].append(V[F])
         u["shapes"].append(i.shape)

@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Does it stand?** (`cad4ai stand M --load PART=KG`): support, centre of mass, the tilt, the push at the top and the weight on the edge that tip it over, also with every
   door open and drawer out. After an export Claude is told when a movement of the product throws it over.
 
+### Changed
+- `function` keeps the answer for every joint whose parts and surroundings did not change; joints the hook had no time for are done at the next export (a controller with
+  five freeform buttons: 26 s every time and never finished, now 0 s unless a button changes). `assembly`, `reach` and `stand` share one mesh (freeform lamp: 18 to 11 s).
+
 ## [3.32.0] - 2026-12-25
 
 Can the key and the hand get there?

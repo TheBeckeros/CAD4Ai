@@ -105,6 +105,29 @@ def main():
         r = function.check(sh)
         assert not any("NOT judged" in x for x in function.text(r)) and not [i for i in r["issues"] if "no stop" in i["why"]], r
 
+        # an unchanged joint is not measured again; a change in its way is
+        from cadtools import motion
+        def against(wall, far=0):
+            a = cq.Assembly(name="sl")
+            a.add(cq.Workplane().box(10, 10, 10), name="SLIDER")
+            a.add(cq.Workplane().box(5, 40, 40).translate((wall, 0, 0)), name="WALL")
+            a.add(cq.Workplane().box(5, 5, 5).translate((0, 300 + far, 0)), name="FAR")
+            m = native.save(a, os.path.join(tmp, "sl.cad4ai"))
+            with open(os.path.join(tmp, "sl.motion.json"), "w", encoding="utf-8") as h:
+                json.dump({"joints": [{"name": "SLIDER", "type": "prismatic", "parts": ["SLIDER"], "origin": [0, 0, 0], "axis": [1, 0, 0], "min": 0, "max": 30}]}, h)
+            real, n = motion._common, []
+            motion._common = lambda x, y: (n.append(1), real(x, y))[1]
+            try:
+                return function.path(m), len(n)
+            finally:
+                motion._common = real
+        r, n = against(38)
+        assert n and [i["why"][:21] for i in r["issues"]] == ["no stop at the min end"[:21]] and r["stops"]["SLIDER"]["max"] == "WALL", r
+        r2, n = against(38, far=20)
+        assert not n and r2["issues"] == r["issues"] and r2["stops"] == r["stops"] and r2["joints"] == 1, (n, r2)
+        r, n = against(20)
+        assert n and any("passes through WALL" in i["why"] for i in r["issues"]), r
+
     print("test_function ok")
 
 

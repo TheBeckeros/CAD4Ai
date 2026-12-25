@@ -577,6 +577,7 @@ def load(path):
         alike.tell(path, res)      # a foreign screw "Part17" is a screw for every check
     except Exception:  # noqa: BLE001 - what is not recognised stays as it is
         pass
+    _FINE.clear()
     _LOADED.clear()  # keep only the latest model (memory)
     _LOADED[k] = res
     return res
@@ -840,6 +841,17 @@ def mesh(shape, tol=None):
             T.append((off + a - 1, off + c - 1, off + b_ - 1) if rev else (off + a - 1, off + b_ - 1, off + c - 1))
         off += n
     return np.array(V, float).reshape(-1, 3), np.array(T, int).reshape(-1, 3)
+
+
+_FINE = {}       # id(Inst) -> (Inst, verts, tris) of the model loaded last
+
+
+def fine(inst):
+    """mesh(inst.shape, 0.05), kept as long as the model is loaded: several checks look at the same triangles."""
+    k = id(inst)
+    if k not in _FINE:
+        _FINE[k] = (inst, *mesh(inst.shape, 0.05))
+    return _FINE[k][1:]
 
 
 _SPAWN_SAFE = None

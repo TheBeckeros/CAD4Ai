@@ -21,7 +21,7 @@ import math
 import os
 import re
 
-from . import core
+from . import core, fsutil
 
 PKG = os.path.dirname(os.path.abspath(__file__))
 SKIP_TYPES = ("fastener", "bearing", "seal", "spring", "purchased", "electrical")
@@ -64,6 +64,23 @@ def _sweep_steps(kind, lo, hi):
     return [lo + (hi - lo) * i / n for i in range(n + 1)]
 
 
+def _path_key(insts, geo, movers, j, kind, reach, moving):
+    """What the answer for one joint depends on: its numbers, its parts, and everything that stands in the region of its way."""
+    import hashlib
+    from . import collide
+    boxes = [geo.bb(m) for m in movers]
+    if kind == "slide":      # only what the travel and the probe beyond its ends can meet
+        go = [float(a) * v for v in (float(j.get("min", 0)) - 1.5, 0.0, float(j.get("max", 0)) + 1.5) for a in j["axis"]]
+        lo = [min(b[k] for b in boxes) + min(go[k::3]) - .5 for k in range(3)]
+        hi = [max(b[k + 3] for b in boxes) + max(go[k::3]) + .5 for k in range(3)]
+    else:
+        lo, hi = [min(b[k] for b in boxes) - reach for k in range(3)], [max(b[k + 3] for b in boxes) + reach for k in range(3)]
+    near = sorted(f"{i.name}:{collide.fingerprint(i)}:{i.name in moving}:{i.flexible}" for i in insts
+                  if all(geo.bb(i)[k] <= hi[k] and geo.bb(i)[k + 3] >= lo[k] for k in range(3)))
+    what = [kind, j.get("name"), "(press)" in str(j.get("note")), [j.get(k) for k in ("type", "axis", "origin", "min", "max", "home", "parts")]]
+    return hashlib.sha1((json.dumps(what, default=str) + "|".join(near)).encode()).hexdigest()[:24]
+
+
 def path(step, motion_data=None, budget=None):
     """Motion paths of the joints in <model>.motion.json: free of other parts, with a stop at both ends."""
     from . import motion
@@ -78,6 +95,13 @@ def path(step, motion_data=None, budget=None):
     import time
     t0 = time.time()
     moving = {n for j in joints for n in j.get("parts", [])}
+    store, ver, old, keep, mark = os.path.join(core.CACHE, "function_path", core.model_key(core.variant_base(step)) + ".json"), core.module_version(__name__), {}, {}, len(core.FAILS)
+    try:
+        with open(store, encoding="utf-8") as f:
+            d = json.load(f)
+        old = d["joints"] if d.get("v") == ver else {}
+    except (OSError, ValueError, KeyError):
+        pass
     for ch in data.get("chains") or []:      # energy-chain links follow the axis by themselves: no obstacles
         moving |= {n for link in ch.get("links", []) for n in link}
     for j in joints:
@@ -106,90 +130,106 @@ def path(step, motion_data=None, budget=None):
             reach = abs(hi - home) + abs(lo - home) + size + 5      # the whole travel plus the probe beyond it
         else:
             reach = size * 3 + float(np.linalg.norm((np.array(bb0[:3]) + bb0[3:]) / 2 - origin))
-        scenes = []
-        for m in movers:
-            sc = motion._Scene(geo, m, moving, reach)
-            near = [(o, ob) for o, ob, h in sc.near if h <= motion.TOL]   # engaged parts (pin, shank, shaft) are no obstacles
-            if near:
-                scenes.append((m, geo.bb(m), near, {o.name: h for o, _, h in sc.near}))
-        out["joints"] += 1
-        label = j["name"]
-        # the 8 corners of each home box, to place its box at any pose without moving the solid
-        corners = {m.name: np.array([[bb[i] for i in (0 if c & 1 == 0 else 3, 1 if c & 2 == 0 else 4, 2 if c & 4 == 0 else 5)]
-                                     for c in range(8)]) for m, bb, _, _ in scenes}
-
-        def box_at(m, v):
-            c = corners[m.name]
-            if kind == "slide":
-                c = c + axis * v
-            else:
-                c = np.array([motion._rot_pt(p, origin, axis, v) for p in c])
-            return list(c.min(axis=0)) + list(c.max(axis=0))
-
-        def hit_at(v):
-            for m, bb, near, _ in scenes:
-                bv = box_at(m, v)
-                cand = [t for t in near if motion._overlap(bv, t[1])]
-                if not cand:
-                    continue
-                sh = motion._moved(m.shape, kind, origin, axis, v)
-                tb = core.bbox(sh, tight=False)
-                for o, ob in cand:
-                    if motion._overlap(tb, ob) and motion._common(sh, o.shape) > motion.TOL:
-                        return o.name
-            return None
-
-        if hi - lo < (0.2 if kind == "slide" else 0.5):
-            out["issues"].append(_issue("path", label, f"{jt} has no travel ({lo}..{hi})", "fail"))
+        key = _path_key(insts, geo, movers, j, kind, reach, moving)
+        if key in old:
+            out["joints"] += 1
+            out["issues"] += old[key]["issues"]
+            out["stops"].update(old[key]["stops"])
+            keep[key] = old[key]
             continue
-        vs = _sweep_steps(kind, lo, hi)
-        found = None
-        for m, bb, near, _ in scenes:
+        before, whole = len(out["issues"]), not out.get("partial")
+
+        def run():      # one joint; unchanged ones (its parts, everything near its way, its limits) come from the store
+            scenes = []
+            for m in movers:
+                sc = motion._Scene(geo, m, moving, reach)
+                near = [(o, ob) for o, ob, h in sc.near if h <= motion.TOL]   # engaged parts (pin, shank, shaft) are no obstacles
+                if near:
+                    scenes.append((m, geo.bb(m), near, {o.name: h for o, _, h in sc.near}))
+            out["joints"] += 1
+            label = j["name"]
+            # the 8 corners of each home box, to place its box at any pose without moving the solid
+            corners = {m.name: np.array([[bb[i] for i in (0 if c & 1 == 0 else 3, 1 if c & 2 == 0 else 4, 2 if c & 4 == 0 else 5)]
+                                         for c in range(8)]) for m, bb, _, _ in scenes}
+
+            def box_at(m, v):
+                c = corners[m.name]
+                if kind == "slide":
+                    c = c + axis * v
+                else:
+                    c = np.array([motion._rot_pt(p, origin, axis, v) for p in c])
+                return list(c.min(axis=0)) + list(c.max(axis=0))
+
+            def hit_at(v):
+                for m, bb, near, _ in scenes:
+                    bv = box_at(m, v)
+                    cand = [t for t in near if motion._overlap(bv, t[1])]
+                    if not cand:
+                        continue
+                    sh = motion._moved(m.shape, kind, origin, axis, v)
+                    tb = core.bbox(sh, tight=False)
+                    for o, ob in cand:
+                        if motion._overlap(tb, ob) and motion._common(sh, o.shape) > motion.TOL:
+                            return o.name
+                return None
+
+            if hi - lo < (0.2 if kind == "slide" else 0.5):
+                out["issues"].append(_issue("path", label, f"{jt} has no travel ({lo}..{hi})", "fail"))
+                return
+            vs = _sweep_steps(kind, lo, hi)
+            found = None
+            for m, bb, near, _ in scenes:
+                if budget and time.time() - t0 > 2 * budget:
+                    out["partial"] = True
+                    break
+                needs = {}
+                boxes = [box_at(m, v) for v in vs]
+                for o, ob in near:
+                    ovl = [i for i, bx in enumerate(boxes) if motion._overlap(bx, ob)]
+                    if len(ovl) == len(vs):      # a guide (rail, bore): in touch all along, three poses are enough
+                        ovl = [0, len(vs) // 2, len(vs) - 1]
+                    for i in ovl:
+                        needs.setdefault(i, []).append((o, ob))
+                for i in sorted(needs):
+                    if found and vs[i] >= found[0]:
+                        break
+                    sh = motion._moved(m.shape, kind, origin, axis, vs[i])
+                    tb = core.bbox(sh, tight=False)
+                    for o, ob in needs[i]:
+                        if motion._overlap(tb, ob) and motion._common(sh, o.shape) > motion.TOL:
+                            found = (vs[i], o.name)
+                            break
+                    if found and found[0] == vs[i]:
+                        break
+            if found:
+                h, v = found[1], found[0]
+                soft = LOCKISH.search(h)    # a pin / pawl / rack that retracts or has a notch: look at it, not a fault
+                out["issues"].append(_issue("path", label, f"passes through {h} at {round(v, 1)}" +
+                                            (" (lock element: fine only if it retracts or the part has a notch)" if soft else ""),
+                                            "warn" if soft else "fail"))
+            # stops: one probe step beyond each end must be blocked (rest end of a press and an unlimited rotate excepted)
+            probe = (1.0 if kind == "slide" else 2.0)
+            ends = {"max": hi + probe, "min": lo - probe}
+            if jt == "press":
+                ends.pop("min")
+            if kind != "slide" and (hi - lo) >= 359:      # a full turn needs no stop, also in a hand-written motion.json
+                ends = {}
+            stops = {}
             if budget and time.time() - t0 > 2 * budget:
                 out["partial"] = True
-                break
-            needs = {}
-            boxes = [box_at(m, v) for v in vs]
-            for o, ob in near:
-                ovl = [i for i, bx in enumerate(boxes) if motion._overlap(bx, ob)]
-                if len(ovl) == len(vs):      # a guide (rail, bore): in touch all along, three poses are enough
-                    ovl = [0, len(vs) // 2, len(vs) - 1]
-                for i in ovl:
-                    needs.setdefault(i, []).append((o, ob))
-            for i in sorted(needs):
-                if found and vs[i] >= found[0]:
-                    break
-                sh = motion._moved(m.shape, kind, origin, axis, vs[i])
-                tb = core.bbox(sh, tight=False)
-                for o, ob in needs[i]:
-                    if motion._overlap(tb, ob) and motion._common(sh, o.shape) > motion.TOL:
-                        found = (vs[i], o.name)
-                        break
-                if found and found[0] == vs[i]:
-                    break
-        if found:
-            h, v = found[1], found[0]
-            soft = LOCKISH.search(h)    # a pin / pawl / rack that retracts or has a notch: look at it, not a fault
-            out["issues"].append(_issue("path", label, f"passes through {h} at {round(v, 1)}" +
-                                        (" (lock element: fine only if it retracts or the part has a notch)" if soft else ""),
-                                        "warn" if soft else "fail"))
-        # stops: one probe step beyond each end must be blocked (rest end of a press and an unlimited rotate excepted)
-        probe = (1.0 if kind == "slide" else 2.0)
-        ends = {"max": hi + probe, "min": lo - probe}
-        if jt == "press":
-            ends.pop("min")
-        if kind != "slide" and (hi - lo) >= 359:      # a full turn needs no stop, also in a hand-written motion.json
-            ends = {}
-        stops = {}
-        if budget and time.time() - t0 > 2 * budget:
-            out["partial"] = True
-            ends = {}
-        for e, v in ends.items():
-            stops[e] = hit_at(v)
-            if not stops[e]:
-                out["issues"].append(_issue("path", label, f"no stop at the {e} end ({lo if e == 'min' else hi}): nothing "
-                                            f"blocks it {probe:g} beyond - add a stop or the user sees it fall out", "warn"))
-        out["stops"][label] = stops
+                ends = {}
+            for e, v in ends.items():
+                stops[e] = hit_at(v)
+                if not stops[e]:
+                    out["issues"].append(_issue("path", label, f"no stop at the {e} end ({lo if e == 'min' else hi}): nothing "
+                                                f"blocks it {probe:g} beyond - add a stop or the user sees it fall out", "warn"))
+            out["stops"][label] = stops
+        run()
+        if whole and not out.get("partial") and len(core.FAILS) == mark:
+            keep[key] = {"issues": out["issues"][before:], "stops": {j["name"]: out["stops"][j["name"]]} if j["name"] in out["stops"] else {}}
+    if keep.keys() != old.keys():
+        keep = {**{k: v for k, v in list(old.items())[-200:]}, **keep}      # an undone change finds its answer again
+        fsutil.atomic_write(store, json.dumps({"v": ver, "joints": keep}, ensure_ascii=False))
     return out
 
 
