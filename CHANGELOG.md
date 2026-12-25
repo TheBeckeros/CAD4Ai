@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.30.0] - 2026-12-25
+
+Flat blanks, assembly drawings, foreign STEP files.
+
 ### Changed
 - After every export of a model with up to 150 parts Claude is told which parts cannot be put in or taken out as modelled (measured on ten real models: one report, a real fault).
 - `bom`, `assembly`, `fits` and drawings read designations from part names of foreign STEP files, take `designation` in parts.json for `standard`, and count a bearing
