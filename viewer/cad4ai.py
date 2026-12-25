@@ -617,6 +617,14 @@ def cmd_assembly(a):
     core.emit(assemble.assembly(a.step, a.base, a.write, a.limit))
 
 
+def cmd_stand(a):
+    """Does it stand, and what tips it over (cadtools/stand.py)."""
+    from cadtools import stand
+    loads = {k: float(v) for k, _, v in (x.rpartition("=") for x in a.load or [])}
+    r = stand.check(a.step, loads)
+    core.emit({**r, "text": stand.text(r)})
+
+
 def cmd_reach(a):
     """Can a real tool get at every screw and nut and turn it (cadtools/reach.py)."""
     from cadtools import reach
@@ -1019,6 +1027,8 @@ def main(argv=None):
     s.add_argument("--write", action="store_true", help="<model>.explode.json for the viewer: play the disassembly, exploded view")
     s.add_argument("--limit", type=int, default=60, help="steps in the answer")
     add("reach", cmd_reach, "step")
+    s = add("stand", cmd_stand, "step")
+    s.add_argument("--load", action="append", metavar="PART=KG", help="a weight on top of a part (a drawer that is full, a person on a seat); repeat")
     s = add("unfold", cmd_unfold, "step", "part")
     s.add_argument("--out", help=".dxf: CUT = outline and holes, BEND = bend lines")
     s = add("fits", cmd_fits, "step")
