@@ -107,6 +107,53 @@ for part in ("KEY_OK", "UNDERCUT_OK", "SHAFT_SH26", "PISTON_LIKE"):
 if any("circlip" in x["text"] for x in ff.get("UNDERCUT_BAD", []) + ff.get("UNDERCUT_OK", [])):
     bad.append("an undercut was read as a circlip groove")
 
+# every keyseat and groove of the library's own tools is right (audit 2026-12-25: 26 of 30 keyseats were called wrong by the
+# other standard, and the advice was the same tool); a bore with its running clearance is still judged
+from cadtools import lib_shaft as LS  # noqa: E402
+g = cq.Assembly()
+for k, ((b, h), (t1, t2, lo, hi)) in enumerate(LS.KEYS.items()):
+    g.add(cut(cq.Workplane().circle(hi / 2).extrude(6 * hi), f"DIN 6885 A {b}x{h}x{4 * b}", "shaft", at=(hi / 2 - t1, 0, 3 * hi),
+              up=(1, 0, 0)).translate((k * 300, 0, 0)), name=f"KEYED_{hi}")
+for k, dd in enumerate((8, 65, 70)):
+    g.add(cut(cq.Workplane().circle(dd / 2).extrude(200), f"DIN 471 {dd}", "groove", at=(0, 0, 15)).translate((k * 300, 900, 0)), name=f"RINGED_{dd}")
+m5 = native.save(g, os.path.join(d, "libkeys.cad4ai"))
+lk = [x["text"] for x in standard.check(m5)["findings"]]
+if lk:
+    bad.append("features cut with the library's tools are reported:\n    " + "\n    ".join(lk))
+
+
+def bored(groove_d, z):
+    b = cq.Workplane().circle(20).circle(10.015).extrude(40)
+    return b.cut(cq.Workplane().workplane(offset=z).circle(groove_d / 2).circle(9).extrude(1.1))
+
+
+q = cq.Assembly()
+q.add(bored(21.0, 5), name="BORE_OK")
+q.add(bored(20.7, 5).translate((60, 0, 0)), name="BORE_BAD")
+q.add(bored(20.7, 19.45).translate((120, 0, 0)), name="OIL_GROOVE")           # in the middle of a bush
+q.add(cq.Workplane().circle(4).extrude(900).translate((180, 0, 0)), name="ROD_LONG")
+q.add(cq.Workplane().circle(4).extrude(60).translate((200, 0, 0)), name="KABEL_1")
+seat = cq.Workplane().circle(12.3).extrude(60).translate((300, 0, 0))
+q.add(seat, name="THIN_SHAFT")
+q.add(place("6205-2RS", at=(300, 0, 20)), name="BRG_6205")
+flange = cq.Workplane().box(80, 80, 10).faces(">Z").workplane().rect(60, 60, forConstruction=True).vertices().hole(6.6)
+q.add(flange.translate((450, 0, 0)), name="FLANGE_EMPTY")
+q.add(flange.translate((600, 0, 0)), name="FLANGE_SCREWED")
+for x in (-30, 30):
+    q.add(place("ISO 4762 M6x20", at=(600 + x, 30, 5)), name=f"SCR_M6x20_{x}")
+m6 = native.save(q, os.path.join(d, "seats.cad4ai"))
+with open(os.path.join(d, "seats.parts.json"), "w", encoding="utf-8") as f:
+    json.dump({"parts": {"BRG_6205": {"type": "bearing", "standard": "6205-2RS"}, "SCR_": {"type": "fastener", "standard": "ISO 4762 M6x20"}}}, f)
+s6 = {}
+for x in standard.check(m6)["findings"]:
+    s6.setdefault(x["part"], []).append(x["text"])
+for part, word in (("BORE_BAD", "21 x 1.1"), ("THIN_SHAFT", "needs d25"), ("FLANGE_EMPTY", "4 holes d6.6")):
+    if not any(word in t for t in s6.get(part, [])):
+        bad.append(f"{part}: expected a finding with {word!r}: {s6.get(part)}")
+for part in ("BORE_OK", "OIL_GROOVE", "ROD_LONG", "KABEL_1", "FLANGE_SCREWED"):
+    if part in s6:
+        bad.append(f"{part} must be left alone: {s6[part]}")
+
 if bad:
     print("FAIL\n  " + "\n  ".join(bad))
     sys.exit(1)

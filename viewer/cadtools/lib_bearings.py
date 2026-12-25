@@ -23,6 +23,7 @@ D63 = {10: (35, 11), 12: (37, 12), 15: (42, 13), 17: (47, 14), 20: (52, 15), 25:
 D618 = {10: (19, 5), 12: (21, 5), 15: (24, 5), 17: (26, 5), 20: (32, 7), 25: (37, 7), 30: (42, 7), 35: (47, 7), 40: (52, 7), 45: (58, 7), 50: (65, 7)}
 D619 = {10: (22, 6), 12: (24, 6), 15: (28, 7), 17: (30, 7), 20: (37, 9), 25: (42, 9), 30: (47, 9), 35: (55, 10), 40: (62, 12), 45: (68, 12), 50: (72, 12)}
 B22 = {10: 14, 12: 14, 15: 14, 17: 16, 20: 18, 25: 18, 30: 20, 35: 23, 40: 23, 45: 23, 50: 23, 55: 25, 60: 28, 65: 31, 70: 31, 75: 31, 80: 33}
+B23 = {12: 17, 15: 17, 17: 19, 20: 21, 25: 24, 30: 27, 35: 31, 40: 33, 45: 36, 50: 40, 55: 43, 60: 46, 65: 48, 70: 51, 75: 55, 80: 58}   # 23xx (D as 63xx)
 MINI = {"623": (3, 10, 4), "624": (4, 13, 5), "625": (5, 16, 5), "626": (6, 19, 6), "627": (7, 22, 7), "628": (8, 24, 8), "629": (9, 26, 8),
         "608": (8, 22, 7), "609": (9, 24, 7), "607": (7, 19, 6), "606": (6, 17, 6), "605": (5, 14, 5), "604": (4, 12, 4),
         "688": (8, 16, 5), "689": (9, 17, 5), "686": (6, 13, 5), "685": (5, 11, 5), "684": (4, 9, 4), "695": (5, 13, 4), "696": (6, 15, 5),
@@ -32,7 +33,7 @@ T511 = {10: (24, 9), 12: (26, 9), 15: (28, 9), 17: (30, 9), 20: (35, 10), 25: (4
 T512 = {10: (26, 11), 12: (28, 11), 15: (32, 12), 17: (35, 12), 20: (40, 14), 25: (47, 15), 30: (52, 16), 35: (62, 18), 40: (68, 19), 45: (73, 20),
         50: (78, 22), 55: (90, 25), 60: (95, 26)}
 # tapered: d -> D, T, B (cone), C (cup) for 302xx / 303xx / 322xx
-TAP302 = {15: (42, 14.25, 13, 11), 17: (40, 13.25, 12, 11), 20: (47, 15.25, 14, 12), 25: (52, 16.25, 15, 13), 30: (62, 17.25, 16, 14),
+TAP302 = {15: (35, 11.75, 11, 10), 17: (40, 13.25, 12, 11), 20: (47, 15.25, 14, 12), 25: (52, 16.25, 15, 13), 30: (62, 17.25, 16, 14),
           35: (72, 18.25, 17, 15), 40: (80, 19.75, 18, 16), 45: (85, 20.75, 19, 16), 50: (90, 21.75, 20, 17), 55: (100, 22.75, 21, 18),
           60: (110, 23.75, 22, 19)}
 TAP303 = {15: (42, 14.25, 13, 11), 17: (47, 15.25, 14, 12), 20: (52, 16.25, 15, 13), 25: (62, 18.25, 17, 15), 30: (72, 20.75, 19, 16),
@@ -62,7 +63,8 @@ def b_anchors(d):
 
 
 def _b_tools():
-    return {"shaft_seat": lambda d: F.ring(d["d"] / 2 + 0.01, 0, d["B"] + 0.02, -0.01),
+    """shaft_seat turns a thicker shaft down to the bore over the bearing's width; housing_seat bores the housing."""
+    return {"shaft_seat": lambda d: F.ring(d["D"] / 2 + 1, d["d"] / 2, d["B"] + 0.02, -0.01),
             "housing_seat": lambda d: F.ring(d["D"] / 2 + 0.01, 0, d["B"] + 0.02, -0.01)}
 
 
@@ -97,8 +99,8 @@ def _cage(elements, bands):
     for r_mid, hw, z0, h in bands:
         b = F.ring(r_mid + hw, r_mid - hw, h, z0)
         w = b if w is None else w.union(b)
-    for e in elements:
-        w = w.union(cq.Workplane("XY").add(e))
+    if elements:      # one boolean for all: 26 balls one after the other took 6 to 9 s in a self-aligning bearing
+        w = cq.Workplane("XY").add(w.val().fuse(*elements))
     F.paint(w, F.DARK_STEEL)
     return w.val()
 
@@ -308,15 +310,18 @@ def _series_parse(series_tab, B_override=None, kind="ac"):
 
 
 register(_BearingFamily("ISO 15 angular contact", r"(?<![A-Z0-9.])(?P<code>7[23]\d{2})(?P<suffix>\s*-?\s*B[A-Z]*)?(?![0-9])(?P<rest>[\s\-A-Z0-9]*)$",
-                        title="Kuličkové ložisko s kosoúhlým stykem", path=BALLT, parse=_series_parse(D62),
+                        title="Kuličkové ložisko s kosoúhlým stykem", path=BALLT,
+                        parse=lambda g, t, kw: _series_parse(D63 if g["code"].startswith("73") else D62)(g, t, kw),
                         build=lambda d: F.body_color(ball_bearing(d["d"], d["D"], d["B"], "", angular=True), F.STEEL),
-                        rows=[[f"72{c:02d} B", *D62[bore(f'{c:02d}')]] for c in range(0, 13)], columns=["code", "D", "B"], example="7205 B",
+                        rows=[[f"72{c:02d} B", *D62[bore(f'{c:02d}')]] for c in range(0, 13)]
+                        + [[f"73{c:02d} B", *D63[bore(f'{c:02d}')]] for c in range(0, 13)], columns=["code", "D", "B"], example="7205 B",
                         aliases="kosoúhlé ložisko angular contact ball bearing 40°", source=SRC, ptype="bearing", anchors=b_anchors, tools=_b_tools(),
-                        note="72xx: dimensions as 62xx, 73xx as 63xx (73xx uses the 62 table here - check). Lowered outer shoulder on face B."))
+                        note="72xx: dimensions as 62xx, 73xx as 63xx. Lowered outer shoulder on face B."))
 register(_BearingFamily("ISO 15 self-aligning", r"(?<![A-Z0-9.])(?<!N\s)(?<!U\s)(?<!J\s)(?<!P\s)(?P<code>1[23]\d{2}|2[23]\d{2})(?![0-9])(?P<rest>[\s\-A-Z0-9]*)$",
                         title="Kuličkové ložisko naklápěcí (dvouřadé)", path=BALLT,
                         parse=lambda g, t, kw: (_series_parse(D62, B22 if g["code"].startswith("22") else None)(g, t, kw)
-                                                if g["code"][:2] in ("12", "22") else _series_parse(D63)(g, t, kw)),
+                                                if g["code"][:2] in ("12", "22") else
+                                                _series_parse(D63, B23 if g["code"].startswith("23") else None)(g, t, kw)),
                         build=lambda d: F.body_color(ball_bearing(d["d"], d["D"], d["B"], d["seal"], rows=2, self_align=True), F.STEEL),
                         rows=[[f"12{c:02d}", *D62[bore(f'{c:02d}')]] for c in range(0, 13)] + [[f"22{c:02d}", D62[bore(f'{c:02d}')][0], B22[bore(f'{c:02d}')]]
                                                                                           for c in range(0, 13) if bore(f"{c:02d}") in B22],
@@ -390,3 +395,38 @@ register(_BearingFamily("HK needle", r"(?<![A-Z0-9.])(?P<code>HK\s*\d{4})(?![0-9
                         aliases="jehlové pouzdro jehličkové ložisko needle drawn cup HK", source=SRC, ptype="bearing", anchors=b_anchors,
                         tools={"housing_seat": lambda d: F.ring(d["D"] / 2, 0, d["B"] + 0.02, -0.01)},
                         note="d = shaft (inscribed) diameter Fw. Closed end at Z=0."))
+
+# Plain bushes ISO 4379 type C: d1 -> (outer diameters d2), (lengths b1). Two makers' charts with the same values in every row
+# (ekinsun.com bushing-size-chart, bushingmfg.com bronze-bushings), read 2026-12-25
+BUSH = {6: ((8, 10, 12), (6, 10)), 8: ((10, 12, 14), (6, 10)), 10: ((12, 14, 16), (6, 10)), 12: ((14, 16, 18), (10, 15, 20)),
+        14: ((16, 18, 20), (10, 15, 20)), 15: ((17, 19, 21), (10, 15, 20)), 16: ((18, 20, 22), (12, 15, 20)),
+        18: ((20, 22, 24), (12, 20, 30)), 20: ((23, 24, 26), (15, 20, 30)), 22: ((25, 26, 28), (15, 20, 30)),
+        25: ((28, 30, 32), (20, 30, 40)), 28: ((32, 34, 36), (20, 30, 40)), 30: ((34, 36, 38), (20, 30, 40)),
+        32: ((36, 38, 40), (20, 30, 40)), 35: ((39, 41, 45), (30, 40, 50)), 38: ((42, 45, 48), (30, 40, 50)),
+        40: ((44, 48, 50), (30, 40, 60)), 42: ((46, 50, 52), (30, 40, 60)), 45: ((50, 53, 55), (30, 40, 60)),
+        48: ((53, 56, 58), (40, 50, 60)), 50: ((55, 58, 60), (40, 50, 60)), 55: ((60, 63, 65), (40, 50, 70)),
+        60: ((65, 70, 75), (40, 60, 80))}
+
+
+def _bush_parse(g, token, kw):
+    d1, d2, b1 = (float(g[k]) for k in ("d1", "d2", "b1"))
+    outer, lengths = F.table(BUSH, int(d1) if d1.is_integer() else d1, "ISO 4379")
+    if d2 not in outer or b1 not in lengths:
+        raise ValueError(f"ISO 4379 bore {d1:g}: outer {', '.join(map(str, outer))}, length {', '.join(map(str, lengths))}")
+    return {"d1": d1, "d2": d2, "b1": b1, "h": b1, "size": f"{d1:g}x{d2:g}x{b1:g}", "type": "purchased"}
+
+
+def _bush(d):
+    t = (d["d2"] - d["d1"]) / 2
+    return F.body_color(_ringsec(d["d1"] / 2, d["d2"] / 2, 0, d["b1"], round(min(0.5, 0.25 * t), 2)), F.BRASS)
+
+
+register(Family("ISO 4379", "Kluzné pouzdro (bronz)", "Ložiska/Kluzná pouzdra", nums=["ISO 4379", "DIN 1850"],
+                regex=r"C?\s*(?P<d1>\d+(?:\.\d+)?)\s*x\s*(?P<d2>\d+(?:\.\d+)?)\s*x\s*(?P<b1>\d+(?:\.\d+)?)", parse=_bush_parse, build=_bush,
+                rows=[[f"{k}x{v[0][1]}x{v[1][1]}", k, "/".join(map(str, v[0])), "/".join(map(str, v[1]))] for k, v in BUSH.items()],
+                columns=["d1 x d2 x b1", "d1", "d2", "b1"], example="ISO 4379 20x24x20",
+                aliases="kluzné pouzdro bronzové ložisko vložka plain bush bushing sleeve bearing bronze", ptype="purchased",
+                source="ISO 4379 type C, two makers' charts agree (2026-12-25)", status="catalogue", color=F.BRASS,
+                anchors=lambda d: {"bottom": (0, 0, 0), "top": (0, 0, d["b1"]), "centre": (0, 0, d["b1"] / 2), "axis": "+Z"},
+                tools={"housing": lambda d: F.ring(d["d2"] / 2, 0, d["b1"] + 0.02, -0.01)},
+                note="Pressed into a housing H7 (outside s6 / r6); the bore closes to about H8. Tool 'housing' = its bore."))

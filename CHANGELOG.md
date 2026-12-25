@@ -6,6 +6,47 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.36.0] - 2026-12-25
+
+The part, its counterpart and the check agree. An audit of the library and the tables by measurement: every counterpart tool
+was cut into a body, the part put in and measured, every size both sources have compared, the standard check run on the real models.
+
+### Changed (models with these codes are built differently)
+- **Bearings with wrong sizes**: 73xx had the sizes of 72xx (7305 is 25 x 62 x 17, not 25 x 52 x 15), 23xx the widths of 63xx,
+  30202 the sizes of 30302. Head heights of ISO 7379 M10 and M12 (9 and 11 mm).
+- **One standard for a joint**: `st.key` and `st.circlip` give DIN by default, as the library part and its tools do; `std="CSN"` gives the
+  book. A shaft by one and a hub by the other did not go together (d30: -0.1 mm).
+- **Counterparts**: the hole of rivets, clevis and split pins is cut on the shank's side; `cbore` ends at the head's seat
+  and has room for the spanner at hexagon heads; `anchor="flush"` in place() and cut() sinks the head below the point;
+  square nuts get a square pocket; `shaft_seat` turns the shaft down instead of removing its core. Gone: `cbore` of set, wing and
+  eye screws, `pocket` of flange and wing nuts.
+- `st.screw_hole(.., "csk")` fits the socket head ISO 10642; slotted, cross and Torx heads: `"csk_slot"`.
+
+### Added
+- `cadtools.shaft`: `shaft([("bearing", "6205-2RS"), ("shoulder", 8), ("hub", 32, 30), ("ring",) ...])` gives the shaft with its seats,
+  collars, grooves, keys and placed parts; `hub_joint(d, L)` one key for shaft and hub.
+- `bolt_joint(.., recess=True)`: the head sunk in its counterbore.
+- `st.bearing_life`, `st.bearing_for` (which bearing for a load, speed and life; checked on a maker's worked examples),
+  `st.key_pressure`.
+- Plain bushes ISO 4379; circlips DIN 471 / 472 in 57 and 55 sizes (33 and 28 before).
+- The standard check sees a seat in another size than its bearing and groups of screw holes without a screw.
+- Own families are found by `std find` and stand in the orientation.
+
+### Fixed
+- The standard check called 26 of 30 keyseats of the library's own tool wrong; it took cables, pipes and studs for dowel pins and
+  missed grooves in bores modelled with their clearance.
+- Threads are known by the part, not by an "M8" in its name: shoulder screws, KM nuts, sensors, sheet metal screws, inserts and marked own
+  threads are no collision.
+- A tapped hole keeps its thread in the viewer after a chamfer or a later cut; a plain hole of the same size gets none.
+- An own family nobody filled in claimed every name with its word (`MOTOR_PLATE` was a 10 x 10 x 100 box).
+- `place()` works without `anchor` for studs, shaft seals, forks and split pins. A 4 mm sheet measured as 4.0000001 is a 4 mm sheet.
+- Table functions are found by Czech words (`can`: right one first in 25 of 30 questions, 10 before).
+- Self-aligning bearings build in 1 s instead of 6 to 9.
+
+### Tests
+- `test_library_pairs` (every counterpart tool fits its part), `test_own_threads`, `test_thread_marks`, `test_shaft`; a fingerprint of every
+  table (`strojtab/lock.py`) names a changed number.
+
 ## [3.35.0] - 2026-12-25
 
 From a wish to the picture in seconds, and sections one can work with. Numbers: `benchmark/change_speed/`.

@@ -49,6 +49,45 @@ for m in std.THREAD:
     if h.get("cbore_d") and not (same(t.cb_d, h["cbore_d"]) and same(t.cb_depth, h["cbore_depth"])):
         bad.append(f"counterbore {m}: library {h['cbore_d']} / {h['cbore_depth']}, table {t.cb_d} / {t.cb_depth}")
 
+# every bearing both have (audit 2026-12-25: 73xx had the sizes of 72xx, 23xx the widths of 63xx, 30202 those of 30302)
+from cadtools import famreg, lib_shaft  # noqa: E402
+n = 0
+for series in ("60", "62", "63", "72", "73", "12", "13", "22", "23", "NU2", "NU3", "NU22", "NJ2", "NJ3", "N2", "N3", "302", "303", "322"):
+    for k in range(21):
+        code = f"{series}{k:02d}"
+        try:
+            d, t = famreg.lookup(code)[1], st.bearing(code)
+        except Exception:  # noqa: BLE001 - only one of them has it
+            continue
+        n += 1
+        if (d["d"], d["D"], d["B"]) != (t.d, t.D, t.B):
+            bad.append(f"bearing {code}: library {d['d']} x {d['D']} x {d['B']}, table {t.d} x {t.D} x {t.B}")
+if n < 280:
+    bad.append(f"only {n} bearings compared")
+if famreg.lookup("30202")[1]["D"] != 35:
+    bad.append("30202 is 15 x 35 x 11.75 (NSK)")
+# keys and circlips: the tables give the library's standard by default, for every size of the library
+for (b, h), (t1, t2, lo, hi) in lib_shaft.KEYS.items():
+    k = st.key(hi)
+    if (k.b, k.h, k.t, k.t1) != (b, h, t1, t2):
+        bad.append(f"key {b}x{h}: library {t1} / {t2}, table {k.t} / {k.t1}")
+for tab, bore in ((lib_shaft.D471, False), (lib_shaft.D472, True)):
+    for d, (g, m, s, a) in tab.items():
+        c = st.circlip(d, bore)
+        if (c.groove_d, c.groove_w, c.ring_s) != (g, m, s):
+            bad.append(f"circlip {d}: library {g} x {m}, table {c.groove_d} x {c.groove_w}")
+
+# a typo in any table is noticed (strojtab/lock.py)
+from cadtools.strojtab import lock  # noqa: E402
+from cadtools.strojtab.full import profiles  # noqa: E402
+if lock.changed():
+    bad.append(f"tables changed since they were accepted: {lock.changed()}")
+row = profiles.BAR_FLAT[100]
+profiles.BAR_FLAT[100] = [21 if x == 12 else x for x in row]
+if not any("BAR_FLAT" in x for x in lock.changed()):
+    bad.append("a 21 typed for a 12 in the flats is not noticed")
+profiles.BAR_FLAT[100] = row
+
 if bad:
     print("FAIL\n  " + "\n  ".join(bad))
     sys.exit(1)

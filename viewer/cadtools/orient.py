@@ -106,13 +106,20 @@ def modules():
 
 
 def strojtab():
-    """Public functions of cadtools.strojtab.light with their first docstring line."""
+    """Public functions of cadtools.strojtab.light with their first docstring line and the Czech words of the "need" column
+    of strojtab/README.md (the one table that says in Czech what each function is for)."""
     p = os.path.join(VIEWER, "cadtools", "strojtab", "light.py")
     try:
         tree = ast.parse(_read(p))
     except SyntaxError:
         return []
-    return [{"name": f.name, "doc": _first(ast.get_docstring(f))} for f in tree.body
+    words = {}
+    for line in _read(os.path.join(os.path.dirname(p), "README.md")).split("\n"):
+        cells = line.split("|")
+        if line.startswith("|") and len(cells) > 3:
+            for n in re.findall(r"st\.(\w+)", cells[2]):
+                words[n] = (words.get(n, "") + " " + cells[1].strip()).strip()
+    return [{"name": f.name, "doc": _first(ast.get_docstring(f)), "words": words.get(f.name, "")} for f in tree.body
             if isinstance(f, ast.FunctionDef) and not f.name.startswith("_")]
 
 
@@ -130,6 +137,11 @@ def families():
             groups.setdefault(f.path.split("/")[0] or "other", []).append(
                 {"id": f.id, "title": f.title, "example": f.example, "path": f.path,
                  "words": " ".join([f.aliases] + list(f.nums) + list(f.words))})
+        from cadtools import userlib
+        for f in userlib.families():      # the user's own (~/.CAD4Ai/library/families), filled in
+            if not f.get("broken") and not userlib.unfilled(f):
+                groups.setdefault("Vlastní", []).append({"id": f["id"], "title": f.get("title", f["id"]), "path": "Vlastní",
+                                                         "example": f.get("example", ""), "words": str(f.get("aliases", ""))})
         return groups
     except Exception as e:  # noqa: BLE001
         return {"(error)": [{"id": "", "title": str(e)[:120], "example": "", "path": "", "words": ""}]}
@@ -256,7 +268,7 @@ def search(words, limit=12, min_hits=1):
            "skills": [s["name"] for s in top(inv["skills"], lambda s: [s["name"], s["description"]])],
            "agents": [a["name"] for a in top(inv["agents"], lambda a: [a["name"], a["description"]])],
            "modules": [f"{m['name']}: {m['doc']}" for m in top(inv["modules"], lambda m: [m["name"], m["doc"]])],
-           "strojtab": [f"st.{f['name']}: {f['doc']}" for f in top(inv["strojtab"], lambda f: [f["name"], f["doc"]])],
+           "strojtab": [f"st.{f['name']}: {f['doc']}" for f in top(inv["strojtab"], lambda f: [f["name"].replace("_", " "), f["doc"], f.get("words", "")])],
            "parts": [f"{f['title']} `{f['example']}` ({f['path']})" for f in
                      top(fams, lambda f: [f["id"], f["title"], f["path"], f["words"]])]}
     try:   # the solution memory: solved cases, measures and recipes this PC has kept (cadtools/cases.py)

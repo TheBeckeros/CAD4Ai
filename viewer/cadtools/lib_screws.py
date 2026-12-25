@@ -59,8 +59,8 @@ WING = {"M4": (20, 10.5), "M5": (26, 13), "M6": (33, 17), "M8": (39, 20), "M10":
 EYE = {"M8": (36, 8, 20, 36, 6, 13), "M10": (45, 10, 25, 45, 8, 17), "M12": (54, 12, 30, 53, 10, 20.5),
        "M16": (63, 14, 35, 62, 12, 27), "M20": (72, 16, 40, 71, 14, 30), "M24": (90, 20, 50, 90, 18, 36)}
 # ISO 7379 shoulder screw by shoulder ds: thread, l2 thread length, dk, k, s
-SHOULDER = {6: ("M5", 9.5, 10, 4.5, 3), 8: ("M6", 11, 13, 5.5, 4), 10: ("M8", 13, 16, 7, 5), 12: ("M10", 16, 18, 8, 6),
-            16: ("M12", 18, 24, 10, 8), 20: ("M16", 22, 30, 14, 10)}
+SHOULDER = {6: ("M5", 9.5, 10, 4.5, 3), 8: ("M6", 11, 13, 5.5, 4), 10: ("M8", 13, 16, 7, 5), 12: ("M10", 16, 18, 9, 6),
+            16: ("M12", 18, 24, 11, 8), 20: ("M16", 22, 30, 14, 10)}
 # set screws: hex socket s (ISO 4026-4029), slot n, t (ISO 4766 / 7434-7436), dog point dp, z (ISO 4028 / 7435)
 SET_S = {"M2": 0.9, "M2.5": 1.3, "M3": 1.5, "M4": 2, "M5": 2.5, "M6": 3, "M8": 4, "M10": 5, "M12": 6, "M16": 8, "M20": 10}
 SET_SLOT = {"M2": (0.25, 0.84), "M2.5": (0.4, 0.95), "M3": (0.4, 1.05), "M4": (0.6, 1.42), "M5": (0.8, 1.63), "M6": (1, 2),
@@ -87,10 +87,34 @@ def headed_anchors(d):
     k = d.get("k", 0)
     if d.get("csk"):
         return {"head_top": (0, 0, d.get("f", 0)), "seat_cone": (0, 0, -k), "tip": (0, 0, -d["L"]), "axis": "+Z = towards the head"}
-    return {"seat": (0, 0, 0), "head_top": (0, 0, k), "tip": (0, 0, -d["L"]), "axis": "+Z = towards the head"}
+    a = {"seat": (0, 0, 0), "head_top": (0, 0, k), "tip": (0, 0, -d["L"]), "axis": "+Z = towards the head"}
+    if d.get("sinks"):
+        a["flush"] = (0, 0, recess(d)[1])       # the surface a counterbored head is sunk below
+    return a
 
 
-def _hole_tools():
+def recess(d):
+    """(diameter, depth) of the counterbore that takes this head: socket and slotted heads by the table for ISO 4762, a
+    hexagon or a flange by the table for hexagon heads (room for the socket spanner), never smaller than the head."""
+    from .std import CBORE
+    from .strojtab.full import bolting
+    k, row = d.get("k") or 0.0, d.get("row") or ()
+    size = d.get("size")
+    if d.get("wrench"):      # turned from outside: the spanner has to go round it
+        head = max([d["dk"] or 0] + ([row[2]] if len(row) > 3 else []))      # dc of a flange, dw of a HV head
+        try:
+            c = bolting.cb_hex(size)
+            return max(c["D1"], head + 1), max(c["t1_min"], round(k + 0.4, 2))
+        except (LookupError, ValueError):
+            return round(max(2 * (d["dk"] or d["d"]), head + 1), 1), round(k + 0.4, 2)
+    dk = d.get("dk") or 2 * d["d"]
+    cb = CBORE.get(size, (dk + 1, k + 0.4))
+    return max(cb[0], dk + 0.6), max(cb[1], round(k + 0.4, 2))
+
+
+def _hole_tools(head=True):
+    """clearance | tap, and for a head that can be sunk cbore: its floor is the head's seat (Z = 0), so the screw placed
+    with the same `at` sits on it. anchor="flush" in place() and cut() puts the point on the surface instead."""
     def clear(d):
         from .std import THREAD
         dc = THREAD[d["size"]][3] if d.get("size") in THREAD else d["d"] + 0.5
@@ -101,17 +125,16 @@ def _hole_tools():
         return cq.Workplane("XY").add(S.thread_tool(d["tap"] / 2, d["L"] + 2 * d["P"], d["P"], dn=(0, 0, -1)))
 
     def cbore(d):
-        from .std import CBORE
-        cb = CBORE.get(d.get("size"), (d.get("dk", 2 * d["d"]) + 1, d.get("k", d["d"]) + 0.4))
-        return clear(d).union(F.ring(cb[0] / 2, 0, cb[1] + 0.01, -0.01).translate((0, 0, d.get("k", 0) - cb[1] + 0.4)))
-    return {"clearance": clear, "tap": tapped, "cbore": cbore}
+        D, t = recess(d)
+        return clear(d).union(F.ring(D / 2, 0, t + 0.01, 0))
+    return {"clearance": clear, "tap": tapped, **({"cbore": cbore} if head else {})}
 
 
 def _csk_tools():
     t = _hole_tools()
 
     def csk(d):
-        r = d["dk"] / 2 + 0.2
+        r = max(d["dk"] / 2 + 0.2, d["d"] / 2 + d.get("k", 0) + 0.02)   # the 90 deg cone clears the shank end of the head too
         cone = F.revolve([(0, -r), (r, 0), (r, 1), (0, 1)])
         return t["clearance"](d).union(cone)
     return {"clearance": t["clearance"], "tap": t["tap"], "csk": csk}
@@ -131,6 +154,8 @@ def _head(row, size, csk, headless):
 def screw_family(fid, title, sub, nums, tab, build, columns, example, aliases, fine=False, csk=False,
                  note="", words=(), size_kind="metric", headless=False):
     """Register a screw family: tab[size] -> row; build(d, row) -> Workplane; d has size, d (nominal), P, tap, L."""
+    wrench = tab in (HEX, HV, FLANGE, SQUARE, ST_HEX)                          # a spanner grips the head from outside
+    sinks = not (csk or headless or tab in (WING, SQUARE_SET))                 # a head one sinks in a counterbore
 
     def parse(g, token, kw):
         if size_kind == "st":
@@ -140,7 +165,7 @@ def screw_family(fid, title, sub, nums, tab, build, columns, example, aliases, f
             dd = float(g["d"])
             k, dk = _head(row, size, csk, headless)
             return {"size": size, "d": dd, "P": S.ST_PITCH[size], "tap": round(dd * 0.75, 1), "L": _need_L(L, example),
-                    "row": row, "csk": csk, "k": k, "dk": dk}
+                    "row": row, "csk": csk, "k": k, "dk": dk, "wrench": wrench, "sinks": sinks}
         size, P, L = F.metric(g, length=True)
         if fine and not P:
             raise ValueError(f"fine pitch missing: write e.g. {example}")
@@ -152,7 +177,8 @@ def screw_family(fid, title, sub, nums, tab, build, columns, example, aliases, f
         P = F.pitch(size, P)
         k, dk = _head(row, size, csk, headless)
         return {"size": size, "d": dd, "P": P, "tap": F.tap(size, P if fine else None), "L": _need_L(L, example),
-                "row": row, "csk": csk, "pitch_code": f"{size}x{P:g}" if fine else size, "k": k, "dk": dk}
+                "row": row, "csk": csk, "pitch_code": f"{size}x{P:g}" if fine else size, "k": k, "dk": dk,
+                "wrench": wrench, "sinks": sinks}
 
     def bld(d):
         w = build(d, d["row"])
@@ -172,7 +198,7 @@ def screw_family(fid, title, sub, nums, tab, build, columns, example, aliases, f
                 for fc in FINE if fc.split("x")[0] in tab]
     return register(Family(fid, title, "Šrouby/" + sub, nums=nums, regex=rx, parse=parse, build=bld, rows=rows,
                            columns=["size", *columns], example=example, aliases=aliases, ptype="fastener",
-                           source=SRC, anchors=anchors, tools=_csk_tools() if csk else _hole_tools(), note=note,
+                           source=SRC, anchors=anchors, tools=_csk_tools() if csk else _hole_tools(sinks), note=note,
                            words=words))
 
 
@@ -402,7 +428,7 @@ register(Family("DIN 580", "Závěsný šroub (oko)", "Šrouby/Smíšené", nums
                 rows=[[k, *v] for k, v in EYE.items()], columns=["size", "d1 ring", "d2 section", "d4 collar", "h", "k", "thread l"],
                 example="DIN 580 M12", aliases="závěsné oko očnicový šroub eye bolt lifting", source=SRC,
                 anchors=lambda d: {"seat": (0, 0, 0), "top": (0, 0, d["h"]), "tip": (0, 0, -d["L"]), "axis": "+Z = ring"},
-                tools=_hole_tools()))
+                tools=_hole_tools(False)))
 
 
 # ---------------------------------------------------------------- set screws

@@ -33,6 +33,8 @@ def _seats(code):
         return [(float(d["d"]), "shaft", s, f"seat of bearing {code}: {why}"), (float(d["D"]), "bore", h, f"seat of bearing {code}: {why}")], d
     if fam.startswith(("DIN 3760", "ISO 6194")):
         return [(float(d["d"]), "shaft", "h11", f"shaft seal {code} runs here: ground without spiral marks, Ra 0.2 to 0.8"), (float(d["D"]), "bore", "H8", f"shaft seal {code} is pressed in")], d
+    if fam.startswith("ISO 4379"):
+        return [(float(d["d2"]), "bore", "H7", f"bush {code} is pressed in (outside s6 / r6)")], d
     if fam.startswith(("ISO 8734", "ISO 2338", "DIN 6325", "ISO 8735")):
         return [(float(d["d"]), "bore", "H7", f"dowel pin {code}: reamed together with the other part")], d
     return [], d

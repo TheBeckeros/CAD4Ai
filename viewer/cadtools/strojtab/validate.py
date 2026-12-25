@@ -477,6 +477,10 @@ try:  # heads and pins that must match the book (same ISO standard in both)
 except Exception as e:  # noqa: BLE001
     WARN.append(f"srovnání hlav / kolíků přeskočeno: {e}")
 
+from cadtools.strojtab import lock  # noqa: E402
+for t in lock.changed():
+    err(f"tabulka {t} se změnila od posledního potvrzení: ověř hodnoty u zdroje, pak python -m cadtools.strojtab.lock --accept")
+
 if __name__ == "__main__":
     for w in WARN:
         print("INFO ", w)

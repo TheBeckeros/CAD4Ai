@@ -323,8 +323,39 @@ def _bool_op(real):
             except Exception:  # noqa: BLE001 - not describable: compute
                 key = None
         run = lambda: real(self, args, tools, op, *rest, **kw)  # noqa: E731
-        return run() if key is None else _remember(key, run)
+        return _carry(run() if key is None else _remember(key, run), [self] + args + tools)   # (a compound is given as its solids)
     return op_
+
+
+def _carry(res, sources):
+    """The thread marks of the inputs go on to the result (threads.py)."""
+    if any("_cad4ai_thread" in s.__dict__ for s in sources):
+        from . import threads
+        try:
+            threads.carry(res, sources)
+        except Exception:  # noqa: BLE001 - a missing helix never breaks a build
+            pass
+    return res
+
+
+def _found(real):
+    """Workplane looks for its solid and packs what it finds into a new compound: that has the thread marks too."""
+    def find_type(self, *a, **kw):
+        res = real(self, *a, **kw)
+        if hasattr(res, "wrapped") and any("_cad4ai_thread" in getattr(o, "__dict__", ()) for o in self.objects):
+            res.__dict__["_cad4ai_thread"] = True
+        return res
+    return find_type
+
+
+def _moved(real):
+    """A placed copy (translate, rotate, mirror, moved ...) still is a shape with thread marks."""
+    def placed(self, *a, **kw):
+        res = real(self, *a, **kw)
+        if "_cad4ai_thread" in self.__dict__ and res is not None and res is not self:
+            res.__dict__["_cad4ai_thread"] = True
+        return res
+    return placed
 
 
 def _method(real, name, owned=False, same_class=False):
@@ -344,7 +375,7 @@ def _method(real, name, owned=False, same_class=False):
             except Exception:  # noqa: BLE001 - not describable (or an iterator, which is not read here): compute
                 key = None
         run = lambda: real(self, *a, **kw)  # noqa: E731
-        return run() if key is None else _remember(key, run, type(self) if same_class else None)
+        return _carry(run() if key is None else _remember(key, run, type(self) if same_class else None), [self])
     return method
 
 
@@ -476,7 +507,10 @@ def install():
             _wrap(cq.Shape, "_entities", _entities)
         _wrap(cq.Shape, "_bool_op", _bool_op)
         _wrap(cq.Shape, "clean", lambda f: _method(f, "clean", same_class=True))
-        _wrap(cq.Solid, "sweep", lambda f: _class_method(f, "sweep"))
+        _wrap(cq.Workplane, "_findType", _found)
+        for n in ("translate", "rotate", "mirror", "moved", "located", "transformShape", "copy"):
+            _wrap(cq.Shape, n, _moved)
+        _wrap(cq.Solid, "sweep",lambda f: _class_method(f, "sweep"))
         for n in ("fillet", "chamfer", "hollow"):
             _wrap(S.Mixin3D, n, lambda f, n=n: _method(f, n, owned=True))
     except Exception:  # noqa: BLE001 - never break an import of the tools

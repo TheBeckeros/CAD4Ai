@@ -13,7 +13,8 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
   (never the versioned plugin path), imports `cadtools` and ends with `assy.export("<name>.cad4ai")`; variants
   `<name>@<label>.cad4ai`. STEP only on request. The 3D viewer and SolidCraft follow every export.
 - LIBRARY, real standard sizes with their counterpart holes: `cadtools.parts` (place / cut / bolt_joint: fasteners, pins, keys,
-  circlips, seals, bearings, gears, profiles, linear guides, ball screws, motors, energy chains), `cadtools.strojtab.light`
+  circlips, seals, bearings, gears, profiles, linear guides, ball screws, motors, energy chains), `cadtools.shaft` (a shaft from
+  the list of what sits on it), `cadtools.strojtab.light`
   (engineering tables: grooves, keyseats, undercuts, bearing seats, threads, pulleys), `cadtools.sheet` (bent sheet metal
   with its flat blank), `cadtools.form` and `cadtools.subd` (soft and organic product shapes), `cadtools.prim`, `.routing`, `.layout`, `.echain`.
 - MEASURE: `python "<CLI>" <command>` answers in short JSON; `query M "bbox P" "dist A B" "holes P" "at x,y,z"` takes many
@@ -64,7 +65,9 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
 | Find in this page and the part library | `can` | this page |
 
 ## 2. "I need a part or a standard feature" -> library, never modelled by hand
-- **Standard parts, 136 families** (Czech: šrouby, matice, podložky, čepy, nýty, pera, kroužky, ložiska, převody,
+- **A shaft with its bearings, hub, key and circlips** (Czech: hřídel, náboj, uložení, osazení, spojení hřídele s nábojem): `cadtools.shaft`
+  (`shaft([...])`, `hub_joint(d, L)`), example in library.md. Which bearing for a load and life (životnost, únosnost): `st.bearing_for`.
+- **Standard parts, 138 families** (Czech: šrouby, matice, podložky, čepy, nýty, pera, kroužky, ložiska, převody,
   ozubená kola, řetězová kola, profily, vedení, kuličkový šroub, spojka, motor)
   (`from cadtools.parts import place, cut, bolt_joint, drill, apply_colors`):
   screws `lib_screws`, nuts `lib_nuts`, washers `lib_washers`, pins and rivets `lib_pins`, keys and circlips `lib_shaft`,

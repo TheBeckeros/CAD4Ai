@@ -3,7 +3,7 @@
     import os, sys; sys.path.insert(0, os.path.expanduser("~/.CAD4Ai/lib"))
     from cadtools.strojtab import light as st
     g = st.circlip(20)            # g.groove_d 19.0, g.groove_w 1.3, g.edge_min 1.5, g.ring_s 1.2
-    k = st.key(30, length=40)     # k.b 8, k.h 7, k.t 4.1 (shaft), k.t1 2.9 (hub), k.L 40
+    k = st.key(30, length=40)     # k.b 8, k.h 7, k.t 4.0 (shaft), k.t1 3.3 (hub), k.L 40 (DIN 6885)
     b = st.bearing("6204")        # b.d 20, b.D 47, b.B 14, b.shaft_shoulder_d 26, b.fillet_max 1.0
     u = st.undercut(20)           # form F at a shoulder: u.b 2.5, u.h 0.3, u.h1 0.2, u.R 0.8
     th = st.thread("M10")         # th.P, th.tap_drill, th.runout_x, th.groove_d/w, th.hole_extra
@@ -12,6 +12,7 @@ Everything returns an object with attributes (also a dict). Sizes not in a table
 nearest sizes - never interpolated. Full columns + sources: strojtab.full.*, rules: README.md.
 """
 import math
+import re
 
 from .full import circlips as _C, keys as _K, edges as _E, shafts as _S, threads as _T, bearings as _B, defaults as _D
 from .full._core import NotInTable  # noqa: F401
@@ -41,14 +42,15 @@ def undercut(d, form="F", alternating=False):
 
 
 # ------------------------------------------------------------------ circlips
-def circlip(d, bore=False, std="CSN"):
-    """Pojistný kroužek for shaft d or bore d (bore=True). `std` picks the table the groove comes from: "CSN" (ČSN 02 2930 /
-    02 2931, the book, default) or "DIN" (DIN 471 / 472, the table of the library part `part("DIN 471 65")`). The ring and its
-    groove must come from the SAME standard: for some sizes the two differ (shaft 65 and 70: ČSN s 2.0 / m 2.15, DIN s 2.5 /
+def circlip(d, bore=False, std=None):
+    """Pojistný kroužek, drážka pro segrovku: groove for a circlip on shaft d or in bore d (bore=True). By default DIN 471 / 472, the table
+    of the library part `part("DIN 471 65")` (a size only the book has: ČSN 02 2930 / 02 2931); std="CSN" asks for the book.
+    The ring and its groove must come from the SAME standard: for some sizes the two differ (shaft 65 and 70: ČSN s 2.0 / m 2.15, DIN s 2.5 /
     m 2.65); then `din_differs` lists what the DIN part would have.
     groove_d / groove_w: the groove to model; edge_min: min. material from groove to the end of shaft/bore;
     ring_s: ring thickness; ring_env_d: envelope diameter of the mounted ring (shaft: outer, bore: inner) for clearance."""
     din = _din_circlip(d, bore)
+    std = std or ("DIN" if din else "CSN")
     if str(std).upper().startswith("DIN"):
         if din is None:
             raise ValueError(f"DIN {472 if bore else 471}: no ring table entry for d={d} (use std=\"CSN\" or a listed size)")
@@ -84,13 +86,27 @@ def _din_circlip(d, bore):
 
 
 # ------------------------------------------------------------------ keys
-def key(d, length=None):
-    """Pero těsné (ČSN 02 2562) for shaft d. t = keyseat depth in the shaft (from the shaft surface),
-    t1 = keyway depth in the hub (from the hub bore). L = largest standard length <= length."""
+def key(d, length=None, std=None):
+    """Pero těsné, drážka pro pero v hřídeli a náboji (keyseat, keyway depth) for shaft d. t = depth in the shaft (from the shaft
+    surface), t1 = depth in the hub (from the hub bore), L = largest standard length <= length. By default DIN 6885, as the library
+    part and its tools; std="CSN": ČSN 02 2562 (the book). Shaft and hub by two standards may not go together (d 30: -0.1 mm)."""
     f = _K.parallel(d)
     L = _K.key_length(d, length) if length is not None else None
+    din = None if str(std or "DIN").upper().startswith("C") else _din_key(f["b"], f["h"])
+    if din:
+        return R(d=d, b=f["b"], h=f["h"], t=din[0], t1=din[1], R1=f["R1"], f=f["f"], L=L, lengths=f["lengths"], std="DIN",
+                 designation=f"DIN 6885 A {f['b']}x{f['h']}" + (f"x{L}" if L else ""), full=f, src="DIN 6885 (cadtools.lib_shaft)")
     return R(d=d, b=f["b"], h=f["h"], t=f["t"], t1=f["t1"], R1=f["R1"], f=f["f"], L=L, lengths=f["lengths"],
-             designation=f"PERO {f['b']}e7 x {f['h']}" + (f" x {L}" if L else "") + " ČSN 02 2562", full=f, src=f["src"])
+             designation=f"PERO {f['b']}e7 x {f['h']}" + (f" x {L}" if L else "") + " ČSN 02 2562", full=f, src=f["src"], std="CSN")
+
+
+def _din_key(b, h):
+    """(shaft depth, hub depth) of DIN 6885 for the section b x h, or None."""
+    try:
+        from .. import lib_shaft
+    except Exception:  # noqa: BLE001
+        return None
+    return lib_shaft.KEYS.get((b, h))
 
 
 def woodruff(d, h=None):
@@ -102,6 +118,8 @@ def _radial(code):
     """Any radial bearing code -> (full dict, width, r for abutment, diameter series)."""
     from .full import bearings2 as B2
     c = str(code).strip().upper()
+    m = re.match(r"((?:NUP|NU|NJ|N)?)\s*(\d{4,6}K?)(?![\d])", c)      # "6204-2RS C3", "7305 B": the suffix does not change the seat
+    c = m.group(1) + m.group(2) if m else c
     if c.startswith("6"):
         f = _B.ball(c)
         return f, f["B"], f["r_s_min"], _B.series_of(c)
@@ -152,6 +170,46 @@ def bearing(code, undercut=None):
     if "C" in f and out.type == "ball":
         out.update(C=f["C"], C0=f["C0"], mass=f["mass"])
     return out
+
+
+def bearing_life(code, P, rpm):
+    """Životnost ložiska (rating life L10h, ISO 281): hours that 90 % of such bearings reach at the equivalent load P [N] and rpm.
+    L10 = (C / P)^3 in millions of turns, for ball bearings 60-64 only (the tables give C for no others). C is the book's (2003):
+    a bearing bought today carries more (6308: 31 kN there, 50.9 kN at JTEKT), so the result is on the safe side. Assumes a steady load, clean
+    lubrication, the right fit and temperature below 120 °C. A radial load alone: P = Fr; with an axial load P = X Fr + Y Fa from the
+    maker's catalogue. `static_safety` = C0 / P. -> R(L10, L10h, C, C0, static_safety)"""
+    b = bearing(code)
+    if "C" not in b:
+        raise NotInTable(f"ložisko {code}: tabulka nemá únosnost C; vezmi ji z katalogu výrobce")
+    if P <= 0 or rpm <= 0:
+        raise ValueError("P [N] and rpm must be positive")
+    L10 = (b.C / P) ** 3
+    return R(code=b.code, P=P, rpm=rpm, C=b.C, C0=b.C0, L10=round(L10, 2), L10h=round(L10 * 1e6 / (60 * rpm)),
+             static_safety=round(b.C0 / P, 2), src=b.src + "; L10 ISO 281")
+
+
+def bearing_for(d, P, rpm, hours):
+    """Volba ložiska podle zatížení a životnosti: ball bearings 60 / 62 / 63 / 64 with bore d that reach `hours` at P [N] and rpm,
+    the smallest outer diameter first (list of bearing_life results with D and B); [] when none does."""
+    out = []
+    for code, row in _B.BALL.items():
+        if row[0] == d:
+            r = bearing_life(code, P, rpm)
+            if r.L10h >= hours and r.static_safety >= 1:
+                out.append(R(r, D=row[1], B=row[2]))
+    return sorted(out, key=lambda r: (r.D, r.B))
+
+
+def key_pressure(d, T, L, std=None):
+    """Tlak na bocích pera (pressure on the flanks of a parallel key): torque T [Nm] on shaft d by a key of length L (rounded ends:
+    only L - b carries). p_hub and p_shaft [MPa] = 2 T / (d * height in that part * (L - b)). Compare them with what the softer
+    material may carry; that value is not in these tables. A steady torque, one key, no shock factor."""
+    k = key(d, std=std)
+    if L <= k.b:
+        raise ValueError(f"key {k.b}x{k.h}: a length of {L} has no straight flank")
+    f = 2000.0 * T / d
+    return R(d=d, T=T, L=L, b=k.b, h=k.h, p_hub=round(f / ((k.h - k.t) * (L - k.b)), 1), p_shaft=round(f / (k.t * (L - k.b)), 1),
+             designation=k.designation, src=k.src)
 
 
 def thrust_bearing(code):
@@ -217,7 +275,8 @@ def tapped_hole(size, thread_len, kind="normal"):
 def screw_hole(size, head="socket", series="medium"):
     """Through hole for a screw + the seat for its head, one call.
     head: 'socket' (ISO 4762 counterbore, head flush/below), 'socket_washer', 'hex' (counterbore for hex head),
-          'nut' (counterbore for nut + washer), 'csk' (90° countersink, ISO 2009 head), None (plain hole).
+          'nut' (counterbore for nut + washer), 'csk' (90° countersink for a socket head ISO 10642), 'csk_slot' (slotted,
+          cross and Torx heads ISO 2009 / 7046 / 14581), None (plain hole).
     Returns hole_d, and for counterbores cb_d / cb_depth, for countersinks csk_d / angle."""
     from .full import bolting as BO, fasteners as FA
     hole = BO.clearance(size, series)
@@ -233,12 +292,15 @@ def screw_hole(size, head="socket", series="medium"):
         c = BO.cb_hex(size)
         r.update(cb_d=c["D1"], cb_depth=c["t1_min"] if head == "hex" else c["t2_min"],
                  cb_depth_max=None if head == "hex" else c["t2_max"], relief_d=c["d2_max"], src=c["src"])
-    elif head == "csk":
+    elif head in ("csk", "csk_slot"):
         c = BO.csk(size)
         dk = FA.csk_screw(size)["dk"] if r.d in FA.CSK else 0
+        from ..std import ISO10642
+        if head == "csk" and f"M{r.d:g}" in ISO10642:      # the socket head is wider than the slotted one the book sinks
+            dk = round(ISO10642[f"M{r.d:g}"][0] + 0.4, 2)
         r.update(csk_d=max(c["D1"], dk), angle=90, lip=c["t1"], src=c["src"])
     elif head is not None:
-        raise ValueError("head: socket, socket_washer, hex, nut, csk, None")
+        raise ValueError("head: socket, socket_washer, hex, nut, csk, csk_slot, None")
     return r
 
 
@@ -626,7 +688,7 @@ def ring_cutter(r_in, r_out, z0, w):
     return cq.Workplane("XY").workplane(offset=z0).circle(r_out).circle(r_in).extrude(w)
 
 
-def circlip_groove_cutter(d, z0, bore=False, std="CSN"):
+def circlip_groove_cutter(d, z0, bore=False, std=None):
     """Groove for a circlip on shaft/bore d starting at z0 (groove from z0 to z0+groove_w). `std` as in circlip():
     pass the standard of the ring that goes into it ("DIN" for part("DIN 471 d"))."""
     g = circlip(d, bore, std)
@@ -635,7 +697,8 @@ def circlip_groove_cutter(d, z0, bore=False, std="CSN"):
     return ring_cutter(g.groove_d / 2, d / 2 + 1, z0, g.groove_w)
 
 
-def cut_circlip_groove(shape, d, z0, bore=False, std="CSN"):
+def cut_circlip_groove(shape, d, z0, bore=False, std=None):
+    """Drážka pro pojistný kroužek vyříznutá do hřídele nebo díry (groove cut into a shaft / bore about Z)."""
     return shape.cut(circlip_groove_cutter(d, z0, bore, std))
 
 

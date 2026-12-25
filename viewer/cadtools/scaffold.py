@@ -96,7 +96,9 @@ def has_script(step):
 def fill_parts_json(step, only_with_script=True):
     """-> list of added part names ([] if nothing changed)."""
     if only_with_script and not has_script(step):
-        return []
+        from .insight import record
+        if not record.read(step).get("library"):      # exported by a script of another folder: it left what it placed
+            return []
     model = core.load(step)
     if len(model) < 2:
         return []

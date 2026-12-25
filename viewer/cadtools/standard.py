@@ -5,6 +5,8 @@ check(step) -> {"ok", "checked": n custom parts, "findings": [{part, kind, stand
     pin   (one solid cylinder, long)     -> nearest ISO 2338 dowel pin (d series, ISO length series)
     hex   (six faces round an axis)      -> nearest ISO 4032 nut
     plate (flat, planes and holes only)  -> nearest standard sheet thickness (strojtab.light.sheet)
+Features by the tables: circlip grooves, keyseats (right by DIN or by ČSN), undercuts, seats and shoulders of bearings,
+groups of screw holes with no screw.
 A part is left alone when it is a library part (a standard in parts.json, a purchased type, a name the library
 reads) or has "custom_reason" in parts.json. The check names the standard; the design decides (rule 21: adapt the
 design around the standard size, or give the reason)."""
@@ -56,6 +58,22 @@ def _span(shape, d):
     c = np.array([[b[i], b[j + 1], b[k + 2]] for i in (0, 3) for j in (0, 3) for k in (0, 3)])
     p = c @ d
     return float(p.max() - p.min())
+
+
+BUILDING = 5000.0      # [mm] in a model this large a short rod of unknown material is a pipe or a cable, not a dowel pin
+
+
+def _no_pin(inst, info, building):
+    """A plain cylinder that is no dowel pin: something flexible, a threaded stud, in a building anything not said to be metal."""
+    if inst.flexible or info.get("type") in ("pipe", "cable", "hose"):
+        return True
+    if building and not METAL.search(str(info.get("material") or "").lower()):
+        return True
+    import cadquery as cq
+    from . import threads
+    if threads.find(cq.Shape.cast(inst.shape)):
+        return True
+    return bool(re.search(r"z[áa]vit|thread|stud|tyc|tyč|pipe|trubk|kabel|cable|wire|hadic|vodi[čc]", inst.owner, re.I))
 
 
 def _washer(D, d, h):
@@ -120,6 +138,8 @@ def _finding(name, kind, z):
                  else f"nearest {code} ({d1:g} x {d2:g} x {h:g}): use it and adapt the parts around it"))
         return code, what
     if kind == "pin":
+        if z["L"] > 1.05 * PIN_L[-1] or z.get("other"):      # longer than any pin; a cable, a pipe, a rod, a threaded stud
+            return None
         d = min(PIN_D, key=lambda x: abs(x - z["d"]))
         L = min(PIN_L, key=lambda x: abs(x - z["L"]))
         if abs(d - z["d"]) > NEAR * d:
@@ -197,6 +217,8 @@ def _grooves(shape):
             ends = [o for o in nb.values() if deeper(o)]
             if len(ends) == 2 and abs(ends[0]["r"] - ends[1]["r"]) < 0.01:
                 R = ends[0]["r"]
+                if bore and abs((ends[0]["s1"] - ends[0]["s0"]) - (ends[1]["s1"] - ends[1]["s0"])) < 0.2:
+                    continue           # in the middle of a bush: an oil groove
                 if abs(R - c["r"]) <= 0.12 * R + 0.2 and w <= max(0.15 * 2 * R, 1.0):
                     out.append(("circlip", bore, 2 * R, 2 * c["r"], w))
             elif len(ends) == 2:   # the journal on one side, the shoulder on the other: an undercut
@@ -265,12 +287,12 @@ def _keyseat_findings(name, shape):
     out = []
     for d, b, t in _keyseats(shape):
         try:
-            k = st.key(d)
+            k, csn = st.key(d), st.key(d, std="CSN")
         except Exception:  # noqa: BLE001 - not a table shaft size
             continue
-        if abs(k.b - b) <= 0.05 and abs(k.t - t) <= 0.05:
+        if any(abs(x.b - b) <= 0.05 and abs(x.t - t) <= 0.05 for x in (k, csn)):   # right by either standard
             continue
-        if abs(k.b - b) > 0.3 * k.b or not 0.5 * k.t <= t <= 1.6 * k.t:
+        if abs(k.b - b) > 0.2 * k.b or not 0.5 * k.t <= t <= 1.6 * k.t:
             continue   # far from any key of this shaft: a slot or a pocket, not a keyseat in an odd size
         out.append({"part": name, "kind": "keyseat", "standard": f"key {k.designation}",
                     "text": f"{name}: a keyseat in the shaft d{d:g} is {b:g} wide x {t:g} deep; the table ({k.designation}) "
@@ -327,6 +349,14 @@ def _bearing_findings(model):
                 f["_s"] = sorted((base + sg * f["t0"], base + sg * f["t1"]))
             seat = lambda f, r: abs(2 * f["r"] - r) < 0.1 and f["_s"][1] > b0 + 0.5 and f["_s"][0] < b1 - 0.5  # noqa: E731
             beside = lambda f: abs(f["_s"][1] - b0) < 1.0 or abs(f["_s"][0] - b1) < 1.0  # noqa: E731
+            for hollow, want, word in ((False, t.d, "shaft"), (True, t.D, "housing bore")):
+                near = [f for f in co if f["concave"] == hollow and min(f["_s"][1], b1) - max(f["_s"][0], b0) > 0.5 * (b1 - b0)
+                        and abs(2 * f["r"] - want) < 0.06 * want]
+                if near and not any(seat(f, want) for f in near):       # it runs through the bearing, but in another size
+                    got = 2 * min(near, key=lambda f: abs(2 * f["r"] - want))["r"]
+                    out.append({"part": oi.owner, "kind": "bearing seat", "standard": f"{word} d{want:g}",
+                                "text": f"{oi.owner}: the {word} at bearing {bi.owner} ({t.code}) is d{got:.4g}; the bearing needs "
+                                        f"d{want:g} there (its fit is a tolerance, not a gap in the model)"})
             if any(not f["concave"] and seat(f, t.d) for f in co):
                 sh = [f for f in co if not f["concave"] and 2 * f["r"] > t.d + 0.1 and beside(f)]
                 if sh and min(2 * f["r"] for f in sh) < t.shaft_shoulder_d - 0.05:
@@ -347,13 +377,51 @@ def _bearing_findings(model):
     return out
 
 
+def _empty_screw_holes(model):
+    """Three or more equal clearance holes (ISO 273) of a made part with nothing in any of them, in a model that does have
+    fasteners: the screws were forgotten, or the part is bolted to something outside the model."""
+    import cadquery as cq
+    from . import std
+    from .digest import _cyl_features
+
+    def filled(shape, p):
+        return any(so.isInside(cq.Vector(*p), 1e-4) for so in cq.Shape.cast(shape).Solids())
+    if not any(i.type == "fastener" for i in model):
+        return []
+    dia = {round(x, 2): m for m, row in std.THREAD.items() if float(m[1:]) >= 3 for x in row[2:5]}
+    out, boxes, seen = [], [core.bbox(i.shape, False) for i in model], set()
+    for i in model:
+        if i.owner in seen or (i.info or {}).get("standard") or i.type in PURCHASED:
+            continue
+        groups = {}
+        # the narrowest cylinder of each axis: a counterbore d8.4 round an M4 hole is no hole for an M8
+        for c in (min(g["cyl"], key=lambda x: x["r"]) for g in _axis_groups(_cyl_features(i.shape), concave=True)):
+            d = round(2 * c["r"], 2)
+            n = c["t1"] - c["t0"]
+            if c["concave"] and d in dia and c.get("ang", 0) > 6.2 and 0.3 * d < n < 8 * d:
+                a = np.array(c["dir"], float)
+                k = (d, tuple(np.round(a if tuple(np.round(a, 3)) >= tuple(np.round(-a, 3)) else -a, 2)))
+                groups.setdefault(k, []).append(np.array(c["foot"], float) + a * (c["t0"] + c["t1"]) / 2)
+        for (d, _), pts in groups.items():
+            if len(pts) < 3:
+                continue
+            if any(j.owner != i.owner and all(b[k] <= p[k] <= b[k + 3] for k in range(3)) and filled(j.shape, p)
+                   for p in pts for j, b in zip(model, boxes)):
+                continue
+            seen.add(i.owner)
+            out.append({"part": i.owner, "kind": "empty screw holes", "standard": f"{dia[d]} screws",
+                        "text": f"{i.owner}: {len(pts)} holes d{d:g} (clearance for {dia[d]}) have no screw in them: add the screws "
+                                f"(parts.bolt_joint / place), or say in parts.json \"custom_reason\" what they are for"})
+    return out
+
+
 def _groove_findings(name, shape):
     from .strojtab import light as st
     out = []
     for kind, bore, d, gd, gw in _grooves(shape):
         if kind == "undercut":
-            if bore:
-                continue   # undercuts in bores: no table here
+            if bore or abs(2 * d - round(2 * d)) > 0.04:
+                continue   # undercuts in bores: no table here; d75.92 is a piston's land, not a shaft
             try:
                 t = st.undercut(round(d, 3))
             except Exception:  # noqa: BLE001
@@ -366,12 +434,22 @@ def _groove_findings(name, shape):
                                 f"table says form {t.form} {t.designation} (depth {t.h:g}, width {t.b:g}, R {t.R:g}) - "
                                 f"cut it with st.undercut_cutter({d:g}, z_shoulder)"})
             continue
-        try:
-            t = st.circlip(round(d, 3), bore=bore)
-        except Exception:  # noqa: BLE001 - not a table size: not a circlip groove we can judge
+        dn = round(d)                  # a bore modelled with its running clearance (20.03) is still a 20 mm bore
+        if abs(d - dn) > 0.1:
             continue
-        if abs(t.groove_d - gd) <= 0.05 and abs(t.groove_w - gw) <= 0.05:
+        rows = []
+        for norm in ("DIN", "CSN"):
+            try:
+                rows.append(st.circlip(dn, bore=bore, std=norm))
+            except Exception:  # noqa: BLE001 - not a size of this table
+                pass
+        if not rows or any(abs(t.groove_d - gd) <= 0.05 and abs(t.groove_w - gw) <= 0.05 for t in rows):
             continue
+        t = rows[0]
+        deep = abs(d - gd) / max(1e-6, abs(dn - t.groove_d))
+        if abs(d - dn) > 0.005 and not (0.6 <= deep <= 1.6 and 0.6 <= gw / t.groove_w <= 1.6):
+            continue                   # a piston ring's or an oil groove
+        d = dn
         where = "bore" if bore else "shaft"
         out.append({"part": name, "kind": "groove", "standard": f"circlip groove d{d:g} ({t.std})",
                     "text": f"{name}: a circlip groove on the {where} d{d:g} is {gd:.4g} x {gw:.3g}; the table "
@@ -388,6 +466,10 @@ def check(step):
         for i in model:
             owners.setdefault(i.owner, []).append(i)
         out, n = [], 0
+        bbs = [core.bbox(i.shape, False) for i in model]
+        building = bool(bbs) and max(max(b[k + 3] for b in bbs) - min(b[k] for b in bbs) for k in range(3)) > BUILDING
+        # a shaft with a bearing lock washer has a slot for its inner tab: no keyseat in an odd size
+        tabs = any(re.match(r"MB\d|DIN 5406", str((i.info or {}).get("standard") or "")) for i in model)
         for owner, sols in owners.items():
             info = sols[0].info or {}
             if info.get("read") == "shape":      # shaped like a standard part, not taken from the library: that is what this check is for
@@ -395,7 +477,7 @@ def check(step):
             lib = _is_library(owner, {k: v for k, v in info.items() if k != "custom_reason"})
             if not lib:   # features by the tables: also on a part that is custom for a reason
                 for s in sols:
-                    for fn in (_groove_findings, _keyseat_findings):
+                    for fn in (_groove_findings, _keyseat_findings) if not tabs else (_groove_findings,):
                         try:
                             out += fn(owner, s.shape)
                         except Exception:  # noqa: BLE001
@@ -412,19 +494,24 @@ def check(step):
             if c[0] == "plate":
                 mat = str(info.get("material") or "").lower()
                 c[1]["metal"] = bool(METAL.search(mat) or METAL_NAME.search(owner))
+            if c[0] == "pin":
+                c[1]["other"] = _no_pin(sols[0], info, building)
             f = _finding(owner, *c)
             if f and owner not in seen:
                 seen.add(owner)
                 out.append({"part": owner, "kind": c[0], "standard": f[0], "text": f[1]})
-        try:
-            out += _bearing_findings(model)
-        except Exception:  # noqa: BLE001
-            pass
+        for fn in (_bearing_findings, *(() if building else (_empty_screw_holes,))):
+            try:
+                out += fn(model)
+            except Exception:  # noqa: BLE001
+                pass
+        reasons = {o for o, v in owners.items() if (v[0].info or {}).get("custom_reason")}
+        out = [x for x in out if x["kind"] != "empty screw holes" or x["part"] not in reasons]
         return {"ok": True, "checked": n, "findings": out}
     import hashlib
     import json
     pj = hashlib.sha1(json.dumps(core.parts_info(step), sort_keys=True, default=str).encode()).hexdigest()[:12]
-    return core.cached(step, "standard", f"v1|{pj}", go)   # a custom_reason added in parts.json counts at once
+    return core.cached(step, "standard", f"v2|{pj}", go)  # a custom_reason added in parts.json counts at once
 
 
 def text(r, limit=6):

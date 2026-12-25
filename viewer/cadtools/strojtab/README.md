@@ -24,20 +24,29 @@ from cadtools.strojtab import light as st
 | pojistný kroužek hřídel / díra | `st.circlip(d, bore=False)`, `st.cut_circlip_groove(...)` | `full.circlips.shaft/bore` | 455-459 |
 | pero těsné | `st.key(d, length)`, `st.keyseat_cutter`, `st.hub_keyway_cutter` | `full.keys.parallel` | 467 |
 | pero Woodruff | `st.woodruff(d, h)` | `full.keys.woodruff` | 469 |
-| ložisko radiální + osazení | `st.bearing("6204"/"1206"/"2206K"/"7206"/"NU208"/"22210"/"30208"/"760208", undercut="F")` | `full.bearings`, `full.bearings2` | 475-492 |
+| ložisko radiální, osazení pro ložisko na hřídeli a v domku (shoulder diameter) | `st.bearing("6204"/"1206"/"2206K"/"7206"/"NU208"/"22210"/"30208"/"760208", undercut="F")` | `full.bearings`, `full.bearings2` | 475-492 |
+| životnost ložiska v hodinách (life of a bearing) | `st.bearing_life("6205", 1000, 1500)` (jen kuličková 60-64) | `full.bearings` | 475 |
+| jaké ložisko zvolit podle zatížení, otáček a životnosti | `st.bearing_for(25, 1000, 1500, 20000)` | `full.bearings` | 475 |
+| tlak na pero, unese pero moment | `st.key_pressure(30, 100, 40)` | `full.keys` | — |
 | ložisko axiální válečkové 811/812 | `st.thrust_bearing("81106")` | `full.bearings2.thrust` | 494-496 |
-| závit: výběh, drážka, slepá díra | `st.thread("M10")`, `st.tapped_hole("M8", 12)`, `st.thread_groove_cutter` | `full.threads` | 388-391 |
+| závit: výběh, drážka za závitem | `st.thread("M10")`, `st.thread_groove_cutter` | `full.threads` | 388-391 |
+| závitová díra: předvrtání a hloubka slepého závitu (tap drill depth) | `st.tapped_hole("M8", 12)` | `full.threads` | 391 |
 | konec hřídele (délka, sražení, R) | `st.shaft_end(d)` | `full.shafts.shaft_end` | 176-177 |
 | středicí důlek | `st.center_hole(d_hridele)` | `full.shafts.center_hole` | 152-153 |
-| díra pro šroub + zahloubení | `st.screw_hole("M8", "socket"/"socket_washer"/"hex"/"nut"/"csk")`, `st.screw_hole_cutter` | `full.bolting` | 392-395 |
+| průchozí díra pro šroub + zahloubení (clearance hole, counterbore) | `st.screw_hole("M8", "socket"/"socket_washer"/"hex"/"nut"/"csk"/"csk_slot")`, `st.screw_hole_cutter` | `full.bolting` | 392-395 |
 | díra pro závrtný šroub (ocel/litina/hliník) | `st.stud_hole("M10", "aluminium")` | `full.bolting.stud_hole` | 419 |
 | prostor pro klíč | `st.wrench_space(13, "open"/"box")` | `full.bolting.wrench_*` | 399 |
 | šroub / matice / podložka | `st.screw("M6", "socket"/"hex"/"csk"/"cheese"/"small"/"pan", length)`, `st.nut(.., "normal"/"thin"/"castle"/"lock")`, `st.washer`, `st.tab_washer` | `full.fasteners`, `full.fasteners2` | 406-442 |
 | délka šroubu z řady, délka závitu | `st.screw_length(23)` → 20, `screw(..., length).b_general` | `full.fasteners2` | 420 |
 | závrtný šroub | `st.stud("M10", "aluminium")` | `full.fasteners2.stud` | 418 |
-| metrický / trubkový G / lichoběžníkový závit | `st.metric_thread(12, 1.5)`, `st.pipe_thread("1/2")`, `st.tr_thread(24)` | `full.threads2` | 357-384 |
-| hřídelový těsnicí kroužek, O-kroužek, plochý kroužek | `st.shaft_seal(d)`, `st.o_ring(d1, d2)` (drážka mimo knihu), `st.flat_ring(d)` | `full.seals` | 514-521 |
-| kolík, pružný kolík, čep, závlačka | `st.pin(d, l, "cyl"/"spring"/"clevis")`, `st.cotter(for_d=12)` | `full.pins` | 445-452 |
+| metrický závit (průměry) | `st.metric_thread(12, 1.5)` | `full.threads2` | 357-384 |
+| trubkový závit G | `st.pipe_thread("1/2")` | `full.threads2` | 357-384 |
+| lichoběžníkový (trapézový) závit | `st.tr_thread(24)` | `full.threads2` | 357-384 |
+| gufero: rozměr hřídelového těsnicího kroužku na hřídel | `st.shaft_seal(d)` | `full.seals` | 514-521 |
+| O-kroužek a drážka pro o-kroužek | `st.o_ring(d1, d2)` (drážka mimo knihu) | `full.seals` | 514-521 |
+| plochý těsnicí kroužek pod zátku | `st.flat_ring(d)` | `full.seals` | 514-521 |
+| kolík, pružný kolík, čep | `st.pin(d, l, "cyl"/"spring"/"clevis")` | `full.pins` | 445-452 |
+| závlačka pro čep nebo šroub | `st.cotter(for_d=12)` | `full.pins` | 445-452 |
 | pružná podložka | `st.spring_washer("M8")` | `full.pins.spring_washer` | 441 |
 | kolík kalený / kuželový / rýhovaný | `st.pin2(6, "hardened"/"taper"/"grooved")` | `full.pins2` | 451-453 |
 | třmenový kroužek (E-clip) | `st.e_clip(shaft_d)` | `full.pins2.e_clip` | 455 |
@@ -45,11 +54,14 @@ from cadtools.strojtab import light as st
 | pero výměnné (se šrouby) | `st.feather_key(d, screws=2)` | `full.pins2.feather_key` | 468 |
 | drážkování ISO 14 | `st.spline(d, "light"/"medium")` | `full.drives.spline` | 174 |
 | řemenice klínová | `st.vbelt_pulley("A", 125, grooves=3)` | `full.drives.vbelt_groove` | 529-530 |
-| řetěz, řetězové kolo | `st.chain("08B")`, `st.sprocket("08B", 17)` | `full.drives` | 555-559 |
+| řetěz | `st.chain("08B")` | `full.drives` | 555-559 |
+| řetězové kolo | `st.sprocket("08B", 17)` | `full.drives` | 555-559 |
 | úzký klínový řemen SPZ-SPC | `st.narrow_vbelt("SPA")` | `full.drives2` | 527 |
 | synchronní řemenice | `st.timing_pulley("H", 20)`, `st.timing_center_distance(...)` | `full.drives2` | 546-548 |
 | kladka / buben pro lano | `st.rope_sheave(10)`, `st.rope_drum(10)` | `full.drives2` | 566-567 |
-| ozubení čelní / šikmé / kuželové / šnek | `st.gear(m, z)`, `st.gear_pair(m, z1, z2)`, `st.bevel_pair`, `st.worm_pair(m, u=20)` | `full.gears` | 159, 568-594 |
+| ozubené kolo čelní / šikmé | `st.gear(m, z)` | `full.gears` | 159, 568-594 |
+| osová vzdálenost dvou ozubených kol | `st.gear_pair(m, z1, z2)` | `full.gears` | 568-594 |
+| ozubení kuželové / šnek | `st.bevel_pair`, `st.worm_pair(m, u=20)` | `full.gears` | 568-594 |
 | pružina talířová / šroubovitá | `st.disc_spring(40, 20.4, 2)`, `st.helical_spring(d, D_out, n, L0)` | `full.springs` | 605-620 |
 | profil L / I / IPE / U / UE / T, jekl, trubka, DN, tyč | `st.profile("IPE 200")`, `st.profile_bar("JEKL 40x20x2", 1000)`, `st.profile_section(...)` | `full.profiles` | 280-315 |
 | plech (normalizovaná tloušťka) | `st.sheet(7.3)` → 8 | `full.profiles` | 276-288 |
@@ -61,7 +73,9 @@ Pravidla používání:
 - Rozměr mimo tabulku → `NotInTable` s nejbližšími velikostmi. Zvol normalizovanou velikost a hodnotu nevymýšlej.
 - Ložisko + zápich F: `bearing(code, undercut="F")` zvedne osazení na h2_min zápichu, pokud to ložisko dovolí.
   Jinak hlásí chybu, a pak místo zápichu použij zaoblení ≤ `fillet_max`.
-- Pero: t + t1 = h (jmenovitě dotyk); pero 22x14 má opravené t1 (viz `full.keys.FIXES`).
+- Pera a pojistné kroužky: výchozí je DIN (stejná jako díl a nástroje knihovny), `std="CSN"` dá hodnoty knihy. Hřídel, náboj
+  a kroužek vždy podle téže normy. V knize t + t1 = h (dotyk); pero 22x14 má opravené t1 (viz `full.keys.FIXES`).
+- Zápustná hlava: `"csk"` = imbus ISO 10642 (větší), `"csk_slot"` = drážka / kříž / Torx (ISO 2009, 7046, 14581).
 - Řezy (`*_cutter`) mají zjednodušený obdélníkový průřez: rádiusy a úhly pod 0,1 mm vynechávají, rozměry B/h/Ø drží.
 
 ## Opravy a nejistoty (čti před použitím mimo běžné velikosti)

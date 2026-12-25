@@ -48,8 +48,9 @@ def pin_family(fid, title, sub, nums, build, example, aliases, extra=None, rows=
     def a(d):
         return {"bottom": (0, 0, 0), "top": (0, 0, d["L"]), "centre": (0, 0, d["L"] / 2), "axis": "+Z"}
 
-    def hole(d):
-        return F.ring(d["d"] / 2, 0, d["L"] + 2, -1)
+    def hole(d):      # to the side the shank points to: headed pins, rivets and split pins go to -Z
+        at = (anchors or a)(d)
+        return F.ring(d["d"] / 2, 0, d["L"] + 2, -1 if "top" in at else -d["L"] - 1)
 
     return register(Family(fid, title, "Čepy/" + sub, nums=nums, regex=DX, parse=parse,
                            build=lambda d: F.body_color(build(d), color), rows=rows or [], columns=columns or [], example=example,
@@ -112,8 +113,13 @@ def _taper(d):
     return F.revolve([(0, 0), (r - c, 0), (r, c), (R, L - c), (R - c, L), (0, L)])
 
 
+def _taper_hole(d):      # reamed 1:50 with the pin's own cone
+    r, L = d["d"] / 2 + 0.01, d["L"]      # 0.01: the end chamfers of the pin start at the full diameter
+    return F.revolve([(0, -1), (r - 0.01, -1), (r + (L + 1) / 100, L + 1), (0, L + 1)])
+
+
 pin_family("ISO 2339", "Kuželový kolík 1:50", "Kuželové", ["ISO 2339", "DIN 1"], _taper, "ISO 2339 6x40",
-           "kolík kuželový taper pin 1:50", note="d = small end at Z=0.")
+           "kolík kuželový taper pin 1:50", tools={"hole": _taper_hole}, note="d = small end at Z=0.")
 
 
 def _spring(light=False):
@@ -172,12 +178,28 @@ def _rivet_anchor(d):
     return {"seat": (0, 0, 0), "tip": (0, 0, -d["L"]), "axis": "+Z = head"}
 
 
+def _rivet_hole(csk=False):
+    """The drilled hole of a solid rivet by the book (ČSN 02 2301 / 02 2311), with the countersink of a flush head."""
+    tab = _BK2.RIVET_CSK if csk else _BK2.RIVET_ROUND
+
+    def hole(d):
+        row = tab.get(d["d"])
+        r, L = (row[3] if row else d["d"]) / 2, d["L"]
+        if not csk:
+            return F.ring(r, 0, L + 2, -L - 1)
+        dk, k = (row[0], row[1]) if row else (1.75 * d["d"], 0.375 * d["d"])
+        s = (dk / 2 - d["d"] / 2) / k                       # the head's own slope, 0.05 wider
+        R = dk / 2 + 0.05
+        return F.revolve([(0, -L - 1), (r, -L - 1), (r, -(R - r) / s), (R, 0), (R, 1), (0, 1)])
+    return hole
+
+
 RIV = "Nýty"
 pin_family("ISO 1051", "Nýt s půlkulovou hlavou", RIV, ["ISO 1051", "DIN 660", "DIN 124"], _rivet(), "DIN 660 5x20",
            "nýt plný půlkulatá hlava solid rivet round head", rows=[[k, *v] for k, v in RIVET.items()], columns=["d", "dk", "k"],
-           anchors=_rivet_anchor, note="Head seat at Z=0, shank to -Z (L = shank under the head).")
+           anchors=_rivet_anchor, tools={"hole": _rivet_hole()}, note="Head seat at Z=0, shank to -Z (L = shank under the head).")
 pin_family("DIN 661", "Nýt se zápustnou hlavou", RIV, ["DIN 661", "DIN 302"], _rivet(True), "DIN 661 4x16",
-           "nýt zápustný countersunk solid rivet", anchors=lambda d: {"head_top": (0, 0, 0), "tip": (0, 0, -d["L"]), "axis": "+Z"},
+           "nýt zápustný countersunk solid rivet", tools={"hole": _rivet_hole(True)}, anchors=lambda d: {"head_top": (0, 0, 0), "tip": (0, 0, -d["L"]), "axis": "+Z"},
            note="Head top at Z=0, L includes the head.")
 
 

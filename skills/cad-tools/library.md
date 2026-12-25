@@ -13,9 +13,15 @@ shaft = cut(shaft, "DIN 471 20", "groove", at=(0, 0, 35))      #  screws clearan
 body = cut(body, "ISO 4032 M5", "pocket_open", at=(0, 0, 4))   #  nuts pocket|pocket_open (0.2 mm play, open to +Z),
 j = bolt_joint("M6", grip=12, at=(-25, 0, 12))         #  circlips groove, seals housing, bearings *_seat
 plate = j.cut(plate, "clearance"); j.add_to(assy, "J1")
+j2 = bolt_joint("M6", grip=20, at=(25, 0, 20), recess=True); plate = j2.cut(plate, "cbore")   # head sunk below the face
 apply_colors(assy); assy.export("m.cad4ai")
+
+from cadtools.shaft import shaft, hub_joint             # a shaft from the list of what sits on it, z upwards
+s = shaft([("bearing", "6205-2RS"), ("shoulder", 8), ("hub", 32, 30), ("d", 25, 20), ("bearing", "6205-2RS"), ("ring",)])
+gear = s.hubs[0].cut_hub(gear); s.add_to(assy, "SH")   # collars, grooves, keys and parts are placed; s.stations: where what is
 ```
-Library (136 families, `cad4ai std find "<Czech or English words>"` gives the code, `std info CODE` the
+`cut(.., "cbore")`: `at` is the head's seat, as in place(); with `anchor="flush"` in both it is the surface above the sunk head.
+Library (138 families, `cad4ai std find "<Czech or English words>"` gives the code, `std info CODE` the
 dimensions, anchors, tools, source): Šrouby - hex 4017/4014/fine 8765/8676/HV 14399-4/flange 4162, socket
 4762/7984/10642/7380, slotted 1207/1580/2009/2010, cross 7045/7046, Torx 14580/14583/14581, square DIN 478/479,
 wing DIN 316, eye DIN 580, shoulder 7379, set screws 4026-4029 / 4766, 7434-7436, studs DIN 938/939/835/940,
@@ -25,8 +31,8 @@ T-slot 508, KM. Podložky - 7089/7090/7092/7093, HV DIN 6916, spring DIN 127, to
 MB, taper 434/435, timber 436/440. Čepy - 2338/8734/8735, taper 2339, spring 8752/13337, grooved 8740,
 rivets 1051/661/15977, clevis 2341 A/B, split pin 1234, fork DIN 71752. Pera DIN 6885 A/B/C, Woodruff 6888.
 Kroužky DIN 471/472/6799. Těsnění O-ring, DIN 3760, DIN 7603. Profily IPE/HEA/HEB/HEM/IPN/UPN/UPE, L, RHS/SHS/
-CHS, FL, KR, ICUSTOM, ALU 4040. Ložiska 60/62/63/618/619/6xx (-2RS/-2Z), 72/73 B, 12/22, 511/512, NU/NJ/N,
-302/303/322, HK. Převody GEAR m z b d [beta x] (involute), RACK, SPROCKET 08B-1 z17; gear_pair() in
+CHS, FL, KR, ICUSTOM, ALU 4040. Ložiska 60/62/63/618/619/6xx (-2RS/-2Z), 72/73 B, 12/13/22/23, 511/512, NU/NJ/N,
+302/303/322, HK, plain bush `ISO 4379 20x24x20`. Převody GEAR m z b d [beta x] (involute), RACK, SPROCKET 08B-1 z17; gear_pair() in
 cadtools.lib_gears. Values are "unverified" (typed from general knowledge; profiles checked by kg/m): fine
 for design, say so when the user needs exact catalogue values.
 Pohony (catalogue values, lib_motion): linear guides HIWIN HGR15..65 (`HGR20x1000`, `HGR20T` bottom mount,
@@ -59,6 +65,8 @@ for the screw heads).
   `st.feather_key`, `st.gear_pair(m, z1, z2)` (aw, da, df), `st.bevel_pair`, `st.worm_pair`,
   `st.timing_pulley`, `st.rope_sheave`, `st.disc_spring`, `st.tr_thread`, `st.pipe_thread`; CadQuery cutters
   `st.cut_circlip_groove`, `st.keyseat_cutter`, `st.undercut_cutter`, `st.screw_hole_cutter`.
+  Which size carries it: `st.bearing_for(d, P, rpm, hours)`, `st.bearing_life(code, P, rpm)`, `st.key_pressure(d, T, L)`.
+  Keys and circlips are DIN by default like the library parts (`std="CSN"`: the book); never mix the two in one joint.
   Table values win over generic gaps; a size not in a table raises NotInTable (pick a standard size).
   All columns, sources and known misprints: cadtools.strojtab.full, `python -m cadtools.strojtab.validate`.
 - Library parts preserve standard geometry and thread lengths. Screw threads use a smooth cylinder at the

@@ -102,6 +102,43 @@ def _thread_like(f, name):
     return f["overlap_mm3"] <= 1.15 * ring + 0.05
 
 
+def _own_threads(inst, shapes):
+    """[(nominal, tap drill)] of the threads a part is known to have: from the library by its code (a KM nut, a shoulder screw,
+    a sensor, a sheet metal screw, the knurl of an insert), from the marks on its own faces (native.py "threads")."""
+    out = []
+    code = (inst.info or {}).get("standard")
+    if code:
+        from . import std
+        try:
+            d = std.dims(str(code))
+            if d.get("P") and d.get("d"):
+                out.append((float(d["d"]), float(d.get("tap") or d["d"] - d["P"])))
+            if d.get("outer_d") and d.get("hole_d"):
+                out.append((float(d["outer_d"]), float(d["hole_d"])))
+        except Exception:  # noqa: BLE001 - not a code of the library
+            pass
+    from .std import FINE, THREAD
+    rows = [(float(m[1:]), r[1], r[0]) for m, r in THREAD.items()] + [(float(k[1:].split("x")[0]), t, float(k.split("x")[1])) for k, t in FINE.items()]
+    for P, r, *_ in (shapes.get(str(getattr(inst, "fp", None) or "").split("|")[0], {}).get("threads") or {}).values():
+        hit = [(d, t) for d, t, p in rows if abs(p - P) < 1e-6 and (abs(2 * r - d) < 0.02 or abs(2 * r - t) < 0.02)]
+        out += hit or [(2 * r, 2 * r - P), (2 * r + P, 2 * r)]       # no table row: it is the screw or the hole
+    return sorted(set(out))
+
+
+def _ring_like(f, threads):
+    """Is the overlap at most the ring between nominal and tap drill of one of the parts' own threads?"""
+    for d, tap in threads:
+        if not f.get("dims"):
+            return False
+        L = max(f["dims"], key=lambda x: abs(x - d))
+        L = d if abs(L - d) < 0.05 * d else L
+        ring = math.pi / 4 * (d * d - tap * tap) * L
+        if f["overlap_mm3"] <= 1.15 * ring + 0.05:
+            f["thread"] = {"size": f"M{d:g}", "engaged_mm": core.r(L, 2), "ring_mm3": core.r(ring, 2)}
+            return True
+    return False
+
+
 SCREW_STD = re.compile(r"\b(?:ISO|DIN|EN)\s*(?:4762|4017|4014|4018|7380|7379|10642|7045|7046|7049|7050|1207|1580|2009|2010|"
                        r"14580|14581|14583|7984|7991|965|963|84|912|933|931|6912|938|939|940|835)\b")
 
@@ -299,6 +336,14 @@ def check(step, limit=0.5, names=None, parallel=True):
                 json.dump({"v": PAIRS_VERSION, "pairs": store}, fh)
             os.replace(tmp, pf)
         byname = {i.name: i for i in model}
+        from . import native
+        man = native._model_manifest(native.folder_of(step))["shapes"] if native.is_native(step) else {}
+        known = {}
+
+        def threads_of(i):
+            if i.name not in known:
+                known[i.name] = _own_threads(i, man)
+            return known[i.name]
         coll, fast, flex, selfov, touch, clear = [], [], [], {}, [], []
         for f in sorted(found, key=lambda f: (-f.get("overlap_mm3", 0), f["dist"], f["a"], f["b"])):
             f.pop("fa", None)
@@ -310,6 +355,8 @@ def check(step, limit=0.5, names=None, parallel=True):
                     selfov[A.owner] = selfov.get(A.owner, 0) + 1
                 elif A.flexible or B.flexible:
                     flex.append(f)
+                elif _ring_like(f, threads_of(A) + threads_of(B)):
+                    fast.append(f)
                 elif "fastener" in (A.type, B.type):
                     fn = A if A.type == "fastener" else B
                     fn = fn.info["standard"] if (fn.info or {}).get("read") == "shape" else fn.name      # "Part17" does not say its thread

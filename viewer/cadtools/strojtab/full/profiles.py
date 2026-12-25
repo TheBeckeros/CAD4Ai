@@ -280,7 +280,7 @@ def sheet_thickness(t):
         if s >= t - 1e-9:
             return s
     for lo, hi, step in SHEET_THICK_STEPS:
-        v = max(lo, -(-t // step) * step)
+        v = max(lo, -(-(t - 1e-6) // step) * step)      # a measured 4.0000001 is a 4 mm sheet, not a 4.5
         if v <= hi:
             return round(v, 2)
     raise NotInTable(f"plech {t}: nad 200 mm")

@@ -106,7 +106,8 @@ def _norm(t):
 def find(query, k=8):
     """Catalogue search (Czech or English words, a standard number or a size): -> [{family, title, path, example}]."""
     from . import famreg
-    hits = famreg.find(query, k)
+    from . import userlib
+    hits = sorted(userlib.find(query, k) + famreg.find(query, k), key=lambda h: -h["score"])[:k]
     for h in _legacy_find(query, k):
         if h["family"] in ("NEMA", "insert") and len(hits) < k:
             hits.append(h)
@@ -286,7 +287,9 @@ def place(code_or_wp, at=(0, 0, 0), up=(0, 0, 1), anchor=None, spin=0.0, code=No
     code = code_or_wp if isinstance(code_or_wp, str) else code
     an = anchors(code, **kw) if code else {"origin": (0, 0, 0)}
     if anchor is None:
-        anchor = next((k for k in ("seat", "head_top", "bottom", "face_a", "flange", "end_a", "centre", "origin") if k in an), "origin")
+        anchor = next((k for k in ("seat", "head_top", "bottom", "face_a", "flange", "end_a", "centre", "origin") if k in an), None)
+        if anchor is None:       # studs, seals, forks, split pins: the point the part is drawn from
+            anchor = next((k for k, p in an.items() if k != "axis" and tuple(p) == (0, 0, 0)), "origin")
     a = an.get(anchor)
     if a is None:
         raise ValueError(f"{code}: no anchor '{anchor}' (have {[k for k in an if k != 'axis']})")
@@ -341,7 +344,12 @@ def drill(body, at, d, depth=None, up=(0, 0, 1), P=None):
         cyl = cq.Workplane("XY").circle(d / 2).extrude(-2e4).translate((0, 0, 1e4))
     else:
         cyl = cq.Workplane("XY").circle(d / 2).extrude(-depth)
-    return body.cut(place(cyl, at=at, up=up))
+    cyl = place(cyl, at=at, up=up)
+    res = body.cut(cyl)
+    if any(abs(d - row[1]) < 1e-6 for row in std.THREAD.values()) or d in std.FINE.values():
+        from . import threads        # a plain hole in a tap drill size: no thread because another part has one like it
+        threads.plain(res, cyl.vals())
+    return res
 
 
 # ---------------------------------------------------------------- bolted joint template
@@ -381,6 +389,9 @@ class Joint:
             return drill(body, bottom, self.holes["tap_drill"], depth if depth is not None else self.info.get("tap_depth"), up,
                          P=self.info["pitch"])
         if kind == "cbore":
+            if "recess" not in self.info:
+                print("[CAD4Ai] bolt_joint: the counterbore is cut, but the screw was placed on the face, not in it: make the "
+                      "joint with recess=True")
             b = drill(body, at, self.holes["cbore_d"], self.holes["cbore_depth"], up)
             return drill(b, at, self.holes["clearance"], depth, up)
         if kind == "csk":
@@ -396,13 +407,15 @@ class Joint:
 
 
 def bolt_joint(size, grip, at=(0, 0, 0), up=(0, 0, 1), screw="ISO 4762", washer=True, nut="ISO 4032",
-               engagement=None, material="steel", spin=0.0, thread_thickness=None):
+               engagement=None, material="steel", spin=0.0, thread_thickness=None, recess=False):
     """Screw (+ washer) through a stack of thickness `grip` [mm] whose top face is at `at`, `up` pointing
     out of that face towards the head.
       nut="ISO 4032" | "DIN 985" | "ISO 4035": washer + nut under the stack, length = stack + nut + 2 pitches;
       nut=None: tapped hole in the last part; length = grip + engagement (default 1 d steel, 2 d alu / plastic),
       tap depth suggested = engagement + 3 pitches; thread_thickness = thickness of the tapped part: the
-      screw is then chosen not to stick out of it (warning when no stock length fits).
+      screw is then chosen not to stick out of it (warning when no stock length fits);
+      recess=True: the head is sunk below the face at `at` in a counterbore: cut it with j.cut(plate, "cbore"). No washer
+      under a sunk head (it is wider than the counterbore); `grip` stays the full thickness of the stack.
     The screw length is rounded up to the usual stock length; returns a Joint (parts placed, .cut(), .add_to())."""
     size = std._m(size) or size
     dn = std.nominal(size)
@@ -413,6 +426,17 @@ def bolt_joint(size, grip, at=(0, 0, 0), up=(0, 0, 1), screw="ISO 4762", washer=
     j.holes = {k: h[k] for k in ("clearance", "clearance_fine", "tap_drill", "cbore_d", "cbore_depth", "csk_d") if k in h}
     countersunk = screw.replace(" ", "") in ("ISO10642", "DIN7991")
     wz = std.ISO7089[size][2] if (washer and not countersunk) else 0.0
+    if recess:
+        if countersunk:
+            raise ValueError("a countersunk head is flush by itself: cut it with j.cut(plate, \"csk\")")
+        sd = std.dims(f"{screw} {size}x{LENGTHS[-1]}")
+        if not sd.get("sinks"):
+            raise ValueError(f"{screw}: this head is not sunk in a counterbore")
+        from .lib_screws import recess as _recess
+        j.holes["cbore_d"], deep = _recess(sd)
+        if deep >= grip - 0.5:
+            raise ValueError(f"{screw} {size}: the counterbore is {deep:g} mm deep, the stack only {grip:g} mm")
+        j.holes["cbore_depth"], wz = deep, -deep      # the seat lies `deep` below the face
 
     def pt(t):  # point on the axis, t along up from `at`
         return tuple(at[i] + up[i] * t for i in range(3))
@@ -436,9 +460,9 @@ def bolt_joint(size, grip, at=(0, 0, 0), up=(0, 0, 1), screw="ISO 4762", washer=
     code = f"{screw} {size}x{L:g}"
     j.parts["SCREW"] = (code, place(code, at=pt(wz) if not countersunk else pt(0), up=up,
                                     anchor="seat" if not countersunk else "head_top", spin=spin))
-    if wz:
+    if wz > 0:
         j.parts["WASHER"] = (f"ISO 7089 {size}", place(f"ISO 7089 {size}", at=pt(0), up=up))
-    info = {"size": size, "screw": code, "L": L, "grip": grip, "at": tuple(at), "up": up, "pitch": P}
+    info = {"size": size, "screw": code, "L": L, "grip": grip, "at": tuple(at), "up": up, "pitch": P, **({"recess": -wz} if recess else {})}
     if nut:
         t = -grip
         if washer:
@@ -476,7 +500,9 @@ def tool(code, kind, **kw):
 
 def cut(body, code, kind, at=(0, 0, 0), up=(0, 0, 1), anchor=None, spin=0.0, **kw):
     """Cut a part's counterpart (std.tool kind) from `body`, placed exactly like place(code, at, up, anchor, spin):
-        plate = cut(plate, "ISO 4762 M5x16", "cbore", at=(10, 0, 8))       # counterbore + clearance hole
+        plate = cut(plate, "ISO 4762 M5x16", "clearance", at=(10, 0, 8))
+        plate = cut(plate, "ISO 4762 M5x16", "cbore", at=(10, 0, 8), anchor="flush")   # head sunk below the surface Z = 8;
+        #       the screw goes there with place(.., at=(10, 0, 8), anchor="flush"). Without it `at` is the head's seat.
         shaft = cut(shaft, "DIN 6885 A 8x7x40", "shaft", at=(0, 0, 0), up=(1, 0, 0))
         shaft = cut(shaft, "DIN 471 20", "groove", at=(0, 0, 35))"""
     t = std.tool(code, kind, **kw)

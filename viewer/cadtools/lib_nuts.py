@@ -47,7 +47,8 @@ def nut_anchors(d):
 POCKET_PLAY = 0.2   # mm per side around a nut in its pocket (a printed or milled nut trap)
 
 
-def _nut_tools():
+def _nut_tools(trap="hex"):
+    """bolt, and for a nut a pocket can hold: pocket | pocket_open (trap "hex" | "square"; None: a flange or wing nut)."""
     def thread(d):
         return F.ring(d["tap"] / 2, 0, d["m"] + 2, -1)
 
@@ -55,11 +56,14 @@ def _nut_tools():
         # the nut's own hexagon (same corner direction as the nut place() builds) with play all round; open_len
         # extends it along +Z so it reaches the surface the nut is pushed in from (orient `up` to that side)
         s = d["s"] or d["d"] * 1.6
-        return F.hexagon(s + 2 * POCKET_PLAY, d["m"] + 2 * POCKET_PLAY + open_len, -POCKET_PLAY)
+        prism = F.square if trap == "square" else F.hexagon
+        return prism(s + 2 * POCKET_PLAY, d["m"] + 2 * POCKET_PLAY + open_len, -POCKET_PLAY)
+    if not trap:
+        return {"bolt": thread}
     return {"bolt": thread, "pocket": pocket, "pocket_open": lambda d: pocket(d, 100.0)}
 
 
-def nut_family(fid, title, sub, nums, tab, build, columns, example, aliases, fine=False, note="", color=F.STEEL):
+def nut_family(fid, title, sub, nums, tab, build, columns, example, aliases, fine=False, note="", color=F.STEEL, trap="hex"):
     def parse(g, token, kw):
         size, P, _ = F.metric(g, length=False)
         if fine and not P:
@@ -81,7 +85,7 @@ def nut_family(fid, title, sub, nums, tab, build, columns, example, aliases, fin
                 for fc in FINE if fc.split("x")[0] in tab]
     return register(Family(fid, title, "Matice/" + sub, nums=nums, regex=F.METRIC, parse=parse, build=bld, rows=rows,
                            columns=["size", *columns], example=example, aliases=aliases, ptype="fastener", source=SRC,
-                           anchors=nut_anchors, tools=_nut_tools(), note=note))
+                           anchors=nut_anchors, tools=_nut_tools(trap), note=note))
 
 
 def _hexn(m_from):
@@ -183,9 +187,9 @@ def _square(d, row):
 
 
 nut_family("DIN 557", "Čtyřhranná matice", "Čtyřhranná matice", ["DIN 557"], SQN, _square, ["s", "m"], "DIN 557 M8",
-           "čtyřhranná matice square nut")
+           "čtyřhranná matice square nut", trap="square")
 nut_family("DIN 562", "Čtyřhranná matice nízká", "Čtyřhranná matice", ["DIN 562"], SQN_LOW, _square, ["s", "m"], "DIN 562 M5",
-           "čtyřhranná matice nízká thin square nut")
+           "čtyřhranná matice nízká thin square nut", trap="square")
 
 
 def _flange(d, row):
@@ -198,7 +202,7 @@ def _flange(d, row):
 
 
 nut_family("DIN 6923", "Matice s přírubou", "Smíšené", ["DIN 6923", "ISO 4161"], FLANGEN, _flange, ["s", "m", "dc", "c"],
-           "DIN 6923 M8", "přírubová matice s límcem flange nut")
+           "DIN 6923 M8", "přírubová matice s límcem flange nut", trap=None)
 
 
 def _wing(d, row):
@@ -217,7 +221,7 @@ def _wing(d, row):
 
 
 nut_family("DIN 315", "Křídlová matice", "Smíšené", ["DIN 315"], WINGN, _wing, ["e", "h"], "DIN 315 M6",
-           "křídlová matice motýlek wing nut butterfly")
+           "křídlová matice motýlek wing nut butterfly", trap=None)
 
 
 def _coupling(d, row):

@@ -384,15 +384,15 @@ from cadtools import std as STD  # noqa: E402
 
 ring = STD.part("DIN 471 65")
 thick = ring.val().BoundingBox().zlen
-g_csn, g_din = LT.circlip(65), LT.circlip(65, std="DIN")
+g_csn, g_din = LT.circlip(65, std="CSN"), LT.circlip(65)      # the default is the library part's standard (3.36)
 assert abs(g_din.ring_s - thick) < 1e-6 and g_din.groove_w > g_din.ring_s, "DIN groove must belong to the DIN ring"
-assert g_csn.ring_s != thick and g_csn.din_differs == {"groove_w": 2.65, "ring_s": 2.5}, "the default says what the DIN part would have"
-assert LT.circlip(20).din_differs == {} and LT.circlip(20, std="DIN").groove_w == 1.3
+assert g_csn.ring_s != thick and g_csn.din_differs == {"groove_w": 2.65, "ring_s": 2.5}, "the book's groove says what the DIN part would have"
+assert LT.circlip(20, std="CSN").din_differs == {} and LT.circlip(20, std="DIN").groove_w == 1.3
 shaft = cq.Workplane("XY").circle(32.5).extrude(40).val()
 cut = LT.cut_circlip_groove(cq.Workplane("XY").add(shaft), 65, 20, std="DIN").val()
 assert abs((shaft.Volume() - cut.Volume()) - 3.14159265 * (32.5 ** 2 - (g_din.groove_d / 2) ** 2) * g_din.groove_w) < 1.0
 try:
-    LT.circlip(63, std="DIN")
+    LT.circlip(64, std="DIN")
     raise AssertionError("an unlisted DIN size must raise")
 except ValueError:
     pass

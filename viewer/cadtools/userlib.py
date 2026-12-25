@@ -113,9 +113,32 @@ def families(reload=False):
     return fams
 
 
+def unfilled(fam):
+    """A skeleton nobody has filled in yet (`lib new` / `lib accept`): no sizes and the source still says TODO. It gives no
+    part; its pattern (the family's name) used to claim every MOTOR_PLATE and L_BRACKET and handed out a 10 x 10 x 100 box."""
+    return not fam.get("rows") and str(fam.get("source", "")).lstrip().upper().startswith("TODO")
+
+
+def find(words, k=8):
+    """Own families that mention the words -> hits as famreg.find gives them."""
+    from .famreg import _n
+    q = [w[:5] for w in re.split(r"[\s,;/]+", _n(words)) if len(w) > 1]
+    out = []
+    for f in families():
+        if f.get("broken") or unfilled(f):
+            continue
+        hay = _n(" ".join(str(f.get(x, "")) for x in ("id", "title", "aliases", "example")))
+        score = 2 * sum(w in hay for w in q)
+        if score:
+            out.append({"family": f["id"], "title": f.get("title", f["id"]), "path": "Vlastní", "example": f.get("example", ""),
+                        "score": score, "status": f.get("status", "unverified"), "origin": "own"})
+    out.sort(key=lambda x: -x["score"])
+    return out[:k]
+
+
 def match(code):
     for fam in families():
-        if fam.get("broken") or not fam.get("pattern"):
+        if fam.get("broken") or not fam.get("pattern") or unfilled(fam):
             continue
         if re.search(fam["pattern"], code, re.I):
             _remember(fam["_file"], fam["_reads"])

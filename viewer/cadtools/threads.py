@@ -2,14 +2,17 @@
 
 Building marks faces (mark, mark_like); a mark is found again after place / rotate by a transform-invariant signature,
 like famreg colours. Marks of a library part belong to that solid only (scoped), so a plain pin of the same size is no
-thread; marks of holes cut into own parts are global. native.save writes them into the manifest ("threads" of a shape)
+thread; marks of holes cut into own parts are global. A shape that has marks carries a flag (FLAG): the remembered operations
+(speed.py) hand the marks on to the changed face when it is chamfered or cut again (carry). Pitch 0 in SCOPED says "this
+face is no thread", for a plain hole drilled in a tap drill size. native.save writes them into the manifest ("threads" of a shape)
 and the viewer (appjs/16-threads.js) draws the helix on the face.
 """
 import contextlib
 import math
 
 MARKS = {}    # face signature -> pitch
-SCOPED = {}   # (solid signature, face signature) -> pitch
+SCOPED = {}   # (solid signature, face signature) -> pitch (0: no thread)
+FLAG = "_cad4ai_thread"
 
 
 def _cyl(f):
@@ -50,22 +53,68 @@ def mark(body, *zones):
     return body
 
 
+def _on(zones, ad, cyl):
+    """The zone (o, axis, r, t0, t1, ...) a cylinder face lies in, or None."""
+    p, d, n = _span(ad, cyl)
+    for z in zones:
+        o, a, r, t0, t1 = z[:5]
+        if abs(cyl.Radius() - r) > 1e-5 or abs(sum(x * y for x, y in zip(d, a))) < 1 - 1e-6:
+            continue
+        w = [p[i] - o[i] for i in range(3)]
+        t = sum(x * y for x, y in zip(w, a))
+        e = t + n * sum(x * y for x, y in zip(d, a))
+        if math.dist(w, [t * x for x in a]) < 1e-4 and min(t, e) > t0 - 1e-3 and max(t, e) < t1 + 1e-3:
+            return z
+    return None
+
+
 def mark_axis(body, zones):
     for s in _shapes(body):
         for f in s.Faces():
             ad, cyl = _cyl(f)
-            if ad is None:
-                continue
-            p, d, n = _span(ad, cyl)
-            for o, a, r, t0, t1, P in zones:
-                if abs(cyl.Radius() - r) > 1e-5 or abs(sum(x * y for x, y in zip(d, a))) < 1 - 1e-6:
-                    continue
-                w = [p[i] - o[i] for i in range(3)]
-                t = sum(x * y for x, y in zip(w, a))
-                e = t + n * sum(x * y for x, y in zip(d, a))
-                if math.dist(w, [t * x for x in a]) < 1e-4 and min(t, e) > t0 - 1e-3 and max(t, e) < t1 + 1e-3:
-                    MARKS[_sig(f, cyl)] = P
-                    break
+            z = _on(zones, ad, cyl) if ad is not None else None
+            if z:
+                MARKS[_sig(f, cyl)] = z[5]
+                setattr(s, FLAG, True)
+
+
+def _scope_marks(shape, zones):
+    """Marks of `zones` (o, axis, r, t0, t1, P, global) for the solids of this shape only; the global ones for all as well."""
+    from .famreg import _sig as solid_sig
+    for so in shape.Solids():
+        ss = None
+        for f in so.Faces():
+            ad, cyl = _cyl(f)
+            z = _on(zones, ad, cyl) if ad is not None else None
+            if z:
+                ss, k = ss or solid_sig(so), _sig(f, cyl)
+                SCOPED[(ss, k)] = z[5]
+                if z[5] and z[6]:
+                    MARKS[k] = z[5]
+    setattr(shape, FLAG, True)
+
+
+def plain(body, tools):
+    """The faces of `body` on the cylinders of the tools are no threads, whatever else in the model has their size."""
+    zones = [(*_span(ad, cyl)[:2], cyl.Radius(), 0.0, _span(ad, cyl)[2], 0, False)
+             for t in tools for s in _shapes(t) for f in s.Faces() for ad, cyl in [_cyl(f)] if ad is not None]
+    for s in _shapes(body):
+        _scope_marks(s, zones)
+    return body
+
+
+def carry(result, sources):
+    """Hand the marks of the source shapes on to `result` of an operation: a thread face that was chamfered or cut into has
+    another signature and would lose its mark. Only shapes flagged as having marks cost anything."""
+    zones = []
+    for s in sources:
+        if getattr(s, FLAG, False):
+            for ss, k, _, ad, cyl, P in _scan(s):
+                o, a, n = _span(ad, cyl)
+                zones.append((o, a, cyl.Radius(), 0.0, n, P, k in MARKS))
+    if zones and result is not None and hasattr(result, "Solids"):
+        _scope_marks(result, zones)
+    return result
 
 
 def mark_like(body, tools, P=None):
@@ -114,6 +163,11 @@ def _keep(shape, marks):
 
 def find(shape):
     """[(solid signature, face signature, face, adaptor, cylinder, pitch)] of the thread faces of a cq.Shape."""
+    return [x for x in _scan(shape) if x[5]]
+
+
+def _scan(shape):
+    """find() with the faces said to be plain (pitch 0)."""
     if not MARKS and not SCOPED:
         return []
     from .famreg import _sig as solid_sig
@@ -127,8 +181,8 @@ def find(shape):
                 continue
             k = _sig(f, cyl)
             ss = ss or solid_sig(so)
-            P = SCOPED.get((ss, k)) or MARKS.get(k)
-            if P:
+            P = SCOPED.get((ss, k), MARKS.get(k))
+            if P is not None:
                 out.append((ss, k, f, ad, cyl, P))
     return out
 
@@ -148,7 +202,7 @@ def entries(shape, fmap):
 
 def dump(shape):
     """Marks of one shape as JSON data (a cached part keeps them beside its BREP); load() brings them back."""
-    return [[list(ss), list(k), P] for ss, k, *_, P in find(shape)]
+    return [[list(ss), list(k), P] for ss, k, *_, P in _scan(shape)]
 
 
 def load(data):
