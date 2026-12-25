@@ -1,6 +1,6 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.30.0 -->
+<!-- reviewed: 3.31.0 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
@@ -41,6 +41,7 @@ Every doubt is decided by four principles:
 | 3.28 | A design one can hold and make | the person pulls an organic body in the view, lattices and strut nets, buy / cut / make lists with open questions |
 | 3.29 | From the model to the workshop | order of assembly with sub-assemblies, workshop drawings, fits proposed from what sits on a part |
 | 3.30 | To the workshop | `unfold` (flat blank from the shape), assembly drawing with item numbers, foreign STEP names read, the assembly check runs after exports |
+| 3.31 | Nothing silent | a rebuild swaps parts in the model on the screen, `alike` knows nameless standard parts by shape, checks that saw nothing say so |
 
 **The pattern (use it to predict):** every stage built a capability, then found it was not USED - the tables in 0 of
 102 models, the review loop never run, 17 of 49 commands untouched for 90 days, lessons left in scratch folders. The

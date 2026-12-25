@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.31.0] - 2026-12-25
+
+Rebuilds stay on the screen, nameless parts are known by their shape.
+
 ### Fixed
 - The first export after an update waited 11 s for the assembly check to compile: the start of a session prepares it, an earlier export says "not judged yet".
 
