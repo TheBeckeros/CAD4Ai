@@ -22,7 +22,7 @@ def assembly(step, parts_n, max_parts=5000):
     inspector (level 0), shaft parts held and fittable, function and motion paths. One that fails says so in its line."""
     if not 1 < parts_n <= max_parts:
         return []
-    from . import attach, function, retain
+    from . import alike, attach, function, retain
     from .insight import inspector
 
     def inspect():
@@ -32,7 +32,8 @@ def assembly(step, parts_n, max_parts=5000):
     # attach reads the contact pairs the collision check already has (0.2 s on 1143 parts); access keeps each fastener's
     # result while it and the parts around it are unchanged (a big machine pays its ~60 s once, later exports only the
     # fasteners near what changed)
-    for name, run in (("attach / access", lambda: attach.text(step, attach.attach(step), attach.access(step))),
+    for name, run in (("shapes", lambda: alike.text(step)),
+                      ("attach / access", lambda: attach.text(step, attach.attach(step), attach.access(step))),
                       ("inspect", inspect),
                       ("assembly", lambda: assembled(step) if parts_n <= 150 else []),
                       ("retain", lambda: retain.text(retain.retain(step))),
@@ -51,7 +52,7 @@ def assembled(step):
     if not r["locked"]:
         return []
     names = ", ".join(r["locked"][:6]) + (" …" if len(r["locked"]) > 6 else "")
-    return [f"  assembly: {len(r['locked'])} part(s) cannot be put in or taken out as modelled: {names} (base {r['base']}; straight moves only: "
+    return [f"assembly: {len(r['locked'])} part(s) cannot be put in or taken out as modelled: {names} (base {r['base']}; straight moves only: "
             "a part that is tilted in, or bends, is reported too). Look: cad4ai assembly M"]
 
 

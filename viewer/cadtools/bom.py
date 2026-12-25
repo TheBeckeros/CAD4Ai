@@ -14,7 +14,7 @@ import math
 import os
 import re
 
-from . import core, scaffold, std
+from . import alike, core, scaffold, std
 
 BOUGHT = ("fastener", "bearing", "seal", "spring", "purchased", "electrical")
 BAR = 6000.0      # [mm] usual length of a bar
@@ -35,7 +35,7 @@ ASK = {
     "nocode": ("{}: bought, {}x, no designation (parts.json \"standard\": maker and type)", "{}: kupuje se, {}×, chybí označení (výrobce a typ)"),
     "chain": ("{}: energy chain without maker and type", "{}: energetický řetěz bez výrobce a typu"),
     "bar": ("{}: a piece of {:.0f} mm is longer than the bar ({:.0f} mm)", "{}: kus {:.0f} mm je delší než tyč ({:.0f} mm)"),
-    "read": ("{} parts: the designation was read from their names, there is no parts.json", "{} dílů: označení je přečtené z názvu, parts.json k nim není"),
+    "read": ("{} parts: the designation was read from their names or their shape, there is no parts.json", "{} dílů: označení je přečtené z názvu nebo tvaru, parts.json k nim není"),
     "nomat": ("{}: no material", "{}: chybí materiál"),
     "rho": ("{}: density of \"{}\" unknown, its mass is counted as steel", "{}: hustota materiálu „{}“ není známá, hmotnost je počítaná jako ocel"),
 }
@@ -54,10 +54,17 @@ def _pieces(step):
     from . import native
     folder = native.folder_of(step) if native.is_native(step) else native.from_step(step)
     man, info = native._model_manifest(folder), core.parts_info(step) or {}
-    out = []
+    out, shaped = [], {}
+    if not all(alike.said(scaffold.known(i["name"], core._info_for(info, i["name"]))) for i in man["instances"]):
+        try:
+            shaped = alike.recognised(step)
+        except Exception:  # noqa: BLE001 - a list without them is still a list
+            pass
     for ins in man["instances"]:
         s = man["shapes"][ins["shape"]]
         i = scaffold.known(ins["name"], core._info_for(info, ins["name"]))
+        if ins["name"] in shaped and not (i.get("standard") or i.get("type")):
+            i = {**i, **shaped[ins["name"]]}
         b = s.get("bbox") or [0] * 6
         thin = 2 * (s.get("vol") or 0) / s["area"] if s.get("area") else 0      # a sheet: about its thickness
         out.append({"name": ins["name"], "bent": .3 < thin < 9 and min(b[k + 3] - b[k] for k in range(3)) > 2.5 * thin, "where": i.get("subassembly") or "/".join((ins.get("path") or [])[1:]), "shape": ins["shape"], "info": i,

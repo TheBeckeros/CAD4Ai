@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Changed
+- Parts of a foreign model without telling names are known by their shape (`cadtools/alike.py`: screws, nuts, washers, set screws, deep groove bearings, exact sizes
+  only), for all checks and the parts list. `access` and `function` say "nothing checked" where they saw nothing, no longer "OK".
 - A rebuild stays whole on the screen: the saved model is shown and every changed part takes its new shape as it is built (before: a minute of nothing, then the first
   parts of an empty model). Nothing is written while the parts come out as saved. Setting "Live geometry steps": "Rebuilds from zero" keeps the old way.
 

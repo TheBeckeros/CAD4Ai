@@ -390,6 +390,8 @@ def check(step):
         out, n = [], 0
         for owner, sols in owners.items():
             info = sols[0].info or {}
+            if info.get("read") == "shape":      # shaped like a standard part, not taken from the library: that is what this check is for
+                info = {k: v for k, v in info.items() if k not in ("type", "standard", "read")}
             lib = _is_library(owner, {k: v for k, v in info.items() if k != "custom_reason"})
             if not lib:   # features by the tables: also on a part that is custom for a reason
                 for s in sols:

@@ -22,7 +22,7 @@ import math
 import os
 import re
 
-from . import core
+from . import alike, core
 
 NUDGE = 0.3
 CIRCLIP = re.compile(r"DIN ?47[12]|DIN ?6799|ISO ?464|circlip|seeger|segr|pojistn\S* krou|ČSN 02 29[23]\d", re.I)
@@ -352,7 +352,7 @@ def retain(step):
         _BOX.clear()
         _VOL.clear()
         _DIST.clear()
-        info = core.parts_info(step)
+        info = alike.info(step)
         model = core.load(step)
         # one entry per owner: the first solid gives the axis, all solids of the owner move together
         owners = {}
@@ -433,7 +433,7 @@ def retain(step):
         return core.finish({"ok": True, "checked": len(cands), "reused": reused, "issues": issues}, mark)
     if _catalog(step):   # parts shown side by side (library sheet): a set screw has no hub to hold, nothing to check
         return {"ok": True, "checked": 0, "issues": [], "catalog": True}
-    res = core.cached(step, "retain", "v4", go)
+    res = core.cached(step, "retain", "v5", go)
     return _drop_designed_motion(step, res)
 
 

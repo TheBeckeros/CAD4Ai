@@ -308,7 +308,8 @@ def check(step, limit=0.5, names=None, parallel=True):
                 elif A.flexible or B.flexible:
                     flex.append(f)
                 elif "fastener" in (A.type, B.type):
-                    fn = A.name if A.type == "fastener" else B.name
+                    fn = A if A.type == "fastener" else B
+                    fn = fn.info["standard"] if (fn.info or {}).get("read") == "shape" else fn.name      # "Part17" does not say its thread
                     other = B.name if fn == A.name else A.name
                     size_from = fn if M_SIZE.search(fn) else other
                     if _thread_like(f, size_from):

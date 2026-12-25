@@ -17,7 +17,7 @@ import math
 import os
 import re
 
-from . import collide, core, fsutil
+from . import alike, collide, core, fsutil
 
 FLEX = re.compile(r"cable|kabel|hose|hadic|strap|wire|CABLE_", re.I)
 SLIDE_NUT = re.compile(r"slot.?nut|_SN_|T-?nut|TNUT|DIN 508|nutenstein", re.I)
@@ -342,7 +342,7 @@ def access(step):
     threads) and slot / T-nuts (they slide in their slot) are left out."""
     def go():
         mark = len(core.FAILS)
-        info = core.parts_info(step)
+        info = alike.info(step)
         model = core.load(step)
         by = {}
         for i in model:
@@ -412,7 +412,7 @@ def access(step):
                             "order": sum(s["kind"] == "order" for s in stuck),
                             "special": sum(s["kind"] == "special" for s in stuck), "stuck": stuck,
                             "recomputed": len(todo)}, mark)
-    return core.cached(step, "access", "v5", go)
+    return core.cached(step, "access", "v6", go)
 
 
 ACC_PARTS_V = 1
@@ -472,6 +472,8 @@ def text(step, att=None, acc=None):
         if acc.get("complete") is False:
             L.append(f"access: INCOMPLETE, {acc['unverified_n']} computation(s) failed ({'; '.join(acc['unverified'][:3])}): "
                      "a blocked fastener may be missing above")
+        elif not acc["fasteners"]:   # "OK (all 0 fasteners)" read as a pass
+            L.append("access: nothing checked (no screw or nut known by its type, name or shape; a screw made by hand needs its \"standard\" in parts.json)")
         elif not acc["stuck"]:
             L.append(f"access: OK (all {acc['fasteners']} fasteners come out along their axis)")
     return L

@@ -31,7 +31,7 @@ def _units(step):
     for i in model:
         o = i.owner
         key = f"chain {chain[o][0]}" if o in chain else own.get(o, o)
-        u = out.setdefault(key, {"key": key, "names": [], "info": scaffold.known(key, core._info_for(info, key) or i.info), "tri": [], "shapes": [], "solids": []})
+        u = out.setdefault(key, {"key": key, "names": [], "info": scaffold.known(key, {**(i.info or {}), **(core._info_for(info, key) or {})}), "tri": [], "shapes": [], "solids": []})
         if o not in u["names"]:
             u["names"].append(o)
         V, F = core.mesh(i.shape, 0.05)

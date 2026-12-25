@@ -88,7 +88,8 @@ def main():
         assert not any("plain boxes" in i["why"] for i in function.bricks(native.save(a, os.path.join(tmp, "rd.cad4ai")))["issues"])
 
         # text: one line when fine, hook-sized when not
-        assert function.text({"issues": [], "checked": {"path": "0 joints"}})[0].startswith("function: OK")
+        assert function.text({"issues": [], "checked": {"path": "2 joints"}})[0].startswith("function: OK (path")
+        assert "nothing checked" in function.text({"issues": [], "checked": {"path": "0 joints"}})[0]      # not a pass
         assert len(function.text(function.check(bf))) <= 7
 
     print("test_function ok")

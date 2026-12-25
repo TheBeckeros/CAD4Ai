@@ -429,7 +429,7 @@ def text(res):
         return [f"function: INCOMPLETE, a check crashed (not a pass): " + "; ".join(res["errors"][:3])] + [f"  [{i['check']}/{i['level']}] {i['part']}: {i['why']}" for i in res["issues"][:4]]
     if not res["issues"]:
         done = [f"{k}: {v}" for k, v in res["checked"].items() if not re.match(r"0 |no machine", str(v))]
-        return ["function: OK" + (" (" + ", ".join(done) + ")" if done else " (nothing to check: no motion, adjust or machine type)")]
+        return ["function: OK (" + ", ".join(done) + ")" if done else "function: nothing checked (no motion, no \"adjust\" and no machine type: whether it works is not judged)"]
     stops = [i for i in res["issues"] if i["why"].startswith("no stop at")]
     rest = [i for i in res["issues"] if i not in stops]
     L = [f"function: {len(res['issues'])} issue(s) - valid geometry is not a working product"]

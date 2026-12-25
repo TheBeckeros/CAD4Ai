@@ -572,6 +572,11 @@ def load(path):
     if k in _LOADED:
         return _LOADED[k]
     res = _load(path)
+    try:
+        from . import alike
+        alike.tell(path, res)      # a foreign screw "Part17" is a screw for every check
+    except Exception:  # noqa: BLE001 - what is not recognised stays as it is
+        pass
     _LOADED.clear()  # keep only the latest model (memory)
     _LOADED[k] = res
     return res
