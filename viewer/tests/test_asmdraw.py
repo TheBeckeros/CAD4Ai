@@ -15,12 +15,12 @@ from cadtools.parts import part  # noqa: E402
 
 def main():
     a, d = cq.Assembly(name="m"), tempfile.mkdtemp()
-    base = cq.Workplane("XY").box(100, 80, 20).cut(cq.Workplane("XY").box(30, 30, 10).translate((0, 0, 5)))
-    lid = cq.Workplane("XY").box(100, 80, 6).translate((0, 0, 13.05))
+    base = cq.Workplane("XY").box(64, 50, 20).cut(cq.Workplane("XY").box(30, 30, 10).translate((0, 0, 5)))
+    lid = cq.Workplane("XY").box(64, 50, 6).translate((0, 0, 13.05))
     a.add(base, name="BASE")
     a.add(lid, name="LID")
     a.add(cq.Workplane("XY").box(20, 20, 9).translate((0, 0, 4.6)), name="CORE")        # shut in under the lid
-    for i, (x, y) in enumerate(((-40, -30), (40, -30), (-40, 30), (40, 30))):
+    for i, (x, y) in enumerate(((-26, -20), (26, -20), (-26, 20), (26, 20))):
         a.add(part("ISO 4762 M6x20"), name=f"S{i}", loc=cq.Location((x, y, 16.1)))
     m = native.save(a, os.path.join(d, "m.cad4ai"))
     with open(os.path.join(d, "m.parts.json"), "w", encoding="utf-8") as f:
