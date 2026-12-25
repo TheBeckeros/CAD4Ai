@@ -39,7 +39,7 @@ No bookkeeping of which function reads which parameter is needed, and no change 
 |---|---|---|---|---|
 | cube | 5 | 6.65 (6.47 .. 8.28) | **2.83** (2.63 .. 3.16) | 3, met |
 | window | 4 | 10.69 (8.73 .. 10.97) | **7.01** (6.53 .. 7.14) | 5, not met |
-| cold | 3 | 9.62 (9.57 .. 9.63) | **7.00** (6.92 .. 7.68) | 6, not met |
+| cold | 3 | 9.62 (9.57 .. 9.63) | **7.00** (6.92 .. 7.68) | 6, met by the next section (5.6) |
 | small model | 7 | 0.30 (0.26 .. 0.34) | 0.33 (0.30 .. 0.91) | 0.5, met; no difference beyond the spread |
 
 - "Off" has the rarer garbage collection too (`runner.run`): alone 2.55 -> 2.18 s for a whole run of the cube (5 runs each, no overlap).
@@ -57,6 +57,19 @@ No bookkeeping of which function reads which parameter is needed, and no change 
 - Measure only on a quiet PC: another session's build made the window take 34 s. `measure.mjs` waits for less than 15 % load before each run
   and prints it. While others edit the repository, measure from a copy of `viewer/` and this folder: a changed file restarts the warm process.
 - The house itself: `OKNO_POKOJ_B_JIH` up to x = 2684 ends its script (a console 0 mm long), in 3.37 too.
+
+### After a pause the script waits for a warm process instead of being one (`cadtools/warm.py`, 3.40)
+No warm process there (45 minutes without a build, a new day): the script imported CadQuery itself (2.7 s), built slower than the warm process
+does (2.7 s, not 1.3) and started that one at its end. A fresh warm process is ready after 2.5 s and its first build is as fast as the next
+ones (2.1 to 2.4 s a run). So the script starts it, waits (at most 8 s, then it builds on its own) and hands itself over. Old and new in
+turn, two rounds of 3 runs, medians, start to picture: **7.13 and 7.03 -> 5.62 and 5.57 s** (all new runs 5.42 .. 6.14, old 6.98 .. 9.21); goal 6, met.
+- The prompt hook starts the process when a script of the session's folder was built in the last 14 days (`warm.prepare`, the hook takes
+  181 ms, 180 before). Claude thinks longer than 2.5 s, so the first change should cost what every change does (2.8 s); this last
+  step is tested (`test_warm.py`), not timed in a real turn.
+- Found on the way: after the PC was switched off, `buildd.json` still named the old process and no new one was ever started. Now it is asked
+  whether that process runs.
+- Not done: keeping the process alive for good (340 MB) or loading CadQuery without VTK and ezdxf (about 1 s of its import): not needed for the goal.
+- To measure an older version from `git archive`, copy `viewer/vendor/` into it: it is not in git.
 
 ## Results 2026-12-25 (16 threads, integrated AMD graphics)
 

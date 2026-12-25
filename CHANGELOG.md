@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.40.0] - 2026-12-25
+
+The first change after a pause.
+
+### Changed
+- With no warm build process there, the script starts one, waits for it (2.5 s) and is built there, instead of importing CadQuery itself:
+  house of 3646 parts, from the start of the script to the picture 7.1 -> 5.6 s. If none comes within 8 s, the script builds on its own.
+- The process gets ready when a prompt is sent in a folder whose script was built in the last 14 days.
+
+### Fixed
+- After the PC was switched off (or the process killed) the warm process never started again: its file still named the old one.
+
 ## [3.39.0] - 2026-12-25
 
 A rebuild makes only the geometry that changed.

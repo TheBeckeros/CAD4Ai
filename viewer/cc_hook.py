@@ -256,6 +256,12 @@ def prompt(ev):
     """UserPromptSubmit: recipes that match the prompt come back (once per session). A session that started outside a
     CAD folder (a new, empty one) and now asks for CAD work also gets the orientation once, with the first such prompt."""
     txt = str(ev.get("prompt") or "")
+    try:   # a model of this folder may be built next: its warm process gets ready while Claude thinks
+        sys.path.insert(0, HERE)
+        from cadtools import warm
+        warm.prepare(ev.get("cwd") or os.getcwd(), HERE)
+    except Exception:  # noqa: BLE001
+        pass
     parts = []
     p = _oriented_flag(ev)
     if p and not os.path.exists(p) and CAD_WORDS.search(txt):

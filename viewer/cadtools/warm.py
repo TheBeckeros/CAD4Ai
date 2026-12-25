@@ -5,6 +5,9 @@ started in the background, gone after a while without work) has both in memory. 
 15 s in a fresh process, 6 s here; a small model 3 s -> 0.4 s. What the script prints, its arguments, folder, environment
 and exit code are the same.
 
+After a pause no such process is there: the script starts one and waits for it (2.5 s, as long as importing CadQuery itself, and the
+build is faster there); the prompt hook usually has it ready before.
+
 The script runs here, as always, when anything speaks for it: its first build or one that took long (the live view shows
 the parts as they are made only from the script's own process), CadQuery imported before cadtools, worker processes, a debugger,
 another Python, a busy warm process. If the warm process dies on the way, the script starts again here. CAD4AI_WARM=0 turns it off."""
@@ -19,6 +22,7 @@ import time
 
 VIEWER = None
 MAX_S = 40          # a build that took longer last time runs in its own process, watched by the live view
+READY_S = 8         # a warm process is ready 2.5 s after its start; one that takes longer than this is not waited for
 OWN = re.compile(r"multiprocessing|ProcessPool|concurrent\.futures|\binput\s*\(|sys\.stdin|matplotlib|tkinter|CAD4AI_WARM|\bfork\b|os\._exit")
 PY = sys.executable
 
@@ -91,9 +95,48 @@ def _info(viewer):
     try:
         with open(info_path(), encoding="utf-8") as f:
             i = json.load(f)
-        return i if i["code"] == stamp(viewer) and i["python"] == PY else None
+        return i if i["python"] == PY and _alive(int(i["pid"])) and i["code"] == stamp(viewer) else None
     except (OSError, ValueError, KeyError, TypeError):
         return None
+
+
+def _alive(pid):
+    """Does the process run? The file of one that was killed, or ended with the PC, names it for ever."""
+    if os.name != "nt":
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        except OSError:
+            pass
+        return True
+    import ctypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.OpenProcess.restype = ctypes.c_void_p
+    h = k.OpenProcess(0x00100000, False, pid)      # SYNCHRONIZE
+    if not h:
+        return ctypes.get_last_error() == 5        # it is there, only not ours to open
+    ended = k.WaitForSingleObject(ctypes.c_void_p(h), 0) == 0
+    k.CloseHandle(ctypes.c_void_p(h))
+    return not ended
+
+
+def prepare(cwd, viewer=None, days=14):
+    """Start the process when a script in `cwd` was built lately and fast enough for it (the prompt hook: Claude thinks longer than the start takes)."""
+    d, here = os.path.dirname(_run_file("x")), os.path.normcase(os.path.abspath(cwd)) + os.sep
+    try:
+        files = [e.path for e in os.scandir(d) if e.stat().st_mtime > time.time() - days * 86400]
+    except OSError:
+        return False
+    for p in files:
+        try:
+            with open(p, encoding="utf-8") as f:
+                b = json.load(f)
+            if b["s"] <= MAX_S and os.path.normcase(b["script"]).startswith(here) and os.path.isfile(b["script"]):
+                return start(viewer)
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return False
 
 
 def start(viewer=None):
@@ -103,14 +146,44 @@ def start(viewer=None):
     viewer = viewer or viewer_dir()
     if not viewer or _info(viewer):
         return False
+    if _coming():
+        return True
     import subprocess
     kw = {"creationflags": 0x08000000 | 0x00000200 | 0x00000008} if os.name == "nt" else {"start_new_session": True}
     try:
         subprocess.Popen([PY, "-B", os.path.join(viewer, "buildd.py")], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, close_fds=True, cwd=viewer, **kw)
-        return True
     except OSError:
         return False
+    try:
+        os.makedirs(os.path.dirname(starting()), exist_ok=True)
+        with open(starting(), "w", encoding="utf-8") as f:
+            f.write(str(time.time()))
+    except OSError:
+        pass
+    return True
+
+
+def starting():
+    return info_path() + ".starting"
+
+
+def _coming():
+    """Seconds the process that was started a moment ago may still take, 0 when none is on its way."""
+    try:
+        with open(starting(), encoding="utf-8") as f:
+            return max(0.0, min(READY_S, float(f.read()) + READY_S - time.time()))
+    except (OSError, ValueError):
+        return 0
+
+
+def _wait(viewer):
+    """The warm process that is on its way, or None when it does not come in time."""
+    while _coming():
+        time.sleep(0.03)
+        if os.path.isfile(info_path()) and (i := _info(viewer)):
+            return i
+    return None
 
 
 def _main_script():
@@ -151,7 +224,7 @@ def hand_over():
     t0, secs = time.time(), last_seconds(script)
     code = None
     if secs is not None and secs <= MAX_S:
-        i = _info(viewer)
+        i = _info(viewer) or (start(viewer) and _wait(viewer))   # none there: it is ready before this one had CadQuery itself
         if i:
             code = _send(i, script)
     if code is not None:

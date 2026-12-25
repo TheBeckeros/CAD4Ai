@@ -76,6 +76,8 @@ def main():
     with open(p + f".{os.getpid()}.tmp", "w", encoding="utf-8") as f:
         json.dump({"port": srv.getsockname()[1], "pid": os.getpid(), "code": code, "python": sys.executable, "key": key}, f)
     os.replace(p + f".{os.getpid()}.tmp", p)
+    with contextlib.suppress(OSError):
+        os.remove(warm.starting())     # here: nobody waits for one on its way any more
 
     def listen():
         while True:

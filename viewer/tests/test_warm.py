@@ -119,6 +119,47 @@ try:
     assert r.returncode == 0
     print("warm: ok")
 
+    # after a pause: none is there. The script starts one, waits for it and is built there (3.40)
+    def kill(leave):
+        pid = daemon()
+        subprocess.run(["taskkill", "/F", "/PID", pid] if os.name == "nt" else ["kill", "-9", pid], capture_output=True)
+        time.sleep(0.5)
+        if not leave:
+            os.remove(info)
+        return pid
+    kill(leave=False)
+    r, pid, t = run()
+    assert r.returncode == 0 and pid == daemon(), ("built on its own after a pause", r.stdout, r.stderr)
+    print(f"after a pause {t:.1f} s")
+    # the PC was switched off: the file still names the old process, which kept a new one from ever starting
+    dead = kill(leave=True)
+    r, pid, _ = run()
+    assert r.returncode == 0 and pid == daemon() != dead, "a process that is gone still counts as the warm one"
+    # one that does not come is not waited for longer than READY_S, and the script is built all the same
+    kill(leave=False)
+    with open(info + ".starting", "w", encoding="utf-8") as f:
+        f.write(str(time.time() - 7))
+    r, pid, t = run()
+    assert r.returncode == 0 and pid is not None and t < 20
+
+    # a prompt in the folder of a model that was built gets the process ready; elsewhere nothing starts
+    def prompt(cwd):
+        subprocess.run([sys.executable, "-B", os.path.join(HERE, "cc_hook.py"), "prompt"], env=ENV, capture_output=True, timeout=30,
+                       input=json.dumps({"prompt": "zvětši okno", "session_id": "w", "cwd": cwd}).encode())
+    daemon()
+    time.sleep(1)
+    old = kill(leave=False)
+    if os.path.exists(info + ".starting"):
+        os.remove(info + ".starting")
+    prompt(tempfile.mkdtemp())
+    time.sleep(1)
+    assert not os.path.exists(info + ".starting"), "a warm process for a folder without a model"
+    prompt(work)
+    assert daemon() != old
+    r, pid, _ = run()
+    assert r.returncode == 0 and pid == daemon()
+    print("after a pause: ok")
+
     # where: everyday words, without accents and endings
     os.environ["CAD4AI_HOME"] = home
     from cadtools import where
