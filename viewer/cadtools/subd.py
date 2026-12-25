@@ -371,10 +371,12 @@ def _sew(faces, closed):
     if sw.NbFreeEdges():
         raise CageError(f"the surface did not close: {sw.NbFreeEdges()} free edges")
     shells = [sh] if sh.ShapeType() == "Shell" else sh.Shells()
+    from OCP.BRepLib import BRepLib
     sol = []
     for x in shells:
-        s = cq.Solid.makeSolid(x)
-        sol.append(cq.Shape.cast(s.wrapped.Reversed()) if s.Volume() < 0 else s)
+        s = cq.Solid.makeSolid(x).wrapped
+        BRepLib.OrientClosedSolid_s(s)      # inside out? A volume for its sign took half the time of a lattice
+        sol.append(cq.Shape.cast(s))
     return sol[0] if len(sol) == 1 else cq.Compound.makeCompound(sol)
 
 
@@ -1059,6 +1061,228 @@ def revolve(profile, n=8, axis="z"):
         k = {"x": [2, 0, 1], "y": [1, 2, 0]}[axis]
         c.P = c.P[:, k]
     return c
+
+
+# ---------------------------------------------------------------- a net of struts as one body
+
+ROUND = 0.657     # radius of the smooth strut / corner distance of its square cage section
+
+
+def _clear(node, dirs, a):
+    """Radius of the ball round a node on which the square openings of its struts sit without touching each other."""
+    lo = 1.25 * max(a)
+    pairs = [(i, j, math.acos(np.clip(dirs[i] @ dirs[j], -1, 1))) for i in range(len(a)) for j in range(i)]
+    tight = min(p[2] for p in pairs)
+    if tight < math.radians(20):
+        raise CageError(f"skin: two struts leave node {node} only {math.degrees(tight):.0f} deg apart; join them in a node further out")
+    fits = lambda R: all(math.asin(a[i] / R) + math.asin(a[j] / R) <= 0.9 * t for i, j, t in pairs)  # noqa: E731
+    hi = lo
+    while not fits(hi):
+        hi *= 1.1
+    return hi
+
+
+def _knot(c, dirs, rings, R, P):
+    """The faces of a branching node: the hull of the strut openings on a ball, without the openings themselves."""
+    from scipy.spatial import ConvexHull
+    pts, idx = [P[i] for r in rings for i in r], [i for r in rings for i in r]
+    seen = [d for d in dirs]
+    s = _ball(200)
+    while True:       # an empty side (the corner of a frame) gets points of its own, else the hull cuts through the node
+        gap = (s @ np.array(seen).T).max(axis=1)
+        k = int(np.argmin(gap))
+        if gap[k] > math.cos(math.radians(72)):
+            break
+        seen.append(s[k])
+        P.append(c + R * s[k])
+        pts.append(P[-1])
+        idx.append(len(P) - 1)
+    X = (np.array(pts) - c) / R
+    h = ConvexHull(X)
+    planes = {}
+    for t, e in zip(h.simplices, h.equations):
+        key = next((k for k in planes if np.abs(np.array(k) - e).max() < 1e-5), tuple(e))
+        planes.setdefault(key, set()).update(t.tolist())
+    openings, out = [set(range(4 * i, 4 * i + 4)) for i in range(len(rings))], []
+    for e, v in planes.items():
+        if v in openings:
+            continue
+        v, n = list(v), np.array(e[:3])
+        m = X[v].mean(0)
+        u = _unit(X[v[0]] - m)
+        w = np.cross(n, u)
+        out.append([idx[i] for i in sorted(v, key=lambda i: math.atan2((X[i] - m) @ w, (X[i] - m) @ u))])
+    return out
+
+
+def _ball(n):
+    i = np.arange(n) + 0.5
+    z, a = 1 - 2 * i / n, math.pi * (1 + 5 ** 0.5) * i
+    return np.c_[np.sqrt(1 - z * z) * np.cos(a), np.sqrt(1 - z * z) * np.sin(a), z]
+
+
+def skin(nodes, struts, r, ends="round"):
+    """One smooth body round a net of struts, every joint melted: lattices, branched brackets, trees, frames, handles.
+    nodes = {name: (x, y, z)} or a list, struts = [(a, b), ...] by name or number, r = radius [mm]: a number, or
+    {node: r} (missing ones take the smallest). ends of free struts: "round", or "flat" (a plane through the node: to stand on a part
+    or to be cut). Struts at a node need 20 deg between them and room for the joint: too short ones are named."""
+    if not isinstance(nodes, dict):
+        nodes = dict(enumerate(nodes))
+    X = {k: np.asarray(p, float) for k, p in nodes.items()}
+    rad = {k: float(r[k] if k in r else min(r.values())) for k in X} if isinstance(r, dict) else dict.fromkeys(X, float(r))
+    S, at = [], {k: [] for k in X}
+    for a, b in dict.fromkeys(tuple(s) if repr(s[0]) <= repr(s[1]) else (s[1], s[0]) for s in struts):
+        if a not in X or b not in X or a == b:
+            raise CageError(f"skin: strut {a}-{b} has no two nodes")
+        if np.linalg.norm(X[b] - X[a]) < 1e-6:
+            raise CageError(f"skin: strut {a}-{b} has no length")
+        at[a].append(len(S))
+        at[b].append(len(S))
+        S.append((a, b))
+    if not S:
+        raise CageError("skin: no struts")
+    along = lambda s, k: _unit(X[S[s][1] if S[s][0] == k else S[s][0]] - X[k])  # noqa: E731
+    other = lambda s, k: S[s][1] if S[s][0] == k else S[s][0]  # noqa: E731
+    size = {k: v / ROUND for k, v in rad.items()}
+    root = lambda s, k: min(rad[k], (rad[k] + rad[other(s, k)]) / 2) / ROUND  # noqa: E731 - a thin branch leaves a thick trunk thinner
+    out = lambda s, k: math.sqrt(ball[k] ** 2 - root(s, k) ** 2)  # noqa: E731 - how far from the node its opening sits
+    P, F, ring, frame = [], [], {}, {}
+    square = lambda c, t, u, a: [c + a * (math.cos(q) * u + math.sin(q) * np.cross(t, u)) for q in (math.pi / 4 + math.pi / 2 * i for i in range(4))]  # noqa: E731
+
+    def put(pts):
+        P.extend(pts)
+        return list(range(len(P) - 4, len(P)))
+
+    def side(t):      # a section that lies with the axes: neighbours of a regular lattice meet corner to corner
+        k = int(np.argmin(np.abs(t).round(6)))
+        e = np.eye(3)[k]
+        return _unit(e - (e @ t) * t)
+
+    # the section turns along a chain as little as possible; frame[(strut, node it starts from)] = (direction, side)
+    chains, done = [], set()
+    starts = [(s, k) for k in X if at[k] and len(at[k]) != 2 for s in at[k]] + [(s, S[s][0]) for s in range(len(S))]
+    for s, k in starts:
+        if s in done:
+            continue
+        chain, u, first = [], None, k
+        while s not in done:
+            done.add(s)
+            t = along(s, k)
+            if u is None:
+                u = side(t)
+            else:
+                ax = np.cross(chain[-1][2], t)
+                if np.linalg.norm(ax) > 1e-9:
+                    u = u @ _rot(ax, math.degrees(math.acos(np.clip(chain[-1][2] @ t, -1, 1)))).T
+                u = _unit(u - (u @ t) * t)
+            to = S[s][1] if S[s][0] == k else S[s][0]
+            chain.append((s, k, t, u, to))
+            k = to
+            if len(at[k]) != 2:
+                break
+            s = at[k][0] if at[k][1] == s else at[k][1]
+        chains.append((chain, first == k and len(at[k]) == 2))
+    # openings at the branching nodes
+    ball = {}
+    for k in X:
+        if len(at[k]) > 2:
+            ball[k] = _clear(k, [along(s, k) for s in at[k]], [root(s, k) for s in at[k]])
+    for s, (a, b) in enumerate(S):
+        need = sum(out(s, k) if k in ball else 0.3 * size[k] for k in (a, b))
+        if need > 0.97 * np.linalg.norm(X[a] - X[b]):
+            raise CageError(f"skin: strut {a}-{b} is {np.linalg.norm(X[a] - X[b]):.1f} mm long, its joints need {need:.1f}: thinner "
+                            f"(r {rad[a]:g}) or further apart")
+    for chain, loop in chains:
+        rows = []
+        for i, (s, k, t, u, to) in enumerate(chain):
+            if k in ball:
+                rows.append(put(square(X[k] + t * out(s, k), t, u, root(s, k))))
+                ring[(s, k)] = rows[-1]
+            elif len(at[k]) == 1:
+                rows.append(put(square(X[k], t, u, size[k])))
+                F += _tip(P, rows[-1], X[k], -t, u, size[k], ends, frame)
+            elif i or loop:
+                before = chain[i - 1][2]     # also for the first one of a closed loop: the plane between its two struts
+                m = _unit(before + t)
+                v = u - (u @ m) * m
+                rows.append(put(square(X[k], m, _unit(v), size[k])))
+            s_, k_ = s, to
+        if loop:
+            q = np.array([P[i] for i in rows[0]]) - X[chain[0][1]]
+            t0, u1 = chain[0][2], chain[-1][3]
+            ax = np.cross(chain[-1][2], t0)
+            if np.linalg.norm(ax) > 1e-9:
+                u1 = u1 @ _rot(ax, math.degrees(math.acos(np.clip(chain[-1][2] @ t0, -1, 1)))).T
+            v = _unit(u1 + np.cross(t0, u1))
+            j = int(np.argmax(q @ v))
+            rows.append(rows[0][j:] + rows[0][:j])
+        elif k_ in ball:
+            rows.append(put(square(X[k_] - t * out(s_, k_), t, u, root(s_, k_))))
+            ring[(s_, k_)] = rows[-1]
+        else:
+            rows.append(put(square(X[k_], t, u, size[k_])))
+            F += _tip(P, rows[-1], X[k_], t, u, size[k_], ends, frame)
+        for A, B in zip(rows, rows[1:]):
+            F += [[A[i], A[(i + 1) % 4], B[(i + 1) % 4], B[i]] for i in range(4)]
+    for k in ball:
+        F += _knot(X[k], [along(s, k) for s in at[k]], [ring[(s, k)] for s in at[k]], ball[k], P)
+    return Cage(np.array(P), F, frame)
+
+
+def _tip(P, row, c, t, u, a, ends, creases):
+    """The free end of a strut; t looks outwards. row = its last ring."""
+    out = bool(np.cross(P[row[0]] - c, P[row[1]] - c) @ t > 0)
+    if ends == "flat":
+        creases.update({tuple(sorted((row[i], row[(i + 1) % 4]))): SHARP for i in range(4)})
+        return [row if out else row[::-1]]
+    top = []
+    for i in row:
+        P.append(c + (P[i] - c) * 0.72 + t * a * 0.62)
+        top.append(len(P) - 1)
+    f = [[row[i], row[(i + 1) % 4], top[(i + 1) % 4], top[i]] for i in range(4)] + [top]
+    return f if out else [q[::-1] for q in f]
+
+
+LATTICES = {     # nodes in the unit cell, struts as pairs of points (whole numbers beyond 0..1 = the next cell)
+    "cubic": [((0, 0, 0), (1, 0, 0)), ((0, 0, 0), (0, 1, 0)), ((0, 0, 0), (0, 0, 1))],
+    "bcc": [((.5, .5, .5), (x, y, z)) for x in (0, 1) for y in (0, 1) for z in (0, 1)],
+    "diamond": [((x + .25, y + .25, z + .25), (x + i, y + j, z + k)) for x, y, z in ((0, 0, 0), (.5, .5, 0), (.5, 0, .5), (0, .5, .5))
+                for i, j, k in ((0, 0, 0), (.5, .5, 0), (.5, 0, .5), (0, .5, .5))],
+}
+
+
+def lattice(low, high, cell, r, kind="bcc", inside=None, ends="round", frame=False):
+    """A printable strut lattice in a box from `low` to `high`: light filling, a cushion, a filter, a ventilated wall. cell = size [mm] (a number
+    or three; fitted to whole cells), kind: cubic | bcc | diamond (the struts of the last two stand 35 deg
+    over the bed, short ones usually print without supports), r = strut radius, inside(x, y, z) = keep only nodes there. frame=True adds the edges of the box' cells on its outside."""
+    low, high = np.asarray(low, float), np.asarray(high, float)
+    n = np.maximum(1, np.round((high - low) / np.broadcast_to(np.asarray(cell, float), 3))).astype(int)
+    c = (high - low) / n
+    if kind not in LATTICES:
+        raise CageError(f"lattice: kind {kind!r}, not one of {', '.join(LATTICES)}")
+    pts, struts = {}, []
+
+    def node(q):
+        k = tuple(int(round(4 * x)) for x in q)
+        pts.setdefault(k, low + np.array(k) / 4 * c)
+        return k
+    for i in np.ndindex(*(n + 1)):
+        for a, b in LATTICES[kind]:
+            a, b = np.array(a) + i, np.array(b) + i
+            if (a <= n).all() and (b <= n).all():
+                struts.append((node(a), node(b)))
+        if frame and kind != "cubic":
+            for ax in range(3):
+                b = np.array(i) + np.eye(3, dtype=int)[ax]
+                o = [d for d in range(3) if d != ax]
+                if b[ax] <= n[ax] and any(i[d] in (0, n[d]) for d in o):
+                    struts.append((node(i), node(b)))
+    keep = {k for k, p in pts.items() if inside is None or inside(*p)}
+    struts = [s for s in struts if s[0] in keep and s[1] in keep]
+    used = {k for s in struts for k in s}
+    if not used:
+        raise CageError("lattice: no strut is left inside")
+    return skin({k: pts[k] for k in used}, struts, r, ends)
 
 
 # ---------------------------------------------------------------- small helpers

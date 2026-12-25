@@ -69,7 +69,7 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
 - **Products that must look good** (Czech: design, tvar, plynulé plochy, křivost): `cadtools.form` (superellipse lofts, split, hero surfaces), `formcheck`,
   `formscaffold` (a mesh as a scaffold). Skill cad-form; agent form-critic.
 - **Organic shapes** (Czech: organický tvar, madlo, hubice, rukojeť, postava, socha, volná plocha; handle, spout, grip, figure, sculpt,
-  subdivision, mesh or scan or Blender to CAD): `cadtools.subd` - a coarse cage becomes an exact solid; `from_mesh`, `from_blend`,
+  subdivision, mesh or scan or Blender to CAD): `cadtools.subd` - a coarse cage becomes an exact solid; `skin`, `lattice` (struts melted into one body: mřížka, výplň, větvená konzola); `from_mesh`, `from_blend`,
   even walls, two-material layers, textures. `free` measures such bodies quickly. Guide: `skills/cad-form/organic.md`.
 - **Big machines, frames, rows, routes** (Czech: stroj, rám, kabely, hadice, potrubí, vedení kabelů): `prim` (Builder, frames, hole cutters), `layout` (rows from anchors),
   `routing.Router` (cables, hoses, pipes), `echain` (energy chains bolted at both ends).

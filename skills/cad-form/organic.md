@@ -30,7 +30,15 @@ cup = c.shell(2.5, core=before_handle, open_z=195)              # even wall, han
 ribs = c.solid(levels=5, texture=lambda p, n: .6 * math.cos(24 * math.atan2(p[1], p[0])))   # height over the surface [mm]
 zone = c.faces(lambda x, y, z: 20 < x < 100)              # a soft grip, coloured panel, display window: two bodies that fit without
 body, skin = c.layer(zone, 2.2, texture=fn, levels=5)      # a gap and without a boolean (body with a pocket, the layer in it)
+
+c = S.skin({"foot": (0, 0, 0), "k": (0, 0, 30), "a": (-20, 0, 60), "b": (22, 0, 58)},            # nodes and struts become one body with
+           [("foot", "k"), ("k", "a"), ("k", "b")], {"foot": 8, "k": 6, "a": 3, "b": 3}, "flat")   # melted joints: bracket, tree, frame
+c = S.lattice((0, 0, 0), (30, 30, 30), 10, .9, "bcc", inside=lambda x, y, z: ...)                 # cubic | bcc | diamond, for printing
 ```
+`skin` keeps the radius (a straight strut: 0.1 %) and names a strut that is too short for its joints. `lattice(...).solid(levels=2)`: 27 cells 8 s,
+32 with a frame 23 s; joined to a plate by an ordinary union (6 s for 27 cells). The struts of bcc and diamond stand 35 deg over the bed: short thin ones usually print without supports (not tried here). Bigger fillings
+belong to the slicer. A lattice in a housing: struts that end a little inside the wall, then union.
+
 Seat other parts exactly: build them a little into the body and cut with it, `handle.cut(body)`. Worked example with five parts:
 `examples/konvice/konvice.py`; a grip with finger grooves and a ribbed rubber layer: `examples/rukojet/rukojet.py`.
 

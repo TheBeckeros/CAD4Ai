@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- `subd.skin`: nodes and struts become one smooth solid with melted joints (branched brackets, trees, frames); `subd.lattice`: cubic, bcc and
+  diamond lattices for printing, joined to other parts by an ordinary union.
+
+### Changed
+- Freeform solids with many faces are built about twice as fast.
+
 ## [3.27.0] - 2026-12-25
 
 The viewer as a CAD window: start page, model browser, versions with pictures, and big models at a quarter of the frame time.
