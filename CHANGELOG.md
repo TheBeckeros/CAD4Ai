@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.37.0] - 2026-12-25
+
+A bearing unit judged as a whole.
+
+### Added
+- `retain` (after every export) sees two faults no part shows alone: a **shaft that slides out of its housing** with its bearings and rings
+  on it (pushed 3 mm each way; what it runs into, what is screwed to it goes along until the housing stops it - a seal does
+  not), and a **shaft seal with its lip turned away** from the bearings. Shafts there was no time for are named.
+
+### Fixed
+- Tilted bearings and seals are measured standing upright: `collide` on a tilted unit of 9 parts 31 s -> 7 s, `retain` 88 s -> 12 s, with the
+  same distances, overlaps and places.
+- A library part whose name begins with another part's name (`SEAL_2` beside `SEAL`) gets its own standard in parts.json.
+
+### Tests
+- `test_axial`: nine units, right and wrong, straight and tilted.
+
 ## [3.36.0] - 2026-12-25
 
 The part, its counterpart and the check agree. An audit of the library and the tables by measurement: every counterpart tool

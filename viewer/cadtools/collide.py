@@ -102,6 +102,48 @@ def _thread_like(f, name):
     return f["overlap_mm3"] <= 1.15 * ring + 0.05
 
 
+_UPRIGHT = {}
+
+
+def upright(shape):
+    """The rotation that stands the axis of a tilted round part along Z, else None. Between tilted surfaces of revolution (the
+    races of a bearing, the lip of a seal) OCCT looks for the nearest place for seconds; along a world axis it takes
+    milliseconds, and the answer is the same (a tilted unit of 8 parts: 88 s -> 5 s)."""
+    hit = _UPRIGHT.get(id(shape))
+    if hit is not None and hit[0] is shape:
+        return hit[1]
+    from .attach import _axis
+    from OCP.gp import gp_Quaternion, gp_Trsf, gp_Vec
+    from OCP.TopLoc import TopLoc_Location
+    loc = None
+    try:
+        ax = _axis(shape)
+        if ax and max(abs(c) for c in ax[1]) < 1 - 1e-9:
+            t = gp_Trsf()
+            t.SetRotation(gp_Quaternion(gp_Vec(*ax[1]), gp_Vec(0, 0, 1)))
+            loc = TopLoc_Location(t)
+    except Exception:  # noqa: BLE001 - measured as it stands
+        loc = None
+    if len(_UPRIGHT) > 20000:
+        _UPRIGHT.clear()
+    _UPRIGHT[id(shape)] = (shape, loc)
+    return loc
+
+
+def _measure(a, b):
+    """_pair() with a tilted pair stood upright first; the place comes back in the model's frame."""
+    loc = upright(a.shape) or upright(b.shape)
+    if loc is None:
+        return _pair(a, b)
+    from OCP.gp import gp_Pnt
+    A, B = (core.Inst(i.name, i.shape.Moved(loc), i.key, i.info, i.path, i.owner, i.fp) for i in (a, b))
+    r = _pair(A, B)
+    if r and r.get("at") is not None:
+        p = gp_Pnt(*(float(x) for x in r["at"])).Transformed(loc.Transformation().Inverted())
+        r["at"] = core.r([p.X(), p.Y(), p.Z()])
+    return r
+
+
 def _own_threads(inst, shapes):
     """[(nominal, tap drill)] of the threads a part is known to have: from the library by its code (a KM nut, a shoulder screw,
     a sensor, a sheet metal screw, the knurl of an insert), from the marks on its own faces (native.py "threads")."""
@@ -158,7 +200,7 @@ def _init(step):
 
 def _job(pairs):
     m = _W["m"]
-    return [(a, b, _pair(m[a], m[b])) for a, b in pairs]
+    return [(a, b, _measure(m[a], m[b])) for a, b in pairs]
 
 
 _FP = {}
@@ -311,7 +353,7 @@ def check(step, limit=0.5, names=None, parallel=True):
                     results += res
         else:
             m = {i.name: i for i in model}
-            results = [(a, b, _pair(m[a], m[b])) for a, b in todo]
+            results = [(a, b, _measure(m[a], m[b])) for a, b in todo]
         # every pair measured before stays (another limit asks for it next time; a part that moved away and comes
         # back finds its pairs again); the oldest go when there are far more than the model has pairs
         store = {k: v for k, v in prev.items() if isinstance(v, dict)}

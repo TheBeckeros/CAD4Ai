@@ -33,7 +33,7 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
 | What is in it, what changed, short report | `summary`, `diff`, `after`, `check`, `report`, `variants` | cad-tools |
 | Any geometry question (box, size, mass, faces, holes, distance, overlap, section, "what is at x,y,z") | `query M "bbox P" "dist A B" ...` (many per call), `dist`, `section`, `mass`, `holes`, `stack` | cad-tools |
 | Collisions / clearances (kolize), fastener reach and shear | `collide`, `joints` | cad-tools |
-| Does it hold, come apart, work (not only fit) | `attach`, `access`, `retain`, `function`, `verify` | cad-tools, design-rules 4, 11, 18 |
+| Does it hold, come apart, work (not only fit); a shaft that slides out of its housing, a shaft seal the wrong way round (gufero obráceně, posuvná hřídel; `cadtools/axial.py`, in `retain`) | `attach`, `access`, `retain`, `function`, `verify` | cad-tools, design-rules 4, 11, 18 |
 | Where is it made: the line, parameter and parts to change for a wish in everyday words (kde to je v kódu, uprav okno, změň rozměr, find in script) | `where M "okno pokoj b"` (`cadtools/where.py`) | cad-tools |
 | Rebuilds that take a second instead of a fresh Python (rychlost, pomalý skript, warm) | by itself: `python model.py` runs in the warm process `viewer/buildd.py` once it was built before (`cadtools/warm.py`; off: `CAD4AI_WARM=0`) | cad-tools |
 | Edit parts.json / motion.json | `set` (validated; never a json script), `partsjson`, `motion` | cad-tools |

@@ -23,7 +23,7 @@
   cad4ai motion   M.cad4ai [--force]          motion.json from parts.json "motion" keys (press/rotate/hinge/slide)
   cad4ai attach   M.cad4ai                    what holds every part; does it move with its holder (motion groups)
   cad4ai access   M.cad4ai                    can every screw / nut come out along its axis (assembly / service)
-  cad4ai retain   M.cad4ai                    shaft parts held both ways, fittable, bearing pairs opposed, set screws on the shaft
+  cad4ai retain   M.cad4ai                    shaft parts held both ways, the shaft in its housing, seals the right way round, bearing pairs, set screws
   cad4ai function M.cad4ai                    function + realism: motion paths and stops, size bounds per machine type, adjust = one hand no tool, bricks
   cad4ai stack    M.cad4ai PART               every part on PART's axis: position along it, inner / outer radius
   cad4ai vendor   V.step                    mounting interface of a purchased part

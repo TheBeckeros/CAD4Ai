@@ -113,6 +113,7 @@ def fill_parts_json(step, only_with_script=True):
     rec = record.read(step)
     placed, was = rec.get("library") or {}, rec.get("library_was") or {}
     added, changed = [], False
+    names = {guess(i)[0] for i in model}
     for inst in model:
         nm, d = guess(inst)
         lib = placed.get(nm)
@@ -127,7 +128,9 @@ def fill_parts_json(step, only_with_script=True):
             continue  # nothing certain to say about this part
         if nm not in parts:
             # an existing entry for a prefix (e.g. "Bolt" for Bolt_3) covers it
-            if any(nm.startswith(k) for k in parts):
+            over = [k for k in parts if nm.startswith(k)]
+            # ... but the entry of another part is no prefix for a library part: SEAL covered SEAL_2, which then had no standard
+            if over and not (lib and all(k in names and "motion" not in parts[k] for k in over)):
                 continue
             parts[nm] = d
             added.append(nm)

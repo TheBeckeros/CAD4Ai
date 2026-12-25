@@ -14,6 +14,8 @@ retain(step):
     mount    - a bearing / spacer / hub boxed in both ways by its own housing (or its own shaft): no way in
                (each host is checked on its own: the shaft goes in with its bearings, the bearing onto the shaft)
     tandem   - angular contact / tapered bearings side by side with the same orientation (load one way only)
+    floats   - the shaft with its bearings slides out of the housing (axial.py)
+    seal     - a shaft seal with its lip turned away from the bearings (axial.py)
     setscrew - a set screw whose tip touches nothing but the part it is screwed into (the hub turns on the shaft)
 CLI: `cad4ai stack M.step PART`, `cad4ai retain M.step`; `retain` also runs in the hook after every export.
 """
@@ -140,8 +142,11 @@ def _box(inst):
 def _near(model, inst, grow=1.0, touch=NUDGE + 0.01):
     """Parts that touch `inst` (distance <= touch): bounding boxes first, then the exact distance."""
     from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from .collide import upright
     b = _box(inst)
     out = []
+    loc = upright(inst.shape)      # a tilted bearing is measured standing upright: the same distances, 50 times faster
+    me = inst.shape.Moved(loc) if loc else inst.shape
     for j in model:
         if j.owner == inst.owner:
             continue
@@ -149,7 +154,7 @@ def _near(model, inst, grow=1.0, touch=NUDGE + 0.01):
         if (b[3] + grow < c[0] or c[3] + grow < b[0] or b[4] + grow < c[1] or c[4] + grow < b[1] or
                 b[5] + grow < c[2] or c[5] + grow < b[2]):
             continue
-        dd = BRepExtrema_DistShapeShape(inst.shape, j.shape)
+        dd = BRepExtrema_DistShapeShape(me, j.shape.Moved(loc) if loc else j.shape)
         if dd.IsDone() and dd.Value() <= touch:
             _DIST[(inst.owner, j.owner)] = dd.Value()
             out.append(j)
@@ -430,10 +435,43 @@ def retain(step):
                     issues.append({"part": f"{a[0]} + {b[0]}", "kind": "tandem",
                                    "note": "angular contact pair with the same orientation: carries axial load one "
                                            "way only - mount face to face (DF) or back to back (DB)"})
-        return core.finish({"ok": True, "checked": len(cands), "reused": reused, "issues": issues}, mark)
+        from . import axial      # the unit as a whole: the shaft in its housing, the seals towards the bearings
+        kinds, axes = {o: k for o, k, _ in cands}, {}
+
+        def axis_of(own):
+            if own not in axes:
+                axes[own] = _axis(_body(own, owners[own]).shape)
+            return axes[own]
+        n, unjudged = 0, []
+        if "bearing" in kinds.values():
+            from .collide import fingerprint
+            uf = sf[:-5] + ".units.json"
+            try:
+                with open(uf, encoding="utf-8") as f:
+                    known = json.load(f)
+                known = known["units"] if known.get("v") == ver else {}
+            except (OSError, ValueError, KeyError):
+                known = {}
+            before = json.dumps(known, sort_keys=True)
+            lab = lambda s: _label(s, info)      # noqa: E731
+            for run in (lambda: axial.floats(owners, kinds, axis_of, _span, _common, _volume, lambda x: core.bbox(x, False), lab, fingerprint, known),
+                        lambda: axial.seals(owners, kinds, axis_of, _span, lab)):
+                try:
+                    more, k, late = run()
+                    issues, n, unjudged = issues + more, n + k, unjudged + late
+                except Exception as e:  # noqa: BLE001 - said below as incomplete, the other checks stay
+                    core.fail("shaft in its housing / seal side", e)
+            if len(core.FAILS) == mark and json.dumps(known, sort_keys=True) != before:
+                os.makedirs(os.path.dirname(uf), exist_ok=True)
+                tmp = uf + f".{os.getpid()}.tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump({"v": ver, "units": known}, f, ensure_ascii=False)
+                os.replace(tmp, uf)
+        return core.finish({"ok": True, "checked": len(cands), "units": n, "reused": reused, "issues": issues,
+                            **({"not_judged": unjudged} if unjudged else {})}, mark)
     if _catalog(step):   # parts shown side by side (library sheet): a set screw has no hub to hold, nothing to check
         return {"ok": True, "checked": 0, "issues": [], "catalog": True}
-    res = core.cached(step, "retain", "v5", go)
+    res = core.cached(step, "retain", "v6", go)
     return _drop_designed_motion(step, res)
 
 
@@ -462,7 +500,7 @@ def _drop_designed_motion(step, res):
     except (OSError, ValueError):
         return res
     def designed(x):
-        if x["kind"] != "loose" or not x.get("axis"):
+        if x["kind"] not in ("loose", "floats") or not x.get("axis"):
             return False
         for j in joints:
             if not any(p == x["part"] or p.split("#")[0] == x["part"] for p in j.get("parts", [])):
@@ -491,8 +529,10 @@ def text(res):
     if not res["issues"] and not res.get("checked"):   # "OK (0 parts)" read as a pass
         return ["retain: nothing checked (no bearing, circlip or set screw recognised; a part made by hand needs its "
                 "\"standard\" in parts.json)"]
+    late = ([f"  not judged in the time: whether {', '.join(res['not_judged'][:4])} can slide out of the housing"]
+            if res.get("not_judged") else [])
     if not res["issues"]:
-        return [f"retain: OK ({res['checked']} shaft parts held both ways, fittable, pairs opposed, set screws on the shaft)"]
+        return [f"retain: OK ({res['checked']} shaft parts held both ways, fittable, pairs opposed, set screws on the shaft)"] + late
     L = [f"retain: {len(res['issues'])} functional fault(s) - 0 collisions does not mean it works:"]
     for x in res["issues"][:10]:
         L.append(f"  {x['kind']}: {x['part']}: {x['note']}")
@@ -501,7 +541,7 @@ def text(res):
         if x["kind"] not in kinds:
             kinds.append(x["kind"])
     L += [f"  fix {k}: {FIX[k]}" for k in kinds if k in FIX]
-    return L
+    return L + late
 
 
 # the remedy per fault, so the next edit is right the first time (retain stack PART shows a shaft's whole stack)
@@ -512,4 +552,8 @@ FIX = {
     "mount": "leave one side open to slide it in and close that side with a snap ring, nut or cover",
     "setscrew": "the set screw must reach the shaft: hole length = hub wall, tip on the shaft surface (or a flat)",
     "tandem": "flip one bearing: face to face (DF) or back to back (DB)",
+    "floats": "hold one bearing in the housing both ways (shoulder + DIN 472 ring or cover), or each bearing one way from "
+              "opposite sides; a shaft meant to slide needs a motion key",
+    "seal": "turn it round: place(.., up=) so that the seal's Z = 0 face looks at the oil; right as it is when it only keeps dirt "
+            "out of a greased bearing (say so: \"custom_reason\" in parts.json)",
 }
