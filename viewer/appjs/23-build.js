@@ -12,6 +12,46 @@ function buildShow(names, code) {
   fitTo(hit.map(p => pickSphere({ type: 'part', part: p.index })).reduce((a, b) => a.union(b)));
   toast(`${hit.length} part${hit.length === 1 ? '' : 's'}: ${code || names}`);
 }
+/** The key or finger that does not fit, drawn where it was tried; gone with the next selection. */
+function clearTool() {
+  const g = clearTool.group;
+  if (!g) return;
+  clearTool.group = null;
+  scene.remove(g);
+  for (const [p, t] of g.userData.seen) if (model.parts.includes(p)) { p.transp = t; applyPartLook(p); }
+  g.traverse(o => o.geometry?.dispose()); g.userData.mat.dispose();
+  invalidate();
+}
+function showTool(x) {
+  const hit = model.parts.filter(p => p.name === x.part || p.name.replace(/#\d+$/, '') === x.part), by = model.parts.filter(p => p.name.replace(/#\d+$/, '') === x.by[0] || p.name === x.by[0]);
+  if (!hit.length || !x.show) { toast('This part is not in the view under this name.', true); return; }
+  back3d(); if (!$('home').classList.contains('on')) pickParts(hit, false);
+  clearTool();
+  const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: 0xe0503a, transparent: true, opacity: 0.55, depthTest: false }), box = new THREE.Box3();
+  g.userData.mat = mat;
+  g.userData.seen = by.filter(p => !p.transp).map(p => [p, p.transp]);   // what is in the way lets the screw be seen meanwhile
+  for (const [p] of g.userData.seen) { p.transp = true; applyPartLook(p); }
+  for (const { p, r, rod } of x.show) {
+    const v = p.map(q => new THREE.Vector3(...q));
+    for (const q of v) box.union(new THREE.Box3(q.clone().subScalar(r), q.clone().addScalar(r)));
+    if (rod) {
+      const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, v[0].distanceTo(v[1]), 6, 16), mat);
+      m.position.copy(v[0]).add(v[1]).multiplyScalar(0.5);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v[1].clone().sub(v[0]).normalize());
+      g.add(m);
+    } else {
+      const m = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 10, 8), mat, v.length);
+      v.forEach((q, i) => m.setMatrixAt(i, new THREE.Matrix4().makeTranslation(q.x, q.y, q.z)));
+      m.frustumCulled = false; g.add(m);
+    }
+  }
+  g.children.forEach(m => { m.renderOrder = 5; });
+  scene.add(g); clearTool.group = g;
+  const ball = box.getBoundingSphere(new THREE.Sphere()); ball.radius *= 1.6;
+  fitTo(ball);
+  toast(`${x.part}: in the way ${x.by.slice(0, 2).join(', ')}${by.length ? '' : ' (not in the view)'}`);
+  invalidate();
+}
 async function renderBuildWin() {
   const w = $('winBody');
   if (!model.info) { w.innerHTML = '<div class="muted">No model open.</div>'; return; }
@@ -49,7 +89,20 @@ async function renderBuildWin() {
     `${show(x.name)} <a class="btn" target="_blank" href="${draw(x.all[0], 'html')}">Drawing</a> <a class="btn" download="${esc(x.name)}.dxf" href="${draw(x.all[0], 'dxf')}">DXF</a>${x.bent || x.blank ? ` <a class="btn" download="${esc(x.name)}_blank.dxf" title="Flat blank with bend lines, when it is a bent sheet" href="${draw(x.all[0], 'blank')}">Blank</a>` : ''}`])));
   if (r.steps) html += card('Order of assembly', table(['', 'Step', 'Parts', ''], r.steps.map((s, i) => [i + 1, `<b>${esc(s.note)}</b>`, `<span class="muted">${esc(s.parts.slice(0, 6).join(', '))}${s.parts.length > 6 ? ' …' : ''}</span>`, show(s.parts[0])])));
   else if (model.parts.length > 1) html += card('Order of assembly', '<div class="d muted">This computer finds in what order the parts go together, which of them form sub-assemblies, and what cannot be put together as modelled. No tokens; a thousand parts take about two minutes.</div><div class="row"><button id="bwOrder" class="primary">Work out the order</button></div><div id="bwJob"></div>');
+  if (model.parts.length > 1) html += card('Tools and hands', '<div class="d muted">Puts a real key on every screw and turns it, and fingers on buttons, knobs and handles. Five hundred screws take about half a minute.</div><div class="row"><button id="bwReach" class="primary">Try them</button></div><div id="bwReachOut"></div>');
   $('bwOut').innerHTML = html;
+  if ($('bwReach')) $('bwReach').onclick = async () => {
+    const o = $('bwReachOut'); $('bwReach').disabled = true; o.innerHTML = '<div class="muted">Trying… <span class="spin"></span></div>';
+    let q; try { q = await api('/api/reach'); } catch (e) { q = { error: e.message }; }
+    if (!o.isConnected) return;
+    $('bwReach').disabled = false;
+    if (q.error) { o.innerHTML = `<div class="muted">${esc(q.error)}</div>`; return; }
+    const why = { design: 'no tool can turn it', later: 'tighten it first', button: 'a finger does not get there', knob: 'cannot be gripped and turned', handle: 'no room for the fingers' };
+    const rows = [...q.blocked.filter(x => x.kind === 'design'), ...q.hands.blocked, ...q.blocked.filter(x => x.kind === 'later')];
+    o.innerHTML = q.text.filter(x => !x.startsWith('  ')).map(x => `<div class="muted">${esc(x)}</div>`).join('') + (rows.length ? table(['Part', '', 'In the way', ''], rows.map((x, i) => [`<b>${esc(x.part)}</b>`,
+      `<span class="badge${x.kind === 'later' ? '' : ' warn'}">${why[x.kind]}</span>`, esc(x.by.join(', ')), DASH ? '' : `<button class="ghost" data-t="${i}">Show</button>`])) : '');
+    o.querySelectorAll('button[data-t]').forEach(b => b.onclick = () => showTool(rows[+b.dataset.t]));
+  };
   if ($('bwOrder')) $('bwOrder').onclick = async () => { $('bwOrder').disabled = true; if (await computePlan($('bwJob')) && $('bwOut')) renderBuildWin(); };
   $('bwOut').querySelectorAll('button[data-n]').forEach(b => b.onclick = () => buildShow(b.dataset.n, b.dataset.c));
 }

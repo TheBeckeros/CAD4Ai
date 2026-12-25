@@ -20,6 +20,7 @@ API:
   GET  /api/history/thumb?id=       picture of a version
   GET  /api/cages, /api/cage/surface?name=   organic cages to pull in the view; POST /api/cage {name, moves} rebuilds
   GET  /api/bom?stock=&kerf=&sets=   what to buy, cut and make; /api/bom/file?as=csv|html&lang=cs the same as a file
+  GET  /api/reach                   can keys get at the screws and fingers at the controls; with the shape of the tool to draw
   GET  /api/drawing?part=&as=html|dxf|blank&lang=   workshop drawing of a made part (no part: all of them)
   GET  /api/recent                  start page: models opened lately (POST /api/recent/change {path, pinned | forget})
   GET  /api/recent/thumb?path=      picture of a recent model (POST /api/thumb {image, parts, version} from the page)
@@ -499,6 +500,16 @@ class Handler(BaseHTTPRequestHandler):
                     if not os.path.isfile(out):
                         return self._send(500, {"error": (r.stdout or r.stderr or "no drawing").strip()[-400:]})
                     return self._file(out, "text/html; charset=utf-8" if ext == "html" else "application/dxf")
+            if url.path == "/api/reach":   # can keys get at the screws and fingers at the controls (cadtools/reach.py), in its own process
+                step, _ = _cur_step()
+                if not step:
+                    return self._send(404, {"error": "no model with parts"})
+                r = subprocess.run([sys.executable, "-B", os.path.join(HERE, "cad4ai.py"), "reach", step], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                   timeout=900, creationflags=0x08000000 if os.name == "nt" else 0)
+                try:
+                    return self._send(200, json.loads(r.stdout.strip().splitlines()[-1]))
+                except (ValueError, IndexError):
+                    return self._send(500, {"error": (r.stdout or r.stderr or "no answer").strip()[-400:]})
             if url.path in ("/api/bom", "/api/bom/file"):   # what to buy, cut and make (cadtools/bom.py)
                 from cadtools import bom
                 cur, lang = current(), (q.get("lang") or ["en"])[0]

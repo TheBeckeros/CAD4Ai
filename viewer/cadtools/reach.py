@@ -49,7 +49,7 @@ def _swing(tris, o, z, r_shank, h, arm, r_arm, turn, extra=None):
         d = x * math.cos(a) + y * math.sin(a)
         p, r = _rod(o + z * h, o + z * h + d * arm, r_arm)
         P.append(p), R.append(r), G.append(np.full(len(p), k))
-    hit = tris.hits(P, R, G, n + 1)
+    hit = tris.hits(P, R, G, n + 1, always=n)
     if hit[n] >= 0:
         return False, {int(hit[n]): n}
     free = hit[:n] < 0
@@ -65,6 +65,14 @@ def _swing(tris, o, z, r_shank, h, arm, r_arm, turn, extra=None):
     return False, by
 
 
+def _bar(p, r):
+    """A chain of balls for the picture: [[x, y, z] ..., radius]; a straight one by its ends."""
+    a, b = p[0], p[-1]
+    d = np.linalg.norm(b - a)
+    straight = d > 1e-9 and np.linalg.norm(np.cross(p - a, (b - a) / d), axis=1).max() < 1e-6
+    return {"p": np.round([a, b] if straight else p, 2).tolist(), "r": round(float(r[0]), 2), "rod": bool(straight)}
+
+
 class _Near:
     """The triangles of the other parts in the reach of one tool."""
 
@@ -76,9 +84,18 @@ class _Near:
             if not skip[who[i]] and (bhi >= a).all() and (blo <= b).all():
                 near.append(i + np.flatnonzero(((hi[i:j] >= a) & (lo[i:j] <= b)).all(1)))
         m = np.concatenate(near) if near else np.zeros(0, int)
-        self.T, self.lo, self.hi, self.who, self.skip = T[m], lo[m], hi[m], who[m], skip
+        self.T, self.lo, self.hi, self.who, self.skip, self.shown = T[m], lo[m], hi[m], who[m], skip, None
 
-    def hits(self, P, R, G, n):
+    def hits(self, P, R, G, n, always=-1):
+        """always: the group of the balls that are there in every direction."""
+        hit = self._hits(P, R, G, n)
+        if self.shown is None:      # the first tool tried, in the direction with the most room: to be drawn
+            turns = [k for k in range(n) if hit[k] < 0 and k != always] or [0]
+            k = turns[len(turns) // 2]
+            self.shown = [_bar(p, r) for p, r, g in zip(P, R, G) if g[0] in (k, always)]
+        return hit
+
+    def _hits(self, P, R, G, n):
         from . import _near
         return _near.hits(np.concatenate(P), np.concatenate(R) - SLACK, np.concatenate(G).astype(np.int64), n, self.T, self.lo, self.hi, self.who, self.skip)
 
@@ -222,9 +239,11 @@ def check(step):
             n += 1
             skip = np.zeros(len(at), bool)
             skip[at[i.owner]] = True
-            why = {}
+            why, seen_by = {}, None
             for o, z in ends:
-                way, by = _tools(kind, s, k, o, z, _Near(scene, skip, o, 14 * s + 260))
+                near = _Near(scene, skip, o, 14 * s + 260)
+                way, by = _tools(kind, s, k, o, z, near)
+                seen_by = seen_by or near.shown
                 if way:
                     break
                 for p, c in by.items():
@@ -242,9 +261,9 @@ def check(step):
             free = any(w for w, _ in tries)
             if not free:
                 names = [scene[4][p] for p in sorted({p for _, by in tries for p in by}, key=lambda p: -sum(by.get(p, 0) for _, by in tries))]
-            blocked.append({"part": i.owner, "by": names[:4], "kind": "later" if free else "design"})
+            blocked.append({"part": i.owner, "by": names[:4], "kind": "later" if free else "design", "show": seen_by})
         return {"ok": True, "checked": n, "ways": ways, "blocked": blocked, "other": other}
-    return core.cached(step, "reach", "v2", go)
+    return core.cached(step, "reach", "v3", go)
 
 
 # a large adult hand without a glove [mm], rounded; not a table of a standard
@@ -374,19 +393,23 @@ def hands(step):
                 scene, at = _scene(step)
             skip = np.zeros(len(at), bool)
             skip[at[i.owner]] = True
-            near = lambda o, size, skip=skip: _Near(scene, skip, o, size)      # noqa: E731
+            tried = []
+
+            def near(o, size, skip=skip, tried=tried):
+                tried.append(_Near(scene, skip, o, size))
+                return tried[-1]
             V = np.asarray(core.mesh(i.shape, .1)[0], float)
             if kind == "button":
-                ok, by = _button(V, near, press.get(i.owner) or [d * s for d in np.eye(3) for s in (1, -1)])
+                ok, by = _button(V, near, press.get(i.owner) or [d * s for d in np.eye(3)[::-1] for s in (1, -1)])
             else:
                 ok, by = _knob(i.shape, V, near) if kind == "knob" else _handle(V, near)
             if ok is None:
                 continue
             done[kind] = done.get(kind, 0) + 1
             if not ok:
-                blocked.append({"part": i.owner, "kind": kind, "by": [scene[4][p] for p in sorted(by, key=lambda p: -by[p])][:3]})
+                blocked.append({"part": i.owner, "kind": kind, "by": [scene[4][p] for p in sorted(by, key=lambda p: -by[p])][:3], "show": tried[0].shown})
         return {"ok": True, "checked": done, "blocked": blocked}
-    return core.cached(step, "hands", f"v1:{core.side_stamp(step, '.motion.json')}", go)
+    return core.cached(step, "hands", f"v3:{core.side_stamp(step, '.motion.json')}", go)
 
 
 HAND = {"button": f"a finger tip ({2 * FINGER:g} mm) does not get to it", "knob": "thumb and finger do not get round it far enough to turn it",

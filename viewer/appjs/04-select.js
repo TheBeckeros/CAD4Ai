@@ -188,6 +188,7 @@ function toggleSelect(pick, additive) {
 function clearSelection() { for (const s of selection) dropObj(s.obj); selection.length = 0; renderSelection(); }
 
 function renderSelection() {
+  clearTool();
   markPartRows();
   $('nSel').textContent = selection.length;
   const el = $('selList');

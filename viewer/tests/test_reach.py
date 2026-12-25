@@ -64,6 +64,9 @@ def main():
     m = model("shelf", shelf)
     b, r = one(m)
     assert b["kind"] == "design" and b["by"] == ["BASE"], r
+    key = b["show"]      # the picture for the viewer: the short leg on the axis, the long one across
+    assert len(key) == 2 and all(x["rod"] and abs(x["r"] - 2.89) < .02 for x in key) and key[0]["p"][0][:2] == [0, 0], key
+    assert abs(sum((p - q) ** 2 for p, q in zip(*key[1]["p"])) ** .5 - 85) < .1, key
     assemble.warm()
     assert "no tool can turn" in report.tools(m)[0]
 
