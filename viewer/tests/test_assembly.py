@@ -48,6 +48,12 @@ def main():
     r = A.order(model("shut", [("HOLLOW", shut), ("INSIDE", box(10, 10, 10))]))
     assert r["locked"] == ["INSIDE"] and not r["steps"], r
 
+    # the same as a rubber plug is pressed in, no fault; and only a fault is worth a line after an export
+    from cadtools import report
+    r = A.order(model("plug", [("HOLLOW", shut), ("INSIDE", box(40, 40, 40))], {"INSIDE": {"material": "TPE"}}))
+    assert not r["locked"], r
+    assert report.assembled(m) == [] and "INSIDE" in report.assembled(os.path.join(D, "shut.cad4ai"))[0]
+
     # no single part can go first: a T rail held between two halves that a screw joins from the side forms a group
     rail = box(200, 20, 10).cut(box(200, 6, 6, (0, -7, 4))).cut(box(200, 6, 6, (0, 7, 4)))      # a T
     left = box(30, 20, 20, (0, -10, 0)).cut(box(30, 10.05, 10.1, (0, -5, 0)))

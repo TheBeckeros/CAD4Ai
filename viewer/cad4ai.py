@@ -637,10 +637,9 @@ def cmd_drawing(a):
         from cadtools import asmdraw
         return core.emit(asmdraw.write(a.step, a.out or core.side_base(a.step) + ".assembly.html", a.sheet, a.lang, a.exploded))
     if not names:      # every made part once
-        info = core.parts_info(a.step) or {}
         seen, names = set(), []
         for p in bom._pieces(a.step):
-            t = (core._info_for(info, p["name"]) or {}).get("type") or "custom"
+            t = p["info"].get("type") or "custom"
             if t == "custom" and p["shape"] not in seen and not (p["info"].get("standard")):
                 seen.add(p["shape"])
                 names.append(p["name"])

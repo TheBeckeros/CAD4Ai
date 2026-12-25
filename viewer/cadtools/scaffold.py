@@ -62,6 +62,23 @@ def guess(inst):
     return nm, d
 
 
+_KNOWN = {}
+
+
+def known(name, info=None, path=""):
+    """What is known of a part: its entry of parts.json, and where that says neither type nor standard (a foreign STEP), what its name says for
+    certain ("ISO 4762 M6 x 20 --- 20N"), marked "read": True."""
+    if info and info.get("designation") and not info.get("standard"):
+        info = {**info, "standard": info["designation"]}
+    if info and (info.get("standard") or info.get("type")):
+        return info
+    if name not in _KNOWN:
+        from types import SimpleNamespace
+        d = guess(SimpleNamespace(name=name, path=""))[1]
+        _KNOWN[name] = {**d, "read": True} if d.get("standard") else {}
+    return {**(info or {}), **_KNOWN[name]}
+
+
 def has_script(step):
     side = os.path.abspath(core.side_base(step))
     folder, stem = os.path.dirname(side), os.path.basename(side)

@@ -34,6 +34,7 @@ def assembly(step, parts_n, max_parts=5000):
     # fasteners near what changed)
     for name, run in (("attach / access", lambda: attach.text(step, attach.attach(step), attach.access(step))),
                       ("inspect", inspect),
+                      ("assembly", lambda: assembled(step) if parts_n <= 150 else []),
                       ("retain", lambda: retain.text(retain.retain(step))),
                       ("function", lambda: function.text(function.check(step, budget=20)) if parts_n <= 400 else [])):
         try:
@@ -41,6 +42,17 @@ def assembly(step, parts_n, max_parts=5000):
         except Exception as e:  # noqa: BLE001 - one broken check must not hide the others
             out.append(f"({name} skipped: {type(e).__name__}: {e})")
     return out
+
+
+def assembled(step):
+    """Can it be put together? Only what cannot is worth a line (assemble.py; larger models: `cad4ai assembly`)."""
+    from . import assemble
+    r = assemble.assembly(step, limit=1)
+    if not r["locked"]:
+        return []
+    names = ", ".join(r["locked"][:6]) + (" …" if len(r["locked"]) > 6 else "")
+    return [f"  assembly: {len(r['locked'])} part(s) cannot be put in or taken out as modelled: {names} (base {r['base']}; straight moves only: "
+            "a part that is tilted in, or bends, is reported too). Look: cad4ai assembly M"]
 
 
 def build(step, full=False):

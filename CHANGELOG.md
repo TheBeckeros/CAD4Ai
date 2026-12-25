@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+- After every export of a model with up to 150 parts Claude is told which parts cannot be put in or taken out as modelled (measured on ten real models: one report, a real fault).
+- `bom`, `assembly`, `fits` and drawings read designations from part names of foreign STEP files, take `designation` in parts.json for `standard`, and count a bearing
+  drawn as rings and cage once.
+
 ### Added
 - **Flat blank from the finished shape** (`cad4ai unfold M PART --out F.dxf`, Build window, a page of the drawing): any bent sheet part, also from a foreign STEP, becomes
   its blank with true holes and bend lines (angle, direction, radius). It agrees with the sheet library to 0.001 mm; what is no sheet is refused with the reason.

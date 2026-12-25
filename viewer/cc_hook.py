@@ -824,7 +824,7 @@ def _doctor_text(script, tb=None):
     return "\n".join(L)
 
 
-SECTION = re.compile(r"^  (attach|access|retain|function):")
+SECTION = re.compile(r"^  (attach|access|assembly|retain|function):")
 REPEAT_S = 3600      # a report older than this may have left Claude's context: given in full again
 
 

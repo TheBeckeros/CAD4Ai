@@ -90,7 +90,7 @@ def _anchors(tris, group, R, n, px=900):
 def _offsets(step):
     """{part name: how far it stands away} in the exploded picture."""
     from . import assemble
-    r = core.cached(step, "assembly", "v5|None", lambda: assemble._plain(assemble.order(step)))
+    r = core.cached(step, "assembly", "v7|None", lambda: assemble._plain(assemble.order(step)))
     out = {}
     for s in assemble.explode(r)["steps"]:
         for n in s["parts"]:

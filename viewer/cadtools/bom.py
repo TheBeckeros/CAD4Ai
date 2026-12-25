@@ -10,10 +10,11 @@ import csv
 import html
 import io
 import json
+import math
 import os
 import re
 
-from . import core, std
+from . import core, scaffold, std
 
 BOUGHT = ("fastener", "bearing", "seal", "spring", "purchased", "electrical")
 BAR = 6000.0      # [mm] usual length of a bar
@@ -34,6 +35,7 @@ ASK = {
     "nocode": ("{}: bought, {}x, no designation (parts.json \"standard\": maker and type)", "{}: kupuje se, {}×, chybí označení (výrobce a typ)"),
     "chain": ("{}: energy chain without maker and type", "{}: energetický řetěz bez výrobce a typu"),
     "bar": ("{}: a piece of {:.0f} mm is longer than the bar ({:.0f} mm)", "{}: kus {:.0f} mm je delší než tyč ({:.0f} mm)"),
+    "read": ("{} parts: the designation was read from their names, there is no parts.json", "{} dílů: označení je přečtené z názvu, parts.json k nim není"),
     "nomat": ("{}: no material", "{}: chybí materiál"),
     "rho": ("{}: density of \"{}\" unknown, its mass is counted as steel", "{}: hustota materiálu „{}“ není známá, hmotnost je počítaná jako ocel"),
 }
@@ -55,11 +57,11 @@ def _pieces(step):
     out = []
     for ins in man["instances"]:
         s = man["shapes"][ins["shape"]]
-        i = core._info_for(info, ins["name"]) or {}
+        i = scaffold.known(ins["name"], core._info_for(info, ins["name"]))
         b = s.get("bbox") or [0] * 6
         thin = 2 * (s.get("vol") or 0) / s["area"] if s.get("area") else 0      # a sheet: about its thickness
         out.append({"name": ins["name"], "bent": .3 < thin < 9 and min(b[k + 3] - b[k] for k in range(3)) > 2.5 * thin, "where": i.get("subassembly") or "/".join((ins.get("path") or [])[1:]), "shape": ins["shape"], "info": i,
-                    "vol": s.get("vol") or 0.0, "box": sorted((b[k + 3] - b[k] for k in range(3)), reverse=True)})
+                    "mid": [sum(r[k] * (b[k] + b[k + 3]) / 2 for k in range(3)) + r[3] for r in ins["m"]], "vol": s.get("vol") or 0.0, "box": sorted((b[k + 3] - b[k] for k in range(3)), reverse=True)})
     return out
 
 
@@ -75,7 +77,15 @@ def _owners(pieces):
             if stem.count("_") >= 1:
                 stems.setdefault(stem, []).append(p)
     stems = {k: v[0] for k, v in stems.items() if k.count("_") >= 2 or len({str(p["info"]["standard"]) for p in v}) == 1}   # G_Y_BF and G_Y_BK say nothing about G_Y
-    out = {}
+    out, rings = {}, {}
+    for p in pieces:      # a bearing drawn as rings, cage and balls: one bearing
+        code = p["info"].get("standard")
+        if code and (p["info"].get("type") == "bearing" or re.fullmatch(r"(6|7|N|NU|NJ|3|2|1|5)\d{2,4}\b.*", str(code))):
+            first = next((q for q in rings.setdefault(code, []) if math.dist(q["mid"], p["mid"]) < 1.5 and q["shape"] != p["shape"]), None)
+            if first:
+                out[p["name"]] = first["name"]
+            else:
+                rings[code].append(p)
     for p in pieces:
         i, n = p["info"], p["name"]
         if i.get("standard") or i.get("item") or i.get("type") not in BOUGHT or i.get("type") == "fastener":
@@ -153,7 +163,7 @@ def bom(step, bar=BAR, kerf=KERF, sets=1, lang="en"):
             continue
         sec = _section(code) if code else None
         if sec:
-            geo, coded = p["box"][0], sec[1]
+            geo, coded = p["box"][0], 0 if i.get("read") else sec[1]      # a name without a length: the shape has it
             length = geo if 0 < geo <= coded + 1 or not coded else coded
             if coded and geo > coded + 1:
                 doubt("longer", p["name"], geo, code)
@@ -169,6 +179,9 @@ def bom(step, bar=BAR, kerf=KERF, sets=1, lang="en"):
     sizes = {}
     for k, key, size in buy:
         sizes.setdefault(key, set()).add(size)
+    read = sum(1 for p in pieces if p["info"].get("read"))
+    if read:
+        doubt("read", read)
     for (k, key, size), ps in buy.items():
         items = 1 if k == "item" else 0   # pieces of an item: the solids of one name count once per item
         n = items and max(1, min(_count(ps))) or len(ps)

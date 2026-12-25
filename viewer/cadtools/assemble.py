@@ -11,13 +11,14 @@ import re
 
 import numpy as np
 
-from . import attach, bom, core
+from . import attach, bom, core, scaffold
 from .retain import CIRCLIP
 
 TOL = 0.12       # [mm] facets of touching faces
 RAYS = 2200      # looked through a part, each direction
 RING = re.compile(r"piston.?ring|krou[zž]ek|snap.?ring|e-?clip", re.I)      # springs over an edge into its groove, like a circlip
 LIMP = re.compile(r"cable|kabel|hose|hadic|\bbelt|řemen", re.I)          # lies wherever there is room
+SOFT = re.compile(r"\bTP[EU]\b|rubber|pryž|silico|silik|\bNBR|\bEPDM|\bFKM|foam|pěna|\bPUR\b", re.I)
 BENDS = re.compile(r"o-?ring|DIN ?3770|ISO ?3601|gufer|DIN ?3760|spring|pruž|spider", re.I)
 
 
@@ -30,7 +31,7 @@ def _units(step):
     for i in model:
         o = i.owner
         key = f"chain {chain[o][0]}" if o in chain else own.get(o, o)
-        u = out.setdefault(key, {"key": key, "names": [], "info": core._info_for(info, key) or i.info or {}, "tri": [], "shapes": [], "solids": []})
+        u = out.setdefault(key, {"key": key, "names": [], "info": scaffold.known(key, core._info_for(info, key) or i.info), "tri": [], "shapes": [], "solids": []})
         if o not in u["names"]:
             u["names"].append(o)
         V, F = core.mesh(i.shape, 0.05)
@@ -43,7 +44,7 @@ def _units(step):
         u["tri"] = np.concatenate(u["tri"])
         u["label"] = f"{u['key']} {u['info'].get('standard') or ''}"
         u["fast"] = u["info"].get("type") == "fastener" or bool(re.search(r"\b(ISO|DIN)[ _]?\d{3,5}\b", u["label"])) and u["info"].get("type") != "custom"
-        u["clip"], u["bends"] = bool(CIRCLIP.search(u["label"]) or RING.search(u["label"])), bool(BENDS.search(u["label"])) or u["info"].get("type") == "seal"
+        u["clip"], u["bends"] = bool(CIRCLIP.search(u["label"]) or RING.search(u["label"])), bool(BENDS.search(u["label"])) or u["info"].get("type") == "seal" or bool(SOFT.search(str(u["info"].get("material") or "")))
         u["limp"] = bool(LIMP.search(u["label"]))
         u["tab"] = bool(attach.LOCKWASHER.search(u["label"]))      # its tab is bent up and out of the shaft's groove
         u["nut"] = bool(re.search(r"nut|matic|ISO ?403[2-5]|ISO ?70[34]\d|DIN ?93[46]|DIN ?98[1-5]", u["label"], re.I)) and u["fast"]
@@ -344,7 +345,7 @@ def explode(r):
 
 
 def assembly(step, base=None, write=False, limit=60):
-    r = core.cached(step, "assembly", f"v5|{base}", lambda: _plain(order(step, base)))
+    r = core.cached(step, "assembly", f"v7|{base}", lambda: _plain(order(step, base)))
     if write:
         p = core.side_base(step) + ".explode.json"
         if os.path.isfile(p):

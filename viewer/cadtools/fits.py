@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 
-from . import core, digest, std
+from . import core, digest, scaffold, std
 
 NEAR = 0.03      # [mm] same axis, same diameter
 
@@ -53,7 +53,7 @@ def _axis(shape, d):
 
 
 def _made(i):
-    info = i.info or {}
+    info = scaffold.known(i.owner, i.info)
     return (info.get("type") or "custom") == "custom" and not info.get("standard")
 
 
@@ -72,7 +72,7 @@ def seats(step):
             out[o].append(row)
 
     for o, v in by.items():
-        code = str((v[0].info or {}).get("standard") or "")
+        code = str(scaffold.known(o, v[0].info).get("standard") or "")
         if not code or o in made:
             continue
         want, _ = _seats(code)
@@ -130,7 +130,7 @@ def _keyed(by, made, m, q):
     """The key that sits in both parts."""
     box = lambda o: np.array([core.bbox(i.shape, False) for i in by[o]])  # noqa: E731
     for o, v in by.items():
-        code = str((v[0].info or {}).get("standard") or "")
+        code = str(scaffold.known(o, v[0].info).get("standard") or "")
         if not code.startswith(("DIN 6885", "DIN 6888", "ISO 2491", "ISO 773")):
             continue
         k = box(o)[0]
@@ -145,7 +145,7 @@ def rules(step, part, lang="en"):
     num = lambda x: f"{x:.2f}".rstrip("0").rstrip(".").replace(".", "," if cs else ".")  # noqa: E731
     cyl = [c for i in model if i.owner == part or i.name == part for c in digest._cyl_features(i.shape)]
     for i in model if cyl else ():
-        code = str((i.info or {}).get("standard") or "")
+        code = str(scaffold.known(i.owner, i.info).get("standard") or "")
         if not code.startswith(("DIN 6885", "DIN 471", "DIN 472")):
             continue
         k, d = np.array(core.bbox(i.shape, False)), std.dims(code)

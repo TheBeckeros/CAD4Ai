@@ -71,4 +71,18 @@ assert rows[0].startswith("Druh;Kusů") and any("ISO 4762 M8x20" in x for x in r
 with open(f["html"], encoding="utf-8") as h:
     t = h.read()
 assert "Nařezat z tyčí" in t and "chybí materiál" in t and "<script" not in t
+# a foreign model without parts.json: only names; a bearing drawn as three rings; "designation" written instead of "standard"
+q = cq.Assembly(name="foreign")
+for k in range(3):
+    q.add(part("ISO 4762 M6x20"), name=f"ISO 4762 M6 x 20 --- 20N-{k + 1}", loc=cq.Location((40 * k, 0, 0)))
+tube = lambda a, b: cq.Workplane("XY").circle(a).circle(b).extrude(16)  # noqa: E731
+q.add(tube(31, 27), name="Main_outer")
+q.add(tube(19, 15), name="Main_inner")
+q.add(cq.Workplane("XY").box(50, 50, 8).translate((0, 200, 0)), name="Bracket")
+m2 = native.save(q, os.path.join(d, "foreign.cad4ai"))
+with open(os.path.join(d, "foreign.parts.json"), "w", encoding="utf-8") as h:
+    json.dump({"parts": {k: {"type": "purchased", "designation": "6206"} for k in ("Main_outer", "Main_inner")}}, h)
+r = B.bom(m2)
+assert [(x["code"], x["n"]) for x in r["buy"]] == [("ISO 4762 M6x20", 3), ("6206", 1)] and [x["name"] for x in r["make"]] == ["Bracket"], r["buy"]
+assert any("read from their names" in x and x.startswith("3 ") for x in r["open"]), r["open"]
 print("test_bom: ok")
