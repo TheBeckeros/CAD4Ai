@@ -19,6 +19,7 @@ Selections are lists of point or face numbers: `verts(fn)`, `faces(fn)`, `face(p
 """
 import json
 import math
+import os
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -411,6 +412,20 @@ class Body:
 
 # ---------------------------------------------------------------- the cage
 
+CAGE_FILE = ".cage.json"    # beside the script: the cages a person may pull in the viewer, and how they pulled them
+
+
+def preview_matrix(rec):
+    """For the viewer: the smooth surface as a sparse matrix times the cage points (subdivision is linear), so the page
+    follows a dragged point at once and exactly. {quads, start, col, val}: row r = col/val[start[r]:start[r + 1]]."""
+    c = Cage(rec["points"], rec["faces"], {(a, b): v for a, b, v in rec.get("creases", [])})
+    A, m = c._matrix(3 if len(c.F) <= 150 else 2 if len(c.F) <= 900 else 1)
+    on = np.abs(A) > 1e-7
+    r, k = np.nonzero(on)
+    return {"quads": np.asarray(m.quads()).tolist(), "start": np.r_[0, np.cumsum(on.sum(1))].tolist(), "col": k.tolist(), "val": A[r, k].round(6).tolist()}
+
+
+
 class Cage:
     def __init__(self, points, faces, creases=None):
         self.P = np.asarray(points, float).reshape(-1, 3)
@@ -735,6 +750,45 @@ class Cage:
                 for p in e:
                     sharp[(p, num[e])] = SHARP if v >= SHARP / 2 else v - 1
         return _Mesh(np.vstack([VP, C, EP]), G, sharp)
+
+    def tune(self, name, loc=None):
+        """Let a person pull the points of this cage in the viewer (Shape tab). Their moves are kept beside the script in
+        <script>.cage.json and applied here, so call it when the cage is finished and before solid() / shell():
+            c.tune("BODY"); body = c.solid()
+        name = the part it becomes (hidden while its shape is pulled); loc = its cq.Location in the assembly, if any. The moves follow
+        a changed cage: by number while its faces stay the same, else to the nearest point; lost ones are reported."""
+        import json
+        import sys
+
+        from . import fsutil
+        script = getattr(sys.modules.get("__main__"), "__file__", None)
+        if not script:
+            return self
+        path = os.path.splitext(os.path.abspath(script))[0] + CAGE_FILE
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            data = {}
+        old, base = data.get(name) or {}, self.P.copy()
+        same, moves, lost = old.get("faces") == self.F, [], 0
+        for m in old.get("moves", []):
+            i = m["i"] if same else int(np.argmin(np.linalg.norm(base - m["at"], axis=1)))
+            reach = np.inf if same else 0.5 * min((np.linalg.norm(base[a] - base[b]) for f in self.F for a, b in zip(f, f[1:] + f[:1]) if i in (a, b)), default=0)
+            if not 0 <= i < len(base) or np.linalg.norm(base[i] - m["at"]) > reach or any(x["i"] == i for x in moves):
+                lost += 1
+                continue
+            self.P[i] = base[i] + m["d"]
+            moves.append({"i": i, "at": base[i].round(4).tolist(), "d": m["d"]})
+        if lost:
+            print(f"[CAD4Ai] cage {name}: {lost} of {len(old['moves'])} hand-pulled points have no place in the changed cage and were left out")
+        new = {"points": base.round(4).tolist(), "faces": self.F, "creases": [[*e, v] for e, v in sorted(self.creases.items())], "moves": moves}
+        if loc is not None:
+            t = loc.wrapped.Transformation()
+            new["loc"] = [round(t.Value(r, c), 9) for r in (1, 2, 3) for c in (1, 2, 3, 4)]
+        if new != old:
+            fsutil.atomic_write(path, json.dumps({**data, name: new}, ensure_ascii=False))
+        return self
 
     def _matrix(self, levels):
         """Limit points of the refined mesh as a matrix times the cage points (subdivision is linear)."""

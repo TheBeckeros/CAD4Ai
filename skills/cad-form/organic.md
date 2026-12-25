@@ -25,6 +25,7 @@ c.loop((40, 30, 50), "+z", .5)                                  # one more ring 
 c.crease(c.ring(0), 2)                                          # rim at z = 0: 1..4 = ever tighter, S.SHARP = a real edge
 c.mirror("x")                                                   # build one half (faces on x = 0 disappear)
 
+c.tune("BODY")           # the person can pull the points in the viewer; keep this line before solid() / shell() / layer()
 b = c.solid()            # b.solid, b.valid, b.kink [deg]: 0 on regular nets, 1..2 where a branch starts, more = look there
 cup = c.shell(2.5, core=before_handle, open_z=195)              # even wall, handles stay solid; cup.wall = measured (min, median)
 ribs = c.solid(levels=5, texture=lambda p, n: .6 * math.cos(24 * math.atan2(p[1], p[0])))   # height over the surface [mm]
@@ -41,6 +42,12 @@ belong to the slicer. A lattice in a housing: struts that end a little inside th
 
 Seat other parts exactly: build them a little into the body and cut with it, `handle.cut(body)`. Worked example with five parts:
 `examples/konvice/konvice.py`; a grip with finger grooves and a ribbed rubber layer: `examples/rukojet/rukojet.py`.
+
+## Let the person pull it
+`c.tune("BODY", loc=...)` (name of the part, its `cq.Location` when it is not at the origin) opens the Shape tab of the viewer: drag a cage
+point, neighbours and the mirrored side can follow, the surface follows at once, "Build the model" runs the script. No tokens. The pulls are kept in
+`<script>.cage.json` beside the script and applied by `tune` in every build, also after you change the script: do not delete the file
+and do not copy its numbers into the script. When a person describes a shape in many small corrections, point them to this tab.
 
 ## From a picture, a mesh or a Blender file
 - `S.from_views("front.png", "side.png", height=180)`: silhouettes (dark on plain light, or a transparent background) become a body;

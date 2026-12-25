@@ -323,7 +323,7 @@ async function loadModel(info, keepCamera) {
   renderSelection(); loadParams(); loadVersions(); loadNotes(true); loadMotion(); loadVariants(); loadExplode(); loadMarkers(); loadPartsMeta();
   if (ghost.id) loadGhost(ghost.id);
   renderSavedViews(); restoreMeas(); restorePaint();
-  homeAfterLoad(info, keepCamera); thumbLater();
+  homeAfterLoad(info, keepCamera); thumbLater(); loadCages();
   invalidate(1500);
   if (paramT) {
     const tot = (performance.now() - paramT.t0 + paramT.script) / 1000;

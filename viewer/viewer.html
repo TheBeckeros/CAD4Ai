@@ -601,6 +601,7 @@ body.dash #bar .cap,body.dash #bar .sp{display:none}
         <button data-tab="vers"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg>Versions</button>
         <button data-tab="params"><svg viewBox="0 0 16 16"><path d="M2 4.5h12M2 11.5h12"/><circle cx="6" cy="4.5" r="1.6"/><circle cx="10.5" cy="11.5" r="1.6"/></svg>Params</button>
         <button data-tab="motion" id="motionTabBtn" style="display:none"><svg viewBox="0 0 16 16"><path d="M5 3l8 5-8 5z"/></svg>Motion <span class="n" id="nJoints">0</span></button>
+        <button data-tab="cage" id="cageTabBtn" style="display:none" title="Shape: pull the points of an organic body"><svg viewBox="0 0 16 16"><path d="M3 12C3 6 7 3 13 3"/><circle cx="3" cy="12" r="1.600"/><circle cx="13" cy="3" r="1.600"/><circle cx="6" cy="6" r="1.600"/></svg>Shape</button>
         <button data-tab="insight" title="Insight: what the inspector found and what Claude understood"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.3 10.3L14 14"/></svg>Insight <span class="n" id="nInsight">0</span></button>
       </div>
       <div id="tabbody">
@@ -702,6 +703,19 @@ body.dash #bar .cap,body.dash #bar .sp{display:none}
           <div id="diffStats" class="d muted"></div>
           <div class="row"><h4 style="margin:0">History</h4><span class="grow"></span><label title="Named versions and those kept for good"><input type="checkbox" id="versKept"> Kept only</label></div>
           <div id="versList" class="muted">Loading…</div>
+        </div>
+        <!-- SHAPE: the cage of an organic body (appjs/22-cage.js) -->
+        <div class="tab" id="tab-cage">
+          <h4>Shape</h4>
+          <div class="row"><select id="cageName" class="grow" title="Organic body"></select><button id="cageEdit" class="primary">Pull the shape</button></div>
+          <div id="cageInfo" class="d muted"></div>
+          <div id="cageCtl" style="display:none">
+            <div class="d muted">Drag a point: the surface follows at once. While dragging, X, Y or Z keeps it on one axis.</div>
+            <div class="row"><label for="cageSoft">Neighbours follow</label><input type="range" id="cageSoft" min="0" max="100" step="1" value="0" class="grow" style="width:auto"><span id="cageSoftV" class="mono">off</span></div>
+            <div class="row"><span class="muted">Mirror</span><label><input type="checkbox" id="cageMX"> X</label><label><input type="checkbox" id="cageMY"> Y</label><label><input type="checkbox" id="cageMZ"> Z</label></div>
+            <div class="row"><button id="cageUndo" class="ghost">Undo</button><button id="cageReset" class="ghost" title="Back to the shape the script gives">Reset all</button><span class="grow"></span><button id="cageSave" class="primary" title="Keep the pulled points and build the exact model">Build the model</button></div>
+          </div>
+          <div id="cageState" class="d muted"></div>
         </div>
         <!-- INSIGHT: inspector findings, understanding, intent (cad4ai inspect / understand) -->
         <div class="tab" id="tab-insight">

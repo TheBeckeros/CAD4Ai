@@ -448,7 +448,7 @@ def _pack(root, base, cur, history, notes, state, log, trace, with_step, prepare
                 models.add(item)
             elif (ext.lower() == ".stl" or (not is_native and ext.lower() in (".step", ".stp"))) and os.path.isfile(item):
                 files.add(item)
-        if n.startswith(base) and n.endswith((".parts.json", ".motion.json", ".explode.json", ".variant.json", ".context.md", ".sequence.json")) and os.path.isfile(item):
+        if n.startswith(base) and n.endswith((".parts.json", ".cage.json", ".motion.json", ".explode.json", ".variant.json", ".context.md", ".sequence.json")) and os.path.isfile(item):
             files.add(item)
     for k in ("step", "script"):
         if cur.get(k) and os.path.isfile(cur[k]):

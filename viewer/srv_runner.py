@@ -272,6 +272,42 @@ def rebuild_model(cur):
     return res
 
 
+def pull_cage(cur, name, moves):
+    """The points a person pulled go into <script>.cage.json, then the script builds the model with them. When it fails (the shape
+    folds, a wall does not fit), the file is as before and the reason comes back."""
+    import math
+
+    from srv_base import read_json
+    path = cur.get("cages")
+    data = read_json(path, {}) if path else {}
+    rec = data.get(name)
+    if not rec:
+        return {"ok": False, "error": f"the script has no cage {name}"}
+    out = []
+    for m in moves:
+        i, d = int(m["i"]), [round(float(x), 4) for x in m["d"]]
+        if not 0 <= i < len(rec["points"]) or len(d) != 3 or not all(map(math.isfinite, d)):
+            return {"ok": False, "error": f"bad move of point {i}"}
+        if any(d):
+            out.append({"i": i, "at": rec["points"][i], "d": d})
+    if out == rec.get("moves"):
+        return {"ok": True, "skipped": True}
+    with open(path, "rb") as f:
+        before = f.read()
+    snapshot_if_changed(cur)
+    fsutil.atomic_write(path, json.dumps({**data, name: {**rec, "moves": out}}, ensure_ascii=False))
+    STATE["pending_label"] = f"shape of {name}: {len(out)} points pulled"
+    res = rebuild_model(cur)
+    if not res["ok"]:
+        STATE["pending_label"] = None
+        fsutil.atomic_write(path, before)
+        lines = [x for x in (res.get("stderr") or "").strip().splitlines() if x.strip()]
+        res["error"] = lines[-1] if lines else "the script failed"
+    else:
+        snapshot_if_changed(current())
+    return res
+
+
 def overlay_preview(pv, model_dir, model=None):
     """Put previewed outputs and parameter values into the packed copy and return its model path."""
     from cadtools import native

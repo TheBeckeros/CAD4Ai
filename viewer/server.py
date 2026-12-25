@@ -18,6 +18,7 @@ API:
   POST /api/history/restore {id}    restores a version (model + script)
   POST /api/history/name {id, name?, keep?}  names a version, keeps it when the history is trimmed
   GET  /api/history/thumb?id=       picture of a version
+  GET  /api/cages, /api/cage/surface?name=   organic cages to pull in the view; POST /api/cage {name, moves} rebuilds
   GET  /api/recent                  start page: models opened lately (POST /api/recent/change {path, pinned | forget})
   GET  /api/recent/thumb?path=      picture of a recent model (POST /api/thumb {image, parts, version} from the page)
   GET  /api/annotations             notes for the current model with their status
@@ -208,6 +209,7 @@ from srv_runner import (  # noqa: E402,F401
     drop_preview,
     make_preview,
     native_mesh_pack,
+    pull_cage,
     overlay_preview,
     rebuild_model,
     run_preview_cold,
@@ -480,6 +482,13 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     pic = os.path.join(history_dir(cur["path"]), vid, "thumb.jpg") if cur and re.fullmatch(r"[0-9-]+", vid) else ""
                 return self._file(pic, "image/jpeg") if os.path.isfile(pic) else self._send(404, {"error": "no picture"})
+            if url.path == "/api/cages":   # organic cages of the model's script, to pull in the view (subd.Cage.tune)
+                cur = current()
+                return self._send(200, read_json(cur.get("cages") or "", {}))
+            if url.path == "/api/cage/surface":
+                from cadtools import subd
+                rec = read_json(current().get("cages") or "", {}).get((q.get("name") or [""])[0])
+                return self._send(200, subd.preview_matrix(rec)) if rec else self._send(404, {"error": "no such cage"})
             if url.path == "/api/recent":
                 return self._send(200, {"items": recent_list()})
             if url.path == "/api/history/file":
@@ -950,6 +959,13 @@ class Handler(BaseHTTPRequestHandler):
                 finally:
                     RUN_LOCK.release()
 
+            if url.path == "/api/cage":   # {name, moves: [{i, d}]}: keep the pulled points and rebuild the model
+                if not RUN_LOCK.acquire(blocking=False):
+                    return self._send(409, {"error": "script is already running"})
+                try:
+                    return self._send(200, pull_cage(current(), str(body.get("name")), body.get("moves") or []))
+                finally:
+                    RUN_LOCK.release()
             if url.path == "/api/thumb":
                 cur = current()
                 if body.get("path"):   # a model of the start page that is not on screen

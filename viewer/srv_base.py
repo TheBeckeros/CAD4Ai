@@ -433,6 +433,9 @@ def current():
     script = find_script(path)
     if script:
         out["script"] = script
+        cages = os.path.splitext(script)[0] + ".cage.json"   # organic shapes a person may pull (subd.Cage.tune)
+        if os.path.isfile(cages):
+            out["cages"], out["cagesMtimeMs"] = cages, os.path.getmtime(cages) * 1000
     motion = os.path.splitext(path)[0] + ".motion.json"
     if step:
         auto_motion(step)

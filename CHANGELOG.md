@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Pull an organic body by hand** (Shape tab, `Cage.tune`): drag the points of its cage in the view, the smooth surface follows in about 1 ms, then the exact
+  model is built with it; mirrored sides, neighbours that follow, undo. The pulls stay beside the script and survive its changes.
 - `subd.skin`: nodes and struts become one smooth solid with melted joints (branched brackets, trees, frames); `subd.lattice`: cubic, bcc and
   diamond lattices for printing, joined to other parts by an ordinary union.
 
