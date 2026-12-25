@@ -6,9 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.28.0] - 2026-12-25
+
+From a shape pulled by hand to the list of what to buy: organic bodies in the hand of the person, lattices, and "Build it".
+
 ### Added
 - **Pull an organic body by hand** (Shape tab, `Cage.tune`): drag the points of its cage in the view, the smooth surface follows in about 1 ms, then the exact
   model is built with it; mirrored sides, neighbours that follow, undo. The pulls stay beside the script and survive its changes.
+- **Build it** (`cad4ai bom M`, Build window): what to buy (counted by designation, rails and screws of one type by length), what to cut from bars with
+  a cutting plan and the rest of each bar, what to make with material and mass, and what is still open. Spreadsheet and page to print, Czech or English.
 - `subd.skin`: nodes and struts become one smooth solid with melted joints (branched brackets, trees, frames); `subd.lattice`: cubic, bcc and
   diamond lattices for printing, joined to other parts by an ordinary union.
 

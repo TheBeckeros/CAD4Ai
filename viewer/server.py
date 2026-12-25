@@ -19,6 +19,7 @@ API:
   POST /api/history/name {id, name?, keep?}  names a version, keeps it when the history is trimmed
   GET  /api/history/thumb?id=       picture of a version
   GET  /api/cages, /api/cage/surface?name=   organic cages to pull in the view; POST /api/cage {name, moves} rebuilds
+  GET  /api/bom?stock=&kerf=&sets=   what to buy, cut and make; /api/bom/file?as=csv|html&lang=cs the same as a file
   GET  /api/recent                  start page: models opened lately (POST /api/recent/change {path, pinned | forget})
   GET  /api/recent/thumb?path=      picture of a recent model (POST /api/thumb {image, parts, version} from the page)
   GET  /api/annotations             notes for the current model with their status
@@ -482,6 +483,19 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     pic = os.path.join(history_dir(cur["path"]), vid, "thumb.jpg") if cur and re.fullmatch(r"[0-9-]+", vid) else ""
                 return self._file(pic, "image/jpeg") if os.path.isfile(pic) else self._send(404, {"error": "no picture"})
+            if url.path in ("/api/bom", "/api/bom/file"):   # what to buy, cut and make (cadtools/bom.py)
+                from cadtools import bom
+                cur, lang = current(), (q.get("lang") or ["en"])[0]
+                if not cur or not cur.get("step"):
+                    return self._send(404, {"error": "no model with parts"})
+                r = bom.bom(cur["step"], float((q.get("stock") or [bom.BAR])[0]), float((q.get("kerf") or [bom.KERF])[0]), max(1, int((q.get("sets") or [1])[0])),
+                            lang if url.path.endswith("/file") else "en")
+                if url.path == "/api/bom":
+                    return self._send(200, r)
+                lang = lang if lang in bom.T else "en"
+                if (q.get("as") or [""])[0] == "csv":
+                    return self._send(200, bom.to_csv(r, lang), "text/csv; charset=utf-8")
+                return self._send(200, bom.to_html(r, lang), "text/html; charset=utf-8")
             if url.path == "/api/cages":   # organic cages of the model's script, to pull in the view (subd.Cage.tune)
                 cur = current()
                 return self._send(200, read_json(cur.get("cages") or "", {}))

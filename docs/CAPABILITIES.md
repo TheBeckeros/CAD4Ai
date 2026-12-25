@@ -43,6 +43,7 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
 | Datasheet PDF as pictures + text | `pdf` | cad-tools |
 | How does it look: a studio photograph with materials and light (fotka, render, vizualizace) | `photo M [--view=-58,14] [--look studio|dark|warm] [--finish "PART=gloss #c8442b"]` (`cadtools/photo.py`, own path tracer `trace`, no other program) | cad-form |
 | CAD4Ai as a program of its own: a window without the browser around it, recent projects, no Claude session needed (aplikace, ikona na ploše, exe) | `app [M] [--shortcut]` (`cadtools/appwin.py`; `--shortcut` only when the person asks) | cad-tools |
+| What it takes to build it: buy list, cut list with a cutting plan, made parts, open questions (kusovník, nákupní seznam, řezný plán, výroba, BOM) | `bom M [--stock 6000] [--kerf 3] [--set 2] [--csv F] [--html F] [--lang cs]` (`cadtools/bom.py`) | cad-tools |
 | Surface quality, form numbers | `form` (continuity, curvature, fairness, draft, metrics, render) | cad-form |
 | Whole-design review | `inspect`, `review`, `scan`, `understand`, `ask`, `contract`, `hotspots`, `mutate` | cad-review |
 | Friction and lessons | `self-enhance` (add, learn, review, analyze, lessons) | cad-self-enhance |

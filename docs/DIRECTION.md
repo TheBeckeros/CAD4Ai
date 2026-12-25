@@ -1,6 +1,6 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.27.0 -->
+<!-- reviewed: 3.28.0 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
@@ -38,6 +38,7 @@ Every doubt is decided by four principles:
 | 3.25 | Any shape | organic solids from a cage, meshes to CAD, own studio photographs, fast checks of freeform parts |
 | 3.26 | Watch it being built | every geometry step of a running script in the viewer, drawn by a helper process |
 | 3.27 | The viewer as a CAD window | start page with pictures, browser tree, named versions, `cad4ai app`; an update of 1130 parts in 0.3 s, a frame in 4 ms |
+| 3.28 | A design one can hold and make | the person pulls an organic body in the view, lattices and strut nets, buy / cut / make lists with open questions |
 
 **The pattern (use it to predict):** every stage built a capability, then found it was not USED - the tables in 0 of
 102 models, the review loop never run, 17 of 49 commands untouched for 90 days, lessons left in scratch folders. The
@@ -68,7 +69,7 @@ distance screen for analytic parts (plain slides 2-4x slower). Details in `bench
 | F0 | Compare 3.23, 3.24 and no plugin on `benchmark/designer/` (31 briefs, 11 areas, quick set of 9) with the current model | all | shorter guidance designs at least as well with fewer tokens | findings, library parts used, time, tokens; several runs each |
 | F2 | The review loop with agents: `cad-review` is now tools first, the loop is in `rounds.md`; cut the agents nobody starts (waits for the person's yes) | P3 | one independent look finds what matters, the counted rounds do not pay | faults found per review |
 | F7 | A "try it" scene: the product in use (loads, motion, a hand, the user's reach), not only drag along a joint | P4 | a person sees a wrong function in seconds | faults found before making |
-| F8 | "Build it": buy list, cut list, order of assembly from parts.json, sheet blanks and `access` | P2, P3 | a design ends as something one can make | questions left before making |
+| F8 | "Build it", second half: `bom` (buy, cut, make, open questions) is done; missing: order of assembly by itself from `access`, flat blanks as DXF from the same place, prices | P2, P3 | a design ends as something one can make | questions left before making (milling machine: 22) |
 | F9 | Every check names what it could not judge (as `retain` does since 3.24) | P3 | silent gaps mislead more than false alarms | seeded models with nothing recognised |
 | F3 | Command surface: merge / hide the unused (waits for the person's yes) | P1, P5 | fewer, clearer commands get used more | commands used / commands offered |
 | F4 | Standard first, wider: screw holes vs the joint's screw, bushings and thick rings, own families in the orientation; a library part covered only by a prefix entry in parts.json (`"Y_"`) still gets no standard of its own | P2 | most custom parts are standard ones in disguise | `standard:` findings per model (solution memory) |

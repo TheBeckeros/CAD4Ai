@@ -133,7 +133,8 @@ DENSITY = {
     "litina": 7.2, "cast iron": 7.2, "titan": 4.43, "ti": 4.43,
     "pla": 1.24, "petg": 1.27, "abs": 1.04, "asa": 1.07, "pa12": 1.01, "pa6": 1.14, "nylon": 1.14,
     "pom": 1.41, "pe": 0.95, "pp": 0.91, "pc": 1.2, "ptfe": 2.2, "pmma": 1.18, "tpu": 1.21,
-    "dřevo": 0.6, "wood": 0.6, "pryž": 1.3, "rubber": 1.3,
+    "dřevo": 0.6, "wood": 0.6, "pryž": 1.3, "rubber": 1.3, "nbr": 1.25, "fkm": 1.85, "viton": 1.85,
+    "hardox": 7.85, "dc01": 7.85, "dc04": 7.85, "dx51": 7.85, "c22": 7.85, "16mncr5": 7.85, "x5crni": 7.9,
     # packaging, boards and building materials (typical values; a cardboard box once weighed 107 kg as steel)
     "karton": 0.7, "lepenka": 0.7, "cardboard": 0.7, "vlnitá lepenka": 0.15, "corrugated": 0.15,
     "papír": 0.8, "paper": 0.8, "mdf": 0.75, "hdf": 0.9, "dtd": 0.65, "dřevotříska": 0.65, "particle board": 0.65,

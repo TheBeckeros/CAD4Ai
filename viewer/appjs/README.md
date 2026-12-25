@@ -31,5 +31,6 @@ Order matters only for top-level statements; functions are called later from eve
 | 20-browser | the model browser (left panel): tree of sub-assemblies, equal parts together, rows written when a group opens |
 | 21-home | the start page (recent projects), pictures of models and versions, the Versions tab |
 | 22-cage | Shape tab: pull the cage points of an organic body (`subd.Cage.tune`), the surface follows in the page |
+| 23-build | Build window: what to buy, cut and make (`cadtools/bom.py`), a click shows the parts |
 
 A new part: add the file here (name `NN-name.js`; the server and the project copy pick it up, keep each file under ~60 kB).

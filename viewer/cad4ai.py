@@ -601,6 +601,16 @@ def cmd_views(a):
     core.emit(views.render(a.step, a.size, a.highlight, focus=a.focus, margin=a.margin, clip=a.clip))
 
 
+def cmd_bom(a):
+    """What to buy, cut and make for the model, and what is still open (cadtools/bom.py)."""
+    from cadtools import bom
+    r = bom.bom(a.step, a.stock, a.kerf, a.set, a.lang)
+    files = bom.write(r, a.csv, a.html, a.lang)
+    if files:   # the lists are in the files: here only the summary and the questions
+        r = {"ok": True, "files": files, "totals": r["totals"], "bars": {c["section"]: c["bars"] for c in r["cut"]}, "open": r["open"]}
+    core.emit(r)
+
+
 def cmd_app(a):
     from cadtools import appwin
     if a.shortcut:
@@ -951,6 +961,13 @@ def main(argv=None):
     s.add_argument("--focus", nargs="*", help="frame these parts (detail view; the others grey, cut to the frame)")
     s.add_argument("--margin", type=float, help="--focus: room around the parts [mm] (default max(10, half their size))")
     s.add_argument("--clip", help='cut the model by a plane: "x<=120", "z>=-5" (a cutaway)')
+    s = add("bom", cmd_bom, "step")
+    s.add_argument("--stock", type=float, default=6000.0, help="length of a bar [mm]")
+    s.add_argument("--kerf", type=float, default=3.0, help="one saw cut [mm]")
+    s.add_argument("--set", type=int, default=1, help="how many machines are built")
+    s.add_argument("--csv")
+    s.add_argument("--html", help="a page to print")
+    s.add_argument("--lang", choices=("en", "cs"), default="en")
     s = add("app", cmd_app)
     s.add_argument("model", nargs="?")
     s.add_argument("--shortcut", action="store_true", help="an icon on the desktop (only when the person asks)")
