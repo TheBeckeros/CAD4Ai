@@ -52,6 +52,13 @@ def main():
     from cadtools import report
     r = A.order(model("plug", [("HOLLOW", shut), ("INSIDE", box(40, 40, 40))], {"INSIDE": {"material": "TPE"}}))
     assert not r["locked"], r
+    from cadtools import _block
+    kernels = lambda: [len(f.signatures) for f in (_block._scan, _block.row, _block.block)]      # noqa: E731
+    used = kernels()
+    if not _block.ready():      # an export never waits 11 s for the compiler: it says so, a session's start prepares it
+        assert "not judged yet" in report.assembled(m)[0]
+    A.warm()
+    assert _block.ready() and kernels() == used, "warm() compiles exactly what a real model needs"
     assert report.assembled(m) == [] and "INSIDE" in report.assembled(os.path.join(D, "shut.cad4ai"))[0]
 
     # no single part can go first: a T rail held between two halves that a screw joins from the side forms a group

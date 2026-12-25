@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- The first export after an update waited 11 s for the assembly check to compile: the start of a session prepares it, an earlier export says "not judged yet".
+
 ### Changed
 - Parts of a foreign model without telling names are known by their shape (`cadtools/alike.py`: screws, nuts, washers, set screws, deep groove bearings, exact sizes
   only), for all checks and the parts list. `access` and `function` say "nothing checked" where they saw nothing, no longer "OK".

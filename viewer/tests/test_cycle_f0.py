@@ -367,10 +367,12 @@ if __name__ == "__main__":
     pick = sys.argv[1:] or list(TESTS)
     with tempfile.TemporaryDirectory() as tmp:
         os.environ["CAD4AI_HOME"] = os.path.join(tmp, "home")   # caches of this run only
-        for n in pick:
-            t0 = time.time()
-            TESTS[n](tmp)
-            print(f"{n} ok ({time.time() - t0:.1f} s)")
-        from cadtools import speed
-        speed.STORE.close()   # Windows: an open database keeps the folder
+        try:
+            for n in pick:
+                t0 = time.time()
+                TESTS[n](tmp)
+                print(f"{n} ok ({time.time() - t0:.1f} s)", flush=True)
+        finally:                      # also after a failure, or the locked file hides it
+            from cadtools import speed
+            speed.STORE.close()   # Windows: an open database keeps the folder
     print("OK")

@@ -70,6 +70,18 @@ def _directions(us):
     return dirs
 
 
+def warm():
+    """Compile the kernels for this version of the plugin (about 11 s, once), so that no check has to wait."""
+    from . import _block
+    if _block.ready():
+        return
+    box = np.array([[[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 0, 1], [1, 0, 1], [0, 1, 1]]], float)
+    us = [{"tri": box + [0, 0, 2 * k], "names": [str(k)], "info": {}} for k in range(2)]
+    z = np.array([0.0, 0, 1])
+    _graph(us, [z])[3](1, np.array([True, False]), np.array([z, -z]), 0, 1.0)
+    _block.done()
+
+
 def _graph(us, dirs):
     """stop[d, a, b]: millimetres part a moves along direction d (dirs, then the same backwards) before b stops it."""
     from . import _block
@@ -345,7 +357,7 @@ def explode(r):
 
 
 def assembly(step, base=None, write=False, limit=60):
-    r = core.cached(step, "assembly", f"v7|{base}", lambda: _plain(order(step, base)))
+    r = core.cached(step, "assembly", f"v7|{base}", lambda: (warm(), _plain(order(step, base)))[1])
     if write:
         p = core.side_base(step) + ".explode.json"
         if os.path.isfile(p):

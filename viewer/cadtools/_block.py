@@ -136,3 +136,20 @@ def picture(T, who, W, H):
                     z[i, j] = d
                     ids[i, j] = who[t]
     return ids
+
+
+def _mark():
+    s = os.stat(__file__)
+    import zlib
+    return os.path.join(os.environ["NUMBA_CACHE_DIR"], f"block-{zlib.crc32(f'{os.path.abspath(__file__)}|{s.st_mtime_ns}'.encode()):08x}.ready")
+
+
+def ready():
+    """Is the kernel compiled for this version of the plugin? The first call compiles for about 11 s."""
+    return os.path.exists(_mark())
+
+
+def done():
+    if not ready():
+        os.makedirs(os.path.dirname(_mark()), exist_ok=True)
+        open(_mark(), "w").close()

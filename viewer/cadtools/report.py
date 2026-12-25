@@ -47,7 +47,9 @@ def assembly(step, parts_n, max_parts=5000):
 
 def assembled(step):
     """Can it be put together? Only what cannot is worth a line (assemble.py; larger models: `cad4ai assembly`)."""
-    from . import assemble
+    from . import _block, assemble
+    if not _block.ready():      # compiled once per version of the plugin, in the background of a session's start: no export waits for it
+        return ["assembly: not judged yet, the check is being prepared (once per version); with a later export, or now: cad4ai assembly M"]
     r = assemble.assembly(step, limit=1)
     if not r["locked"]:
         return []
