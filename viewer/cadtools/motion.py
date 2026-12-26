@@ -117,8 +117,9 @@ def specs(step):
             m = dict(m, **loose)
             _LOOSE[step][key] = sorted(loose)
         kind = KINDS.get(str(m.get("type", "")).lower())
-        if kind and i.type == "fastener" and key not in (i.owner, _base(i.owner)):
-            continue  # "KNOB" must not spin the KNOB_SCREW_M3 that holds it
+        if kind and i.type == "fastener" and key not in (i.owner, _base(i.owner)) and \
+                not (i.info.get("placed") and key.endswith(("_", "-"))):
+            continue  # "KNOB" must not spin the KNOB_SCREW_M3 that holds it; "Y_" names a group, its library screws go with it
         if kind:
             g = groups.setdefault(i.owner, [[], dict(m, type=kind), _key_for(info, i.owner)])
             g[0].append(i)

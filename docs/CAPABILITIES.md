@@ -41,7 +41,7 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
 | Script fails, or check before running | `doctor`, `lint` | cad-tools |
 | New script skeleton, picture of a model | `new`, `views` | cad-tools |
 | Stress, printability / millable / mouldable, best parameter (pevnost, tisk, podkos, úkos, jde to vyjmout z formy, tenké stěny, undercut, draft) | `fem`, `dfm`, `optimize` | cad-tools |
-| Is a custom part really custom? Is a feature by the tables? (a washer, pin, nut or sheet in an odd size; circlip grooves, keyseats, undercuts, bearing shoulders typed from memory; design rule 21 "standard first") | `standard` (also in the after-export report; `cadtools/standard.py`; silenced by "custom_reason") | cad-tools |
+| Is a custom part really custom? Is a feature by the tables? (a washer, pin, nut or sheet in an odd size; circlip grooves, keyseats, undercuts, bearing shoulders typed from memory; a counterbore or countersink that does not fit its screw; design rule 21 "standard first") | `standard` (also in the after-export report; `cadtools/standard.py`, `sunk.py`; silenced by "custom_reason") | cad-tools |
 | Standard part sizes, holes, keys | `std` (`std find "czech or english words"`, `std info CODE`) | cad-tools |
 | A vendor's STEP (motor, rail) / foreign STEP / STEP out | `vendor`, `convert`, `export` | cad-tools |
 | Built something similar before? | `index`, `find` | cad-tools |

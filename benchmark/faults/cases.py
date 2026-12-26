@@ -218,6 +218,28 @@ add("pawl_collides_rack", "rule 17: safety pawl overlaps the rack at one carriag
     lambda R, good: "; ".join(str(c) for c in R["collide"]["collisions"][:2]), tools=("collide",))
 
 
+# ---- a screw and its seat (3.43, cadtools/sunk.py) --------------------------------------------------------------
+def _seat_build(kind):
+    def build(good):
+        plate, z = box(60, 60, 20, (0, 0, -10)).cut(cq.Workplane().circle(3.3).extrude(-20)), 0
+        if kind == "counterbore":
+            z = -6.8 if good else -4
+            plate = plate.cut(cq.Workplane().circle(5.5).extrude(z))
+        elif not good:
+            plate = plate.cut(cq.Workplane(obj=cq.Solid.makeCone(6.7, 0, 6.7, cq.Vector(0, 0, 0), cq.Vector(0, 0, -1))))
+        nut = place("ISO 4032 M6", at=(0, 0, -20), up=(0, 0, -1))
+        return [("PLATE", plate), ("SCR_1", place("ISO 4762 M6x30", at=(0, 0, z))), ("NUT_1", nut)], \
+            {"SCR_1": {"type": "fastener", "standard": "ISO 4762 M6x30"}, "NUT_1": {"type": "fastener", "standard": "ISO 4032 M6"}}
+    return build
+
+
+for _id, _kind, _src in (("counterbore_too_shallow", "counterbore", "compass F4: the head that was to be sunk stands 2 mm out"),
+                         ("flat_head_on_countersink", "countersink", "compass F4: a socket head screw over a countersink rests on an edge")):
+    add(_id, _src, "standard", _seat_build(_kind),
+        lambda R, good: "; ".join(x["text"] for x in R["standard"]["findings"] if x["kind"] == "screw seat"),
+        tools=("collide", "attach", "access", "retain", "standard"))
+
+
 # ---- design intent (expect) and manufacturing -------------------------------------------------------------------
 def _holes_build(good):
     pts = [(-30, -20), (30, -20), (30, 20), (-30, 20)][:4 if good else 3]

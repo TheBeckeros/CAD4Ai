@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.43.0] - 2026-12-26
+
+A screw and its seat.
+
+### Added
+- **Counterbores and countersinks are judged by the screw in them** (`cadtools/sunk.py`, part of `cad4ai standard` and of the report after an
+  export): a counterbore too narrow for a knurled head, a head that was to be sunk and stands out, a countersink of another angle than the
+  head, a flat head over a countersink as wide as itself. Each finding says what the table wants. A spot face, a pocket, a washer under the
+  head and a counterbore through two plates are left alone. Saved models: 152 counterbored and 26 countersunk heads, no finding; 1.5 s for 452 screws.
+
+### Fixed
+- **A library part covered only by a prefix in parts.json (`"Y_"`) had no standard of its own**: the checks and the bill of materials knew it
+  by its shape at best (a 6204-2RS was a 6204). It now has the standard, type and pieces it was placed with; the file stays as written, and
+  what the prefix says (sub-assembly, motion) still holds. The viewer groups such parts by type too.
+
 ## [3.42.0] - 2026-12-25
 
 Change and build in one command.

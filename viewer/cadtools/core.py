@@ -515,17 +515,42 @@ def side_base(path):
     return os.path.splitext(p)[0]
 
 
+class Parts(dict):
+    """The entries of parts.json as the person wrote them, and `placed`: {part: {standard, type, pieces}} of what the last
+    build took from the library (<model>.build.json). An entry for a prefix ("Y_") covers a library part Y_SCREW too, which
+    then had no standard of its own: _info_for adds it."""
+    placed = {}
+
+
+_PLACED = {}      # build.json -> (its time and size, the library parts in it): a house asks for them in every tool
+
+
+def _placed(step):
+    p = side_base(step) + ".build.json"
+    try:
+        st = os.stat(p)
+        k = (st.st_mtime_ns, st.st_size)
+        if _PLACED.get(p, (None,))[0] != k:
+            with open(p, encoding="utf-8") as f:
+                _PLACED[p] = (k, (json.load(f) or {}).get("library") or {})
+        return _PLACED[p][1]
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
 def parts_info(step):
     """`parts` of <model>.parts.json beside the model file or folder (a manifest path means its folder); a variant
-    <model>@<label> falls back to <model>.parts.json."""
-    base = side_base(step)
+    <model>@<label> falls back to <model>.parts.json. -> Parts"""
+    base, out = side_base(step), Parts()
     for cand in (base + ".parts.json", variant_base(base) + ".parts.json"):
         try:
             with open(cand, encoding="utf-8") as f:
-                return (json.load(f) or {}).get("parts", {}) or {}
+                out = Parts((json.load(f) or {}).get("parts", {}) or {})
+            break
         except (OSError, ValueError):
             continue
-    return {}
+    out.placed = _placed(step)
+    return out
 
 
 def _info_for(info, name):
@@ -536,7 +561,12 @@ def _info_for(info, name):
     for k in info:
         if name.startswith(k) and (best is None or len(k) > len(best)):
             best = k
-    return info[best] if best else {}
+    e = info[best] if best else {}
+    placed = getattr(info, "placed", None)
+    lib = placed and (placed.get(name) or placed.get(name.split("~")[0].split("#")[0]))
+    if lib and best and not (e.get("standard") or e.get("designation")):      # the prefix speaks of a group, the library knows this part
+        return {**e, **lib, "placed": True}
+    return e
 
 
 def solids_of(shape):

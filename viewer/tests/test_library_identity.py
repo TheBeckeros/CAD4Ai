@@ -70,6 +70,29 @@ if build("6204-2Z")["BRG_A"]["standard"] != "SKF 6204 C3":
 if "OK" in " ".join(retain.text({"ok": True, "checked": 0, "issues": []})):
     bad.append("retain calls it OK although it checked nothing")
 
+# an entry for a prefix ("BRG_", "RING") covers library parts: each keeps its own standard, the file stays as the person wrote it,
+# and what the prefix says (sub-assembly, motion) still holds (3.43: the bearing of a "Y_" group had no standard, no check saw it)
+from cadtools import bom, core, motion  # noqa: E402
+OURS = {"BRG_": {"subassembly": "Y axis", "motion": "slide"}, "RING": {"standard": "DIN 471 20x1.75"}}
+with open(os.path.join(TMP, "unit.parts.json"), "w", encoding="utf-8") as f:
+    json.dump({"parts": OURS}, f)
+p = build("6204-2RS")
+if {k: v for k, v in p.items() if k in OURS} != OURS or "BRG_A" in p:
+    bad.append(f"the person's prefix entries were changed: {p}")
+i = {x.owner: x for x in core.load(M)}
+if (i["BRG_A"].type, i["BRG_A"].info.get("standard"), i["BRG_A"].info.get("subassembly")) != ("bearing", "6204-2RS", "Y axis"):
+    bad.append(f"a bearing covered by a prefix has no identity: {i['BRG_A'].info}")
+if i["RING_X"].info.get("standard") != "DIN 471 20x1.75":
+    bad.append(f"the standard the person gave a prefix was replaced: {i['RING_X'].info}")
+if not any(x["part"] == "BRG_A" and x["kind"] == "loose" for x in retain.retain(M)["issues"]):
+    bad.append("retain does not see a bearing covered by a prefix")
+if not any(p["info"].get("standard") == "6204-2RS" for p in bom._pieces(M)):
+    bad.append("the bill of materials does not name a bearing covered by a prefix")
+if [k for _, _, k in motion.specs(M)] != ["BRG_"]:
+    bad.append(f"the motion of the prefix is lost: {[k for _, _, k in motion.specs(M)]}")
+if "BRG_A" in core.parts_info(M):
+    bad.append("parts_info gives entries the person did not write")
+
 # a candidate of another project is not reported with this model
 reg = libscan._load()
 reg.setdefault("candidates", {})["kw:other"] = {"id": "kw:other", "kind": "keyword", "title": "other", "examples": ["X"],

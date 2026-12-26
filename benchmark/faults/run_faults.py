@@ -61,6 +61,9 @@ def run_tools(case, model, expects):
                 R[t] = attach.access(model)
             elif t == "retain":
                 R[t] = retain.retain(model)
+            elif t == "standard":
+                from cadtools import standard
+                R[t] = standard.check(model)
             elif t == "dfm":
                 R[t] = dfm.analyse(model, case["dfm_part"] if "dfm_part" in case else "CASE", "print")
             elif t == "inspect":

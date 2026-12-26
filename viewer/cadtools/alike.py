@@ -139,7 +139,7 @@ def _one(sols):
 
 def info(step):
     """parts_info(step) with the entries of recognised parts: {owner: entry}."""
-    out = dict(core.parts_info(step))
+    out = core.parts_info(step)      # read anew at every call, ours to complete
     for o, d in recognised(step).items():
         out[o] = {**(core._info_for(out, o) or {}), **d}
     return out

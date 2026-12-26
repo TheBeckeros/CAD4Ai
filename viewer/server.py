@@ -460,6 +460,10 @@ class Handler(BaseHTTPRequestHandler):
                             data = {"stale": True, "joints": []}
                     except Exception:  # noqa: BLE001
                         pass
+                if key == "parts" and cur.get("step") and isinstance(data, dict) and isinstance(data.get("parts"), dict):
+                    from cadtools import core    # library parts that only a prefix ("Y_") covers: the page looks names up one by one
+                    info = core.parts_info(cur["step"])
+                    data["parts"].update({n: core._info_for(info, n) for n in info.placed if n not in info})
                 return self._send(200, data)
             if url.path == "/api/params":
                 cur = current()

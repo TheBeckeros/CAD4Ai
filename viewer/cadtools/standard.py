@@ -6,7 +6,8 @@ check(step) -> {"ok", "checked": n custom parts, "findings": [{part, kind, stand
     hex   (six faces round an axis)      -> nearest ISO 4032 nut
     plate (flat, planes and holes only)  -> nearest standard sheet thickness (strojtab.light.sheet)
 Features by the tables: circlip grooves, keyseats (right by DIN or by ČSN), undercuts, seats and shoulders of bearings,
-groups of screw holes with no screw, library screws, pins and keys in a length nobody sells.
+groups of screw holes with no screw, counterbores and countersinks against their screw (sunk.py), library screws, pins and
+keys in a length nobody sells.
 A part is left alone when it is a library part (a standard in parts.json, a purchased type, a name the library
 reads) or has "custom_reason" in parts.json. The check names the standard; the design decides (rule 21: adapt the
 design around the standard size, or give the reason)."""
@@ -549,13 +550,14 @@ def check(step):
             if f and owner not in seen:
                 seen.add(owner)
                 out.append({"part": owner, "kind": c[0], "standard": f[0], "text": f[1]})
-        for fn in (_bearing_findings, _length_findings, *(() if building else (_empty_screw_holes,))):
+        from . import sunk
+        for fn in (_bearing_findings, _length_findings, sunk.findings, *(() if building else (_empty_screw_holes,))):
             try:
                 out += fn(model)
             except Exception:  # noqa: BLE001
                 pass
         reasons = {o for o, v in owners.items() if (v[0].info or {}).get("custom_reason")}
-        out = [x for x in out if x["kind"] != "empty screw holes" or x["part"] not in reasons]
+        out = [x for x in out if x["kind"] not in ("empty screw holes", "screw seat") or x["part"] not in reasons]
         return {"ok": True, "checked": n, "findings": out}
     import hashlib
     import json

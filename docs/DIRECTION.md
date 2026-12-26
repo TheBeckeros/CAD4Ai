@@ -1,6 +1,6 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.42.0 -->
+<!-- reviewed: 3.43.0 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
@@ -88,7 +88,7 @@ cuts of a script guessed and begun in another process (0 of 5 right, and its fac
 | F8 | "Build it", what is left: `bom`, `assembly` and `drawing` are done; `fits` and the assembly drawing are done too; missing: prices; `unfold` is done | P2, P3 | a design ends as something one can make | questions left before making (milling machine: 22) |
 | F9 | Done: every check names what it could not judge (`retain`, `access`, `function`, motion; `inspect` did already); nameless parts are known by shape (`alike.py`). Watch new checks for it | P3 | silent gaps mislead more than false alarms | seeded models with nothing recognised |
 | F3 | Command surface: merge / hide the unused (waits for the person's yes) | P1, P5 | fewer, clearer commands get used more | commands used / commands offered |
-| F4 | Standard first, wider. Done in 3.36: empty screw holes, bearing seats, plain bushes, own families found. Done in 3.37: a shaft seal the wrong way round, a shaft loose in its housing. Done in 3.38: 68 families against a second source, lengths nobody sells, property class in the bill. Next: counterbores against their screw, whether `shaft` is used in the next machine; a library part covered only by a prefix entry in parts.json (`"Y_"`) still gets no standard of its own | P2 | most custom parts are standard ones in disguise | `standard:` findings per model (solution memory) |
+| F4 | Standard first, wider. Done in 3.36: empty screw holes, bearing seats, plain bushes, own families found. Done in 3.37: a shaft seal the wrong way round, a shaft loose in its housing. Done in 3.38: 68 families against a second source, lengths nobody sells, property class in the bill. Done in 3.43: counterbores and countersinks against their screw (0 findings on the 152 counterbored and 26 countersunk heads of the saved models, so nothing false and nothing found yet), a library part under a prefix entry (`"Y_"`) keeps its own standard. Next: whether `shaft` is used in the next machine, whether the seat check finds a real fault in one | P2 | most custom parts are standard ones in disguise | `standard:` findings per model (solution memory) |
 | F5 | A real project with the new tools: the container house V1 repair | all | real work finds what benchmarks do not | frictions logged, faults the person still finds |
 | F6 | Motion: distance screen for freeform hinges; cables bending in SolidCraft | P4 | | scenarios + benchmark rounds |
 
