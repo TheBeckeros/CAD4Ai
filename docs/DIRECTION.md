@@ -1,6 +1,6 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.42.0 -->
+<!-- reviewed: 3.42.1 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
@@ -19,7 +19,7 @@ Every doubt is decided by four principles:
 | **P2 Nothing from memory** | library (139 families, place/cut/bolt_joint), engineering tables (65 functions), `shaft`, `sheet`, `form`, rule 21 + `cad4ai standard` | since 3.36 part, counterpart, table and check use one standard and every counterpart is tested with its part | tables in 5 of 307 scripts, but most of those are buildings: count machines only; few values have a second source; the book's scan is lost |
 | **P3 Works, not just fits** | collisions, attach, access, retain, function, joints, insight / cad-review with agents, fault benchmark T1-T9 | checks run after every export | the cad-review loop and review / scan / ask / mutate were used 0 times in 90 days; attach false "floating" on the house (#66, #71) |
 | **P4 Moves** | automatic motion from one word, SolidCraft joints, energy chains | 25 of 25 scenarios right, house 27.5 s, remote 37 s | chains do not bend their cables in SolidCraft; freeform hinges have no distance screen |
-| **P5 Learns** | self-enhance (log, lessons, miners, roadmap), solution memory (cases, recipes), orientation + `cad4ai can`, lean repo | the loops exist and catch their own faults | the effect is not measured yet (web searches, scratch scripts per session); recipes barely recorded |
+| **P5 Learns** | self-enhance (log, lessons, miners, roadmap), solution memory (cases, recipes), orientation + `cad4ai can`, lean repo | the loops exist and catch their own faults | the effect is measured since 3.42.1 (`benchmark/effect/`) and small: web searches and throwaway scripts as before 3.10, library lookups up since 3.24 (8 sessions); recipes barely recorded |
 | **P6 Fast enough for the flow** | speed cache, `@cached_part`, incremental collisions, hook budgets, workers | hooks ~0.35 s; from the start of the script to the picture: one part of the house 2.4 s, a window made wider 4.6 s, the first change after a pause 5.0 s, a small model 0.3 s (`benchmark/change_speed/`); known geometry is made only when somebody looks at it (`later.py`) | a live change with a person timed end to end; the cuts of a wall (1.3 s, on all cores already); checks of the house ~95 s in the background, none by itself for variants |
 
 ## 3. The arc (how it got here)
@@ -70,6 +70,8 @@ Measured, not decided: shapes of a `.cad4ai` in one SQLite file as binary BREP l
 shape, and thousands of new files cost about 7 ms each at their first read (`benchmark/storage/README.md`).
 Precision before width (3.36): on the real models all 10 findings of the standard check were false; a new check runs over saved
 real models before it ships, and the share of useful findings decides. Library and tables are DIN by default, ČSN on request.
+An effect is a rate, never a count (3.42.1): counts grow with the work, so self-enhance had called nearly every built idea "not working", and
+faults cut off with the end of a log "gone". Orientation, `can` and memory (3.10) did not cut web searches or scratch scripts by a third.
 Partial rebuild (3.39): the script always runs whole and known operations give shapes without geometry; tracking which function reads which
 parameter was dropped before it was built, the script's own arithmetic is 0.4 of 4.9 s.
 Dead ends (with the number that killed them): adaptive volume integration everywhere (40x slower), the mesh volume as
@@ -81,7 +83,7 @@ cuts of a script guessed and begun in another process (0 of 5 right, and its fac
 ## 5. The frontier (next steps, each with its hypothesis and measure)
 | # | Step | Pillar | Hypothesis | Measure |
 |---|---|---|---|---|
-| F1 | Measure the effect of 3.10-3.20 (from 2026-12-20) | P5 | orientation, `can` and memory cut web searches and scratch scripts per CAD session by a third | miners over transcripts, before / after 3.10 |
+| F1 | Effect of 3.10-3.20: done, the hypothesis failed (section 4). Next: the same for 3.24+ once it has 20 model sessions (8 on 2026-12-26) | P5 | short guidance and the check paths bring Claude to the library more often (2 -> 19 lookups per 1000 calls so far) | `benchmark/effect/measure.py` |
 | F0 | Compare 3.23, 3.24 and no plugin on `benchmark/designer/` (31 briefs, 11 areas, quick set of 9) with the current model | all | shorter guidance designs at least as well with fewer tokens | findings, library parts used, time, tokens; several runs each |
 | F2 | The review loop with agents: `cad-review` is now tools first, the loop is in `rounds.md`; cut the agents nobody starts (waits for the person's yes) | P3 | one independent look finds what matters, the counted rounds do not pay | faults found per review |
 | F7 | A "try it" scene: the product in use (loads, motion, a hand, the user's reach), not only drag along a joint. Done: tools at every screw, fingers at buttons, knobs and handles (`reach`), drawn in the viewer (Build window); standing and tipping over (`stand`); next: strength under loads in use, reach of a standing or seated person | P4 | a person sees a wrong function in seconds | faults found before making |

@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.42.1] - 2026-12-26
+
+Did it help? Answered with a rate, not a count.
+
+### Fixed
+- **The effect of a built idea is measured per piece of work** (cases per 1000 tool calls before and after). Self-enhance compared counts
+  that only grow, so almost everything was "not working"; scripted text edits had in truth gone from 78 to 44.
+- Messages that a forked session copied from the old one are counted once (16 % of all tool calls stood in two or more files).
+- A fault missing from the hook log is "gone" only when the log still reaches back to the change, otherwise "not measurable". The miner
+  also reads the older half of the log.
+
+### Added
+- `benchmark/effect/`: how Claude works with each period of versions. First result: the orientation and memory of 3.10 did not cut web
+  searches or throwaway scripts; the library is asked more since 3.24.
+
 ## [3.42.0] - 2026-12-25
 
 Change and build in one command.

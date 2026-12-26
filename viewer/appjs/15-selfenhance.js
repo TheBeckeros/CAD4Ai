@@ -100,7 +100,7 @@ function slIdeas(d) {
       ${slSec('What it causes', causes(i))}
       ${slSec('Solution', esc(i.refined || i.proposal || ''), 'slprop')}
       ${slSec('Benefit', gain(i))}
-      ${i.effect ? slSec('Effect', `${i.effect.at_done}× → ${i.effect.now}× <b>${esc(i.effect.verdict)}</b>`) : ''}
+      ${i.effect ? slSec('Effect', slEffect(i.effect)) : ''}
       ${ev(i)}</div>`;
   $('slBody').innerHTML = `<div class="kpis">
       <div><b class="${n('new') ? 'twarn' : ''}">${n('new')}</b><span>new ideas</span></div>
@@ -126,6 +126,10 @@ function slIdeas(d) {
   });
 }
 
+// e.per: a rate per piece of work (cases before / after beside it); without it a plain count
+const slEffect = e => `${e.at_done}${e.per ? '' : '×'} → ${e.now}${e.per ? ` ${esc(e.per)}` : '×'} <b>${esc(e.verdict)}</b>${
+  e.cases ? ` <span class="muted">(${e.cases[0]} cases in ${e.sessions[0]} sessions before, ${e.cases[1]} in ${e.sessions[1]} after)</span>` : ''}`;
+
 function slRoadmap(d) {
   const r = d.roadmap || { steps: [], done: [] };
   const step = s => `<div class="rmstep"><span class="n">${s.step}</span><div>
@@ -135,7 +139,7 @@ function slRoadmap(d) {
       <div class="muted" style="text-align:right">→ ${esc(s.target || '')}<br>effort ${esc(s.effort)} · value ${s.value}</div></div>`;
   $('slBody').innerHTML = `<div class="muted" style="margin-bottom:6px">Accepted ideas first, then the strongest new ones; ordered by value per effort (Claude sets the effort S / M / L when it sharpens an idea).</div>
     ${r.steps.map(step).join('') || '<div class="muted">Nothing on the roadmap yet: accept ideas in the Ideas tab.</div>'}
-    ${card('Built — did it work?', r.done.length ? `<table class="ptable"><tbody>${r.done.map(x => `<tr><td>${esc(x.title)}</td><td>${x.effect ? `${x.effect.at_done}× → ${x.effect.now}× <b>${esc(x.effect.verdict)}</b>` : '<span class="muted">measured from the next analysis</span>'}</td></tr>`).join('')}</tbody></table>` : '<div class="muted">Nothing built from an idea yet.</div>', false)}`;
+    ${card('Built — did it work?', r.done.length ? `<table class="ptable"><tbody>${r.done.map(x => `<tr><td>${esc(x.title)}</td><td>${x.effect ? slEffect(x.effect) : '<span class="muted">measured from the next analysis</span>'}</td></tr>`).join('')}</tbody></table>` : '<div class="muted">Nothing built from an idea yet.</div>', false)}`;
 }
 
 function slLog(d) {

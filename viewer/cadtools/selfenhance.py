@@ -412,21 +412,37 @@ def analyze(days=90, folders=None, transcripts=True, scripts=True, limit=12):
         i.pop("stale", None)
         if i.get("status") == "rejected" and n >= 2 * max(1, i.get("count_at_decision") or 1):
             i["status"], i["returned"] = "new", True     # the evidence doubled since the rejection: ask again
-        if i.get("status") == "done":
-            i["effect"] = _effect(i)
         d["ideas"][k] = i
+    ss = selfmine.sessions(days) if transcripts else []
+    log0 = selfmine.hooklog_start()
     for k, i in d["ideas"].items():
-        if k not in seen and i.get("src", "transcripts") in stats.get("sources", ()):   # a skipped source proves nothing
+        src = i.get("src", "transcripts")
+        if src not in stats.get("sources", ()):
+            continue                        # a skipped source proves nothing
+        if k not in seen:
             i["stale"] = True               # the pattern is gone from the window: for a done idea, that is the goal
-            if i.get("status") == "done":
-                i["effect"] = {"at_done": i.get("count_at_done"), "now": 0, "verdict": "gone"}
+        if i.get("status") == "done":
+            i["effect"] = _effect(i, k in seen, ss, log0)
     d["runs"] = (d["runs"] + [{"t": now, "days": days, "stats": stats, "found": len(found)}])[-50:]
     _save_insights(d)
     return brief(limit, d)
 
 
-def _effect(i):
-    n0, n1 = i.get("count_at_done"), (i.get("trend") or [[0, 0]])[-1][1]
+def _effect(i, seen, ss, log0):
+    """Did a built idea help? Transcripts: cases per piece of work before and after (selfmine.effect). The hook log is
+    cut at 2 MB, so a fault missing from it is gone only when the log still reaches back to the change. The rest is a
+    stock (copied helpers, unused commands): its count is the answer."""
+    from . import selfmine
+    n0, n1 = i.get("count_at_done"), (i.get("trend") or [[0, 0]])[-1][1] if seen else 0
+    src, since = i.get("src", "transcripts"), i.get("done_t") or 0
+    if src == "transcripts":
+        e = selfmine.effect(i["key"], since, ss)
+        if e:
+            return e
+    if src == "hooklog" and (not log0 or log0 > since):
+        return {"at_done": n0, "now": n1, "verdict": "not measurable"}
+    if not seen:
+        return {"at_done": n0, "now": 0, "verdict": "gone"}
     if n0 is None:
         return None
     later = [c for t, c in i.get("trend", []) if t > (i.get("done_t") or 0)]

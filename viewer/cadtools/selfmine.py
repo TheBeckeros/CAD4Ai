@@ -29,7 +29,7 @@ PLUGIN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 VIEWER = os.path.join(PLUGIN, "viewer")
 CLAUDE_PROJECTS = os.environ.get("CAD4AI_TRANSCRIPTS") or os.path.join(os.path.expanduser("~"), ".claude", "projects")
 CACHE = os.path.join(core.APP_HOME, "self-enhance", "mine-cache")
-FEAT_VERSION = 8       # bump when the per-session features change: the cache is rebuilt
+FEAT_VERSION = 9      # bump when the per-session features change: the cache is rebuilt
 SCRATCH = re.compile(r"scratchpad|[\\/]te?mp[\\/]|AppData[\\/]Local[\\/]Temp", re.I)   # where probe scripts are lost
 # where a lesson is kept: a reference file of a skill (not a line in SKILL.md), a benchmark with its README
 KEPT = re.compile(r"[\\/](skills[\\/][^\\/]+[\\/](?!SKILL\.md)[^\\/]+\.md|benchmark[\\/][^\\/]+[\\/]README\.md)$", re.I)
@@ -170,33 +170,76 @@ def _user_text(c):
     return ""
 
 
-def session_features(path):
-    """One transcript file -> compact features (cached by size + mtime)."""
+_UUID = re.compile(r'"uuid":"([0-9a-f-]{8,})"')
+_TALK = ('"type":"assistant"', '"type":"user"', '"type": "assistant"', '"type": "user"')
+
+
+def _uuids(path, first=False):
+    """uuids of the messages in a transcript, in order (first: only the first one). A forked or resumed session starts
+    with a copy of the old one, each message under its old uuid."""
+    out = []
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for ln in fh:
+            if any(k in ln for k in _TALK):
+                m = _UUID.findall(ln)
+                if m:
+                    out.append(m[-1])      # the entry's own uuid stands behind the message
+                    if first:
+                        break
+    return out
+
+
+def _copies(paths):
+    """{path: uuids already counted in another file} for the sessions that share their beginning."""
+    groups = defaultdict(list)
+    for p in paths:
+        try:
+            u = _uuids(p, first=True)
+        except OSError:
+            continue
+        if u:
+            groups[u[0]].append(p)
+    skip = {}
+    for ps in groups.values():
+        if len(ps) < 2:
+            continue
+        seen = set()
+        for p in sorted(ps, key=lambda p: (os.path.getctime(p), p)):
+            own = set(_uuids(p))
+            skip[p] = own & seen
+            seen |= own
+    return skip
+
+
+def session_features(path, skip=()):
+    """One transcript file -> compact features (cached by size + mtime). skip: uuids of messages that are a copy."""
     st = os.stat(path)
     key = hashlib.sha1(os.path.abspath(path).lower().encode()).hexdigest()[:20]
+    sk = hashlib.sha1("".join(sorted(skip)).encode()).hexdigest()[:12] if skip else ""
     cp = os.path.join(CACHE, key + ".json")
     try:
         with open(cp, encoding="utf-8") as f:
             c = json.load(f)
-        if c.get("v") == FEAT_VERSION and c.get("size") == st.st_size and c.get("mtime") == st.st_mtime:
+        if c.get("v") == FEAT_VERSION and c.get("size") == st.st_size and c.get("mtime") == st.st_mtime \
+                and c.get("skip", "") == sk:
             return c["f"]
     except (OSError, ValueError, KeyError):
         pass
-    f = _parse(path)
+    f = _parse(path, skip)
     os.makedirs(CACHE, exist_ok=True)
     tmp = cp + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump({"v": FEAT_VERSION, "size": st.st_size, "mtime": st.st_mtime, "f": f}, fh, ensure_ascii=False)
+        json.dump({"v": FEAT_VERSION, "size": st.st_size, "mtime": st.st_mtime, "skip": sk, "f": f}, fh, ensure_ascii=False)
     os.replace(tmp, cp)
     return f
 
 
-def _parse(path):
+def _parse(path, skip=()):
     calls = {}           # tool_use id -> (name, cad subcommand, script)
     f = {"t0": 0.0, "t1": 0.0, "project": "", "cad": False, "dev": False, "tools": 0, "users": 0,
          "cad_cmds": Counter(), "cad_errs": Counter(), "inline": [], "errors": Counter(), "runs": Counter(),
          "corrections": [], "edit_fail": 0, "edits_plugin": 0, "edits_model": 0, "slow": [],
-         "scratch": set(), "learned": 0, "kept": 0, "ask": ""}
+         "scratch": set(), "learned": 0, "kept": 0, "ask": "", "web": 0, "n_inline": 0}
     last_files, cwd = [], ""
     # the user's request being worked on: start, prompt, last event, tool calls, busy seconds, seconds per kind of
     # step, the step running now. Gaps over IDLE_S are waiting (for the user, a permission), not work.
@@ -218,7 +261,7 @@ def _parse(path):
                 e = json.loads(ln)
             except ValueError:
                 continue
-            if e.get("type") not in ("assistant", "user"):
+            if e.get("type") not in ("assistant", "user") or e.get("uuid") in skip:
                 continue
             t = _ts(e.get("timestamp"))
             if t:
@@ -257,6 +300,7 @@ def _parse(path):
                 if b.get("type") == "tool_use":
                     f["tools"] += 1
                     name, inp = b.get("name") or "", b.get("input") or {}
+                    f["web"] += name in ("WebSearch", "WebFetch")
                     cmd = str(inp.get("command", ""))
                     sub = None
                     m = re.search(r"(?:cad4ai\.py[\"']?|(?:^|[;&|(]\s*)cad4ai)\s+([a-z][a-z-]+)", cmd)
@@ -280,6 +324,7 @@ def _parse(path):
                         tps = topics_of(code)
                         cad = bool(CAD_HINT.search(code))
                         f["cad"] = f["cad"] or cad
+                        f["n_inline"] += 1
                         if len(f["inline"]) < 400:
                             first = next((l.strip() for l in code.splitlines()
                                           if l.strip() and not l.strip().startswith(("import", "from", "#", "sys.path"))), "")
@@ -334,17 +379,77 @@ def _parse(path):
 def sessions(days=90, root=None):
     root = root or CLAUDE_PROJECTS
     since = time.time() - days * 86400
-    out = []
+    out, paths = [], []
     for p in glob.glob(os.path.join(root, "*", "*.jsonl")):
         try:
-            if os.path.getmtime(p) < since:
-                continue
-            f = session_features(p)
+            if os.path.getmtime(p) >= since:
+                paths.append(p)
+        except OSError:
+            continue
+    copies = _copies(paths)
+    for p in paths:
+        try:
+            f = session_features(p, copies.get(p, ()))
         except OSError:
             continue
         if f.get("t1", 0) >= since:
             out.append(f)
     return out
+
+
+# ---------------------------------------------------------------- did a built idea help?
+MIN_SESSIONS, MIN_EXPECTED = 5, 5     # less work than this since the change, or fewer cases expected in it, proves nothing
+
+
+def _exposed(key, ss):
+    """The sessions in which the pattern of an idea could show up (the same choice its miner makes)."""
+    kind, _, tp = key.partition(":")
+    if key.startswith("workflow:err:") or key == "workflow:edit-miss":
+        return ss
+    if tp in TOPIC:
+        own_tests = TOPIC[tp][6] in ("compute", "knowhow")
+        return [f for f in ss if f["cad"] and not (f["dev"] and own_tests)]
+    if key in ("workflow:rebuild-churn", "workflow:slow-turns"):
+        return [f for f in ss if f["cad"] and not f["dev"]]
+    return [f for f in ss if f["cad"]]
+
+
+def rate(key, ss):
+    """(cases, tool calls, sessions) of one transcript idea in these sessions, however few the cases are."""
+    if key.startswith("workflow:err:") or key == "workflow:edit-miss":
+        found = mine_errors(ss, 1)
+    elif key == "workflow:rebuild-churn":
+        found = mine_churn(ss, 1)
+    elif key == "workflow:slow-turns":
+        found = mine_slow(ss, 1)
+    elif key.startswith("knowhow:corrections"):
+        found = mine_corrections(ss, 1)
+    elif key == "knowhow:lessons-not-kept":
+        found = mine_lessons(ss)
+    elif key.partition(":")[2] in TOPIC:
+        found = mine_inline(ss, 1)
+    else:
+        return None                     # a stock (unused commands), not something that happens per piece of work
+    ex = _exposed(key, ss)
+    n = next((i["evidence"]["count"] for i in found if i["key"] == key), 0)
+    return n, sum(f["tools"] for f in ex), len(ex)
+
+
+def effect(key, since, ss):
+    """Cases per 1000 tool calls before and after a change. A count alone says nothing: it grows with the work done.
+    A session that was running at the change belongs to neither side."""
+    b, a = rate(key, [f for f in ss if f["t1"] <= since]), rate(key, [f for f in ss if f["t0"] > since])
+    if not b or not a:
+        return None
+    r0, r1 = (round(1000 * n / t, 2) if t else 0.0 for n, t, _s in (b, a))
+    expected = b[0] * a[1] / b[1] if b[1] else 0
+    if not b[0]:
+        v = "not measurable"            # no case left from before the change
+    elif a[2] < MIN_SESSIONS or expected < MIN_EXPECTED:
+        v = "too early"
+    else:
+        v = "gone" if not a[0] else "better" if r1 < 0.7 * r0 else "slightly better" if r1 < 0.9 * r0 else "not working"
+    return {"at_done": r0, "now": r1, "per": "per 1000 tool calls", "cases": [b[0], a[0]], "sessions": [b[2], a[2]], "verdict": v}
 
 
 # ---------------------------------------------------------------- the CLI's own commands
@@ -392,7 +497,7 @@ def _ev(items, examples, n_ex=4):
             "examples": list(dict.fromkeys(e for e in examples if e))[:n_ex], "last": max((i[2] for i in items), default=0)}
 
 
-def mine_inline(ss):
+def mine_inline(ss, least=3):
     """Throwaway scripts by topic: compute -> hand to the PC; knowhow -> the tool exists but Claude scripts it anyway."""
     by, sigs = defaultdict(list), defaultdict(list)
     cad_use = Counter()
@@ -411,7 +516,7 @@ def mine_inline(ss):
                 sigs[tuple(sorted(x["sig"][:4]))].append((f["file"], f["project"], x["t"], x["first"]))
     ideas = []
     for tp, items in by.items():
-        if len(items) < 3:
+        if len(items) < least:
             continue
         _k, title, _rx, _need, _cq, existing, kind, target, prop = TOPIC[tp]
         ev = _ev(items, [i[3] for i in items])
@@ -494,7 +599,7 @@ def mine_cli(ss):
     return ideas
 
 
-def mine_errors(ss):
+def mine_errors(ss, least=3):
     by = defaultdict(list)
     for f in ss:
         for k, v in f["errors"].items():
@@ -505,7 +610,7 @@ def mine_errors(ss):
     ideas = []
     for k, items in by.items():
         ev = _ev(items, [k], 1)
-        if ev["sessions"] < 3:
+        if ev["sessions"] < least:
             continue
         tool = k.split(":")[0]
         kind = "workflow" if tool in ("Edit", "Write", "Read", "Bash", "PowerShell") else "code"
@@ -513,7 +618,7 @@ def mine_errors(ss):
                            f"{ev['count']}x in {ev['sessions']} sessions. Find the step that leads to it and add a rule, "
                            "a check before the call, or a tool that cannot fail this way.", "skill", ev, None, 0.7))
     fails = sum(f["edit_fail"] for f in ss)
-    if fails >= 5:
+    if fails >= (5 if least > 1 else 1):
         ideas.append(_idea("workflow:edit-miss", "workflow", f"Edit could not find its text {fails}x",
                            "Edits fail on stale or CRLF text: re-read before editing long-lived files, or use the CRLF-safe "
                            "patch helper", "skill", {"count": fails, "sessions": sum(1 for f in ss if f["edit_fail"]),
@@ -521,7 +626,7 @@ def mine_errors(ss):
     return ideas
 
 
-def mine_churn(ss):
+def mine_churn(ss, least=2):
     """A model script run many times in one session: the design iterates by trial and error."""
     items = []
     for f in ss:
@@ -530,7 +635,7 @@ def mine_churn(ss):
         for s, n in f["runs"].items():
             if n >= 12:
                 items.append((f["file"], f["project"], f["t1"], f"{s} {n}x"))
-    if len(items) < 2:
+    if len(items) < least:
         return []
     ev = _ev(items, sorted((i[3] for i in items), key=lambda x: -int(x.split()[-1][:-1]))[:5], 5)
     return [_idea("workflow:rebuild-churn", "workflow", "Models rebuilt by trial and error",
@@ -539,7 +644,7 @@ def mine_churn(ss):
                   "or a placement fixed by eye (-> a mate / place() helper).", "method", ev, None, 1.0)]
 
 
-def mine_corrections(ss):
+def mine_corrections(ss, least=3):
     """What the user had to correct: the strongest signal. Grouped by the files Claude had just touched."""
     items = []
     for f in ss:
@@ -548,7 +653,7 @@ def mine_corrections(ss):
         for c in f["corrections"]:
             ctx = f" [after {', '.join(c['after'])}]" if c.get("after") else ""
             items.append((f["file"], f["project"], c["t"], c["text"] + ctx))
-    if len(items) < 3:
+    if len(items) < least:
         return []
     # one idea per kind of correction, so each gets its own fix; the rest keeps the old key (and its decision)
     by = {}
@@ -557,11 +662,11 @@ def mine_corrections(ss):
     ideas = []
     for k, rx, title, proposal, target in CORR_THEMES:
         its = by.get(k, [])
-        if len(its) >= 3:
+        if len(its) >= least:
             ideas.append(_idea(f"knowhow:corrections-{k}", "knowhow", f"{title} ({len(its)})", proposal, target,
                                _ev(its, [i[3] for i in sorted(its, key=lambda i: -i[2])], 12), None, 1.6))
-    rest = by.get("", []) + [i for k, *_ in CORR_THEMES if len(by.get(k, [])) < 3 for i in by.get(k, [])]
-    if len(rest) >= 3:
+    rest = by.get("", []) + [i for k, *_ in CORR_THEMES if len(by.get(k, [])) < least for i in by.get(k, [])]
+    if len(rest) >= least:
         ideas.append(_idea("knowhow:corrections", "knowhow", f"User corrections, design ({len(rest)})",
                            "Read the examples and turn each repeated kind into a design rule (docs/design-rules.md), "
                            "a lint, or a check, so the user does not have to say it again.", "design-rules",
@@ -598,7 +703,7 @@ def _step_kind(use):
     return "browser" if "Browser" in name or "chrome" in name else name.split("__")[-1] or "other"
 
 
-def mine_slow(ss):
+def mine_slow(ss, least=3):
     """Short requests that took long: the measured side of "why did that take so long"."""
     items = []
     for f in ss:
@@ -609,7 +714,7 @@ def mine_slow(ss):
             spent = f" (time: {s['spent']})" if s.get("spent") else ""
             items.append((f["file"], f["project"], s["t"],
                           f"{s['min']} min busy, {s['calls']} tool calls{spent}: {s['text']}{ctx}"))
-    if len(items) < 3:
+    if len(items) < least:
         return []
     return [_idea("workflow:slow-turns", "workflow", f"Short requests that took 10+ minutes ({len(items)})",
                   "Look at what each of these turns spent its time on (rebuilds, retries, searching, checks on everything) "
@@ -773,34 +878,44 @@ def mine_scripts(folders=None):
 HOOKLOG = os.path.join(core.APP_HOME, "cache", "hook", "log.jsonl")
 
 
+def _hook_entries():
+    """Entries of the hook log, oldest first. cc_hook moves a full log to log.jsonl.1 (one older file is kept)."""
+    for p in (HOOKLOG + ".1", HOOKLOG):
+        try:
+            with open(p, encoding="utf-8", errors="replace") as fh:
+                for ln in fh:
+                    try:
+                        yield json.loads(ln)
+                    except ValueError:
+                        continue
+        except OSError:
+            continue
+
+
+def hooklog_start():
+    """Time of the oldest entry the hook log still has (0: no log). What happened before it cannot be counted."""
+    return next((e.get("t", 0) for e in _hook_entries()), 0)
+
+
 def mine_hooklog(days=90):
     since = time.time() - days * 86400
     lint, doctor, checks = defaultdict(list), defaultdict(list), defaultdict(list)
-    try:
-        fh = open(HOOKLOG, encoding="utf-8")
-    except OSError:
-        return []
-    with fh:
-        for ln in fh:
-            try:
-                e = json.loads(ln)
-            except ValueError:
-                continue
-            if e.get("t", 0) < since:
-                continue
-            txt, proj = e.get("text") or "", os.path.basename(e.get("cwd") or "?")
-            if e.get("kind") == "lint":
-                for r in re.findall(r"\[([a-z][a-z0-9_-]{2,})\]", txt):
-                    if r != "lint":
-                        lint[r].append((proj + str(int(e["t"] // 3600)), proj, e["t"], txt.splitlines()[-1][:SNIP]))
-            elif e.get("kind") == "doctor":
-                m = re.search(r"category: ([\w-]+)", txt)
-                doctor[m.group(1) if m else "?"].append((proj + str(int(e["t"] // 3600)), proj, e["t"], txt.splitlines()[0][:SNIP]))
-            elif e.get("kind") == "checks":
-                for w, rx in CHECK_FAULTS:
-                    m = rx.search(txt)
-                    if m:
-                        checks[w].append((proj + str(int(e["t"] // 3600)), proj, e["t"], m.group(0).strip()[:SNIP]))
+    for e in _hook_entries():
+        if e.get("t", 0) < since:
+            continue
+        txt, proj = e.get("text") or "", os.path.basename(e.get("cwd") or "?")
+        if e.get("kind") == "lint":
+            for r in re.findall(r"\[([a-z][a-z0-9_-]{2,})\]", txt):
+                if r != "lint":
+                    lint[r].append((proj + str(int(e["t"] // 3600)), proj, e["t"], txt.splitlines()[-1][:SNIP]))
+        elif e.get("kind") == "doctor":
+            m = re.search(r"category: ([\w-]+)", txt)
+            doctor[m.group(1) if m else "?"].append((proj + str(int(e["t"] // 3600)), proj, e["t"], txt.splitlines()[0][:SNIP]))
+        elif e.get("kind") == "checks":
+            for w, rx in CHECK_FAULTS:
+                m = rx.search(txt)
+                if m:
+                    checks[w].append((proj + str(int(e["t"] // 3600)), proj, e["t"], m.group(0).strip()[:SNIP]))
     ideas = []
     for r, items in lint.items():
         if len(items) >= 3:
