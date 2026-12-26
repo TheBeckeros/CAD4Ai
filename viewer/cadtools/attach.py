@@ -105,6 +105,7 @@ def attach(step):
     def go():
         info = core.parts_info(step)
         owners = sorted({i.owner for i in core.load(step)})
+        unknown = collide.check(step, 0.0).get("unverified_parts") or []    # a pair of these has no result: maybe that is what holds it
         cons = contacts(step)
         edges = {o: set() for o in owners}
         for a, b, _, _ in cons:
@@ -141,6 +142,8 @@ def attach(step):
         floating = [o for o in owners if not edges[o] and o not in free and o not in flex]
         if _layout(step) == "catalog":   # parts laid out side by side on purpose (a library / catalogue sheet)
             floating = []
+        unclear = [o for o in floating if o in unknown]
+        floating = [o for o in floating if o not in unknown]
         misgroup, cross = [], {}
         for o in owners:
             if o in free or o in flex or not edges[o]:
@@ -155,7 +158,8 @@ def attach(step):
                     k = f"{g[o]} x {g[n]}"
                     cross.setdefault(k, []).append(f"{o} | {n}")
         return {"ok": True, "parts": len(owners), "motion": bool(group), "floating": floating, "misgroup": misgroup,
-                "cross": {k: {"n": len(v), "pairs": v[:6]} for k, v in cross.items()}, "gaps": _gaps(step, floating)}
+                "cross": {k: {"n": len(v), "pairs": v[:6]} for k, v in cross.items()}, "gaps": _gaps(step, floating),
+                **({"unclear": unclear, "again": True} if unknown else {})}
     return core.cached(step, "attach", "v4", go)
 
 
@@ -456,7 +460,9 @@ def text(step, att=None, acc=None):
             L.append(f"attach: {m['part']} moves with {m['moves_with']} but is held only by {m['held_by']} ({', '.join(m['contacts'][:2])})")
         for k, v in list(att["cross"].items())[:4]:
             L.append(f"attach: {v['n']} contact(s) between moving groups {k} that are no moving interface: {'; '.join(v['pairs'][:3])}")
-        if not (att["floating"] or att["misgroup"] or att["cross"]):
+        if att.get("unclear"):
+            L.append("attach: not known whether held (a pair of it could not be measured, see collisions): " + ", ".join(att["unclear"][:8]))
+        if not (att["floating"] or att["misgroup"] or att["cross"] or att.get("unclear")):
             L.append(f"attach: OK ({att['parts']} parts held{', motion groups consistent' if att['motion'] else ''})")
     if acc:
         des = [s for s in acc["stuck"] if s["kind"] == "design"]

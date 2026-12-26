@@ -54,6 +54,13 @@ def main():
             raise AssertionError("a bad clip must be refused")
         except ValueError:
             pass
+        # several pictures in a row: the first is still there when it is looked at (self-enhance 98), the folder does not grow for ever
+        first = views.render(p, size=200)["image"]
+        more = [views.render(p, size=200 + 2 * k)["image"] for k in range(1, 5)]
+        assert os.path.isfile(first) and all(map(os.path.isfile, more))
+        for k in range(5, 6 + views.KEEP):
+            views.render(p, size=200 + 2 * k)
+        assert not os.path.isfile(first) and len(os.listdir(os.path.dirname(first))) == views.KEEP
         from cadtools import speed
         speed.STORE.close()   # Windows: an open database keeps the folder
     print("OK")

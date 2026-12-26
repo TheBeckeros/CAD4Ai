@@ -93,14 +93,13 @@ def build(step, full=False):
         c = collide.check(step, 0.0)
         out["collisions"] = {k: c[k] for k in ("collisions", "fastener_overlaps", "expected_fastener_overlaps",
                                                "flexible_contacts", "expected_flexible_contacts", "self_overlaps",
-                                               "touching_n", "pairs_checked", "pairs_reused") if k in c}
+                                               "touching_n", "pairs_checked", "pairs_reused", "unverified_n", "unverified") if k in c}
         res = []
         for rule in (out.get("expect") or {}).get("deferred", []):
             names = None if rule["names"] == ["*"] else rule["names"]
             cc = c if not names else collide.check(step, 0.0, names)
-            bad = cc["collisions"] + ([] if rule.get("ignore", True) else cc["fastener_overlaps"])
-            res.append({"rule": ",".join(rule["names"]) + ".no_collisions", "ok": not bad,
-                        "bad": [f"{x['a']} x {x['b']} {x['overlap_mm3']} mm3" for x in bad[:6]]})
+            good, bad = collide.rule_verdict(cc, rule.get("ignore", True))
+            res.append({"rule": ",".join(rule["names"]) + ".no_collisions", "ok": good, "bad": bad})
         out["expect_deferred"] = res
     # guard verdict stored for exactly this version
     try:
@@ -158,7 +157,8 @@ def variants(step):
                 pass
             label = os.path.splitext(os.path.basename(f))[0].split("@", 1)[1] if "@" in os.path.basename(f) else "(main)"
             rows.append({"file": f, "label": label, "parts": d["parts_n"], "size": d["size"], "mass_g": d["mass_g"],
-                         "invalid": len(d["invalid"]), "collisions": len(c["collisions"]), "expect": ex})
+                         "invalid": len(d["invalid"]), "collisions": len(c["collisions"]), "unverified": c.get("unverified_n", 0),
+                         "expect": ex})
         except Exception as e:  # noqa: BLE001
             rows.append({"file": f, "label": os.path.basename(f), "error": f"{type(e).__name__}: {e}"})
     return {"ok": True, "variants": rows}

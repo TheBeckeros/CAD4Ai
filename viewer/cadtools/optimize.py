@@ -28,6 +28,8 @@ def _metrics(step, need_coll, fem_spec):
          "size.x": d["size"][0], "size.y": d["size"][1], "size.z": d["size"][2], "invalid": len(d["invalid"])}
     if need_coll:
         c = collide.check(step, 1.0)
+        if c.get("unverified_n"):
+            raise ValueError(f"collisions not verified: {c['unverified'][0]['a']} x {c['unverified'][0]['b']}: {c['unverified'][0]['error']}")
         m["collisions"] = len(c["collisions"])
         ds = [x["dist"] for x in c["clearance_below_limit"]]
         m["min_clearance"] = min(ds) if ds else 1.0

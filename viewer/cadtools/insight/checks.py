@@ -302,14 +302,17 @@ def _box(b):
 def empty_holes(step, f, model=None):
     """Holes through plates (inner loops of their big flat faces) that no other solid passes through. The holes and
     what passes through them come from the one hole registry (honest.registry), shared with the passage checks;
-    an opening that frames the plate (window, door, hatch) is not a passage for a line."""
+    an opening that frames the plate (window, door, hatch) is not a passage for a line. The holes of a standard part are its
+    maker's (the plier holes of a circlip); a hole for a medium is said in parts.json: "holes": "oil"."""
     from .honest import registry
-    out = []
+    info, out = core.parts_info(step), []
     for h in registry(step, f, model):
-        if h["carriers"] or h["opening"]:
+        of = core._info_for(info, h["owner"])
+        if h["carriers"] or h["opening"] or of.get("standard") or of.get("holes"):
             continue
         at = core.r([(h["box"][j] + h["box"][j + 3]) / 2 for j in range(3)], 1)
         out.append(_f("empty_hole", "E", 2, f"hole in {h['owner']} with nothing passing through it",
                       [h["owner"]], "a hole is cut for something: a pipe, cable, shaft or fastener",
-                      "remove the hole, or route what it was cut for through it", at, 0.7))
+                      "remove the hole, or route what it was cut for through it; oil, air or a drain: "
+                      '"holes": "oil" at the part in parts.json', at, 0.7))
     return out

@@ -133,8 +133,8 @@ def _coll_line(c):
         extra.append(f"SHORT SCREWS {c['short_engagement_n']}: engaged less than 1 d (" + ", ".join(
             f"{x['screw']} {x['engaged_mm']:g}/{x['need_mm']:g} mm in {x['part']}" for x in sh[:4]) + ")")
     if c.get("unverified_n"):
-        extra.append(f"UNVERIFIED {c['unverified_n']} pair(s), computation failed: " + ", ".join(
-            f"{x['a']} x {x['b']}" for x in c["unverified"][:4]))
+        extra.append(f"UNVERIFIED {c['unverified_n']} pair(s): " + ", ".join(
+            f"{x['a']} x {x['b']} ({x['error']})" for x in c["unverified"][:4]) + " - ask one: query M \"overlap A B\"")
     tail = (f"; {'; '.join(extra)}" if extra else "")
     if c["collisions"]:
         return (f"COLLISIONS ({len(c['collisions'])}): " + "; ".join(
@@ -208,10 +208,9 @@ def cmd_after(a):
         for rule in deferred:
             names = None if rule["names"] == ["*"] else rule["names"]
             cc = c if not names else collide.check(a.step, 0.0, names)
-            bad = cc["collisions"] + ([] if rule.get("ignore", True) else cc["fastener_overlaps"])
+            good, bad = collide.rule_verdict(cc, rule.get("ignore", True))
             tag = (rule.get("label") or ",".join(rule["names"])) + ".no_collisions"
-            L.append(f"  [expect] {'OK' if not bad else 'FAIL'} {tag}" +
-                     ("" if not bad else ": " + "; ".join(f"{x['a']} x {x['b']} {x['overlap_mm3']} mm3" for x in bad[:6])))
+            L.append(f"  [expect] {'OK' if good else 'FAIL'} {tag}" + ("" if good else ": " + "; ".join(bad)))
     elif deferred:
         L.append(f"  [expect] no_collisions not checked: {d['parts_n']} parts > --max-parts {a.max_parts}")
     try:

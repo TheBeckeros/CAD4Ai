@@ -32,7 +32,7 @@ for p in sorted(glob.glob(os.path.join(ROOT, "agents", "*.md"))):
 
 # cadtools modules: lib_* and the rest, except pure plumbing
 PLUMBING = {"__init__", "core", "catalog", "fsutil", "install", "preview", "sandbox", "digest", "libscan", "selfmine",
-            "setjson"}   # internals: reached through a CLI command that the page names
+            "setjson", "guarded"}   # internals: reached through a CLI command that the page names
 for p in sorted(glob.glob(os.path.join(HERE, "cadtools", "*.py"))):
     n = os.path.basename(p)[:-3]
     if n not in PLUMBING and not re.search(r"\b%s\b" % re.escape(n), page):

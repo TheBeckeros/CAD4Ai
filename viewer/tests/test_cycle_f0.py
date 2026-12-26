@@ -302,7 +302,8 @@ def test_b9(tmp):
     r1 = views.render(p, size=300)
     r2 = views.render(p, size=300, highlight=["A"])
     assert r1["image"] != r2["image"], "two different pictures under one file name"
-    assert os.path.isfile(r2["image"]) and not os.path.isfile(r1["image"]), "old picture of this model left behind"
+    # both stay readable; the folder keeps the last views.KEEP pictures (test_views)
+    assert os.path.isfile(r2["image"]) and os.path.isfile(r1["image"]), "a picture just handed out was deleted"
     r3 = views.render(p, size=300, highlight=["A"])
     assert r3["image"] == r2["image"]                     # same request, same file
     _new_version(p)

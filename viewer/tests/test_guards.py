@@ -63,6 +63,7 @@ with tempfile.TemporaryDirectory() as d:
     for top, warned in (("", True), ("import cadtools\n", False)):
         open(f, "w", encoding="utf-8").write(top + "import cadquery as cq\ndef main():\n    from cadtools.expect import expect\n")
         assert any("only inside a function" in m for _, _, m in lint.lint(f)) == warned, lint.lint(f)
+assert lint._odd_hole("TAPER_D0", 26) is None and lint._odd_hole("TAP_D", 26)      # a taper is no tap  [log 96]
 print("lint ok")
 
 # 4. retain: a part whose joint moves it along the axis it slides on (piston, button) is not "loose";

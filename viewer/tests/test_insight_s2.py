@@ -76,6 +76,10 @@ def main(tmp):
         return it
     assert "empty_hole" in kinds(run("hole_bad", holed(False)))
     assert "empty_hole" not in kinds(run("hole_good", holed(True)))
+    # the holes of a standard part are its maker's (circlip), an oil hole says so (self-enhance 97); another part's word does not count
+    assert "empty_hole" not in kinds(run("hole_std", holed(False), parts={"PLATE": {"standard": "DIN 472 62"}}))
+    assert "empty_hole" not in kinds(run("hole_oil", holed(False), parts={"PLATE": {"holes": "oil"}}))
+    assert "empty_hole" in kinds(run("hole_other", holed(False), parts={"GROUND": {"holes": "oil"}}))
     print("empty holes ok")
 
     # waiver: accept the island of a loose block, it disappears; move the block, it comes back

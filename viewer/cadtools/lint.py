@@ -18,8 +18,8 @@ BOOL = {"cut", "union", "intersect", "cutBlind", "cutThruAll", "fuse"}
 
 
 TAPS = {v[1]: k for k, v in THREAD.items()}
-HOLE_NAME = re.compile(r"TAP|BORE|HOLE|DRILL|DIRA|VRT|_D$|^D_", re.I)   # a hole diameter, not a length
-THREAD_NAME = re.compile(r"TAP|THREAD|NUT|ZAVIT|MATIC", re.I)            # ... of an internal thread
+HOLE_NAME = re.compile(r"TAP(?!ER)|BORE|HOLE|DRILL|DIRA|VRT|_D$|^D_", re.I)   # a hole diameter, not a length (nor a taper)
+THREAD_NAME = re.compile(r"TAP(?!ER)|THREAD|NUT|ZAVIT|MATIC", re.I)            # ... of an internal thread
 
 
 def _odd_hole(name, v):

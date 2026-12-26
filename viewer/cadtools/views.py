@@ -76,17 +76,26 @@ def _labels(dr, seen, names, first, count, font):
     return len(taken)
 
 
+KEEP = 12
+
+
 def _file(step, tag):
-    """A new name for every model version and request, so an image viewer never shows a stale picture; the older
-    pictures of this model go."""
+    """A new name for every model version and request, so an image viewer never shows a stale picture. The last KEEP pictures of
+    this model stay: several are asked for in a row (whole, a detail, a cut) and looked at afterwards."""
     d = core.out_dir(step, "views")
     p = os.path.join(d, f"views_{hashlib.sha1(tag.encode()).hexdigest()[:10]}.png")
-    for f in os.listdir(d):
-        if f.endswith(".png") and f != os.path.basename(p):
+    old = []
+    for f in os.scandir(d):
+        if f.name.endswith(".png") and f.name != os.path.basename(p):
             try:
-                os.remove(os.path.join(d, f))
+                old.append((f.stat().st_mtime_ns, f.path))
             except OSError:
                 pass
+    for _, f in sorted(old, reverse=True)[KEEP - 1:]:
+        try:
+            os.remove(f)
+        except OSError:
+            pass
     return p
 
 

@@ -21,6 +21,7 @@ def check(cond, msg):
 
 for mat, lo, hi in (("karton", 0.5, 0.9), ("vlnitá lepenka", 0.08, 0.3), ("MDF", 0.6, 0.85), ("překližka", 0.5, 0.75),
                     ("OSB", 0.55, 0.7), ("sklo", 2.4, 2.6), ("beton C25/30", 2.2, 2.5), ("EPS", 0.01, 0.05),
+                    ("pórobeton P2-400", 0.35, 0.7), ("Ytong", 0.35, 0.7), ("železobeton", 2.4, 2.6), ("štěrk 16/32", 1.5, 2.0),
                     ("minerální vata", 0.02, 0.2), ("sádrokarton", 0.6, 1.0), ("PVC", 1.3, 1.5), ("EPDM", 1.1, 1.3)):
     d, known = core.density_info(mat)
     check(known and lo <= d <= hi, f"{mat}: density {d} known={known}, expected {lo}..{hi}")

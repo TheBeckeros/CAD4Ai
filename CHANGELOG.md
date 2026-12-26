@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.43.0] - 2026-12-26
+
+One bad pair costs only itself.
+
+### Fixed
+- **The collision check always ends.** A pair of parts that hangs (90 s, `CAD4AI_PAIR_SECONDS`), crashes the geometry kernel or takes the
+  last free memory is reported as not verified and the rest is measured as usual. On a building of 731 parts one pair ended the whole
+  check, and the workers had grown to 34 GB. Such a pair is remembered and not waited for after every export.
+- **A pair without a result is never "no collisions"**: `expect().no_collisions()`, the report, the variants table, the optimiser and the
+  viewer said OK or 0. A part whose contact could not be measured is "not known whether held", not "touches nothing".
+- `views` keeps the last 12 pictures of a model; the second call used to delete the picture just handed out by the first.
+- False alarms: `TAPER_D0` is no tap drill; the plier holes of a circlip are not empty holes, and a hole for a medium says so in
+  parts.json (`"holes": "oil"`).
+- Aerated concrete weighed as much as concrete; gravel, aggregate and paving added.
+
 ## [3.42.1] - 2026-12-26
 
 Did it help? Answered with a rate, not a count.

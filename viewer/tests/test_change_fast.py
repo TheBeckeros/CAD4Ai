@@ -67,8 +67,8 @@ def test_workers_read_their_parts():
     assert set(some.got) == {"A", "B3"}
     a, b = collide.check(path, 0.5, parallel=False), None
     collide._init(path)
-    got = collide._job([("A", "B0"), ("B1", "B2")])
-    assert [r[2]["kind"] for r in got] == ["COLLISION", "clearance"] and len(a["collisions"]) == 1, (got, a, b)
+    got = [collide._job(p) for p in (("A", "B0"), ("B1", "B2"))]
+    assert [r["kind"] for r in got] == ["COLLISION", "clearance"] and len(a["collisions"]) == 1, (got, a, b)
 
 
 def test_version_later():

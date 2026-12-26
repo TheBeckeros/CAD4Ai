@@ -383,7 +383,8 @@ async function afterRebuildChecks() {
         else {
           const n = c.collisions.length;
           out.push(n ? `✗ ${n} colliding pair${n > 1 ? 's' : ''}: ${c.collisions.slice(0, 3).map(x => `${x.a}×${x.b} ${fmtn(x.overlap_mm3, 1)} mm³`).join(', ')}`
-                     : `✓ no collisions (${c.pairs_checked} pairs, B-rep)`);
+                     : `${c.unverified_n ? 'no collisions found' : '✓ no collisions'} (${c.pairs_checked} pairs, B-rep)`);
+          if (c.unverified_n) out.push(`✗ ${c.unverified_n} pair${c.unverified_n > 1 ? 's' : ''} not verified: ${c.unverified.slice(0, 3).map(x => `${x.a}×${x.b}`).join(', ')}`);
           if (c.expected_fastener_overlaps) out.push(`${c.expected_fastener_overlaps} fastener overlaps ignored`);
         }
       } catch (e) {

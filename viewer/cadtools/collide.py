@@ -10,6 +10,8 @@ What is NOT reported as a collision (listed apart, so nothing is hidden):
 - thread engagements by the CAD4Ai convention (screw = nominal diameter, tapped hole / nut = tap drill):
   the overlap is at most the ring between the two diameters over the engaged length. A screw through
   material with no hole, or in a hole smaller than the tap drill, is a real COLLISION.
+A pair that gives no result (the kernel fails or crashes, no end within 90 s, no memory left) is "unverified" and the check goes
+on (guarded.py); `complete` is False then, and no caller may say "no collisions".
 Incremental: every part gets a fingerprint (shape hash + placement; volume, area, box, centre for a part built
 in memory). Pairs whose two
 fingerprints are unchanged since the previous check of this model reuse the previous result, so after a
@@ -194,13 +196,32 @@ _W = {}
 
 
 def _init(step):
-    from . import native
+    import cadquery  # noqa: F401 - loading the kernel is not the time of the first pair
+    from . import attach, free, native  # noqa: F401
     _W["m"] = native.Some(step) if native.is_native(step) else {i.name: i for i in core.load(step)}
 
 
-def _job(pairs):
+def _job(pair):
     m = _W["m"]
-    return [(a, b, _measure(m[a], m[b])) for a, b in pairs]
+    return _measure(m[pair[0]], m[pair[1]])
+
+
+RISKY_FACES = 40000      # faces of one part times faces of the other: 200 x 200
+
+
+def _faces(shape):
+    from OCP.TopAbs import TopAbs_FACE
+    from OCP.TopExp import TopExp
+    from OCP.TopTools import TopTools_IndexedMapOfShape
+    m = TopTools_IndexedMapOfShape()
+    TopExp.MapShapes_s(shape, TopAbs_FACE, m)
+    return m.Extent()
+
+
+def _risky(a, b):
+    """May this pair take minutes? Then a worker measures it, which can be stopped; this process cannot stop itself."""
+    from . import free
+    return free.heavy(a.shape) or free.heavy(b.shape) or _faces(a.shape) * _faces(b.shape) > RISKY_FACES
 
 
 _FP = {}
@@ -297,6 +318,25 @@ def pair_results(step):
         return {}
 
 
+def _gave_up(step):
+    """{pair key: [time limit, why]} of the pairs a worker was stopped at: not waited for again after every export, only when
+    more time is allowed (CAD4AI_PAIR_SECONDS) or a part of the pair changed (then the key is another one)."""
+    try:
+        with open(_pairs_file(step), encoding="utf-8") as fh:
+            prev = json.load(fh)
+        return dict(prev.get("gave_up") or {}) if prev.get("v") == PAIRS_VERSION else {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def rule_verdict(c, ignore=True):
+    """(ok, [what is wrong]) of a "no collisions" rule on a check() result: a pair without a result is not a pass."""
+    bad = [f"{x['a']} x {x['b']} {x['overlap_mm3']} mm3" for x in c["collisions"] + ([] if ignore else c["fastener_overlaps"])]
+    if not bad:
+        bad = [f"not verified: {x['a']} x {x['b']} ({x['error']})" for x in c.get("unverified", [])]
+    return not bad, bad[:6]
+
+
 def check(step, limit=0.5, names=None, parallel=True):
     """limit: report clearances below this [mm]; names: only pairs involving these parts."""
     def go():
@@ -332,37 +372,47 @@ def check(step, limit=0.5, names=None, parallel=True):
                 if t_now is not None and t_then is not None and r.get("at") is not None:   # the pair moved as one
                     r["at"] = core.r([c + n - o for c, n, o in zip(r["at"], t_now, t_then)])
                 found.append(r)
+        from . import free, guarded
+        gave_up, limit_s, known_bad = _gave_up(step), guarded.seconds(), []
         for a, b in pairs:
             k = pk(a, b)
             if k in prev and isinstance(prev[k], dict):
                 reused += 1
                 take(a, b, prev[k])
+            elif k in gave_up and gave_up[k][0] >= limit_s:
+                known_bad.append({"a": a, "b": b, "error": gave_up[k][1]})
             else:
                 todo.append((a, b))
-        results = []
-        from . import free
+        m = {i.name: i for i in model}
         slow = len(todo) > 2 and sum(free.heavy(i.shape) for i in model) > 1      # freeform pairs take seconds each
-        if parallel and (len(todo) > 8 or slow) and core.spawn_safe():
-            n = max(1, min(len(todo) if slow else len(todo) // 4, (os.cpu_count() or 2) - 1, 6 if len(todo) <= 24 else 99))
+        risky = len(todo) <= 8 and any(_risky(m[a], m[b]) for a, b in todo)
+        got = None
+        if parallel and (len(todo) > 8 or slow or risky) and core.spawn_safe():
+            single = slow or risky
+            n = max(1, min(len(todo) if single else len(todo) // 4, (os.cpu_count() or 2) - 1, 6 if len(todo) <= 24 else 99))
             # pairs of one part stay together (a worker reads fewer shapes), in pieces small enough to share the slow ones out
-            size = 1 if slow else max(4, len(todo) // (4 * n) + 1)
+            size = 1 if single else max(4, len(todo) // (4 * n) + 1)
             chunks = [todo[i:i + size] for i in range(0, len(todo), size)]
-            from concurrent.futures import ProcessPoolExecutor
-            with ProcessPoolExecutor(max_workers=n, initializer=_init, initargs=(step,)) as ex:
-                for res in ex.map(_job, chunks):
-                    results += res
-        else:
-            m = {i.name: i for i in model}
-            results = [(a, b, _measure(m[a], m[b])) for a, b in todo]
+            try:
+                got = guarded.run(_job, chunks, n, _init, (step,), limit_s)
+            except (RuntimeError, OSError):       # no worker starts here: measured in this process
+                got = None
+        if got is None:
+            got = [guarded.attempt(lambda p: _measure(m[p[0]], m[p[1]]), p) for p in todo]
+        results = [(a, b, r) for (a, b), r in zip(todo, got)]
         # every pair measured before stays (another limit asks for it next time; a part that moved away and comes
         # back finds its pairs again); the oldest go when there are far more than the model has pairs
         store = {k: v for k, v in prev.items() if isinstance(v, dict)}
         if len(store) > max(20000, 6 * len(pairs)):
             store = dict(list(store.items())[-max(20000, 6 * len(pairs)):])
-        unverified = []
+        unverified, had = known_bad, dict(gave_up)
         for a, b, r in results:
+            gave_up.pop(pk(a, b), None)
             if r is None or r.get("error"):
-                # not computable: reported as unverified, never stored or counted as clear; tried again next time
+                # not computable: reported as unverified, never stored as a result or counted as clear; tried again next time,
+                # except a pair a worker had to be stopped at
+                if r and r.get("gave_up"):
+                    gave_up[pk(a, b)] = [limit_s, r["error"]]
                 unverified.append({"a": a, "b": b, "error": (r or {}).get("error", "distance not computed")})
                 continue
             r["fa"] = _who(fps[a])
@@ -371,13 +421,13 @@ def check(step, limit=0.5, names=None, parallel=True):
                 r["ta"] = list(t0)
             store[pk(a, b)] = r
             take(a, b, r)
-        if not names or store.keys() - prev.keys():
+        if not names or store.keys() - prev.keys() or gave_up != had:
             os.makedirs(os.path.dirname(pf), exist_ok=True)
             tmp = pf + f".{os.getpid()}.tmp"
             with open(tmp, "w", encoding="utf-8") as fh:
-                json.dump({"v": PAIRS_VERSION, "pairs": store}, fh)
+                json.dump({"v": PAIRS_VERSION, "pairs": store, "gave_up": dict(list(gave_up.items())[-500:])}, fh)
             os.replace(tmp, pf)
-        byname = {i.name: i for i in model}
+        byname = m
         from . import native
         man = native._model_manifest(native.folder_of(step))["shapes"] if native.is_native(step) else {}
         known = {}
@@ -441,5 +491,6 @@ def check(step, limit=0.5, names=None, parallel=True):
                 "self_overlaps": selfov,
                 "touching_n": len(touch), "touching": touch[:30], "clearance_below_limit": clear[:30],
                 "clearance_n": len(clear), "limit": limit,
-                "complete": not unverified, "unverified_n": len(unverified), "unverified": unverified[:20]}
+                "complete": not unverified, "unverified_n": len(unverified), "unverified": unverified[:20],
+                "unverified_parts": sorted({byname[u[k]].owner for u in unverified for k in "ab"})}
     return core.cached(step, "collide", f"{limit}|{names}", go)

@@ -1,6 +1,6 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.42.1 -->
+<!-- reviewed: 3.43.0 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
@@ -48,6 +48,7 @@ Every doubt is decided by four principles:
 | 3.35 | No waiting | a wish in words -> `where` -> warm build -> picture; sections of big models at full speed, hatched, dragged in the view |
 | 3.36 | It fits | every counterpart tool cut, filled with its part and measured; one standard for part, table and check; a shaft from a list; bearing life |
 | 3.39-3.42 | Only what changed | a rebuild makes only the geometry a change touches; every build leaves a time line up to the picture; a warm process ready after a pause; new shapes finished by helpers while the script goes on; `change` edits, checks and builds in one command |
+| 3.43 | One bad pair | a pair of parts that hangs, crashes or eats the memory costs only itself; a pair without a result is never "no collisions" |
 
 **The pattern (use it to predict):** every stage built a capability, then found it was not USED - the tables in 0 of
 102 models, the review loop never run, 17 of 49 commands untouched for 90 days, lessons left in scratch folders. The
@@ -72,6 +73,8 @@ Precision before width (3.36): on the real models all 10 findings of the standar
 real models before it ships, and the share of useful findings decides. Library and tables are DIN by default, ČSN on request.
 An effect is a rate, never a count (3.42.1): counts grow with the work, so self-enhance had called nearly every built idea "not working", and
 faults cut off with the end of a log "gone". Orientation, `can` and memory (3.10) did not cut web searches or scratch scripts by a third.
+Not built because the measurement said no (3.43): counterbores against their screw (29 of 59 saved models looked at: 4 counterbores, all of the right
+diameter) and keys shorter than the table's shortest (Ganter and Misumi sell 8x7 from 12 mm, our ČSN table begins at 20).
 Partial rebuild (3.39): the script always runs whole and known operations give shapes without geometry; tracking which function reads which
 parameter was dropped before it was built, the script's own arithmetic is 0.4 of 4.9 s.
 Dead ends (with the number that killed them): adaptive volume integration everywhere (40x slower), the mesh volume as
@@ -90,7 +93,7 @@ cuts of a script guessed and begun in another process (0 of 5 right, and its fac
 | F8 | "Build it", what is left: `bom`, `assembly` and `drawing` are done; `fits` and the assembly drawing are done too; missing: prices; `unfold` is done | P2, P3 | a design ends as something one can make | questions left before making (milling machine: 22) |
 | F9 | Done: every check names what it could not judge (`retain`, `access`, `function`, motion; `inspect` did already); nameless parts are known by shape (`alike.py`). Watch new checks for it | P3 | silent gaps mislead more than false alarms | seeded models with nothing recognised |
 | F3 | Command surface: merge / hide the unused (waits for the person's yes) | P1, P5 | fewer, clearer commands get used more | commands used / commands offered |
-| F4 | Standard first, wider. Done in 3.36: empty screw holes, bearing seats, plain bushes, own families found. Done in 3.37: a shaft seal the wrong way round, a shaft loose in its housing. Done in 3.38: 68 families against a second source, lengths nobody sells, property class in the bill. Next: counterbores against their screw, whether `shaft` is used in the next machine; a library part covered only by a prefix entry in parts.json (`"Y_"`) still gets no standard of its own | P2 | most custom parts are standard ones in disguise | `standard:` findings per model (solution memory) |
+| F4 | Standard first, wider. Done in 3.36: empty screw holes, bearing seats, plain bushes, own families found. Done in 3.37: a shaft seal the wrong way round, a shaft loose in its housing. Done in 3.38: 68 families against a second source, lengths nobody sells, property class in the bill. Next: whether `shaft` is used in the next machine; a library part covered only by a prefix entry in parts.json (`"Y_"`) still gets no standard of its own | P2 | most custom parts are standard ones in disguise | `standard:` findings per model (solution memory) |
 | F5 | A real project with the new tools: the container house V1 repair | all | real work finds what benchmarks do not | frictions logged, faults the person still finds |
 | F6 | Motion: distance screen for freeform hinges; cables bending in SolidCraft | P4 | | scenarios + benchmark rounds |
 
