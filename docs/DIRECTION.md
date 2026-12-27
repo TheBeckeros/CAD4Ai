@@ -1,6 +1,6 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.48.0 -->
+<!-- reviewed: 3.49.0 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
@@ -52,7 +52,7 @@ Every doubt is decided by four principles:
 | 3.44 | It carries | the loads of a design's life are listed first, then followed through every contact, screw and part to the weakest one |
 | 3.45 | It can be made, it does not bite | the process belongs to the part: what stops it, set-ups, operations, printed fits; gaps that a motion closes on a finger (ideas from Claude 3D Builds) |
 | 3.46 | As it is really made | work steps with a picture of every set-up; prints judged with walls, infill and layers; snap fits for three printers |
-| 3.47 | It falls | the force of a fall from its energy and how much the design gives; thin shells solved 9x faster; a page with the stress on the part that gives first (3.48) |
+| 3.47 | It falls | the force of a fall from its energy and how much the design gives; thin shells solved 9x faster; a page with the stress on the part that gives first (3.48); a first list of loads drafted from the model (3.49) |
 
 **The pattern (use it to predict):** every stage built a capability, then found it was not USED - the tables in 0 of
 102 models, the review loop never run, 17 of 49 commands untouched for 90 days, lessons left in scratch folders. The
@@ -93,7 +93,7 @@ cuts of a script guessed and begun in another process (0 of 5 right, and its fac
 | F1 | Effect of 3.10-3.20: done, the hypothesis failed (section 4). Next: the same for 3.24+ once it has 20 model sessions (8 on 2026-12-26) | P5 | short guidance and the check paths bring Claude to the library more often (2 -> 19 lookups per 1000 calls so far) | `benchmark/effect/measure.py` |
 | F0 | Compare 3.23, 3.24 and no plugin on `benchmark/designer/` (31 briefs, 11 areas, quick set of 9) with the current model | all | shorter guidance designs at least as well with fewer tokens | findings, library parts used, time, tokens; several runs each |
 | F2 | The review loop with agents: `cad-review` is now tools first, the loop is in `rounds.md`; cut the agents nobody starts (waits for the person's yes) | P3 | one independent look finds what matters, the counted rounds do not pay | faults found per review |
-| F7 | A "try it" scene: the product in use (loads, motion, a hand, the user's reach), not only drag along a joint. Done: tools at every screw, fingers at buttons, knobs and handles (`reach`), drawn in the viewer (Build window); standing and tipping over (`stand`); next: reach of a standing or seated person; strength in use is `loads` (3.44): watch whether sessions write the file | P4 | a person sees a wrong function in seconds | faults found before making |
+| F7 | A "try it" scene: the product in use (loads, motion, a hand, the user's reach), not only drag along a joint. Done: tools at every screw, fingers at buttons, knobs and handles (`reach`), drawn in the viewer (Build window); standing and tipping over (`stand`); next: reach of a standing or seated person; strength in use is `loads` (3.44, `--draft` since 3.49): watch whether sessions write the file | P4 | a person sees a wrong function in seconds | faults found before making |
 | F8 | "Build it", what is left: `bom`, `assembly` and `drawing` are done; `fits` and the assembly drawing are done too; missing: prices; `unfold` is done | P2, P3 | a design ends as something one can make | questions left before making (milling machine: 22) |
 | F9 | Done: every check names what it could not judge (`retain`, `access`, `function`, motion; `inspect` did already); nameless parts are known by shape (`alike.py`). Watch new checks for it | P3 | silent gaps mislead more than false alarms | seeded models with nothing recognised |
 | F10 | What Claude 3D Builds does better (`docs/design/2026-12-27-loads.md`): done: loads (3.44), how each part is made, pinch gaps (3.45), work steps, printed strength, snap fits (3.46). Next: a scene with real physics once it is shown which faults it finds | P3, P2 | decisions made before the shape beat checks after it | designs with loads.json; faults found by `loads` |

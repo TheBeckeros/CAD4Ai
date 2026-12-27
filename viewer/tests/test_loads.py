@@ -82,6 +82,7 @@ def test_bracket():
     assert net < p["ARM"]["MPa"] < 2 * net, p["ARM"]
     assert not r["loads"][0]["ok"] and r["loads"][1]["ok"] and r["weakest"]["part"] == "ARM" and r["weakest"]["load"] == "weight"
     t = loads.text(r)
+    assert "x the thickness" in t[0] and any("2x 22 Nm (class 8.8 assumed)" in x for x in t), t        # M8: T = 0.2 x 0.6 x 640 x 36.6 x 8
     assert "TOO WEAK" in t[0] and "ARM" in t[0] and any("estimated pass" in x for x in t) and "left out" in t[-1], t
     f = open(loads.page(m, os.path.join(tempfile.mkdtemp(), "l.html")), encoding="utf-8").read()
     assert f.count("data:image/png") == 2 and "too weak" in f and "estimated pass" in f and "http" not in f
@@ -150,6 +151,20 @@ def test_fall():
     assert not x["free"] and {p["part"] for p in x["parts"]} == {"LOW", "TOP"} and x["drop"]["N"] > 100, x
 
 
+def test_fall_of_a_loose_lid():
+    """A lid on thin legs does not make the fall of the box under it soft: the box lands as hard as without the lid."""
+    box = cq.Workplane().box(80, 40, 30)
+    lid = cq.Workplane().box(80, 40, 3).translate((0, 0, 40))
+    for x in (-35, 35):
+        lid = lid.union(cq.Workplane().box(2, 10, 24).translate((x, 0, 27)))
+    fall = {"loads": [{"name": "end", "on": "BOX", "at": "xmin", "drop_m": 1.0}]}
+    info = {n: {"material": "PETG", "process": "SLS print"} for n in ("BOX", "LID")}
+    a = loads.check(model("lidded", {"BOX": box, "LID": lid}, info, {**fall, "joined": ["BOX + LID"]}))["loads"][0]
+    b = loads.check(model("bare_box", {"BOX": box}, info, fall))["loads"][0]
+    near(a["drop"]["N"], b["drop"]["N"], 0.02, "the box with and without its lid")
+    assert [p["part"] for p in a["parts"]].count("BOX") == 1 and a["parts"][0]["part"] == "LID"       # and the legs of the lid are what breaks
+
+
 def test_rubber():
     """A rubber pad beside a steel post under one plate: the post carries, the pad is not judged as if it were steel."""
     parts = {"BASE": cq.Workplane().box(100, 40, 10), "POST": cq.Workplane().box(10, 40, 20).translate((-30, 0, 15)), "PAD": cq.Workplane().box(10, 40, 20).translate((30, 0, 15)),
@@ -191,6 +206,28 @@ def test_heel():
     on = (fr.pair == k) & (np.abs(fr.p[:, 1]) < 1)                     # the heel on the wall: 500 N x 275 mm = push x its depth under the pin
     push = np.abs(s["X"][on][:, 1])
     near(float(push @ (30 - fr.p[on][:, 2])), 500 * 275, 0.05, "moment of the heel about the pin")
+
+
+def test_draft():
+    """A first list by what the model is; it reads back, runs, and says that it is a guess."""
+    small = {"CASE": cq.Workplane().box(150, 50, 25), "KNOB": cq.Workplane().circle(8).extrude(12).translate((50, 0, 12.5))}
+    joint = [{"name": "KNOB", "type": "revolute", "parts": ["KNOB"], "origin": [50, 0, 12.5], "axis": [0, 0, 1], "min": 0, "max": 270}]
+    m = model("small", small, {n: {"material": "PETG"} for n in small}, None, joint)
+    d = loads.draft(m)
+    rows = {r["name"]: r for r in d["spec"]["loads"]}
+    assert rows["falls from the hand on its end"]["at"] == "xmin" and rows["falls flat"]["drop_m"] == 1 and "KNOB forced past its end" in rows and "KNOB pulled hard" in rows, rows
+    assert len(loads.read(m)["loads"]) == len(rows) and "held in the hand" in d["text"][0]
+    try:
+        loads.draft(m)
+    except ValueError as e:
+        assert "already" in str(e)                            # what somebody corrected is never written over
+    else:
+        raise AssertionError("written over")
+    r = loads.check(m)
+    assert r["guessed"] == len(rows) and any("guesses" in x for x in loads.text(r, 99))
+    big = {"FRAME": cq.Workplane().box(600, 400, 700).cut(cq.Workplane().box(540, 340, 700))}
+    names = [r["name"] for r in loads.draft(model("big", big, {"FRAME": {"material": "S235"}}, None), write=False)["spec"]["loads"]]
+    assert names == ["somebody leans on the top edge", "somebody sits or steps on it"], names
 
 
 def test_file():

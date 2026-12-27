@@ -626,6 +626,10 @@ def cmd_assembly(a):
 def cmd_loads(a):
     """What its life brings (<model>.loads.json), followed through every contact, screw and part."""
     from cadtools import loads
+    if a.draft:
+        d = loads.draft(a.step)
+        core.emit({k: v for k, v in d.items() if k != "spec"})
+        return
     r = loads.check(a.step)
     if a.out is not None:
         core.emit({"ok": True, "file": loads.page(a.step, a.out or None), "text": loads.text(r, 99)})
@@ -1091,6 +1095,7 @@ def main(argv=None):
     s.add_argument("parts", nargs="*")
     s.add_argument("--full", action="store_true", help="every figure")
     s = add("loads", cmd_loads, "step")
+    s.add_argument("--draft", action="store_true", help="write a first list of loads by what the model is, to be corrected")
     s.add_argument("--full", action="store_true", help="every part under every load")
     s.add_argument("--out", nargs="?", const="", help="an HTML page with a picture of the weakest part under each load")
     s = add("stand", cmd_stand, "step")

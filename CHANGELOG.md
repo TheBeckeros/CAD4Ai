@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.49.0] - 2026-12-27
+
+A first list, and what to do about it.
+
+### Added
+- **`loads M --draft`** writes a first list of loads by what the model is: a thing held in the hand falls and is squeezed, a thing that stands is
+  leaned and stepped on, joints are forced past their end, handles pulled hard. Every row stays marked as a guess until it is corrected, and an
+  existing list is never written over.
+- A part that is too weak says how much thicker it has to be there, and the report names the torque the screws need for the joint to hold.
+
+### Fixed
+- **A soft lid no longer makes a fall soft**: the part that lands stops by itself, and what hangs on it pulls at its own joints later.
+
 ## [3.48.0] - 2026-12-27
 
 See where it gives.
