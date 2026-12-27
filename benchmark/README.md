@@ -2,6 +2,7 @@
 
 | Folder | Measures |
 |---|---|
+| `loads/` | the stress in `cad4ai loads` against eleven textbook cases, and what the solver is wrong about |
 | `models/frezka/`, `models/legpress/` | big models: speed (`frezka/bench.py`, `cycle/`) and what the checks say about a real design |
 | `models/dum/` | container house (~2000 parts): the script and its libraries, a big real model |
 | `change_speed/` | from a change of a script to the picture; frames of the viewer with a section (the house, real graphics card) |
