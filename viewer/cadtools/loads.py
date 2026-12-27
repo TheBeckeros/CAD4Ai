@@ -975,29 +975,47 @@ def picture(fr, load, row, px=640):
     return b.getvalue()
 
 
-def page(step, out=None):
+WORDS = {"en": {"title": "does it carry its loads", "note": "An estimate by calculation, not a proof. Colours: blue idle, red the allowed stress and beyond; the ring marks the weakest spot.",
+                "none": "nothing carries it", "not": "not judged", "ok": "estimated pass", "bad": "too weak", "need": "factor {:g} needed ({})", "fall": "falls with about {} N", "free": "not held: {}",
+                "factor": "factor {:g}", "pull": "{} N pull", "INJURY": "breaking would hurt somebody", "USE": "use, also hard use", "MISHAP": "a rare accident",
+                "judge": "Not judged: {}", "left": "Left out: stress at radii smaller than the grid (up to 40 % more), blows beyond the force given, buckling of thin walls, heat, welds.",
+                "guess": "{} of the loads are guesses of the draft: put in the real ones.", "weak": "gives first at {} mm"},
+         "cs": {"title": "unese to, co má", "note": "Odhad výpočtem, ne důkaz. Barvy: modrá odpočívá, červená je na dovoleném napětí a nad ním; kroužek značí nejslabší místo.",
+                "none": "nic to nedrží", "not": "neposouzeno", "ok": "odhadem vyhoví", "bad": "příliš slabé", "need": "potřebný součinitel {:g} ({})", "fall": "dopadne silou asi {} N", "free": "nedrží: {}",
+                "factor": "součinitel {:g}", "pull": "tah {} N", "INJURY": "prasknutí by někoho zranilo", "USE": "běžné i nešetrné použití", "MISHAP": "vzácná nehoda",
+                "judge": "Neposouzeno: {}", "left": "Nezahrnuto: napětí v zaobleních menších než mřížka (až o 40 % vyšší), rázy nad zadanou sílu, boulení tenkých stěn, teplo, svary.",
+                "guess": "{} zatížení jsou jen odhady z návrhu: doplňte skutečná.", "weak": "povolí nejdřív v místě {} mm"}}
+
+
+def page(step, out=None, lang="en"):
     """One HTML file: every load with its verdict and a picture of the part that gives first."""
     import base64
     import html
-    r, spec, e = check(step), read(step), lambda v: html.escape(str(v))
+    r, spec, e, t = check(step), read(step), lambda v: html.escape(str(v)), WORDS[lang]
     if r.get("missing"):
         raise ValueError(r["missing"])
     fr, name = frame(step, spec), os.path.basename(core.side_base(step))
-    L = [f"<!doctype html><meta charset=utf-8><title>{e(name)}: loads</title><style>body{{font:14px/1.5 'Segoe UI',system-ui,sans-serif;margin:24px auto;max-width:980px;padding:0 16px;"
+    L = [f"<!doctype html><meta charset=utf-8><title>{e(name)}: {t['title']}</title><style>body{{font:14px/1.5 'Segoe UI',system-ui,sans-serif;margin:24px auto;max-width:980px;padding:0 16px;"
          "color:#1b1e24;background:#fff}h1{font-size:21px;margin:0}h2{font-size:15px;margin:0 0 4px}section{display:flex;gap:20px;border-top:1px solid #dfe2e8;padding:14px 0;flex-wrap:wrap;"
          "break-inside:avoid}img{width:400px;max-width:100%;border:1px solid #dfe2e8}p{margin:2px 0;color:#5a6170}td{padding:1px 12px 1px 0}.bad{color:#b3261e;font-weight:600}.ok{color:#22713a;font-weight:600}"
-         f".bar{{height:8px;width:260px;background:linear-gradient(90deg,{','.join('rgb%s' % (c,) for c in RAMP)})}}</style><h1>{e(name)}: does it carry its loads</h1>"
-         "<p>An estimate by calculation, not a proof. Colours: blue idle, red the allowed stress and beyond; the ring marks the weakest spot.</p><div class=bar></div>"]
+         f".bar{{height:8px;width:260px;background:linear-gradient(90deg,{','.join('rgb%s' % (c,) for c in RAMP)})}}</style><h1>{e(name)}: {t['title']}</h1>"
+         f"<p>{t['note']}</p><div class=bar></div>"]
     for load, row in zip(spec["loads"], r["loads"]):
         png = None if row["free"] else picture(fr, load, row)
-        verdict = ("nothing carries it" if row["free"] else "not judged" if not row["parts"] else "estimated pass" if row["ok"] else "too weak")
+        verdict = t["none" if row["free"] else "not" if not row["parts"] else "ok" if row["ok"] else "bad"]
+        spot = next((p for p in row["parts"] if "MPa" in p and p.get("at")), None)
         L.append("<section>" + (f"<img alt='' src='data:image/png;base64,{base64.b64encode(png).decode()}'>" if png else "")
-                 + f"<div><h2>{e(row['name'])}</h2><p><span class={'ok' if row['ok'] else 'bad'}>{verdict}</span>, factor {row['margin']:g} needed ({e(row['kind'])})</p>"
-                 + (f"<p>falls with about {row['drop']['N']} N</p>" if (row.get("drop") or {}).get("N") else "")
-                 + (f"<p>not held: {e(', '.join(row['free'][:8]))}</p>" if row["free"] else "")
-                 + "<table>" + "".join(f"<tr><td>{e(p['part'])}</td><td>factor {p['factor']:g}</td><td>{e(str(p['MPa']) + ' MPa' if 'MPa' in p else str(p['axial_N']) + ' N pull')}</td></tr>"
+                 + f"<div><h2>{e(row['name'])}</h2><p><span class={'ok' if row['ok'] else 'bad'}>{verdict}</span>, {t['need'].format(row['margin'], t[row['kind']])}</p>"
+                 + (f"<p>{t['fall'].format(row['drop']['N'])}</p>" if (row.get("drop") or {}).get("N") else "")
+                 + (f"<p>{e(t['free'].format(', '.join(row['free'][:8])))}</p>" if row["free"] else "")
+                 + (f"<p>{e(spot['part'])} {t['weak'].format(', '.join(f'{x:g}' for x in spot['at']))}</p>" if spot and png else "")
+                 + "<table>" + "".join(f"<tr><td>{e(p['part'])}</td><td>{t['factor'].format(p['factor'])}</td><td>{e(str(p['MPa']) + ' MPa' if 'MPa' in p else t['pull'].format(p['axial_N']))}</td></tr>"
                                        for p in row["parts"][:6]) + "</table></div></section>")
-    L += [f"<p>{e(x[7:])}</p>" for x in text(r, 99) if x.startswith(("loads: not judged", "loads: left out", "loads: joined"))]
+    if r.get("guessed"):
+        L.append(f"<p><b>{t['guess'].format(r['guessed'])}</b></p>")
+    if r["not_judged"]:
+        L.append(f"<p>{e(t['judge'].format('; '.join(f'{k} ({v})' for k, v in list(r['not_judged'].items())[:12])))}</p>")
+    L.append(f"<p>{t['left']}</p>")
     p = out or os.path.join(core.out_dir(step, "loads"), f"{name}.html")
     with open(p, "w", encoding="utf-8") as f:
         f.write("\n".join(L))

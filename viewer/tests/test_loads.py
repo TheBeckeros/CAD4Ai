@@ -86,6 +86,8 @@ def test_bracket():
     assert "TOO WEAK" in t[0] and "ARM" in t[0] and any("estimated pass" in x for x in t) and "left out" in t[-1], t
     f = open(loads.page(m, os.path.join(tempfile.mkdtemp(), "l.html")), encoding="utf-8").read()
     assert f.count("data:image/png") == 2 and "too weak" in f and "estimated pass" in f and "http" not in f
+    f = open(loads.page(m, os.path.join(tempfile.mkdtemp(), "c.html"), "cs"), encoding="utf-8").read()
+    assert "příliš slabé" in f and "odhadem vyhoví" in f and "too weak" not in f and "ARM povolí nejdřív" in f
     near(p["ARM"]["MPa"] / {x["part"]: x for x in r["loads"][1]["parts"]}["ARM"]["MPa"], 10, 0.15, "a tenth of the load")
     # without its screws nothing carries the arm; glued it does
     two = {k: v for k, v in bracket().items() if k in ("BLOCK", "ARM")}

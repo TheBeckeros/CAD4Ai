@@ -511,7 +511,7 @@ class Handler(BaseHTTPRequestHandler):
                 with tempfile.TemporaryDirectory(prefix="cad4ai_pg_") as tmp:
                     out = os.path.join(tmp, "v.html")
                     r = subprocess.run([sys.executable, "-B", os.path.join(HERE, "cad4ai.py"), what, step, *([part] if part else []), "--out", out,
-                                        *([] if what == "loads" else ["--lang", "cs" if lang == "cs" else "en"])], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                        "--lang", "cs" if lang == "cs" else "en"], capture_output=True, text=True, encoding="utf-8", errors="replace",
                                        timeout=900, creationflags=0x08000000 if os.name == "nt" else 0)
                     if os.path.isfile(out):
                         return self._file(out, "text/html; charset=utf-8")

@@ -632,7 +632,7 @@ def cmd_loads(a):
         return
     r = loads.check(a.step)
     if a.out is not None:
-        core.emit({"ok": True, "file": loads.page(a.step, a.out or None), "text": loads.text(r, 99)})
+        core.emit({"ok": True, "file": loads.page(a.step, a.out or None, a.lang), "text": loads.text(r, 99)})
         return
     core.emit({**r, "text": loads.text(r, 99)} if a.full or r.get("missing") else {"ok": True, "text": loads.text(r, 99), "weakest": r["weakest"]})
 
@@ -1107,6 +1107,7 @@ def main(argv=None):
     s.add_argument("--draft", action="store_true", help="write a first list of loads by what the model is, to be corrected")
     s.add_argument("--full", action="store_true", help="every part under every load")
     s.add_argument("--out", nargs="?", const="", help="an HTML page with a picture of the weakest part under each load")
+    s.add_argument("--lang", choices=("en", "cs"), default="en")
     s = add("stand", cmd_stand, "step")
     s.add_argument("--load", action="append", metavar="PART=KG", help="a weight on top of a part (a drawer that is full, a person on a seat); repeat")
     s = add("unfold", cmd_unfold, "step", "part")

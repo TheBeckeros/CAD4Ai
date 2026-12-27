@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.53.0] - 2026-12-27
+
+### Added
+- **`hazard` judges cranks**: the crank, its rod and its slider move together over a whole turn, each against all that does not move with it.
+- The page of `loads --out` in Czech (`--lang cs`), with the weakest place in words; the viewer opens it in the language of the Build window.
+
 ## [3.52.1] - 2026-12-27
 
 ### Changed

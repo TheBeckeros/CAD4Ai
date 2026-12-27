@@ -3,7 +3,8 @@
 A place is a trap when the gap is wide enough at some moment for the finger (hand, body) to go in, one gets there from outside, and the motion
 then closes it below the gap that ISO 13854 leaves for that part of the body. What drives the joint decides how bad it is: say it in motion.json
 or parts.json as "force_N" (or "driven": true for a motor); a lid that a person closes by hand still pinches, only softly.
-A joint is moved alone, so a part that moves by another joint is no obstacle, and a linkage (a crank with its rod) is named as not judged.
+A joint is moved alone, so a part that moves by another joint is no obstacle; a crank, its rod and its slider move together. A linkage of another
+kind is named as not judged.
 Not seen here: shearing between edges that pass each other closely, belts and gears drawing in, heat, sharp edges.
 """
 import json
@@ -74,8 +75,14 @@ def check(step, points=700):
         moving = {str(p).split("#")[0] for j in joints for p in j["parts"]}
         linked = {str(j.get("name")) for j in joints if (j.get("drive") or {}).get("crank")}
         linked |= {str((j.get("drive") or {}).get("joint") or (j.get("drive") or {}).get("by") or "") for j in joints if str(j.get("name")) in linked} - {""}
+        done = set()
         for j in joints:
-            if str(j.get("name")) in linked:
+            follow = [f for f in joints if (f.get("drive") or {}).get("crank") and (f["drive"].get("joint") or f["drive"].get("by")) == j.get("name")]
+            if follow and _linkage(traps, j, follow, model, info, points):
+                linked -= {str(x.get("name")) for x in (j, *follow)}
+                done |= {str(x.get("name")) for x in (j, *follow)}
+        for j in joints:
+            if str(j.get("name")) in linked | done:
                 continue
             names = {str(p).split("#")[0] for p in j["parts"]}
             lo, hi, home = float(j.get("min") or 0), float(j.get("max") or 0), float(j.get("home") or 0)
@@ -105,7 +112,8 @@ def check(step, points=700):
                         if h and h[0][0] < 600:
                             gap[s, k], hit[s, k] = h[0][0] * abs(float(face[h[0][1]] @ d[k])), h[0][1]       # across the gap, not along the way
                 order = range(STEPS) if way == 1 else range(STEPS - 1, -1, -1)
-                _closing(traps, j, gap, hit, at, speed * way, list(order), mw[K], rw, M, R, poses, info, dfm)
+                _closing(traps, j, gap, hit, at, speed * way, list(order), mw[K], rw,
+                         lambda s, poses=poses, R=R, M=M: dfm._Rays(np.concatenate([R, M @ poses[s][:3, :3].T + poses[s][:3, 3]])), info)
                 gap[:], hit[:] = np.inf, -1
         best, rank = {}, {b[0]: k for k, b in enumerate(BODY)}
         for t in traps:                                        # one line for a joint, a neighbour and a part of the body
@@ -120,8 +128,8 @@ def check(step, points=700):
     return core.cached(step, "hazard", f"{points}|{core.side_stamp(step, '.motion.json')}|{core.side_stamp(step, '.parts.json')}", go)
 
 
-def _closing(traps, j, gap, hit, at, way, order, mover, still, M, R, poses, info, dfm):
-    """The places where a gap wide enough to go in shrinks below what the body needs."""
+def _closing(traps, j, gap, hit, at, way, order, mover, still, world, info):
+    """The places where a gap wide enough to go in shrinks below what the body needs. world(s): the rays of everything at pose s."""
     g = gap[order]
     for what, thick, needs in BODY:
         for k in np.nonzero(np.isfinite(g).sum(0) >= 2)[0]:
@@ -135,15 +143,86 @@ def _closing(traps, j, gap, hit, at, way, order, mover, still, M, R, poses, info
                 continue
             si, se = order[s[a]], order[s[b]]
             mid = at[si, k] + way[si, k] * min(v[a] / 2, thick)
-            T = poses[si]
-            rays = dfm._Rays(np.concatenate([R, M @ T[:3, :3].T + T[:3, 3]]))
-            if not _reachable(rays, mid, way[si, k], thick):
+            if not _reachable(world(si), mid, way[si, k], thick):
                 continue
             part = str(mover[k])
             q = {**core._info_for(info, part), **{x: j[x] for x in ("driven", "force_N") if x in j}}
             traps.append({"joint": j.get("name"), "part": part, "by": str(still[hit[se, k]]), "what": what, "opens": round(float(v[a])), "closes": round(float(v[b]), 1),
                           "needs": needs, "at": core.r(at[se, k].tolist(), 1), "driven": bool(q.get("driven") or q.get("motor")), "force_N": q.get("force_N")})
             break                                              # the first place says it; the next part of the body
+
+
+def _crank(c, deg):
+    """4x4 of the slider and of the rod when the crank has turned by `deg`: the pin goes round, the wrist stays on its line, the rod keeps its length."""
+    from .stand import _matrix
+    o, ax, pin, wrist, line = (np.array(c[k], float) for k in ("center", "axis", "pin", "wrist", "slide"))
+    ax, line = ax / np.linalg.norm(ax), line / np.linalg.norm(line)
+    T = _matrix({"type": "revolute", "axis": ax, "origin": o.tolist()}, deg)
+    p, long = T[:3, :3] @ pin + T[:3, 3], np.linalg.norm(wrist - pin)
+    d = wrist - p
+    b = d @ line
+    q = b * b - (d @ d - long * long)
+    if q < 0:
+        return None                                            # it does not go round
+    x = -b + np.sqrt(q) * (1 if (wrist - pin) @ line >= 0 else -1)
+    slider = np.eye(4)
+    slider[:3, 3] = line * x
+    e, f = wrist - pin, wrist + line * x - p
+    turn = np.degrees(np.arctan2(np.cross(e, f) @ ax, e @ f))
+    rod = _matrix({"type": "revolute", "axis": ax, "origin": pin.tolist()}, turn)
+    rod[:3, 3] += p - pin
+    return slider, rod
+
+
+def _linkage(traps, driver, followers, model, info, points, steps=24):
+    """A crank with what hangs on it, all moving at once; every part against all that do not move with it. False when it is of another kind."""
+    from . import dfm, stand
+    if driver.get("type") != "revolute" or any(not (f["drive"].get("crank") or {}).get("wrist") for f in followers):
+        return False
+    role = {str(p).split("#")[0]: 0 for p in driver["parts"]}
+    for k, f in enumerate(followers, 1):
+        role.update({str(p).split("#")[0]: k for p in f["parts"]})
+    span = min(float(driver.get("max") or 360) - float(driver.get("min") or 0), 360.0)
+    poses = []
+    for v in np.linspace(0, span, steps, endpoint=span < 359):
+        T = [stand._matrix(driver, v)]
+        for f in followers:
+            two = _crank(f["drive"]["crank"], v)
+            if two is None:
+                return False
+            T.append(two[1 if f["drive"].get("out") == "rod" else 0])
+        poses.append([*T, np.eye(4)])                          # the last one stands still
+    if poses and span >= 359:
+        poses.append(poses[0])
+    A, who = _soup(model)
+    kind = np.array([role.get(n, len(followers) + 1) for n in who])
+    P, N, K = _points(A[kind <= len(followers)], points)
+    own, pk = who[kind <= len(followers)][K], kind[kind <= len(followers)][K]
+    put = lambda X, k, T: np.einsum("nij,nj->ni", np.array([t[:3, :3] for t in T])[k], X) + np.array([t[:3, 3] for t in T])[k]  # noqa: E731
+    at, nor = np.array([put(P, pk, T) for T in poses]), np.array([np.einsum("nij,nj->ni", np.array([t[:3, :3] for t in T])[pk], N) for T in poses])
+    world, face = [], []
+    for T in poses:
+        W = np.stack([put(A[:, c], kind, T) for c in range(3)], 1)
+        n = np.cross(W[:, 1] - W[:, 0], W[:, 2] - W[:, 0])
+        world.append(dfm._Rays(W))
+        face.append(n / np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None])
+    gap, hit = np.full(at.shape[:2], np.inf), np.full(at.shape[:2], -1)
+    move = np.gradient(at, axis=0)
+    size = np.linalg.norm(move, axis=2)
+    d = move / np.maximum(size, 1e-9)[:, :, None]
+    for way in (1, -1):
+        for s in range(len(poses)):
+            for k in np.nonzero(((way * d[s] * nor[s]).sum(1) > 0.5) & (size[s] > 1e-6))[0]:
+                for far, t in world[s].hits(at[s, k] + 0.01 * nor[s, k], way * d[s, k]):
+                    if far > 600:
+                        break
+                    if kind[t] != pk[k]:
+                        gap[s, k], hit[s, k] = far * abs(float(face[s][t] @ d[s, k])), t
+                        break
+        order = list(range(len(poses))) if way == 1 else list(range(len(poses) - 1, -1, -1))
+        _closing(traps, driver, gap, hit, at, d * way, order, own, who, lambda s: world[s], info)
+        gap[:], hit[:] = np.inf, -1
+    return True
 
 
 def text(r, limit=6):
