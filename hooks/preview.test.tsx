@@ -263,7 +263,7 @@ test('a model the user opened goes with the next message, once', async ($, on) =
   expect(seen[0]!.join()).toContain('plate.py')
   expect(seen[1]!.length).toBe(0)
   expect(seen[2]!.join()).toContain('cad4ai retrace')
-  expect(seen[2]!.join()).toContain('bought.py')
+  expect(seen[2]!.join()).toContain('bought_param.py')
 })
 
 test('/CAD4Ai answers with a context list (the host refuses a plain string)', async ($, on) => {
