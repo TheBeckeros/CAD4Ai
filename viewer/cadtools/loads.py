@@ -19,6 +19,7 @@ Parts are rigid bodies here and contacts push but do not pull (threads, joined a
 balance under what its neighbours do to it (fem.free_body). An estimate: the forces share themselves by the size of the contacts.
 """
 import fnmatch
+import hashlib
 import json
 import math
 import os
@@ -595,6 +596,19 @@ def _screw_stress(q, P, F):
     return worst
 
 
+def _same(fr, job):
+    """What the answer for a part depends on: its shape where it stands, its material, and its forces to three digits."""
+    name, mech, P, F, body, printed = job
+    fp = [str(getattr(i, "fp", None) or "") for i in fr.model if i.owner == name]
+    if not all(fp):
+        return None
+    size = max(float(np.abs(F).max()), 1e-6)
+    pts = np.c_[np.round(P, 2), np.round(F / size, 3)] + 0.0
+    pts = pts[np.lexsort(pts.T)]
+    return "|".join([*sorted(fp), repr(tuple(float(f"{x:.4g}") for x in mech[:2])), f"{size:.3g}", str([float(f"{x:.3g}") for x in body] if body else None),
+                     json.dumps(printed, sort_keys=True, default=str), hashlib.sha1(pts.tobytes()).hexdigest()])
+
+
 def frame(step, spec):
     """The model as a Frame, ready to take loads."""
     from . import attach
@@ -668,16 +682,24 @@ def check(step):
                 if drop and hit:                              # what lands stops first and by itself; the rest pulls at it later, through its joints
                     alone[len(jobs)] = (float(fr.kg[fr.ix[n]]), row)
                     jobs.append((row, n, mech, cut, known, (n, mech, hit[0][0], hit[0][1], None, pr)))
-        got = None
-        if len(jobs) > 4 and core.spawn_safe():            # starting the workers costs as much as four parts
-            n = min(len(jobs), max(1, (os.cpu_count() or 2) // 2))
+        kept = guarded.Kept("loads", core.module_version("fem"))
+        keys = [_same(fr, j[5]) for j in jobs]
+        got = [kept.get(k) if k else None for k in keys]
+        todo, new = [k for k, g in enumerate(got) if g is None], None
+        if len(todo) > 4 and core.spawn_safe():            # starting the workers costs as much as four parts
+            n = min(len(todo), max(1, (os.cpu_count() or 2) // 2))
             try:
-                got = guarded.run(_part_job, [[j[5]] for j in jobs], n, _init, (step,))
+                new = guarded.run(_part_job, [[jobs[k][5]] for k in todo], n, _init, (step,))
             except (RuntimeError, OSError):
-                got = None
-        if got is None:
-            _init(step)
-            got = [guarded.attempt(_part_job, j[5]) for j in jobs]
+                new = None
+        if new is None:
+            if todo:
+                _init(step)
+            new = [guarded.attempt(_part_job, jobs[k][5]) for k in todo]
+        for k, g in zip(todo, new):
+            got[k] = g
+            if keys[k] and not g.get("error"):
+                kept.put(keys[k], g)
         failed = False
         for k, ((row, *_), r) in enumerate(zip(jobs, got)):
             if "drop" in row and k not in alone:

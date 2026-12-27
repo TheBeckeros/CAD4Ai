@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.49.1] - 2026-12-27
+
+### Changed
+- `make` and `loads` keep the answer for every part: an export that changed one part works out that one (`make` on an engine 7.8 s to 0.7 s).
+
 ## [3.49.0] - 2026-12-27
 
 A first list, and what to do about it.

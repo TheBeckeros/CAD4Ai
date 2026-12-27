@@ -68,6 +68,42 @@ def used(pid):
         return 0
 
 
+class Kept:
+    """Answers about single parts, kept over exports: a part that did not change is not worked out again. One JSON file per answer, named by what
+    it depends on; the oldest go when there are many."""
+
+    def __init__(self, kind, version, limit=4000):
+        from . import core
+        self.dir, self.version, self.limit, self.made = os.path.join(core.CACHE, "parts_" + kind), str(version), limit, 0
+
+    def _file(self, key):
+        import hashlib
+        return os.path.join(self.dir, hashlib.sha1(f"{self.version}|{key}".encode()).hexdigest()[:24] + ".json")
+
+    def get(self, key):
+        import json
+        try:
+            with open(self._file(key), encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return None
+
+    def put(self, key, value):
+        import json
+        from . import fsutil
+        os.makedirs(self.dir, exist_ok=True)
+        if not self.made:
+            old = [f.path for f in os.scandir(self.dir) if f.name.endswith(".json")]
+            if len(old) > self.limit:
+                for f in sorted(old, key=lambda f: os.path.getmtime(f) if os.path.exists(f) else 0)[:len(old) // 4]:
+                    try:
+                        os.remove(f)
+                    except OSError:
+                        pass
+        self.made += 1
+        fsutil.atomic_write(self._file(key), json.dumps(value))
+
+
 def attempt(fn, job):
     """fn(job), or {"error": ...}: one failing job says so and does not end the others."""
     try:

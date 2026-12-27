@@ -389,7 +389,8 @@ def printed_fits(step, printed, model):
 def check(step, parts=None):
     """{"parts": [{part, n, material, process, said, ok, why, do, other}], "fits": [...], "unsaid": n}"""
     def go():
-        from . import native, standard
+        from . import guarded, native, standard
+        kept = guarded.Kept("make", core.module_version(__name__))
         info, model = core.parts_info(step), core.load(step)
         want = {i.name for i in core.find(model, parts)} if parts else None
         shapes = native._model_manifest(native.folder_of(step))["shapes"] if native.is_native(step) else {}
@@ -416,7 +417,12 @@ def check(step, parts=None):
                 seen[key]["n"] += 1
                 continue
             try:
-                can = shape_of(i.shape, up)
+                fpk = f"{getattr(i, 'fp', None)}|{up}"
+                can = kept.get(fpk) if getattr(i, "fp", None) else None
+                if can is None:
+                    can = shape_of(i.shape, up)
+                    if getattr(i, "fp", None):
+                        kept.put(fpk, can)
             except Exception as e:  # noqa: BLE001 - one odd shape must not hide the others
                 seen[key] = {"part": name, "n": 1, "material": d.get("material"), "process": said, "said": bool(said), "ok": None, "why": [f"not judged: {e if type(e) is ValueError else type(e).__name__}"[:120]], "do": []}
                 rows.append(seen[key])

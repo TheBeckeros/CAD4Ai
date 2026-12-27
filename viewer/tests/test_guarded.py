@@ -110,6 +110,55 @@ def test_check_goes_on():
     assert core.cached and collide.rule_verdict(r) == (True, [])
 
 
+def test_kept():
+    """An answer about a part comes back for the same key and version, not for another; many old ones go."""
+    k = guarded.Kept("test", 1, limit=8)
+    assert k.get("a") is None
+    k.put("a", {"x": 1})
+    assert k.get("a") == {"x": 1} and guarded.Kept("test", 2).get("a") is None
+    for n in range(20):
+        k.put(n, n)
+    guarded.Kept("test", 1, limit=8).put("last", 0)
+    assert len(os.listdir(k.dir)) < 20 and guarded.Kept("test", 1).get("last") == 0
+
+
+def test_a_changed_model_keeps_the_rest():
+    """One part changed: make and loads work out that one, the answers for the others are the same as before."""
+    import cadquery as cq
+    from cadtools import core, fem, loads, make, native
+    d = tempfile.mkdtemp()
+    p, count = os.path.join(d, "m.cad4ai"), []
+
+    def build(w):
+        a = cq.Assembly(name="m")
+        a.add(cq.Workplane().box(60, 40, 10), name="LOW")
+        a.add(cq.Workplane().box(60, w, 10).translate((0, 0, 10)), name="TOP")
+        a.add(cq.Workplane().box(20, 20, 20).translate((200, 0, 5)), name="ASIDE")
+        native.save(a, p)
+    for ext, x in (("parts", {"parts": {n: {"material": "S235"} for n in ("LOW", "TOP", "ASIDE")}}),
+                   ("loads", {"joined": ["LOW + TOP"], "loads": [{"name": "a", "on": "TOP", "at": "zmax", "N": [0, 0, -900]}, {"name": "b", "on": "ASIDE", "at": "zmax", "N": [0, 0, -500]}]})):
+        with open(os.path.join(d, f"m.{ext}.json"), "w", encoding="utf-8") as f:
+            json.dump(x, f)
+    real, one = fem.free_body, make.shape_of
+    fem.free_body = lambda *a, **k: count.append("fem") or real(*a, **k)
+    make.shape_of = lambda *a, **k: count.append("make") or one(*a, **k)
+    try:
+        core._SPAWN_SAFE = False                         # in this process, where the calls are counted
+        build(36)
+        make.check(p)
+        a = loads.check(p)
+        first = (count.count("make"), count.count("fem"))
+        count.clear()
+        build(30)
+        make.check(p)
+        b = loads.check(p)
+        assert first[0] == 3 and count.count("make") == 1 and 0 < count.count("fem") < first[1], (first, count)
+        same = [[q for q in x["loads"][1]["parts"] if q["part"] == "ASIDE"] for x in (a, b)]
+        assert same[0] == same[1] and same[0], same
+    finally:
+        fem.free_body, make.shape_of, core._SPAWN_SAFE = real, one, None
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):
