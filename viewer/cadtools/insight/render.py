@@ -10,6 +10,7 @@ scan(step, folder)                           the full visual scan: gestalt views
                                              each image's grid cells to the solids seen there
 Pictures carry a scale bar, an up arrow and (for the critic) a lettered grid; no part labels.
 """
+import glob
 import hashlib
 import json
 import math
@@ -37,18 +38,25 @@ def _unit(v):
 
 _PROBE = "import vtk; w = vtk.vtkRenderWindow(); w.SetOffScreenRendering(1); w.Render(); w.Finalize()"
 _can = None
+_drawn = []
 
 
 def can_vtk():
     """VTK can draw on this computer. Without a graphics driver (a server, a bare virtual machine) it does not raise but
-    takes the whole process down, so it is tried in a process of its own; a yes is remembered, a no for a day."""
+    takes the whole process down, so it is tried in a process of its own and the answer kept for a day. A driver can also break
+    later (an update): a process that went down while drawing leaves its "trying" file behind, and the answer is no from then on."""
     global _can
     if _can is None:
-        mark = os.path.join(core.CACHE, "vtk-" + hashlib.sha1(sys.executable.encode()).hexdigest()[:8])
+        mark = _mark()
+        left = [f for f in glob.glob(mark + ".*.trying") if time.time() - _age(f) > 20]
+        if left:
+            fsutil.atomic_write(mark, "no")
+            for f in left:
+                _drop(f)
         try:
             with open(mark, encoding="utf-8") as f:
                 said = f.read()
-            _can = said == "yes" or (None if time.time() - os.path.getmtime(mark) > 86400 else False)
+            _can = None if time.time() - os.path.getmtime(mark) > 86400 else said == "yes"
         except OSError:
             pass
         if _can is None:
@@ -59,6 +67,24 @@ def can_vtk():
                 _can = False
             fsutil.atomic_write(mark, "yes" if _can else "no")
     return _can
+
+
+def _mark():
+    return os.path.join(core.CACHE, "vtk-" + hashlib.sha1(sys.executable.encode()).hexdigest()[:8])
+
+
+def _age(f):
+    try:
+        return os.path.getmtime(f)
+    except OSError:
+        return time.time()
+
+
+def _drop(f):
+    try:
+        os.remove(f)
+    except OSError:
+        pass
 
 
 def _draw_plain(items, cams, size, flat=False):
@@ -169,7 +195,16 @@ def draw(items, cams, size, flat=False):
         c.SetViewUp(*_unit(cam["up"]))
         c.SetParallelScale(cam["half_h"])
         c.SetClippingRange(1, dist * 3)
-        rw.Render()
+        if not _drawn:                                        # the first picture of this process may take it down
+            trying = f"{_mark()}.{os.getpid()}.trying"
+            os.makedirs(os.path.dirname(trying), exist_ok=True)
+            with open(trying, "w", encoding="utf-8"):
+                pass
+            rw.Render()
+            _drop(trying)
+            _drawn.append(True)
+        else:
+            rw.Render()
         w2i = vtk.vtkWindowToImageFilter()
         w2i.SetInput(rw)
         w2i.SetInputBufferTypeToRGB()

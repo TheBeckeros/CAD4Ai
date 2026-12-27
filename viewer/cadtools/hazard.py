@@ -107,12 +107,14 @@ def check(step, points=700):
                 order = range(STEPS) if way == 1 else range(STEPS - 1, -1, -1)
                 _closing(traps, j, gap, hit, at, speed * way, list(order), mw[K], rw, M, R, poses, info, dfm)
                 gap[:], hit[:] = np.inf, -1
-        best = {}
+        best, rank = {}, {b[0]: k for k, b in enumerate(BODY)}
         for t in traps:                                        # one line for a joint, a neighbour and a part of the body
             key = (t["joint"], t["by"], t["what"])
             if key not in best or t["closes"] < best[key]["closes"]:
                 best[key] = t
-        rank = {b[0]: k for k, b in enumerate(BODY)}
+        for t in list(best.values()):                          # where a hand is caught, a finger is too: said once
+            if any(b["joint"] == t["joint"] and b["by"] == t["by"] and rank[b["what"]] > rank[t["what"]] and b["closes"] <= t["closes"] + 5 for b in best.values()):
+                del best[(t["joint"], t["by"], t["what"])]
         out = sorted(best.values(), key=lambda t: (not t["driven"], -rank[t["what"]], t["closes"]))
         return {"ok": True, "joints": len(joints), "traps": out, "not_judged": sorted(linked)}
     return core.cached(step, "hazard", f"{points}|{core.side_stamp(step, '.motion.json')}|{core.side_stamp(step, '.parts.json')}", go)

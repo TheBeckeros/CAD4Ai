@@ -35,7 +35,7 @@ def test_press():
     t = press(40, 2, driven=True)
     assert [x["what"] for x in t] == ["finger"] and t[0]["closes"] < 6 and t[0]["by"] == "TABLE" and t[0]["driven"], t
     assert "crushed" in hazard.text({"traps": t})[0] and "pinched" in hazard.text({"traps": press(40, 2)})[0]
-    assert {x["what"] for x in press(150, 5)} == {"finger", "hand"}
+    assert {x["what"] for x in press(150, 5)} == {"hand"}              # a finger is caught there too: said once
     assert {x["what"] for x in press(60, 30)} == {"hand"}          # wide enough for a finger to the end, not for the hand
     assert press(8, 1) == []                         # nothing gets in
     assert press(5, 0.5) == []
@@ -52,7 +52,7 @@ def test_lid():
     """A lid that shuts on its box pinches at the rim; one that only turns away from everything does not."""
     box = B(200, 150, 80, (100, 0, -40)).cut(B(180, 130, 80, (100, 0, -30)))
     t = model({"BOX": box, "LID": B(200, 150, 6, (100, 0, 3))}, {"type": "revolute", "parts": ["LID"], "axis": [0, -1, 0], "min": 0, "max": 80})
-    assert "finger" in {x["what"] for x in t} and t[0]["part"] == "LID", t
+    assert t and t[0]["part"] == "LID" and t[0]["by"] == "BOX", t
     t = model({"POST": B(10, 10, 60, (-8, 0, -90)), "ARM": B(200, 20, 20, (100, 0, 0))}, {"type": "revolute", "parts": ["ARM"], "axis": [0, -1, 0], "min": 0, "max": 40})
     assert t == [], t
 

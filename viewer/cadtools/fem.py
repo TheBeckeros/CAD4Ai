@@ -332,12 +332,13 @@ def _straight(shape):
     return f if np.linalg.det(f) > 0 else f * np.array([[1], [1], [-1]])
 
 
-def free_body(shape, mech, P, F, body=None, elements=15000, tol=1e-5, maxiter=4000, printed=None):
+def free_body(shape, mech, P, F, body=None, elements=15000, tol=1e-5, maxiter=4000, printed=None, field=False):
     """Stress of one part held by nothing but its own forces: F [N] at the points P (contacts, loads), `body` = [N] spread over its
     volume (weight). What is left of the balance is taken by its inertia, so no region has to be fixed. The stress is averaged at the
     nodes: a wall three voxels thick shows the stress of its surface.
     printed: {"shell": mm of full walls, "core": share of stiffness and strength inside, "up": build direction, "layer": share of the strength
     between layers}; "peak" is then the stress a full, even material would need to bear the same, "between_layers" when they decide.
+    field: the stress at every node too ("nodes", "stress").
     -> {"peak", "at", "bend", "elements", "voxel", "wall_voxels"}, or {"not": why}."""
     from scipy import ndimage
     E, nu, _ = mech
@@ -461,7 +462,8 @@ def free_body(shape, mech, P, F, body=None, elements=15000, tol=1e-5, maxiter=40
     top = int(vm.argmax())
     U = u.reshape(-1, 3)
     return {"peak": float(vm[top]), "at": (X[top] if turn is None else X[top] @ turn).tolist(), "bend": float(np.linalg.norm(U - U[int(np.argmin(np.linalg.norm(U, axis=1)))], axis=1).max()),
-            "elements": len(el), "voxel": float(h), "wall_voxels": float(wall / h), "buckles": lean, "energy": energy, **({"between_layers": between} if printed else {})}
+            "elements": len(el), "voxel": float(h), "wall_voxels": float(wall / h), "buckles": lean, "energy": energy, **({"between_layers": between} if printed else {}),
+            **({"nodes": X if turn is None else X @ turn, "stress": vm} if field else {})}
 
 
 def _two_level(A, X, hv, block=5):

@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.48.0] - 2026-12-27
+
+See where it gives.
+
+### Added
+- **`loads M --out F.html`**: every load with its verdict and a picture of the weakest part, coloured by its stress, the weakest spot ringed and seen
+  from the side it is visible from.
+
+### Fixed
+- **Pictures no longer take the whole command down when the graphics driver breaks later.** "VTK works" had been remembered for ever; after a
+  driver update `views`, `scan` or `work` ended without a word. It is tried again every day, and a crash while drawing switches to plain drawing.
+- `loads`: contacts that open and shut in turn settle now, and a locked joint holds whichever side presses.
+- `hazard` names a place once, by the largest part of the body it catches.
+
 ## [3.47.0] - 2026-12-27
 
 It falls.

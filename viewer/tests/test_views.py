@@ -61,6 +61,27 @@ def main():
         for k in range(5, 6 + views.KEEP):
             views.render(p, size=200 + 2 * k)
         assert not os.path.isfile(first) and len(os.listdir(os.path.dirname(first))) == views.KEEP
+        # the driver broke after it had worked: the process that went down while drawing left its file, the next one draws without it
+        from cadtools.insight import render
+        mark = render._mark()
+        os.makedirs(os.path.dirname(mark), exist_ok=True)
+        for age, want in ((60, False), (0, True)):               # an old file: it died; a fresh one: somebody is drawing right now
+            with open(mark, "w", encoding="utf-8") as f:
+                f.write("yes")
+            t = mark + ".4711.trying"
+            open(t, "w").close()
+            os.utime(t, (os.path.getmtime(t) - age,) * 2)
+            render._can = None
+            assert render.can_vtk() is want, (age, want)
+        render._can = None
+        with open(mark, "w", encoding="utf-8") as f:             # a yes is good for a day, then it is tried again
+            f.write("yes")
+        os.utime(mark, (os.path.getmtime(mark) - 90000,) * 2)
+        os.remove(t)
+        real, render._PROBE = render._PROBE, "import os; os._exit(3)"
+        assert render.can_vtk() is False
+        render._PROBE, render._can = real, None
+        os.remove(mark)
         from cadtools import speed
         speed.STORE.close()   # Windows: an open database keeps the folder
     print("OK")

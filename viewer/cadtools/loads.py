@@ -425,8 +425,8 @@ class Frame:
         total = max(np.abs(np.concatenate([f[:, :3], f[:, 3:]])).max(), 1e-6)
         slid, free = {}, []
         for _ in range(6):
-            C = (KN * nn + kt[:, None, None] * (np.eye(3) - nn)) * (self.w * here * self.stiff[self.pair])[:, None, None]
-            X, u, settled = self._balance(C, Ja, Jb, f, soft)
+            hard = (self.w * here * self.stiff[self.pair])[:, None, None]
+            X, u, settled = self._balance(KN * nn * hard, kt[:, None, None] * (np.eye(3) - nn) * hard, np.isin(self.pair, list(held)), Ja, Jb, f, soft)
             free = [self.names[k] for k in np.nonzero(np.abs(soft * u).max(1) > 0.02 * total)[0]]
             new = {} if free else self._sliding(X, kt, held, 0.02 * total)
             if not new:
@@ -454,13 +454,18 @@ class Frame:
         out[:, 3:] = -np.einsum("kij,j->ki", own, al) / L
         return out
 
-    def _balance(self, C, Ja, Jb, f, soft):
-        """(forces on a at every point, motion of the bodies, settled) with the contacts that press."""
+    def _balance(self, Cn, Ct, held, Ja, Jb, f, soft):
+        """(forces on a at every point, motion of the bodies, settled) with the contacts that press. Cn, Ct: stiffness across and along the
+        face; a locked joint (held) carries along the face whether its sides press or not."""
         nb = len(self.names)
-        active, settled = np.ones(len(self.w), bool), False
-        for turn in range(90):
+        # share: how much of a contact point is at work. It follows what presses, in full steps at first, then in part: points that open and
+        # shut in turn (a heel on the edge of its seat) would never settle otherwise
+        share, settled = np.ones(len(self.w)), False
+        for turn in range(120):
             K = np.zeros((nb, nb, 6, 6))
-            t = np.nonzero(active)[0]
+            real = np.where(share > 1e-3, share, 0)
+            C = Cn * real[:, None, None] + Ct * np.where(held, 1.0, real)[:, None, None]
+            t = np.nonzero((real > 0) | held)[0]
             CJa, CJb = np.einsum("kij,kjl->kil", C[t], Ja[t]), np.einsum("kij,kjl->kil", C[t], Jb[t])
             a, b = self.a[t], self.b[t]
             np.add.at(K, (a, a), np.einsum("kji,kjl->kil", Ja[t], CJa))
@@ -474,14 +479,14 @@ class Frame:
             u = np.linalg.solve(M, f.ravel()).reshape(nb, 6)
             d = np.einsum("kij,kj->ki", Ja, u[self.a]) - np.einsum("kij,kj->ki", Jb, u[self.b]) * (self.b >= 0)[:, None]
             press = (d * self.n).sum(1)
-            new = self.fast | (press > 0)
-            X = -np.einsum("kij,kj->ki", C, d) * active[:, None]    # on a; b gets the opposite. Of this very step, so it is in balance
-            off = np.where(new != active, np.abs(press) * KN * self.w, 0)
-            wrong = off.sum()
-            if wrong <= 0.002 * max(np.abs(X).sum(), 1e-9):         # what still changes sides carries nothing
+            want = (self.fast | (press > 0)).astype(float)
+            X = -np.einsum("kij,kj->ki", C, d)                      # on a; b gets the opposite. Of this very step, so it is in balance
+            all_ = np.einsum("kij,kj->ki", Cn + np.where(held, 0.0, 1.0)[:, None, None] * Ct, d)
+            wrong = np.abs(all_).sum(1) @ np.abs(want - real)       # pulls that no contact gives, pushes left out
+            if wrong <= 0.01 * max(np.abs(X).sum(), 1e-9):
                 settled = True
                 break
-            active = new if turn < 15 else np.where(off > 0.3 * off.max(), new, active)      # it swings: only the worst change sides
+            share = want if turn < 12 else share + (0.5 if turn < 40 else 0.2) * (want - share)
         return X, u, settled
 
     def _sliding(self, X, kt, held, least):
@@ -590,6 +595,20 @@ def _screw_stress(q, P, F):
     return worst
 
 
+def frame(step, spec):
+    """The model as a Frame, ready to take loads."""
+    from . import attach
+    c = dict(contacts(step))
+    c["model"] = core.load(step)
+    for i in c["model"]:
+        if c["parts"][i.owner]["screw"]:
+            x = attach._axis(i.shape)
+            c["parts"][i.owner]["axis"] = list(x[1]) if x else None
+    fr = Frame(c, spec, _groups(step))
+    fr.gravity = spec.get("gravity", True)
+    return fr
+
+
 def check(step):
     """{"loads": [{name, kind, margin, ok, parts: [{part, factor, ..}], free, slips}], "weakest", "not_judged"}; {"missing": how} without a file."""
     spec = read(step)
@@ -597,15 +616,9 @@ def check(step):
         return {"ok": True, "missing": HOW}
 
     def go():
-        from . import attach, guarded
-        c = dict(contacts(step))
-        c["model"] = core.load(step)
-        for i in c["model"]:
-            if c["parts"][i.owner]["screw"]:
-                x = attach._axis(i.shape)
-                c["parts"][i.owner]["axis"] = list(x[1]) if x else None
-        fr = Frame(c, spec, _groups(step))
-        fr.gravity = spec.get("gravity", True)
+        from . import guarded
+        fr = frame(step, spec)
+        c = fr.c
         out, jobs, skipped = [], [], {}
         over = spec.get("yield") or {}
         for load in spec["loads"]:
@@ -759,3 +772,92 @@ def _one(p):
                 + (f" ({p['print']}{', torn between the layers' if p.get('layers') else ''})" if p.get("print") else "")
                 + (" (rough: thin wall)" if p.get("rough") else ""))
     return f"{p['part']} {p['axial_N']} N pull, {p['shear_N']} N shear, class {p['class']}, factor {p['factor']:g}"
+
+
+# ---------------------------------------------------------------- pictures
+
+RAMP = [(38, 70, 160), (45, 120, 200), (60, 165, 190), (90, 190, 130), (165, 205, 80), (235, 205, 60), (245, 160, 45), (235, 100, 40), (205, 35, 35)]
+
+
+def picture(fr, load, row, px=640):
+    """PNG of the weakest judged part under a load: blue is idle, red the allowed stress and beyond, a ring at the weakest spot. None without one."""
+    import io
+
+    import cadquery as cq
+    from PIL import Image, ImageDraw
+    from scipy.spatial import cKDTree
+    from trimesh.remesh import subdivide_to_size
+
+    from . import fem
+    from .insight.render import camera_for, draw
+    p = next((x for x in row["parts"] if "MPa" in x), None)
+    if not p or not p.get("at"):
+        return None
+    n, q = p["part"], fr.c["parts"][p["part"]]
+    P, F = fr.on(n, fr.solve(load))
+    shapes = [i.shape for i in fr.model if i.owner == n]
+    shape = shapes[0] if len(shapes) == 1 else cq.Compound.makeCompound([cq.Shape.cast(x) for x in shapes]).wrapped
+    k = (row.get("drop") or {}).get("times", 1.0)
+    body = None if "drop_m" in load or not fr.gravity else [0, 0, -float(fr.kg[fr.ix[n]]) * G]
+    r = fem.free_body(shape, strength(q["material"], p["allow_MPa"])[0], P, F, body, printed=printing(q["info"], q["material"]), field=True)
+    if "stress" not in r:
+        return None
+    V, T = core.mesh(shape)
+    V, T = subdivide_to_size(V, T, max(2.5 * r["voxel"], float(np.ptp(V, axis=0).max()) / 150))
+    s = r["stress"][cKDTree(r["nodes"]).query(V[T].mean(1))[1]] * k / p["allow_MPa"]
+    band = np.clip((s * (len(RAMP) - 1)).astype(int), 0, len(RAMP) - 1)
+    from . import dfm
+    at, rays, best = np.array(p["at"], float), dfm._Rays(V[T]), None
+    for a in np.radians(np.arange(20, 380, 30)):             # from the side the spot is seen from, best where its stress is spread out before the eye
+        for up in (0.6, -0.5, 1.6):
+            d = np.array([math.cos(a), math.sin(a), up]) / math.sqrt(1 + up * up)
+            if any(h > 1.5 * r["voxel"] for h, _ in rays.hits(at + d * 1.5 * r["voxel"], d)):
+                continue
+            n = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+            near = np.linalg.norm(V[T[:, 0]] - at, axis=1) < 0.25 * float(np.ptp(V, axis=0).max())
+            shown = float((np.clip(n @ d, 0, None) * s * near).sum()) * (1 if up == 0.6 else 0.8)
+            if best is None or shown > best[0]:
+                best = (shown, d)
+    look = best[1] if best else np.array([1, -1.2, 0.8])
+    cam = camera_for(V.min(0), V.max(0), look, (0, 0, 1), 4 / 3)
+    img = draw([(V, T[band == b], RAMP[b]) for b in np.unique(band)], [cam], (px, px * 3 // 4))[0]
+    im = Image.fromarray(img)
+    h = px * 3 // 4
+    c, u, dr = np.array(cam["center"]), np.array(cam["up"]), np.array(cam["dir"])
+    w = at - c
+    x, y = px / 2 + w @ np.cross(u, dr) / cam["half_h"] * h / 2, h / 2 - w @ u / cam["half_h"] * h / 2
+    pen = ImageDraw.Draw(im)
+    for e, col in ((15, "white"), (13, "black")):
+        pen.ellipse((x - e, y - e, x + e, y + e), outline=col, width=2)
+    b = io.BytesIO()
+    im.save(b, "PNG")
+    return b.getvalue()
+
+
+def page(step, out=None):
+    """One HTML file: every load with its verdict and a picture of the part that gives first."""
+    import base64
+    import html
+    r, spec, e = check(step), read(step), lambda v: html.escape(str(v))
+    if r.get("missing"):
+        raise ValueError(r["missing"])
+    fr, name = frame(step, spec), os.path.basename(core.side_base(step))
+    L = [f"<!doctype html><meta charset=utf-8><title>{e(name)}: loads</title><style>body{{font:14px/1.5 'Segoe UI',system-ui,sans-serif;margin:24px auto;max-width:980px;padding:0 16px;"
+         "color:#1b1e24;background:#fff}h1{font-size:21px;margin:0}h2{font-size:15px;margin:0 0 4px}section{display:flex;gap:20px;border-top:1px solid #dfe2e8;padding:14px 0;flex-wrap:wrap;"
+         "break-inside:avoid}img{width:400px;max-width:100%;border:1px solid #dfe2e8}p{margin:2px 0;color:#5a6170}td{padding:1px 12px 1px 0}.bad{color:#b3261e;font-weight:600}.ok{color:#22713a;font-weight:600}"
+         f".bar{{height:8px;width:260px;background:linear-gradient(90deg,{','.join('rgb%s' % (c,) for c in RAMP)})}}</style><h1>{e(name)}: does it carry its loads</h1>"
+         "<p>An estimate by calculation, not a proof. Colours: blue idle, red the allowed stress and beyond; the ring marks the weakest spot.</p><div class=bar></div>"]
+    for load, row in zip(spec["loads"], r["loads"]):
+        png = None if row["free"] else picture(fr, load, row)
+        verdict = ("nothing carries it" if row["free"] else "not judged" if not row["parts"] else "estimated pass" if row["ok"] else "too weak")
+        L.append("<section>" + (f"<img alt='' src='data:image/png;base64,{base64.b64encode(png).decode()}'>" if png else "")
+                 + f"<div><h2>{e(row['name'])}</h2><p><span class={'ok' if row['ok'] else 'bad'}>{verdict}</span>, factor {row['margin']:g} needed ({e(row['kind'])})</p>"
+                 + (f"<p>falls with about {row['drop']['N']} N</p>" if (row.get("drop") or {}).get("N") else "")
+                 + (f"<p>not held: {e(', '.join(row['free'][:8]))}</p>" if row["free"] else "")
+                 + "<table>" + "".join(f"<tr><td>{e(p['part'])}</td><td>factor {p['factor']:g}</td><td>{e(str(p['MPa']) + ' MPa' if 'MPa' in p else str(p['axial_N']) + ' N pull')}</td></tr>"
+                                       for p in row["parts"][:6]) + "</table></div></section>")
+    L += [f"<p>{e(x[7:])}</p>" for x in text(r, 99) if x.startswith(("loads: not judged", "loads: left out", "loads: joined"))]
+    p = out or os.path.join(core.out_dir(step, "loads"), f"{name}.html")
+    with open(p, "w", encoding="utf-8") as f:
+        f.write("\n".join(L))
+    return os.path.abspath(p)

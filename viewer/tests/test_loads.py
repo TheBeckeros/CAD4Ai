@@ -83,6 +83,8 @@ def test_bracket():
     assert not r["loads"][0]["ok"] and r["loads"][1]["ok"] and r["weakest"]["part"] == "ARM" and r["weakest"]["load"] == "weight"
     t = loads.text(r)
     assert "TOO WEAK" in t[0] and "ARM" in t[0] and any("estimated pass" in x for x in t) and "left out" in t[-1], t
+    f = open(loads.page(m, os.path.join(tempfile.mkdtemp(), "l.html")), encoding="utf-8").read()
+    assert f.count("data:image/png") == 2 and "too weak" in f and "estimated pass" in f and "http" not in f
     near(p["ARM"]["MPa"] / {x["part"]: x for x in r["loads"][1]["parts"]}["ARM"]["MPa"], 10, 0.15, "a tenth of the load")
     # without its screws nothing carries the arm; glued it does
     two = {k: v for k, v in bracket().items() if k in ("BLOCK", "ARM")}
@@ -169,6 +171,26 @@ def test_joint_turns():
     spec = {"hold": ["BASE zmin"], "joined": ["PIN + BASE"], "loads": [load, {**load, "name": "held", "locked": ["LEVER"]}]}
     r = loads.check(model("lever", {"PIN": pin, "LEVER": lever, "BASE": base}, {n: {"material": "S235"} for n in ("PIN", "LEVER", "BASE")}, spec, joint))
     assert r["loads"][0]["free"] == ["LEVER"] and not r["loads"][1]["free"], [x["free"] for x in r["loads"]]
+
+
+def test_heel():
+    """An arm on a pin rests with its heel on the wall plate: lever law, and the contacts settle, locked or not."""
+    wall = cq.Workplane().box(60, 10, 200).translate((0, 5, 0)).union(cq.Workplane().box(5, 40, 40).translate((7.7, -20, 30))).union(cq.Workplane().box(5, 40, 40).translate((-7.7, -20, 30)))
+    hole = cq.Workplane("YZ", origin=(-40, -25, 30)).circle(5).extrude(80)
+    arm = cq.Workplane("YZ", origin=(-5, 0, 0)).polyline([(-0.05, 45), (-0.05, -45), (-15, -45), (-300, 25), (-300, 45)]).close().extrude(10).cut(hole)
+    parts = {"WALL": wall.cut(hole), "ARM": arm, "PIN": cq.Workplane("YZ", origin=(-12, -25, 30)).circle(5).extrude(24)}
+    joint = [{"name": "ARM", "type": "revolute", "parts": ["ARM"], "origin": [0, -25, 30], "axis": [1, 0, 0], "min": 0, "max": 90}]
+    load = {"name": "shelf", "on": "ARM", "at": "ymin", "N": [0, 0, -500]}
+    spec = {"hold": ["WALL ymax"], "gravity": False, "loads": [load, {**load, "name": "locked", "locked": ["ARM"]}]}
+    m = model("heel", parts, {n: {"material": "S235"} for n in parts}, spec, joint)
+    r = loads.check(m)
+    assert not any(x["free"] or x.get("unsettled") for x in r["loads"]), loads.text(r)
+    fr = loads.frame(m, loads.read(m))
+    s = fr.solve({**load, "spread": 8})
+    k = [i for i, p in enumerate(fr.pairs) if {p["a"], p["b"]} == {"ARM", "WALL"}][0]
+    on = (fr.pair == k) & (np.abs(fr.p[:, 1]) < 1)                     # the heel on the wall: 500 N x 275 mm = push x its depth under the pin
+    push = np.abs(s["X"][on][:, 1])
+    near(float(push @ (30 - fr.p[on][:, 2])), 500 * 275, 0.05, "moment of the heel about the pin")
 
 
 def test_file():
