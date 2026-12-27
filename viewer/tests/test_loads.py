@@ -227,6 +227,15 @@ def test_draft():
         raise AssertionError("written over")
     r = loads.check(m)
     assert r["guessed"] == len(rows) and any("guesses" in x for x in loads.text(r, 99))
+    arm = {"HUB": cq.Workplane().box(30, 30, 30), "WHEEL": cq.Workplane().circle(150).extrude(10).translate((0, 0, 20))}       # round: a corner of its box is in the air
+    joint = [{"name": "WHEEL", "type": "revolute", "parts": ["WHEEL"], "origin": [0, 0, 0], "axis": [0, 0, 1], "min": 0, "max": 90}]
+    w = model("wheel", arm, {n: {"material": "S235"} for n in arm}, None, joint)
+    at = next(r for r in loads.draft(w)["spec"]["loads"] if "forced" in r["name"])["at"]
+    assert abs(math.hypot(at[0], at[1]) - 150) < 1, at
+    post = {"FOOT": cq.Workplane().box(100, 100, 20), "POST": cq.Workplane().box(60, 60, 500).translate((0, 0, 260))}
+    p = model("post", post, {n: {"material": "S235"} for n in post}, {"joined": ["FOOT + POST"], "loads": [{"name": "lean", "on": "POST", "at": "zmax", "N": [300, 0, 0]}]})
+    t = loads.text(loads.check(p), 99)
+    assert "tips over or slides" in t[0] and "NOTHING CARRIES" not in t[0], t                      # it only stands there
     big = {"FRAME": cq.Workplane().box(600, 400, 700).cut(cq.Workplane().box(540, 340, 700))}
     names = [r["name"] for r in loads.draft(model("big", big, {"FRAME": {"material": "S235"}}, None), write=False)["spec"]["loads"]]
     assert names == ["somebody leans on the top edge", "somebody sits or steps on it"], names

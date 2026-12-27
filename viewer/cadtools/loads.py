@@ -596,6 +596,20 @@ def _screw_stress(q, P, F):
     return worst
 
 
+def _in_one_piece(fr):
+    """Do the parts hang together by their contacts, so that they go as one?"""
+    left, todo, near = set(fr.names), [fr.names[0]], {}
+    for p in fr.pairs:
+        near.setdefault(p["a"], set()).add(p["b"])
+        near.setdefault(p["b"], set()).add(p["a"])
+    while todo:
+        n = todo.pop()
+        if n in left:
+            left.discard(n)
+            todo += [x for x in near.get(n, ()) if x in left]
+    return not left
+
+
 def _same(fr, job):
     """What the answer for a part depends on: its shape where it stands, its material, and its forces to three digits."""
     name, mech, P, F, body, printed = job
@@ -640,6 +654,8 @@ def check(step):
             row = {"name": load["name"], "kind": load["kind"], "margin": float(load.get("margin", MARGIN[load["kind"]])), "often": load.get("often"),
                    "free": s["free"], "slips": s["slips"], "parts": [], **({} if s["settled"] else {"unsettled": True})}
             out.append(row)
+            if s["free"] and fr.floor and "drop_m" not in load and len(s["free"]) == len(fr.names) and _in_one_piece(fr):
+                row["whole"] = True
             if s["free"]:                                    # the forces mean nothing where a part flies away
                 continue
             drop = "drop_m" in load
@@ -759,6 +775,9 @@ def text(r, limit=6):
     for x in r["loads"]:
         head = f"loads: {x['kind']} \"{x['name']}\"" + (f" ({x['drop']['kg']:.2g} kg from {x['drop']['m']:g} m: about {x['drop']['N']} N)" if (x.get("drop") or {}).get("N") else "")
         if x["free"]:
+            if x.get("whole"):
+                L.append(f"{head}: the whole thing tips over or slides: nothing fixes it to the floor (\"hold\": [\"PART zmin\"] when it is screwed down; `stand M` says how much tips it)")
+                continue
             for s in x["slips"][:3]:
                 L.append(f"{head}: {s['a']} slides on {s['b']}, held by friction alone: {s['need_N']} N along the face, it holds {s['has_N']} N"
                          + (" with the screws tightened" if s["screwed"] else " (nothing clamps them: a screw, pin, key or \"joined\")"))
@@ -813,7 +832,8 @@ def draft(step, write=True):
         if i.flexible or i.type in ("fastener", "seal"):
             continue
         bb, vol = core.bbox(i.shape), core.props(i.shape)[0]
-        q = parts.setdefault(i.owner, {"box": list(bb), "kg": 0.0})
+        q = parts.setdefault(i.owner, {"box": list(bb), "kg": 0.0, "shapes": []})
+        q["shapes"].append(i.shape)
         q["box"] = [min(x, y) for x, y in zip(q["box"][:3], bb[:3])] + [max(x, y) for x, y in zip(q["box"][3:], bb[3:])]
         q["kg"] += vol * core.density_of(core._info_for(info, i.owner).get("material") or i.material) / 1e6
     if not parts:
@@ -857,8 +877,11 @@ def draft(step, write=True):
             continue
         ax, o = np.array(j["axis"], float), np.array(j.get("origin") or [0, 0, 0], float)
         ax /= np.linalg.norm(ax)
-        far = max(((np.linalg.norm(np.cross(c - o, ax)), n, c) for n in own for b in [parts[n]["box"]]
-                   for c in (np.array([x, y, z]) for x in (b[0], b[3]) for y in (b[1], b[4]) for z in (b[2], b[5]))), key=lambda x: x[0])
+        far = (-1.0, None, None)                              # the place on the surface that is farthest from the axis
+        for n in own:
+            V = np.concatenate([np.asarray(core.mesh(x)[0], float).reshape(-1, 3) for x in parts[n]["shapes"]])
+            r = np.linalg.norm(np.cross(V - o, ax), axis=1)
+            far = max(far, (float(r.max()), n, V[int(r.argmax())]), key=lambda x: x[0])
         push = ax if j["type"] == "prismatic" else np.cross(ax, far[2] - o)
         push = push / max(np.linalg.norm(push), 1e-9) * (30 if in_hand else 150)
         add(f"{j.get('name')} forced past its end", "USE", far[1], "an impatient hand at the far end", at=core.r(far[2].tolist(), 1), spread=15, N=core.r(push.tolist(), 1), locked=[j.get("name")])
@@ -899,7 +922,7 @@ def _cure(p, need):
         return f": a screw about {math.sqrt(k):.2g}x as thick, more of them, or further apart"
     if k > 9:
         return ": another shape, not only a thicker one (a rib, a longer base, a shorter arm)"
-    return f": about {math.sqrt(k):.2g}x the thickness there, or a rib or radius"
+    return f": about {max(1.1, math.ceil(math.sqrt(k) * 10) / 10):.2g}x the thickness there, or a rib or radius"
 
 
 def _one(p):

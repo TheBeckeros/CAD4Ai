@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.53.1] - 2026-12-27
+
+### Fixed
+- `loads --draft` pushed a round part at the corner of its box, in the air, and the check then refused the list.
+- A thing that only stands and is pushed over is said to tip or slide, not that "nothing carries it".
+- The advice on a part that is nearly strong enough says at least 1.1x.
+
 ## [3.53.0] - 2026-12-27
 
 ### Added
