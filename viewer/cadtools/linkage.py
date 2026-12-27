@@ -28,6 +28,15 @@ def value(table, x):
     return float(np.interp(x, xs, ys))
 
 
+def follow(drive, x, home=0.0):
+    """The value of a joint with this "drive" when its driver is at x (a crank's own solve is not here: it stays at home)."""
+    if drive.get("table"):
+        return value(drive["table"], x)
+    if drive.get("crank"):
+        return home
+    return x * float(drive.get("ratio", 1)) + float(drive.get("offset") or 0)
+
+
 def poses(joints, driver, x):
     """{joint name: 4x4} of a driver at value x and of all that follow it (joints of one motion.json)."""
     from .stand import _matrix
@@ -38,15 +47,20 @@ def poses(joints, driver, x):
         if n in out:
             return out[n]
         j, d = by[n], by[n].get("drive") or {}
-        v = x if n == driver else value(d["table"], x) if d.get("table") and d.get("joint") == driver else float(j.get("home") or 0)
+        v = x if n == driver else follow(d, x, float(j.get("home") or 0)) if d.get("joint") == driver else float(j.get("home") or 0)
         T = np.array(_matrix(j, v - float(j.get("home") or 0)), float)
         if j.get("parent") in by and deep < 16:
             T = at(j["parent"], deep + 1) @ T
         out[n] = T
         return T
-    for j in joints:
-        if j["name"] == driver or (j.get("drive") or {}).get("joint") == driver:
-            at(j["name"])
+    goes = {j["name"] for j in joints if j["name"] == driver or (j.get("drive") or {}).get("joint") == driver}
+    while True:                                   # what sits on a moving joint goes with it
+        more = {j["name"] for j in joints if j.get("parent") in goes} - goes
+        if not more:
+            break
+        goes |= more
+    for n in sorted(goes):
+        at(n)
     return out
 
 

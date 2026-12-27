@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.57.0] - 2026-12-28
+
+### Added
+- **Springs** (`cadtools/spring.py`): compression, extension and torsion springs found for their forces, lengths and room, judged (stress, solid length,
+  buckling, preload, hooks, endless life), drawn as they are at any length and ordered by their designation. The viewer squeezes them with the mechanism,
+  `motion` says length and force over the travel and warns when the turns touch, `loads` counts them as forces and not as posts. A spring that is only
+  drawn is asked about after the export. Rates agree with a maker's catalogue to 0.2 %; allowed stresses are handbook values, not read from the paid norm.
+- Motion types `prismatic`, `linear` and `revolute` are understood; an unknown type is said instead of "no part has a motion key".
+- **Equal parts and mirror images are told apart** (`cadtools/same.py`): `bom`, `make`, `guide` and `drawing` list a part drawn several times once, and
+  name the mirrored ones; a left and a right bent bracket used to be "2x like this", which makes two left ones. A mirrored part has its own drawing.
+- Drawings and flat blanks give the corners of slanted outlines, so that such a part can be made from the paper.
+- The building guide says how each part is made in its list.
+
+### Fixed
+- The order of assembly put a loose washer in its place before the bolt or pin that carries it.
+- `make` proposed to bend a thick flat plate ("0 bends"); it is cut from sheet.
+
 ## [3.56.0] - 2026-12-28
 
 Linkages in one word.

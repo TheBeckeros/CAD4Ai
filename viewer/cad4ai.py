@@ -718,11 +718,13 @@ def cmd_drawing(a):
         from cadtools import asmdraw
         return core.emit(asmdraw.write(a.step, a.out or core.side_base(a.step) + ".assembly.html", a.sheet, a.lang, a.exploded))
     if not names:      # every made part once
-        seen, names = set(), []
+        from cadtools import same
+        seen, names, tw = set(), [], same.twins(a.step)
         for p in bom._pieces(a.step):
             t = p["info"].get("type") or "custom"
-            if t == "custom" and p["shape"] not in seen and not (p["info"].get("standard")):
-                seen.add(p["shape"])
+            key = tuple(tw.get(p["name"], [p["shape"], ""])) + (p["info"].get("material"),)      # a mirrored part has its own drawing
+            if t == "custom" and key not in seen and not (p["info"].get("standard")):
+                seen.add(key)
                 names.append(p["name"])
         if not names:
             raise ValueError("no made part in the model (parts.json type custom)")

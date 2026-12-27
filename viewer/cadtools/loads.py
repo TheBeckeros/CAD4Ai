@@ -177,7 +177,7 @@ def contacts(step):
             bb, (vol, _, com) = core.bbox(i.shape), core.props(i.shape)
             d = {**(i.info or {}), **core._info_for(info, i.owner)}
             q = parts.setdefault(i.owner, {"box": list(bb), "vol": 0.0, "com": [0, 0, 0], "solids": 0, "type": i.type, "material": d.get("material") or "",
-                                           "standard": str(d.get("standard") or ""), "screw": collide._is_screw(i), "info": {k: d[k] for k in ("process", "print") if k in d}, "flexible": bool(i.flexible)})
+                                           "standard": str(d.get("standard") or ""), "screw": collide._is_screw(i), "info": {k: d[k] for k in ("process", "print", "spring") if k in d}, "flexible": bool(i.flexible)})
             q["box"] = [min(x, y) for x, y in zip(q["box"][:3], bb[:3])] + [max(x, y) for x, y in zip(q["box"][3:], bb[3:])]
             q["com"] = [(c * q["vol"] + e * vol) / max(q["vol"] + vol, 1e-9) for c, e in zip(q["com"], com)]
             q["vol"] += vol
@@ -320,7 +320,8 @@ class Frame:
 
     def __init__(self, c, spec, groups):
         self.c, self.spec, self.groups = c, spec, groups
-        self.names = [n for n, q in c["parts"].items() if not q["flexible"]]
+        self.springs = self._springs()                        # no bodies that carry: a force on each of their two parts
+        self.names = [n for n, q in c["parts"].items() if not q["flexible"] and n not in self.springs]
         self.ix = {n: k for k, n in enumerate(self.names)}
         q = [c["parts"][n] for n in self.names]
         self.com = np.array([x["com"] for x in q], float)
@@ -352,6 +353,38 @@ class Frame:
             if any(x in c["parts"] and SOFT.search(c["parts"][x]["material"] or "") for x in (p["a"], p["b"])):
                 self.stiff[k] = 2e-3
         self.clamped = self._clamped()
+
+    def _springs(self):
+        """{spring: (part, part, what cadtools.spring wrote)}"""
+        out, all_ = {}, sorted(self.c["parts"])
+        for n, q in self.c["parts"].items():
+            s = q["info"].get("spring")
+            ends = [e if e in all_ else next((x for x in all_ if x.startswith(e)), None) for e in (s or {}).get("ends") or []]
+            if len(ends) == 2 and None not in ends:
+                out[n] = (*ends, s)
+        return out
+
+    def _pushed(self):
+        """[(part, points, forces)] of the springs, at the length they are drawn at."""
+        out = []
+        for n, (a, b, s) in self.springs.items():
+            z = np.array(s["to"], float) - s["at"]
+            L = float(np.linalg.norm(z))
+            z /= L
+            for part, at, way in ((a, s["at"], -1.0), (b, s["to"], 1.0)):
+                p = next((np.array(r["p"], float) for r in self.c["pairs"] if {r["a"], r["b"]} == {n, part}), None)
+                if p is None or len(p) < 3:
+                    p = self.surface(part, at, s["D"] / 2)[0]
+                if s["kind"] == "torsion":                    # it wants to open: the far end back, the near one on
+                    r = p - p.mean(0) if part != a or len(p) > 3 else p - np.array(at)
+                    e = np.cross(-way * s["M1"] * z, r)
+                    got = float(np.cross(r, e).sum(0) @ z) * -way
+                    if got > 0:
+                        out.append((part, p, e * s["M1"] / got))
+                    continue
+                F = max(0.0, s["R"] * (s["L0"] - L)) if s["kind"] == "compression" else -(s["F0"] + s["R"] * (L - s["L0"]) if L > s["L0"] else 0.0)
+                out.append((part, p, np.tile(way * F * z / len(p), (len(p), 1))))
+        return out
 
     @staticmethod
     def _add(A, B, P, N, W, R, K, a, b, p, n, w, row, fast):
@@ -594,7 +627,7 @@ class Frame:
         for h, q in zip(who, P):
             out.append((h, q, v[k:k + len(q)]))
             k += len(q)
-        return out
+        return out + ([] if "drop_m" in load else self._pushed())
 
     def on(self, name, s):
         """(points, forces) that act on a part."""

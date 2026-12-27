@@ -23,10 +23,10 @@ KERF = 3.0        # [mm] one saw cut
 T = {   # headings of the files
     "en": {"buy": "Buy", "cut": "Cut from bars", "make": "Make", "open": "Still to decide", "n": "Pieces", "code": "Designation", "parts": "Parts",
            "mat": "Material", "len": "Length [mm]", "size": "Size [mm]", "kg": "Mass [kg]", "sec": "Section", "bar": "Bar", "rest": "Rest [mm]",
-           "where": "Used in", "how": "How", "total": "Total", "bars": "bars", "sets": "sets", "kind": "Kind", "steps": "Order of assembly"},
+           "where": "Used in", "how": "How", "total": "Total", "bars": "bars", "sets": "sets", "kind": "Kind", "steps": "Order of assembly", "mirror": "mirrored"},
     "cs": {"buy": "Nakoupit", "cut": "Nařezat z tyčí", "make": "Vyrobit", "open": "Zbývá rozhodnout", "n": "Kusů", "code": "Označení", "parts": "Díly",
            "mat": "Materiál", "len": "Délka [mm]", "size": "Rozměr [mm]", "kg": "Hmotnost [kg]", "sec": "Profil", "bar": "Tyč", "rest": "Zbytek [mm]",
-           "where": "Kde", "how": "Jak", "total": "Celkem", "bars": "tyčí", "sets": "sad", "kind": "Druh", "steps": "Postup montáže"},
+           "where": "Kde", "how": "Jak", "total": "Celkem", "bars": "tyčí", "sets": "sad", "kind": "Druh", "steps": "Postup montáže", "mirror": "zrcadlově"},
 }
 
 
@@ -171,6 +171,11 @@ def bom(step, bar=BAR, kerf=KERF, sets=1, lang="en"):
     def doubt(key, *a):
         ask.append(ASK[key][lang == "cs"].format(*a))
     buy, bars, make, chains = {}, {}, {}, {}
+    try:
+        from . import same
+        alike_ = same.twins(step)                              # parts drawn apart that are the same part, and mirror images
+    except Exception:  # noqa: BLE001 - without it every shape is a line of its own
+        alike_ = {}
     for p in pieces:
         i, code = p["info"], str(p["info"].get("standard") or "").strip()
         kind = i.get("type") or ("purchased" if code else "custom")
@@ -197,7 +202,8 @@ def bom(step, bar=BAR, kerf=KERF, sets=1, lang="en"):
             size = tuple(round(x) for x in p["box"]) if code and kind != "fastener" else None
             buy.setdefault(("code", code, size) if code else ("shape", p["shape"], None), []).append(p)
         else:
-            make.setdefault((p["shape"], i.get("material") or ""), []).append(p)
+            p["mirror"] = alike_.get(p["name"], ["", ""])[1] == "mirror"
+            make.setdefault((alike_.get(p["name"], [p["shape"]])[0], i.get("material") or "", str(i.get("process") or "")), []).append(p)
 
     out = {"ok": True, "model": os.path.basename(os.path.normpath(step)), "sets": sets, "buy": [], "cut": [], "make": [], "open": ask}
     sizes = {}
@@ -246,12 +252,15 @@ def bom(step, bar=BAR, kerf=KERF, sets=1, lang="en"):
         if not mats:
             doubt("nomat", sec)
 
-    for (_, mat), ps in make.items():
+    for (_, mat, _), ps in make.items():
         rho, known = core.density_info(mat)
         i, name = ps[0]["info"], _stem(sorted(p["name"] for p in ps))
         sheet = i.get("sheet") or {}
         r = {"name": name, "all": [p["name"] for p in ps], "n": len(ps) * sets, "material": mat or None, "size": [round(x, 1) for x in ps[0]["box"]],
              "kg_each": round(ps[0]["vol"] * rho / 1e6, 3), "how": i.get("process"), "where": _places(ps)}
+        other = [p["name"] for p in ps if p["mirror"] != ps[0]["mirror"]]
+        if other:
+            r["mirror"] = other                        # a left and a right one: as many of them are the mirror image of the rest
         if ps[0]["bent"]:
             r["bent"] = True                           # perhaps a bent sheet: `unfold` knows
         if sheet.get("flat"):
@@ -310,8 +319,9 @@ def rows(r, lang="en"):
         note = f"{c['bars']} {t['bars']} {c['bar']:g} mm, {c['m']:g} m" + (f", {c['kg']:g} kg" if c["kg"] else "") + (f", {c['material']}" if c["material"] else "")
         out.append((f"{t['cut']}: {c['section']}", note, [t["n"], t["len"], t["parts"]], [[p["n"], _num(p["len"]), p["name"]] for p in c["pieces"]]))
         out.append(("", "", [t["bar"], t["len"], t["rest"]], [[i + 1, " + ".join(_num(x) for x in b["cuts"]), _num(b["rest"])] for i, b in enumerate(c["plan"])]))
+    pair = lambda x: x["name"] + (f" ({len(x['all']) - len(x['mirror'])}× {x['all'][0]}, {len(x['mirror'])}× {t['mirror']}: {', '.join(x['mirror'][:4])}{' …' if len(x['mirror']) > 4 else ''})" if x.get("mirror") else "")  # noqa: E731
     out.append((t["make"], "", [t["n"], t["parts"], t["mat"], t["size"], t["kg"], t["how"], t["where"]],
-                [[x["n"], x["name"], x["material"] or "?", " × ".join(_num(v) for v in x["size"]), _num(x["kg_each"]),
+                [[x["n"], pair(x), x["material"] or "?", " × ".join(_num(v) for v in x["size"]), _num(x["kg_each"]),
                   (x["how"] or "") + (f" t{x['blank']['t']:g}, {x['blank']['flat'][0]:g} × {x['blank']['flat'][1]:g}, {x['blank']['bends']}×" if x.get("blank") else ""),
                   where(x["where"])] for x in r["make"]]))
     if r.get("steps"):

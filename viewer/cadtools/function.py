@@ -104,6 +104,7 @@ def path(step, motion_data=None, budget=None):
         pass
     for ch in data.get("chains") or []:      # energy-chain links follow the axis by themselves: no obstacles
         moving |= {n for link in ch.get("links", []) for n in link}
+    moving |= {s.get("part") for s in data.get("springs") or []}      # a spring gives way
     for j in joints:
         jt = j.get("type")
         d = j.get("drive") or {}

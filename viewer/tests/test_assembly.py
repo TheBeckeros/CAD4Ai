@@ -76,6 +76,23 @@ def main():
                       {"CLIP": {"type": "fastener", "standard": "DIN 471 12"}}), base="SHAFT")
     assert [s["what"] for s in r["steps"]] == ["FLANGE", "WHEEL", "DIN 471 12"] and not r["locked"], r["steps"]
 
+    # a loose washer on the far end of a bolt: nothing carries it before the bolt is in; the nut comes last (washers used to come first)
+    got = {}
+    for n, w, z in (("BOLT", part("ISO 4017 M8x40"), 0), ("WASHER", part("ISO 7089 M8"), 0), ("NUT", part("ISO 4032 M8"), 0)):
+        w = cq.Workplane(obj=getattr(w, "val", lambda: w)())
+        b = w.val().BoundingBox()
+        got[n] = (w, b)
+    up = lambda n, z: got[n][0].translate((0, 0, z - got[n][1].zmin))  # noqa: E731
+    head = got["BOLT"][1]
+    bolt = got["BOLT"][0] if head.zmax < 10 else got["BOLT"][0].rotate((0, 0, 0), (1, 0, 0), 180)      # the shank down, the head on top
+    seat = -(bolt.val().BoundingBox().zmin + 40)                                                         # the head sits on z = 0
+    bolt = bolt.translate((0, 0, seat))
+    slab = box(60, 40, 20, (0, 0, -10)).cut(cyl(9, 40, -30))
+    r = A.order(model("washer", [("SLAB", slab), ("BOLT", bolt), ("WASHER", up("WASHER", -21.6)), ("NUT", up("NUT", -21.6 - 6.8))],
+                      {"BOLT": {"type": "fastener", "standard": "ISO 4017 M8x40"}, "WASHER": {"type": "fastener", "standard": "ISO 7089 M8"},
+                       "NUT": {"type": "fastener", "standard": "ISO 4032 M8"}}))
+    assert [s["names"][0] for s in r["steps"]] == ["BOLT", "WASHER", "NUT"] and not r["locked"], r["steps"]
+
     # a screw whose head sits under a wall cannot be driven in: said aloud
     tray = box(60, 40, 20).cut(box(50, 40, 12, (0, 0, 0)))                                       # a floor and a roof
     tray = tray.cut(cyl(5.5, 10, -10))

@@ -51,7 +51,7 @@ t, _, _ = texts("WHEEL")      # its size comes from the exact shape, not from th
 assert "140" in t and "⌀140" in t and not any(x.startswith("139") for x in t), t
 
 t, r, _ = texts("WEDGE")
-assert any("slanted" in x for x in r["ask"]) and "2" in t, (t, r["ask"])                                      # two pieces
+assert not any("slanted" in x for x in r["ask"]) and {"2", "30", "50", "40"} <= set(t), (t, r["ask"])      # two pieces; the slant by its corners
 
 big, r2, _ = texts("PLATE", sheet="A3")
 assert r2["sheet"] == "A3" and r2["scale"] == "2:1", r2

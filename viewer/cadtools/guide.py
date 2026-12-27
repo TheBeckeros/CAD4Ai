@@ -14,10 +14,10 @@ import numpy as np
 from . import core
 
 T = {"en": {"title": "Building guide", "parts": "Making the parts", "asm": "Putting it together", "open": "Decide before you start", "start": "Start with {}", "bench": "on the bench, before it goes in",
-            "add": "Add {}", "way": "moves {}", "nm": "tighten to {:g} Nm (class {})", "key": "hex key {:g}", "wrench": "spanner {:g}", "n": "{}x like this", "locked": "Cannot be put in as modelled: {}",
+            "add": "Add {}", "way": "moves {}", "nm": "tighten to {:g} Nm (class {})", "key": "hex key {:g}", "wrench": "spanner {:g}", "n": "{}x like this", "mirror": "{}x MIRRORED: {}", "locked": "Cannot be put in as modelled: {}",
             "noplan": "{}: by the drawing (`cad4ai drawing`)", "legend": "orange goes on in this step, grey is there already", "note": "Worked out from the model, tried by nobody. Check the first piece of everything."},
      "cs": {"title": "Návod na výrobu", "parts": "Výroba dílů", "asm": "Složení", "open": "Rozhodnout před začátkem", "start": "Začít dílem {}", "bench": "na stole, než přijde do celku",
-            "add": "Přidat {}", "way": "směr {}", "nm": "utáhnout na {:g} Nm (třída {})", "key": "imbus {:g}", "wrench": "klíč {:g}", "n": "{}x takhle", "locked": "Podle modelu nejde složit: {}",
+            "add": "Přidat {}", "way": "směr {}", "nm": "utáhnout na {:g} Nm (třída {})", "key": "imbus {:g}", "wrench": "klíč {:g}", "n": "{}x takhle", "mirror": "{}x ZRCADLOVĚ: {}", "locked": "Podle modelu nejde složit: {}",
             "noplan": "{}: podle výkresu (`cad4ai drawing`)", "legend": "oranžová přijde v tomto kroku, šedá už tam je", "note": "Vypočteno z modelu, nikdo to ještě nevyrobil. První kus od všeho zkontrolujte."}}
 HOW = {"en": {}, "cs": {"turn": "soustružení", "mill": "frézování", "laser": "řezání z plechu", "bend": "ohýbaný plech", "print": "3D tisk"}}
 NEW, OLD = (240, 140, 40), (165, 171, 181)
@@ -25,7 +25,7 @@ CSS = ("body{font:14px/1.5 'Segoe UI',system-ui,sans-serif;margin:24px auto;max-
        "h2{font-size:18px;margin:30px 0 6px;border-bottom:2px solid #1b1e24}h3{font-size:15px;margin:16px 0 4px}p{margin:2px 0;color:#5a6170}table{border-collapse:collapse;width:100%;margin:4px 0 10px}"
        "th{text-align:left;font-weight:600;border-bottom:1.5px solid #1b1e24;padding:3px 8px 3px 0}td{border-bottom:1px solid #dfe2e8;padding:3px 8px 3px 0;vertical-align:top;overflow-wrap:anywhere}"
        ".g{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}.g>div{border:1px solid #dfe2e8;padding:10px;break-inside:avoid}img{width:100%}b.i{display:inline-block;min-width:22px}"
-       "ul{margin:4px 0;padding-left:18px}@media print{body{margin:0}h2{break-after:avoid}}")
+       ".m{color:#b3261e}ul{margin:4px 0;padding-left:18px}@media print{body{margin:0}h2{break-after:avoid}}")
 
 
 def _img(png):
@@ -107,6 +107,10 @@ def build(step, lang="en", pictures=60):
     L = [f"<!doctype html><html lang={lang}><meta charset=utf-8><title>{e(name)}: {t['title'].lower()}</title><style>{CSS}</style><h1>{e(name)}: {t['title'].lower()}</h1><p>{t['note']}</p>"]
     L.append(f"<div style='max-width:640px'>{_img(scene.whole())}</div>")
     rest = []
+    hows = {n: p["process"] for p in make.check(step)["parts"] if p.get("process") for n in [p["part"], *p.get("mirror", [])]}
+    for x in b["make"]:                                        # how it is made: said, else what `make` proposes
+        x["how"] = x.get("how") or next((hows[n] for n in x["all"] if n in hows), None)
+        x["how"] = HOW[lang].get(x["how"], x["how"])
     for title, note, head, body in bom.rows(b, lang):
         table = (f"<h2>{e(title)}</h2>" if title else "") + (f"<p>{e(note)}</p>" if note else "") + "<table><tr>" + "".join(f"<th>{e(h)}</th>" for h in head) + "</tr>" \
                 + "".join("<tr>" + "".join(f"<td>{e(v)}</td>" for v in r) + "</tr>" for r in body) + "</table>"
@@ -117,7 +121,8 @@ def build(step, lang="en", pictures=60):
     if rows:
         L.append(f"<h2>{t['parts']}</h2><p>{work.T[lang]['legend']}</p>")
     for p in rows:
-        L.append(f"<h3>{e(p['part'])}{' · ' + t['n'].format(p['n']) if p['n'] > 1 else ''}</h3>")
+        L.append(f"<h3>{e(p['part'])}{' · ' + t['n'].format(p['n']) if p['n'] > 1 or p.get('mirror') else ''}"
+                 + (f" · <span class=m>{e(t['mirror'].format(len(p['mirror']), ', '.join(p['mirror'][:6])))}</span>" if p.get("mirror") else "") + "</h3>")
         r = None
         if p["ok"] and planned < pictures:
             try:

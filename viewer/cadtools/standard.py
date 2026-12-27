@@ -26,6 +26,10 @@ METAL = re.compile(r"s235|s355|dc0|ocel|steel|nerez|stainless|1\.4\d{3}|alu|hlin
 METAL_NAME = re.compile(r"plech|sheet|blech|metal", re.I)
 
 
+COIL = re.compile(r"spring|pru[zž]in", re.I)
+NO_COIL = re.compile(r"pin(?![a-z])|kol[ií]k|washer|podlo[zž]|plunger|seat|cup|guide|rod|holder|retain|clip|(?<!sp)ring|leaf|blade|flat|disc|tal[ií][rř]|list|housing|box|cap|tube|pouzdr|dr[zž][aá]k|vod[ií]t", re.I)
+
+
 def _is_library(name, info):
     if info.get("custom_reason") or info.get("standard") or info.get("type") in PURCHASED:
         return True
@@ -523,6 +527,14 @@ def check(step):
             info = sols[0].info or {}
             if info.get("read") == "shape":      # shaped like a standard part, not taken from the library: that is what this check is for
                 info = {k: v for k, v in info.items() if k not in ("type", "standard", "read")}
+            if COIL.search(owner) and not NO_COIL.search(owner) and not any(info.get(k) for k in ("spring", "standard", "custom_reason")):
+                stem = re.sub(r"[_ ~#]*\d*$", "", owner)
+                if stem not in seen:
+                    seen.add(stem)
+                    out.append({"part": owner, "kind": "spring", "standard": "EN 13906",
+                                "text": f"{owner}: a spring that is only drawn: nobody knows its force. from cadtools import spring; spring.compression(F1=, L1=, F2=, L2=, over=, "
+                                        "inside=) | extension | torsion finds the wire and the turns, .place(at, to, ends=(\"A\", \"B\")) draws it and it moves with the parts"})
+                continue
             lib = _is_library(owner, {k: v for k, v in info.items() if k != "custom_reason"})
             if not lib:   # features by the tables: also on a part that is custom for a reason
                 for s in sols:
@@ -560,7 +572,7 @@ def check(step):
     import hashlib
     import json
     pj = hashlib.sha1(json.dumps(core.parts_info(step), sort_keys=True, default=str).encode()).hexdigest()[:12]
-    return core.cached(step, "standard", f"v3|{pj}", go)  # a custom_reason added in parts.json counts at once
+    return core.cached(step, "standard", f"v4|{pj}", go)  # a custom_reason added in parts.json counts at once
 
 
 def text(r, limit=6):

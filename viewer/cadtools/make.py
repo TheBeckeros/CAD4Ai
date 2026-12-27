@@ -261,7 +261,10 @@ def shape_of(shape, up=None):
         from . import unfold
         try:
             u = unfold.unfold(shape)
-            out["bend"] = {"ok": True, "why": [], "t": round(float(u["t"]), 2), "bends": len(u.get("bends") or [])}
+            if u.get("bends"):
+                out["bend"] = {"ok": True, "why": [], "t": round(float(u["t"]), 2), "bends": len(u["bends"])}
+            else:                                             # a small thick plate: cut out, nothing to bend
+                out["laser"] = {"ok": True, "why": [], "t": round(float(u["t"]), 2)}
         except (unfold.NoBlank, ValueError, KeyError, RuntimeError):
             pass
     m = p.mill()
@@ -389,7 +392,11 @@ def printed_fits(step, printed, model):
 def check(step, parts=None):
     """{"parts": [{part, n, material, process, said, ok, why, do, other}], "fits": [...], "unsaid": n}"""
     def go():
-        from . import guarded, native, standard
+        from . import guarded, native, same, standard
+        try:
+            twin = same.twins(step)
+        except Exception:  # noqa: BLE001 - then every part is told by itself
+            twin = {}
         kept = guarded.Kept("make", core.module_version(__name__))
         info, model = core.parts_info(step), core.load(step)
         want = {i.name for i in core.find(model, parts)} if parts else None
@@ -411,10 +418,14 @@ def check(step, parts=None):
                 continue
             up = (d.get("print") or {}).get("up") if isinstance(d.get("print"), dict) else None
             fp = str(getattr(i, "fp", None) or name)
-            v, a, _ = core.props(i.shape)
-            key = (round(v, 2), round(a, 2), sum(1 for _ in core.faces(i.shape)), d.get("material"), d.get("process"), str(up))
+            pattern, how_ = twin.get(name, [name, "same"])
+            key = (pattern, d.get("material"), d.get("process"), str(up))
             if key in seen:
-                seen[key]["n"] += 1
+                row = seen[key]
+                if how_ == row["way"]:
+                    row["n"] += 1
+                else:                                         # the same work the other way round: two left ones do not make a pair
+                    row.setdefault("mirror", []).append(name)
                 continue
             try:
                 fpk = f"{getattr(i, 'fp', None)}|{up}"
@@ -424,7 +435,7 @@ def check(step, parts=None):
                     if getattr(i, "fp", None):
                         kept.put(fpk, can)
             except Exception as e:  # noqa: BLE001 - one odd shape must not hide the others
-                seen[key] = {"part": name, "n": 1, "material": d.get("material"), "process": said, "said": bool(said), "ok": None, "why": [f"not judged: {e if type(e) is ValueError else type(e).__name__}"[:120]], "do": []}
+                seen[key] = {"part": name, "way": how_, "n": 1, "material": d.get("material"), "process": said, "said": bool(said), "ok": None, "why": [f"not judged: {e if type(e) is ValueError else type(e).__name__}"[:120]], "do": []}
                 rows.append(seen[key])
                 continue
             how = said or choose(can, d.get("material"))
@@ -437,6 +448,7 @@ def check(step, parts=None):
                    "why": q["why"] if q else ([] if said else can["mill"]["why"] + ["cast, print or build it from several pieces"]),
                    "do": operations(i, can, how, marks) if q and q["ok"] else [],
                    "other": [k for k in ("turn", "laser", "bend", "mill", "print") if k != how and can.get(k, {}).get("ok") and not (k == "print" and WOOD.search(str(d.get("material") or "")))]}
+            row["way"] = how_
             seen[key] = row
             rows.append(row)
         return {"ok": True, "parts": rows, "fits": printed_fits(step, printed, model) if printed else [], "unsaid": sum(not r["said"] for r in rows)}
@@ -460,7 +472,7 @@ def text(r, limit=400, faults=False):
         if never:
             L.append(f"make: no common process makes {len(never)} part(s) as drawn: {', '.join(never[:6])} (why, and the others: cad4ai make M)")
     for p in sorted(r["parts"], key=lambda p: (p["ok"] is not False, p["ok"] is None)):
-        n = p["part"] + (f" (and {p['n'] - 1} alike)" if p["n"] > 1 else "")
+        n = p["part"] + (f" (and {p['n'] - 1} alike)" if p["n"] > 1 else "") + (f" (mirrored: {', '.join(p['mirror'][:4])}{' ...' if len(p['mirror']) > 4 else ''})" if p.get("mirror") else "")
         if p["ok"] is False:
             if faults and not p["said"]:
                 continue

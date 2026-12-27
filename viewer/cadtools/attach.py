@@ -63,6 +63,7 @@ def _groups(step):
         for link in c.get("links", []):
             chain |= set(link)
         chain |= set(c.get("cables", []))
+    chain |= {s.get("part") for s in mj.get("springs", [])}
     return group, free, chain
 
 

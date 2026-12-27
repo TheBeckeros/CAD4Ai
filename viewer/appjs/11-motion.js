@@ -282,6 +282,7 @@ function applyMotion() {
     for (const ref of j.parts ?? []) { const p = findPart(ref); if (p) p.pose.matrix.copy(m); }
   }
   applyChains(cache);
+  applySprings();
   for (const p of model.parts) p.pose.matrixWorldNeedsUpdate = true;
   // joint axes, carried by their parent joint
   for (const c of [...motion.axes.children]) { c.geometry.dispose(); c.material.dispose(); motion.axes.remove(c); }

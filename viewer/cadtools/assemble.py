@@ -19,6 +19,7 @@ RAYS = 2200      # looked through a part, each direction
 RING = re.compile(r"piston.?ring|krou[zž]ek|snap.?ring|e-?clip", re.I)      # springs over an edge into its groove, like a circlip
 LIMP = re.compile(r"cable|kabel|hose|hadic|\bbelt|řemen", re.I)          # lies wherever there is room
 SOFT = re.compile(r"\bTP[EU]\b|rubber|pryž|silico|silik|\bNBR|\bEPDM|\bFKM|foam|pěna|\bPUR\b", re.I)
+WASHER = re.compile(r"washer|podlo[zž]k|(?:ISO|DIN)[ _]?(?:7089|7090|7091|7092|7093|125|127|433|440|9021|6796|6902)(?!\d)", re.I)
 BENDS = re.compile(r"o-?ring|DIN ?3770|ISO ?3601|gufer|DIN ?3760|spring|pruž|spider", re.I)
 
 
@@ -45,6 +46,7 @@ def _units(step):
         u["label"] = f"{u['key']} {u['info'].get('standard') or ''}"
         u["fast"] = u["info"].get("type") == "fastener" or bool(re.search(r"\b(ISO|DIN)[ _]?\d{3,5}\b", u["label"])) and u["info"].get("type") != "custom"
         u["clip"], u["bends"] = bool(CIRCLIP.search(u["label"]) or RING.search(u["label"])), bool(BENDS.search(u["label"])) or u["info"].get("type") == "seal" or bool(SOFT.search(str(u["info"].get("material") or "")))
+        u["washer"] = bool(WASHER.search(u["label"])) and u["fast"]
         u["limp"] = bool(LIMP.search(u["label"]))
         u["tab"] = bool(attach.LOCKWASHER.search(u["label"]))      # its tab is bent up and out of the shaft's groove
         u["nut"] = bool(re.search(r"nut|matic|ISO ?403[2-5]|ISO ?70[34]\d|DIN ?93[46]|DIN ?98[1-5]", u["label"], re.I)) and u["fast"]
@@ -177,6 +179,17 @@ def _holds(us, stop, share, m):
                     hold[a, b] = True
             elif u["fast"]:
                 hold[a, b] = True
+    fast = np.array([bool(u["fast"]) for u in us])
+    for w, u in enumerate(us):            # a washer on the far end of a bolt or a pin: nothing carries it until the bolt is in
+        k = u["axis"]
+        if not u["washer"] or k is None or k > 2:
+            continue
+        side = [d for d in range(2 * m) if d % m != k and d % m < 3]
+        for b in np.nonzero(fast & (stop[side][:, w, :] < 2.5).all(0))[0]:
+            if b == w or us[b]["axis"] != k or us[b]["nut"] or us[b]["washer"]:
+                continue
+            if any(stop[d, w, b] == np.inf and (fast | (stop[d, w] == np.inf)).all() for d in (k, m + k)):
+                hold[b, w], hold[w, b] = True, False
     return hold
 
 
@@ -360,7 +373,7 @@ def explode(r):
 
 def full(step, base=None):
     """The whole order with every name and place (assembly() shortens it for reading)."""
-    return core.cached(step, "assembly", f"v7|{base}", lambda: (warm(), _plain(order(step, base)))[1])
+    return core.cached(step, "assembly", f"v8|{base}", lambda: (warm(), _plain(order(step, base)))[1])
 
 
 def assembly(step, base=None, write=False, limit=60):

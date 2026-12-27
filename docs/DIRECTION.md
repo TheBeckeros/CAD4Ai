@@ -1,6 +1,6 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.56.0 -->
+<!-- reviewed: 3.57.0 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
@@ -57,6 +57,7 @@ Every doubt is decided by four principles:
 | 3.54 | The same place | a selection travels with every message, Claude points and asks on the model, pins are conversations, a save shows what it changed |
 | 3.55 | One's own again | a foreign STEP read back into a script with named sizes, run and compared with the original (89 of 95 parts the same solid) |
 | 3.56 | It works like the real thing | any flat linkage from the names of its bodies, pivots in one call, pins judged by bending; found by designing a toggle clamp with the tools |
+| 3.57 | It pushes back | springs found for a force and a room, squeezed by the motion and counted in the loads; mirrored parts are not "2x" |
 
 **The pattern (use it to predict):** every stage built a capability, then found it was not USED - the tables in 0 of
 102 models, the review loop never run, 17 of 49 commands untouched for 90 days, lessons left in scratch folders. The

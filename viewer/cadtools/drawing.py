@@ -396,6 +396,37 @@ class Sheet:
         doc.saveas(path)
 
 
+def _corners(shape, R, limit=14):
+    """{row of R: [points]}: the sharp corners at the ends of slanted flats, for the view that looks along them; and how many slanted flats those
+    corners settle. Where a flat runs into a rounding the radius and its middle settle it, no corner is needed."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_SurfaceType as G
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE
+    from OCP.TopExp import TopExp
+    from OCP.TopTools import TopTools_IndexedDataMapOfShapeListOfShape
+    import cadquery as cq
+    m, out, done = TopTools_IndexedDataMapOfShapeListOfShape(), {0: [], 1: [], 2: []}, set()
+    TopExp.MapShapesAndAncestors_s(shape, TopAbs_EDGE, TopAbs_FACE, m)
+    for k in range(1, m.Extent() + 1):
+        fs = [cq.Face(f) for f in m.FindFromIndex(k)]
+        e = cq.Edge(m.FindKey(k))
+        if len(fs) != 2 or e.geomType() != "LINE":
+            continue
+        a, b = np.array(e.startPoint().toTuple()), np.array(e.endPoint().toTuple())
+        d = (b - a) / (np.linalg.norm(b - a) or 1)
+        ax = next((i for i in range(3) if abs(d @ R[i]) > .9999), None)
+        if ax is None:
+            continue
+        mid = cq.Vector(*((a + b) / 2))
+        n = [np.array(f.normalAt(mid).toTuple()) for f in fs]
+        lean = [f for f, q in zip(fs, n) if BRepAdaptor_Surface(f.wrapped).GetType() == G.GeomAbs_Plane and max(abs(q @ r) for r in R) < .9999]
+        for f in lean:
+            done.add(round(f.Area(), 3))
+        if lean and n[0] @ n[1] < .9998:
+            out[ax].append(a)
+    return (out, len(done)) if sum(map(len, out.values())) <= limit else ({0: [], 1: [], 2: []}, 0)
+
+
 def _spread(xs, gap):
     """Places of labels as near as possible to xs (sorted), at least gap apart."""
     out = list(xs)
@@ -595,6 +626,12 @@ def drawing(step, name, sheet=None, lang="en"):
         else:
             v = views["top"]
             v.ys = [p @ top_R[1] for _, n, p in flat if abs(n @ top_R[1]) > .9999] + [v.lo[1], v.hi[1]]
+        corners, settled = _corners(shape, R)
+        for v in views.values():                               # each corner in the view that looks along its edge
+            for i, ps in corners.items():
+                if abs(R[i] @ v.R[2]) > .9999:
+                    v.xs += [p @ v.R[0] for p in ps]
+                    v.ys += [p @ v.R[1] for p in ps]
         _hole_notes(views, holes, lang, fits)
         for c in pins:      # round pins of a part that is not turned: their diameter where they are seen as circles
             d, foot = np.array(c["dir"]), np.array(c["foot"])
@@ -610,7 +647,7 @@ def drawing(step, name, sheet=None, lang="en"):
         for v in views.values():
             v.notes = _same(v.notes)
     _radii(views, cyl, turned, f, sf)
-    slanted = sum(1 for _, n, _ in flat if max(abs(n @ d) for d in R) < .9999)
+    slanted = sum(1 for _, n, _ in flat if max(abs(n @ d) for d in R) < .9999 and (turned or not settled or min(abs(n @ d) for d in R) > 1e-4))
     free = sum(1 for s in sf if s[0] == "free")
     if free:
         ask.append(f"{free} freeform faces have no dimensions: the 3D model is the reference for them")
@@ -799,6 +836,13 @@ def _count(step, inst):
     from . import native
     if not native.is_native(step):
         return 1
+    try:
+        from . import same
+        tw = same.twins(step)
+        if inst.owner in tw:
+            return sum(1 for v in tw.values() if v == tw[inst.owner])
+    except Exception:  # noqa: BLE001 - then only copies of one shape are counted
+        pass
     man = native._model_manifest(native.folder_of(step))
     mine = next((i["shape"] for i in man["instances"] if i["name"] == inst.owner), None)
     return sum(1 for i in man["instances"] if i["shape"] == mine) or 1
@@ -841,6 +885,7 @@ def _title_block(sh, name, material, mass, scale, extra, count, nm, lang):
 
 def blank(step, name, sheet=None, lang="en"):
     """The sheet with the flat blank of a bent part, or None when it is no bent sheet."""
+    import cadquery as cq
     from . import unfold
     try:
         inst, u = unfold.of(step, name)
@@ -863,6 +908,14 @@ def blank(step, name, sheet=None, lang="en"):
                 for k, to in ((0, v.xs), (1, v.ys)):
                     if abs(q[0][k] - q[1][k]) < 1e-3:
                         to.append(q[0][k])
+                if min(abs(q[0] - q[1])) >= 1e-3:              # slanted: its ends, unless it runs smoothly into an arc
+                    for p, t in ((q[0], e.tangentAt(0)), (q[1], e.tangentAt(1))):
+                        o = next((x for x in w.Edges() if not x.isSame(e) and x.distance(cq.Vertex.makeVertex(*p, 0)) < 1e-4), None)
+                        if o is not None:
+                            to_ = o.tangentAt(0 if (o.startPoint() - cq.Vector(*p, 0)).Length < 1e-3 else 1)
+                            if abs(abs(t.dot(to_)) - 1) > 1e-4:
+                                v.xs.append(p[0])
+                                v.ys.append(p[1])
             elif e.geomType() == "CIRCLE" and e.IsClosed():
                 c = e.arcCenter()
                 rounds.setdefault(round(2 * e.radius(), 2), []).append((c.x, c.y))

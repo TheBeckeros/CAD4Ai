@@ -551,7 +551,7 @@ def disc_spring(D, d=None, t=None):
 
 
 def helical_spring(wire_d, D_out, n_active, L0=None, kind="compression"):
-    """Helical spring envelope for the model: D_in, D, solid length Lc (practice rule, flagged)."""
+    """Helical spring envelope for the model: D_in, D, solid length Lc (practice rule, flagged). To find, judge, draw and move a spring: cadtools.spring."""
     from .full import springs as SP
     return R(SP.helical(wire_d, D_out, n_active, L0, kind))
 

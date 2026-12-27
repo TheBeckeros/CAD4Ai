@@ -68,7 +68,7 @@ class _Timeout(Exception):
 KINDS = {"press": "press", "button": "press", "push": "press",
          "rotate": "rotate", "knob": "rotate", "wheel": "rotate", "spin": "rotate", "dial": "rotate",
          "hinge": "hinge", "door": "hinge", "lid": "hinge", "lever": "hinge", "flap": "hinge",
-         "slide": "slide", "drawer": "slide", "rail": "slide", "slider": "slide",
+         "slide": "slide", "drawer": "slide", "rail": "slide", "slider": "slide", "prismatic": "slide", "linear": "slide", "revolute": "hinge",
          "free": "free", "loose": "free", "crank": "crank", "linkage": "linkage"}
 AX = {"X": (1, 0, 0), "Y": (0, 1, 0), "Z": (0, 0, 1), "-X": (-1, 0, 0), "-Y": (0, -1, 0), "-Z": (0, 0, -1)}
 TOL = 0.5  # mm3 of new overlap that counts as a collision
@@ -1065,6 +1065,7 @@ def build(step, only=None):
     plan = [(s, sp, m, c, w, riders_of(k)) for k, (s, sp, m, c, w) in enumerate(plan)]
     all_moving = {i.name for s, _, _, c, _, _ in plan for i in s + c} | taken
 
+    give = _springs(insts)                     # a spring gives way: it stops nothing
     joints, notes = linked, linked_notes
     for o in _DROPPED.get(step, []):
         notes.append(f"WARNING {o}: has its own 'motion' but another part's 'with' carries it, so it gets no joint; "
@@ -1084,7 +1085,7 @@ def build(step, only=None):
         movers = [i for i in group if not i.flexible]
         search = movers + [i for i in riders if not i.flexible and i not in movers]   # what the searches move
         ignore, exclude = excluded(sp)
-        fixed = [o for o in insts if o.name not in all_moving and not o.flexible and not _hit(o.name, ignore)]
+        fixed = [o for o in insts if o.name not in all_moving and not o.flexible and not _hit(o.name, ignore) and o.owner not in give]
         fixed_pins = [o for o in fixed if o.type != "fastener"]
         gbb = _union_bb([geo.bb(i) for i in group])
         size = float(max(np.array(gbb[3:]) - gbb[:3]))
@@ -1384,7 +1385,8 @@ def _carry_inferred(geo, insts, joints, notes):
     moving = [i for i in insts if i.name in owner_joint]
     # a part with parts.json "role": "anchor" holds the design (a main bearing in a case that is not modelled): it is
     # never carried, else nothing may stand still and SolidCraft has nothing to join the first joint to
-    fixed = [i for i in insts if i.name not in owner_joint and not i.flexible
+    springs = _springs(insts)                  # squeezed between two parts: carried by neither
+    fixed = [i for i in insts if i.name not in owner_joint and not i.flexible and i.owner not in springs
              and (i.info or {}).get("role") != "anchor"]
     # only a part whose (held) box reaches into a moving part's box can lie inside it: the rest is not measured
     # (a house of 4600 solids: 355 000 box pairs before)
@@ -1474,6 +1476,72 @@ def _chains(step, joints):
     return [c for c in chains if isinstance(c, dict) and c.get("drive") in names and (not c.get("carrier") or c["carrier"] in names)]
 
 
+def _springs(insts):
+    """{part: what cadtools.spring wrote about it} of the springs whose ends ride on two parts."""
+    return {i.owner: i.info["spring"] for i in insts if isinstance((i.info or {}).get("spring"), dict) and len(i.info["spring"].get("ends") or []) == 2}
+
+
+def spring_travel(step, joints):
+    """([springs for the viewer], [what each does over the travel of the joint that squeezes it]): its length, its force, and when it is pressed
+    solid, pulled too far or left loose."""
+    from .linkage import poses
+    insts = core.load(step)
+    out, notes = [], []
+    of = {p.split("#")[0]: j["name"] for j in joints for p in j.get("parts", [])}
+    owners = {i.owner for i in insts}
+    for name, s in _springs(insts).items():
+        ends = [next((o for o in sorted(owners) if o == e), None) or next((o for o in sorted(owners) if o.startswith(e)), None) for e in s["ends"]]
+        if None in ends:
+            notes.append(f"WARNING {name}: no part {s['ends'][ends.index(None)]!r} for its end")
+            continue
+        a, b = (np.array([*s[k], 1.0]) for k in ("at", "to"))
+        z = (b - a)[:3] / np.linalg.norm((b - a)[:3])
+        x = np.array(s["x"], float)
+        moved, best = [of.get(e) for e in ends], None
+        for j in joints:
+            if j.get("drive") or j.get("type") not in ("prismatic", "revolute") or j.get("min") is None or j.get("max") is None:
+                continue
+            rows, turn = [], 0.0
+            home = float(j.get("home") or 0)
+            grid = np.linspace(float(j["min"]), float(j["max"]), 73)
+            for v in sorted({home, *grid.tolist()}, key=lambda v: (v < home, abs(v - home))):      # from home outwards, both ways
+                T = poses(joints, j["name"], v)
+                A, B = (T.get(m, np.eye(4)) if m else np.eye(4) for m in moved)
+                if s["kind"] == "torsion":
+                    if v == home or (rows and (rows[-1][0] >= home) and v < home):
+                        turn = 0.0
+                    q = (np.linalg.inv(A) @ B)[:3, :3] @ x
+                    t = math.degrees(math.atan2(q @ np.cross(z, x), q @ x))
+                    turn = t + 360 * round((turn - t) / 360)
+                    rows.append((v, turn))
+                else:
+                    rows.append((v, float(np.linalg.norm((B @ b - A @ a)[:3]))))
+            span = max(r[1] for r in rows) - min(r[1] for r in rows)
+            if span > .01 and (best is None or span > best[0]):
+                best = (span, j["name"], sorted(rows))
+        out.append({**s, "part": name, "ends": ends})
+        if best is None:
+            notes.append(f"{name}: nothing moves its ends")
+            continue
+        _, jn, rows = best
+        push = {"compression": lambda L: max(0.0, s["R"] * (s["L0"] - L)), "extension": lambda L: s["F0"] + s["R"] * (L - s["L0"]) if L > s["L0"] else 0.0,
+                "torsion": lambda t: s["M1"] + s["R"] * t}[s["kind"]]
+        lo, hi = min(rows, key=lambda r: r[1]), max(rows, key=lambda r: r[1])
+        u, f = ("deg", "Nmm") if s["kind"] == "torsion" else ("mm", "N")
+        notes.append(f"{name}: over {jn} {rows[0][0]:g} .. {rows[-1][0]:g} it goes {lo[1]:.4g} .. {hi[1]:.4g} {u}, {push(lo[1]):.3g} .. {push(hi[1]):.3g} {f}")
+        if s["kind"] == "compression" and lo[1] < s["Ln"] - .01:
+            notes.append(f"WARNING {name}: pressed to {lo[1]:.4g} mm at {jn} = {lo[0]:.4g}, its turns touch below {s['Ln']:g} (solid at {s['Lc']:g}): a stop before that, or a spring with fewer turns")
+        if s["kind"] == "compression" and hi[1] > s["L0"] + .01:
+            notes.append(f"WARNING {name}: loose at {jn} = {hi[0]:.4g}: {hi[1]:.4g} mm of room, {s['L0']:g} mm long when free")
+        if s["kind"] == "extension" and hi[1] > s["Ln"] + .01:
+            notes.append(f"WARNING {name}: pulled to {hi[1]:.4g} mm at {jn} = {hi[0]:.4g}, it stays stretched beyond {s['Ln']:g}")
+        if s["kind"] == "torsion" and push(hi[1]) > s["Mn"] * 1.001:
+            notes.append(f"WARNING {name}: turned to {push(hi[1]):.4g} Nmm at {jn} = {hi[0]:.4g}, it takes {s['Mn']:g}")
+        if s["kind"] == "torsion" and push(lo[1]) < -1e-6:
+            notes.append(f"WARNING {name}: turned open at {jn} = {lo[0]:.4g}: a torsion spring works in the way that closes its turns (wind it the other way, or change its ends)")
+    return out, notes
+
+
 def generate(step, force=False):
     f = motion_file(step)
     if not force:
@@ -1484,6 +1552,9 @@ def generate(step, force=False):
         except (OSError, ValueError):
             pass
     joints, notes = build(step)
+    odd = {_key_for(core.parts_info(step), i.owner): t for i in core.load(step) for m in [(i.info or {}).get("motion")] if m
+           for t in [str(m if isinstance(m, str) else m.get("type", ""))] if t.lower() not in KINDS}
+    notes = [f"WARNING parts.json {k}: motion type {t!r} not known (known: {', '.join(sorted(set(KINDS.values())))})" for k, t in odd.items()] + notes
     if not joints:
         try:
             with open(f, encoding="utf-8") as fh:
@@ -1504,6 +1575,10 @@ def generate(step, force=False):
     chains = _chains(step, joints)
     if chains:
         data["chains"] = chains
+    springs, said = spring_travel(step, joints)
+    notes += said
+    if springs:
+        data["springs"] = springs
     from . import fsutil
     text = json.dumps(data, indent=1)
     try:
