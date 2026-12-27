@@ -630,6 +630,20 @@ def cmd_loads(a):
     core.emit({**r, "text": loads.text(r, 99)} if a.full or r.get("missing") else {"ok": True, "text": loads.text(r, 99), "weakest": r["weakest"]})
 
 
+def cmd_make(a):
+    """How each made part is made: process, set-ups, operations, what stops it; printed fits."""
+    from cadtools import make
+    r = make.check(a.step, a.parts or None)
+    core.emit({**r, "text": make.text(r)} if a.full else {"ok": True, "text": make.text(r), "unsaid": r["unsaid"]})
+
+
+def cmd_hazard(a):
+    """Gaps that a joint closes on a finger, a hand or a body."""
+    from cadtools import hazard
+    r = hazard.check(a.step)
+    core.emit({**r, "text": hazard.text(r, 99) or ["hazard: no closing gap found in the range of the joints" if r["joints"] else "hazard: nothing moves (no motion.json)"]})
+
+
 def cmd_stand(a):
     """Does it stand, and what tips it over (cadtools/stand.py)."""
     from cadtools import stand
@@ -1059,6 +1073,10 @@ def main(argv=None):
     s.add_argument("--write", action="store_true", help="<model>.explode.json for the viewer: play the disassembly, exploded view")
     s.add_argument("--limit", type=int, default=60, help="steps in the answer")
     add("reach", cmd_reach, "step")
+    s = add("hazard", cmd_hazard, "step")
+    s = add("make", cmd_make, "step")
+    s.add_argument("parts", nargs="*")
+    s.add_argument("--full", action="store_true", help="every figure")
     s = add("loads", cmd_loads, "step")
     s.add_argument("--full", action="store_true", help="every part under every load")
     s = add("stand", cmd_stand, "step")

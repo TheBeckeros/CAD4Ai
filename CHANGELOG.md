@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.45.0] - 2026-12-27
+
+Can it be made, and does it bite?
+
+### Added
+- **`make`**: every made part by its shape - turned, cut from sheet, bent, milled (from how many sides, where no tool reaches, inside corners a
+  round cutter cannot leave, radii too deep for their cutter) or printed (which side down, how much support) - with the holes to drill and tap and the
+  other ways that would do. A part that states its `"process"` in parts.json is checked after every export; the others get a proposal.
+- **Printed fits**: a pin, shaft or knob in a printed hole that will jam or not go together (0.2 mm a side between two printed parts that move).
+- **`hazard`**: every joint moved over its range, and the gaps it closes on a finger, a hand or a body (ISO 13854: 25, 100, 500 mm) where one can
+  get in from outside. Linkages such as a crank with its rod are named as not judged.
+- `loads` judges slender parts under thrust as columns (Euler): a thin strut buckles long before its material gives.
+
 ## [3.44.0] - 2026-12-27
 
 Does it carry what its life brings?

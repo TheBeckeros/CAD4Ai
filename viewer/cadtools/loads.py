@@ -603,7 +603,8 @@ def check(step):
                 failed |= bool(r.get("error"))
                 continue
             allow = mech[2] * cut
-            row["parts"].append({"part": n, "factor": round(min(allow / max(r["peak"], 1e-6), 999), 2), "MPa": round(r["peak"], 1), "allow_MPa": round(allow, 1),
+            fac, lean = allow / max(r["peak"], 1e-6), r.get("buckles")
+            row["parts"].append({"part": n, "factor": round(min(fac, lean or fac, 999), 2), **({"buckles": round(lean, 2)} if lean and lean < fac else {}), "MPa": round(r["peak"], 1), "allow_MPa": round(allow, 1),
                                  "at": core.r(r["at"], 1), "bend_mm": round(r["bend"], 3), "voxel": round(r["voxel"], 2),
                                  **({"assumed": "S235"} if known is None else {}), **({"rough": True} if r["wall_voxels"] < 2 else {})})
         for row in out:
@@ -656,7 +657,7 @@ def text(r, limit=6):
         for n, why in r["not_judged"].items():
             kinds.setdefault(why, []).append(n)
         L.append("loads: not judged: " + "; ".join(f"{', '.join(v[:3])}{f' +{len(v) - 3}' if len(v) > 3 else ''} ({k})" for k, v in list(kinds.items())[:4]))
-    L.append("loads: left out: notches finer than the grid (up to 40 % more stress at a small radius), sudden blows beyond the force given, buckling, heat, welds, printed layers"
+    L.append("loads: left out: notches finer than the grid (up to 40 % more stress at a small radius), sudden blows beyond the force given, buckling of thin walls, heat, welds, printed layers"
              + ("; it stands on the floor, held by nothing (\"hold\" says otherwise)" if r["floor"] else ""))
     return L
 
@@ -673,6 +674,8 @@ def after(step):
 
 
 def _one(p):
+    if p.get("buckles"):
+        return f"{p['part']} buckles as a column at {p['buckles']:g} times the load ({p['MPa']:g} MPa is not what decides)"
     if "MPa" in p:
         return (f"{p['part']} {p['MPa']:g} MPa of {p['allow_MPa']:g} at {p['at']}, factor {p['factor']:g}" + (" (material not stated: S235)" if p.get("assumed") else "")
                 + (" (rough: thin wall)" if p.get("rough") else ""))

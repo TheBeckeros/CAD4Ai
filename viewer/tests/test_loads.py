@@ -46,6 +46,13 @@ def test_one_part():
     r = fem.free_body(s.val().moved(loc).wrapped, steel, P2, F2)
     near(r["peak"], 270, 0.07, "tilted bar")
     assert np.abs(np.array(r["at"]) @ A[:, :3] - A[:, 3] @ A[:, :3])[0] < 12, r       # its place is told in the model, near the middle
+    # a strut 10 x 10 x 500 between two hinges: Euler pi^2 E I / l^2 = 6908 N; pulled it does not buckle, a short one neither
+    ends = [[s * 250, y, z] for s in (-1, 1) for y in (-3, 3) for z in (-3, 3)]
+    for l, f, want in ((500, 1000, 6.908), (500, -1000, None), (50, 1000, None)):
+        r = fem.free_body(cq.Workplane().box(l, 10, 10).val().wrapped, steel, np.array(ends) * [l / 500, 1, 1], [[s * -f / 4, 0, 0] for s in (-1, 1) for _ in range(4)])
+        assert (r["buckles"] is None) == (want is None), (l, f, r)
+        if want:
+            near(r["buckles"], want, 0.03, "strut")
     two = cq.Workplane().box(10, 10, 10).union(cq.Workplane().box(10, 10, 10).translate((50, 0, 0)))
     assert "pieces" in fem.free_body(two.val().wrapped, steel, P, F)["not"]
 

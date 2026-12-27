@@ -1,6 +1,6 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.44.0 -->
+<!-- reviewed: 3.45.0 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
@@ -50,6 +50,7 @@ Every doubt is decided by four principles:
 | 3.39-3.42 | Only what changed | a rebuild makes only the geometry a change touches; every build leaves a time line up to the picture; a warm process ready after a pause; new shapes finished by helpers while the script goes on; `change` edits, checks and builds in one command |
 | 3.43 | One bad pair | a pair of parts that hangs, crashes or eats the memory costs only itself; a pair without a result is never "no collisions" |
 | 3.44 | It carries | the loads of a design's life are listed first, then followed through every contact, screw and part to the weakest one |
+| 3.45 | It can be made, it does not bite | the process belongs to the part: what stops it, set-ups, operations, printed fits; gaps that a motion closes on a finger (ideas from Claude 3D Builds) |
 
 **The pattern (use it to predict):** every stage built a capability, then found it was not USED - the tables in 0 of
 102 models, the review loop never run, 17 of 49 commands untouched for 90 days, lessons left in scratch folders. The
@@ -93,7 +94,7 @@ cuts of a script guessed and begun in another process (0 of 5 right, and its fac
 | F7 | A "try it" scene: the product in use (loads, motion, a hand, the user's reach), not only drag along a joint. Done: tools at every screw, fingers at buttons, knobs and handles (`reach`), drawn in the viewer (Build window); standing and tipping over (`stand`); next: reach of a standing or seated person; strength in use is `loads` (3.44): watch whether sessions write the file | P4 | a person sees a wrong function in seconds | faults found before making |
 | F8 | "Build it", what is left: `bom`, `assembly` and `drawing` are done; `fits` and the assembly drawing are done too; missing: prices; `unfold` is done | P2, P3 | a design ends as something one can make | questions left before making (milling machine: 22) |
 | F9 | Done: every check names what it could not judge (`retain`, `access`, `function`, motion; `inspect` did already); nameless parts are known by shape (`alike.py`). Watch new checks for it | P3 | silent gaps mislead more than false alarms | seeded models with nothing recognised |
-| F10 | What Claude 3D Builds does better (`docs/design/2026-12-27-loads.md`): done: loads. Next: how a part is made and its other ways in parts.json, `dfm` by itself; a scene with real physics once it is shown which faults it finds | P3, P2 | decisions made before the shape beat checks after it | designs with loads.json; faults found by `loads` |
+| F10 | What Claude 3D Builds does better (`docs/design/2026-12-27-loads.md`): done: loads (3.44), how each part is made, pinch gaps (3.45). Next: work steps with a picture of each set-up; strength of printed parts; snap fits; a scene with real physics once it is shown which faults it finds | P3, P2 | decisions made before the shape beat checks after it | designs with loads.json; faults found by `loads` |
 | F3 | Command surface: merge / hide the unused (waits for the person's yes) | P1, P5 | fewer, clearer commands get used more | commands used / commands offered |
 | F4 | Standard first, wider. Done in 3.36: empty screw holes, bearing seats, plain bushes, own families found. Done in 3.37: a shaft seal the wrong way round, a shaft loose in its housing. Done in 3.38: 68 families against a second source, lengths nobody sells, property class in the bill. Next: whether `shaft` is used in the next machine; a library part covered only by a prefix entry in parts.json (`"Y_"`) still gets no standard of its own | P2 | most custom parts are standard ones in disguise | `standard:` findings per model (solution memory) |
 | F5 | A real project with the new tools: the container house V1 repair | all | real work finds what benchmarks do not | frictions logged, faults the person still finds |

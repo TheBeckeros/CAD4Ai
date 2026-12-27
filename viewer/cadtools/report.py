@@ -22,7 +22,7 @@ def assembly(step, parts_n, max_parts=5000):
     inspector (level 0), shaft parts held and fittable, function and motion paths. One that fails says so in its line."""
     if not 1 < parts_n <= max_parts:
         return []
-    from . import alike, attach, function, loads, retain, stand
+    from . import alike, attach, function, hazard, loads, make, retain, stand
     from .insight import inspector
 
     def inspect():
@@ -39,6 +39,8 @@ def assembly(step, parts_n, max_parts=5000):
                       ("reach", lambda: tools(step) if parts_n <= 150 else []),
                       ("stand", lambda: stand.fault(step) if parts_n <= 150 else []),
                       ("loads", lambda: loads.after(step) if parts_n <= 400 else []),
+                      ("hazard", lambda: hazard.text(hazard.check(step), 3) if parts_n <= 400 else []),
+                      ("make", lambda: make.after(step)),
                       ("retain", lambda: retain.text(retain.retain(step))),
                       ("function", lambda: function.text(function.check(step, budget=20)) if parts_n <= 400 else [])):
         try:

@@ -9,7 +9,7 @@ Easily overlooked, each replaces a throwaway script:
   `warnings` name parts whose material the density table lacks (counted as steel: fix the name). Freeform volumes
   are checked against the mesh and integrated exactly when OCCT's default is off by 1 %+; errors under ~1 % remain -
   how exact it is and why: `benchmark/mass_accuracy/README.md`.
-- A part will be printed, milled or moulded: `dfm M.cad4ai PART --process ...` before saying done.
+- Decide how a part is made before its details (`"process"` in parts.json, `make M` proposes one); then `dfm M.cad4ai PART --process ...` before saying done.
 - You are trying values of a parameter by hand (rebuild, look, change): `optimize S.py --vary P=a..b ...`.
 - A vendor sent a STEP (motor, rail, gearbox): `vendor V.step` for its envelope, mounting holes and shafts;
   a foreign STEP to work on: `convert X.step`.
@@ -53,6 +53,8 @@ Easily overlooked, each replaces a throwaway script:
 | How the product looks: a studio photograph | `photo M [--view=-58,14] [--look studio|dark|warm] [--finish "BODY=gloss #e8e6e0" "GRIP=rubber"] [--focus PART]`; a part's own `"finish"` in parts.json |
 | The person wants CAD4Ai as an app: its own window, a desktop icon | `app [M]` opens it on the recent projects; `app --shortcut` makes the icon (only when they ask) |
 | The design is done, or the person asks what to buy, cut or make | `bom M [--csv F] [--html F] [--lang cs]`: counted from the model; settle its `open` list (designations, materials) before handing over. parts.json `"item": "name"` joins solids bought as one thing |
+| How is each part made: process, set-ups, holes, what stops it, other ways; printed fits that jam | `make M [PART..]` [--full]; say it in parts.json `"process": "print | mill | turn | laser | bend | cast .."`, `"print": {"up": [0,0,1]}`: then every export checks it. Between two printed parts 0.2 mm a side slides, 0.1 jams |
+| Does a moving part close on a finger, a hand, a body | `hazard M` (needs motion.json; `"driven": true` for a motor); gaps of ISO 13854; a crank with its rod is named as not judged |
 | Does the whole design carry what its life brings, and what gives first | `loads M` [--full] with `<name>.loads.json`: 5 to 9 loads at their real peak (the job at full effort, clumsy use, jammed, leaned on, dropped), each with where it lands. `hold` = what the world holds, `joined` = welded or glued, `locked` = a joint that is held. `loads M` without the file prints the format. An estimate: beams within 7 %, small radii up to 40 % low (method and limits: `docs/design/2026-12-27-loads.md`) |
 | Something that stands (furniture, appliance, stand, machine): does it tip over | `stand M --load SEAT=100`: tilt, push at the top, weight on the edge, and the same at the ends of every joint; it is taken as not fixed to anything |
 | Can a tool get at every screw | `reach M`: `design` = no tool can turn it even without the parts put on later (a fault), `later` = tighten it before the named part goes on; `hands` = buttons, knobs, handles (known by their names) that fingers do not get at |

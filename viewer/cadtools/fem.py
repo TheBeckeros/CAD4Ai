@@ -388,6 +388,7 @@ def free_body(shape, mech, P, F, body=None, elements=15000, tol=1e-5, maxiter=40
         for q, ks in enumerate(tree.query_ball_point(P, reach)):
             v = en[skin[ks or [one[q]]]]
             np.add.at(f, v.ravel(), F[q] / v.size)
+    lean = _column(occ, x0, hv, P, F, E)
     m = np.bincount(en.ravel(), minlength=nn) / 8.0
     m /= m.sum()
     if body is not None:
@@ -446,7 +447,36 @@ def free_body(shape, mech, P, F, body=None, elements=15000, tol=1e-5, maxiter=40
     top = int(vm.argmax())
     U = u.reshape(-1, 3)
     return {"peak": float(vm[top]), "at": (X[top] if turn is None else X[top] @ turn).tolist(), "bend": float(np.linalg.norm(U - U[int(np.argmin(np.linalg.norm(U, axis=1)))], axis=1).max()),
-            "elements": len(el), "voxel": float(h), "wall_voxels": float(wall / h)}
+            "elements": len(el), "voxel": float(h), "wall_voxels": float(wall / h), "buckles": lean}
+
+
+def _column(occ, x0, hv, P, F, E):
+    """How many times the thrust along a slender part may grow until it buckles as a column with both ends free to turn (Euler), or None:
+    not slender, or nothing pushes along it. By its weakest section, so a part that is held at its ends holds up to four times more."""
+    L = np.array(occ.shape) * hv
+    a = int(L.argmax())
+    b, c = [k for k in range(3) if k != a]
+    if not len(P) or L[a] < 6 * min(L[b], L[c]):
+        return None
+    t = P[:, a]
+    cuts = np.linspace(t.min(), t.max(), 26)[1:-1]
+    push = max((float(F[t < q][:, a].sum()) for q in cuts), default=0.0)       # what the near side presses the far side with
+    span = float(t.max() - t.min())
+    if push < 1 or span < 6 * min(L[b], L[c]):
+        return None
+    y, z = ((np.arange(occ.shape[k]) + 0.5) * hv[k] for k in (b, c))
+    S, I = np.moveaxis(occ, a, 0).astype(float), []
+    dA = hv[b] * hv[c]
+    for s in S[int(0.1 * len(S)): max(int(0.9 * len(S)), 1)]:
+        n = s.sum()
+        if not n:
+            return None
+        wy, wz = s.sum(1), s.sum(0)
+        my, mz = wy @ y / n, wz @ z / n
+        iy, iz = dA * (wy @ (y - my) ** 2 + n * hv[b] ** 2 / 12), dA * (wz @ (z - mz) ** 2 + n * hv[c] ** 2 / 12)
+        yz = dA * ((y - my) @ s @ (z - mz))
+        I.append((iy + iz) / 2 - math.hypot((iy - iz) / 2, yz))
+    return float(math.pi ** 2 * E * np.percentile(I, 10) / span ** 2 / push)
 
 
 def _b_at(xi, hv):
