@@ -21,6 +21,7 @@ API:
   GET  /api/cages, /api/cage/surface?name=   organic cages to pull in the view; POST /api/cage {name, moves} rebuilds
   GET  /api/bom?stock=&kerf=&sets=   what to buy, cut and make; /api/bom/file?as=csv|html&lang=cs the same as a file
   GET  /api/reach                   can keys get at the screws and fingers at the controls; with the shape of the tool to draw
+  GET  /api/page?what=guide|work|loads&part=&lang=   building guide, steps of one part, loads with pictures (HTML)
   GET  /api/drawing?part=&as=html|dxf|blank&lang=   workshop drawing of a made part (no part: all of them)
   GET  /api/recent                  start page: models opened lately (POST /api/recent/change {path, pinned | forget})
   GET  /api/recent/thumb?path=      picture of a recent model (POST /api/thumb {image, parts, version} from the page)
@@ -63,6 +64,7 @@ import importlib
 
 import io
 
+import html
 import json
 
 import math
@@ -501,6 +503,26 @@ class Handler(BaseHTTPRequestHandler):
                     if not os.path.isfile(out):
                         return self._send(500, {"error": (r.stdout or r.stderr or "no drawing").strip()[-400:]})
                     return self._file(out, "text/html; charset=utf-8" if ext == "html" else "application/dxf")
+            if url.path == "/api/page":   # ?what=guide|work|loads&part=&lang=: the building guide, the work on one part, the loads with pictures
+                step, _ = _cur_step()
+                what, part, lang = ((q.get(k) or [""])[0] for k in ("what", "part", "lang"))
+                if not step or what not in ("guide", "work", "loads") or part.startswith("-") or (what == "work") != bool(part):
+                    return self._send(404, {"error": "no model with parts"})
+                with tempfile.TemporaryDirectory(prefix="cad4ai_pg_") as tmp:
+                    out = os.path.join(tmp, "v.html")
+                    r = subprocess.run([sys.executable, "-B", os.path.join(HERE, "cad4ai.py"), what, step, *([part] if part else []), "--out", out,
+                                        *([] if what == "loads" else ["--lang", "cs" if lang == "cs" else "en"])], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                       timeout=900, creationflags=0x08000000 if os.name == "nt" else 0)
+                    if os.path.isfile(out):
+                        return self._file(out, "text/html; charset=utf-8")
+                    try:
+                        said = json.loads(r.stdout.strip().splitlines()[-1]).get("error") or ""
+                    except (ValueError, IndexError):
+                        said = (r.stdout or r.stderr or "").strip()[-400:]
+                    if what == "loads" and "no loads listed" in said:
+                        said = "This model has no loads listed yet. Ask Claude: \"list the loads of this design and check them\"."
+                    page = "<!doctype html><meta charset=utf-8><body style=\"font:15px/1.5 'Segoe UI',system-ui,sans-serif;margin:40px auto;max-width:640px\">" + html.escape(said or "nothing came of it")
+                    return self._send(200, page, "text/html; charset=utf-8")
             if url.path == "/api/reach":   # can keys get at the screws and fingers at the controls (cadtools/reach.py), in its own process
                 step, _ = _cur_step()
                 if not step:

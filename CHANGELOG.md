@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.52.0] - 2026-12-27
+
+### Added
+- **The viewer's Build window opens the building guide, the steps of every made part and the loads with pictures** by a button, in English or
+  Czech; without a list of loads it says what to ask Claude for.
+- `benchmark/loads/`: the stress in `loads` against eleven textbook cases.
+
 ## [3.51.0] - 2026-12-27
 
 Pictures that cannot go down.
