@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.52.1] - 2026-12-27
+
+### Changed
+- The cad-tools skill says in what order the new tools lead from a wish to something one can build.
+
+### Fixed
+- Grey cast iron by its designation (EN-GJL-250, GG25) has its density.
+
 ## [3.52.0] - 2026-12-27
 
 ### Added

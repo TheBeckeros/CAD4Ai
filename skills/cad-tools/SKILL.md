@@ -47,7 +47,7 @@ apply_colors(assy); assy.export("bracket.cad4ai")
 - **`<name>.parts.json`** beside it, only what cannot be guessed: `{"parts": {"PLATE": {"material": "S235", "subassembly":
   "Frame"}}}`; missing entries are filled in after each export. `"custom_reason": "..."` silences the standard-part check.
 - **`<name>.loads.json`** for anything that bears force: write its loads before you settle the parts and follow each through every
-  part and joint; after an export the weakest one is reported against its margin (`cad4ai loads M --draft` writes a first list to correct).
+  part and joint; after an export the weakest one is reported against its margin.
 - **`expect()`** states what the user asked for and is checked on the saved model: `.size() .holes(4, d=5.5, pitch=(80, 40))
   .mass(max=300) .count(4) .inside(zmax=120)`, `expect("A", "B").clearance(min=0)`, `expect.no_collisions()`; a name ending
   with `_` is a prefix.
@@ -56,6 +56,10 @@ apply_colors(assy); assy.export("bracket.cad4ai")
   Library parts mark it; your own: `drill(.., P=pitch)`, or last of all `screws.mark_thread(body, (r, z0, z1, P))`.
 - `@cached_part` (`cadtools.cache`) on a function that builds a finished part loads it from disk when nothing changed.
 - A larger model keeps `<name>.context.md` (units, what holds what, decisions with reasons, open faults) for later sessions.
+
+## From a wish to something one can build
+`loads M --draft` at the first shape (correct its guesses), a `"process"` for every made part, then `change` what the report names until
+all loads pass. For the person: `guide M`, `loads M --out`.
 
 ## Parts that move
 One word in parts.json; axis, stroke and limits are derived from the geometry and the user drags the part in the viewer.
