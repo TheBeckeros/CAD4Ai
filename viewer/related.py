@@ -50,7 +50,39 @@ class _File:
         with open(path, encoding="utf-8") as f:
             self.tree = ast.parse(f.read())
         self.par = _parents(self.tree)
+        self.calls = {}      # what is called -> its calls, in the order of ast.walk
+        for n in ast.walk(self.tree):
+            if isinstance(n, ast.Call):
+                self.calls.setdefault(_callee(n), []).append(n)
+        self._defs = {}
         self.funcs = {n.name: n for n in ast.walk(self.tree) if isinstance(n, ast.FunctionDef)}
+
+
+_READ = {}   # path -> (mtime, _File): a house of ten modules took 1.4 s to parse at every click
+
+
+def _file(path):
+    t = os.stat(path).st_mtime_ns
+    if _READ.get(path, (0,))[0] != t:
+        if len(_READ) > 60:
+            _READ.clear()
+        _READ[path] = (t, _File(path))
+    return _READ[path][1]
+
+
+def _defs(fl, body):
+    """name -> [(statement, value)] of the assignments and loops inside `body`; kept with the file."""
+    if id(body) not in fl._defs:
+        defs = fl._defs[id(body)] = {}
+        for s in ast.walk(body):
+            if isinstance(s, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
+                for t in s.targets if isinstance(s, ast.Assign) else [s.target]:
+                    for nm in _names(t):
+                        defs.setdefault(nm, []).append((s, s.value))
+            elif isinstance(s, (ast.For, ast.comprehension)):
+                for nm in _names(s.target):
+                    defs.setdefault(nm, []).append((s if isinstance(s, ast.For) else None, s.iter))
+    return fl._defs[id(body)]
 
 
 def local_modules(script):
@@ -131,7 +163,7 @@ def _stmt_of(node, par):
 
 def related(script, part=None, values=(), param_names=None, module_vals=None, max_hops=4):
     """-> {"params": [{"name", "score", "why"}], "lines": [{"file", "from", "to"}], "found": bool}"""
-    files = [_File(p) for p in local_modules(script)]
+    files = [_file(p) for p in local_modules(script)]
     main = files[0]
     if param_names is None:
         param_names = {t.id for n in main.tree.body if isinstance(n, ast.Assign) for t in n.targets
@@ -175,17 +207,7 @@ def related(script, part=None, values=(), param_names=None, module_vals=None, ma
 
     def slice_from(fl, start, fn, hit, hop0, budget):
         """Backward slice from the names in `start` inside function `fn` (or the module)."""
-        body = fn if fn else fl.tree
-        defs = {}
-        for s in ast.walk(body):
-            if isinstance(s, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
-                tg = s.targets if isinstance(s, ast.Assign) else [s.target]
-                for t in tg:
-                    for nm in _names(t):
-                        defs.setdefault(nm, []).append((s, s.value))
-            elif isinstance(s, (ast.For, ast.comprehension)):
-                for nm in _names(s.target):
-                    defs.setdefault(nm, []).append((s if isinstance(s, ast.For) else None, s.iter))
+        defs = _defs(fl, fn if fn else fl.tree)
         args = [a.arg for a in fn.args.args] if fn else []
         frontier, seen = _names(start) | _calls(start), set()
         for hop in range(hop0, max_hops + 1):
@@ -204,18 +226,17 @@ def related(script, part=None, values=(), param_names=None, module_vals=None, ma
                     # argument: follow the calls of this function, the matching argument there
                     i = args.index(nm)
                     for fl2 in files:
-                        for c in ast.walk(fl2.tree):
-                            if isinstance(c, ast.Call) and _callee(c) == fn.name:
-                                a = c.args[i] if i < len(c.args) else next((k.value for k in c.keywords if k.arg == nm), None)
-                                if a is None:
-                                    continue
-                                st = _stmt_of(c, fl2.par)
-                                if hop < 2:
-                                    note_lines(fl2, st)
-                                fn2 = next((p for p in [fl2.par.get(st)] if p), None)
-                                while fn2 is not None and not isinstance(fn2, ast.FunctionDef):
-                                    fn2 = fl2.par.get(fn2)
-                                slice_from(fl2, a, fn2, hit, hop + 1, budget - 1)
+                        for c in fl2.calls.get(fn.name, ()):
+                            a = c.args[i] if i < len(c.args) else next((k.value for k in c.keywords if k.arg == nm), None)
+                            if a is None:
+                                continue
+                            st = _stmt_of(c, fl2.par)
+                            if hop < 2:
+                                note_lines(fl2, st)
+                            fn2 = next((p for p in [fl2.par.get(st)] if p), None)
+                            while fn2 is not None and not isinstance(fn2, ast.FunctionDef):
+                                fn2 = fl2.par.get(fn2)
+                            slice_from(fl2, a, fn2, hit, hop + 1, budget - 1)
                     continue
                 for s, val in defs.get(nm, []):
                     nxt |= _names(val) | _calls(val)
@@ -292,7 +313,7 @@ def related(script, part=None, values=(), param_names=None, module_vals=None, ma
             merged[-1]["to"] = max(merged[-1]["to"], b)
         else:
             merged.append({"file": path, "from": a, "to": b})
-    out = sorted(({"name": p, "score": round(s, 3), "why": why[p]} for p, s in score.items()), key=lambda x: -x["score"])
+    out = sorted(({"name": p, "score": round(s, 3), "why": why[p]} for p, s in score.items()), key=lambda x: (-x["score"], x["name"]))
     return {"params": out, "lines": merged[:16], "found": found}
 
 

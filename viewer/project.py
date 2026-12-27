@@ -386,6 +386,7 @@ def write_data(root, cur, model_rel, history, notes, state, log):
         ndir = os.path.join(root, "notes")
         os.makedirs(ndir, exist_ok=True)
         for a in notes:
+            a = {k: v for k, v in a.items() if k != "dir"}   # where the chat keeps it on this PC
             a = dict(a)
             shot = a.get("screenshot")
             if shot and os.path.isfile(shot):

@@ -19,7 +19,7 @@ function setTool(t) {
 function hint() {
   const h = {
     select: 'Middle drag = rotate · right drag = pan · wheel = zoom · ? = all shortcuts',
-    pen: strokes.length ? 'Draw over the view · view locked by the drawing · Enter = write the note · Ctrl+Z = undo'
+    pen: strokes.length ? 'Draw over the view · view locked by the drawing · Enter = write what should change · Ctrl+Z = undo'
       : 'Left = draw over the view · middle = rotate · right = pan · wheel = zoom (locked once you draw)',
     mark: markDraft ? (markDraft.type === 'area' ? `Click more points · click the first point or Enter = close the area (${markDraft.pts.length} so far) · Esc = cancel` : 'Click point B · Esc = cancel')
       : 'Click the model = new marker (type in Options) · click a label = edit · drag = move · Delete = remove',
@@ -687,7 +687,7 @@ $('paramSave').onclick = () => saveProject(false);
 
 // --- modal
 $('mCancel').onclick = closeNote;
-$('mSend').onclick = sendNote;
+$('mSend').onclick = () => sendNote();
 $('modal').addEventListener('pointerdown', e => { if (e.target === $('modal')) closeNote(); });
 
 // --- keyboard
@@ -728,7 +728,7 @@ addEventListener('keydown', e => {
   else if (k === ',' && section.on) moveCut(-1);
   else if (k === '.' && section.on) moveCut(1);
   else if (k === 'enter' && markDraft?.type === 'area') finishMarkDraft();
-  else if (k === 'enter') openNote();
+  else if (k === 'enter') { if (DASH) openNote(); else talkFocus(); }
   else if (k === '1') setView('iso'); else if (k === '2') setView('front'); else if (k === '3') setView('top'); else if (k === '4') setView('right');
   else return;
   e.preventDefault();

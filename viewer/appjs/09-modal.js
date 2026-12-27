@@ -32,7 +32,7 @@ function featureData() {
   return selection.map((s, i) => {
     const p = model.parts[s.part];
     const inf = entityInfo(s);
-    const f = { index: i + 1, type: s.type, part: p.name, title: inf.title, description: inf.desc };
+    const f = { index: i + 1, type: s.type, part: p.name, title: inf.title, description: inf.desc, ...talkData(s) };
     if (s.type === 'face') {
       const fa = p.an.faces[s.id];
       Object.assign(f, { surface: fa.type, centroid: fa.centroid.map(r2), normal: fa.type === 'plane' ? fa.normal.map(r2) : undefined, area: r2(fa.area), point: s.local.map(r2) });
@@ -78,9 +78,12 @@ function openNote(opts = {}) {
   setTimeout(() => { const t = $('mText'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }, 0);
 }
 function closeNote() { $('modal').classList.remove('open'); }
-async function sendNote() {
-  const comment = $('mText').value.trim();
-  const inc = k => !!$('mInc').querySelector(`input[data-k="${k}"]`)?.checked;
+/** From the dialog, or with the text of the bar under the model (`quick`: everything pointed at goes along). True when sent. */
+async function sendNote(quick) {
+  const said = typeof quick === 'string';
+  const comment = said ? quick : $('mText').value.trim();
+  if (said) modalOpts = {};
+  const inc = k => said || !!$('mInc').querySelector(`input[data-k="${k}"]`)?.checked;
   const markD = inc('markers') ? markerRows(markers) : [];
   if (!comment && !markD.some(m => m.note) && !(inc('paint') && paintData().length)) { $('mText').focus(); return toast('Write a request or comment.', true); }
   const strokesD = inc('strokes') ? strokeData() : [];
@@ -102,17 +105,18 @@ async function sendNote() {
     camera: { position: arr(camera.position), target: arr(controls.target), up: arr(camera.up), viewDir: arr(camDir), ortho: camera === ortho },
     explode: r2(explode), anchor, anchorPart, parts: model.parts.map(p => p.name), source: model.source,
     nearParts: nearPartNames([...featuresD.map(f => f.point || f.centroid), ...strokesD.flatMap(s => s.points || [s.center]), ...markD.flatMap(m => m.points || []), ...measD.flatMap(m => [m.from, m.to]), anchor]),
-    image: DASH || appSettings['note.screenshot'] === false ? '' : $('mShot').src,
+    image: DASH || appSettings['note.screenshot'] === false ? '' : said ? composeShot().toDataURL('image/png') : $('mShot').src,
   };
   $('mSend').disabled = true;
   try {
-    await api('/api/annotate', payload);
+    const r = await api('/api/annotate', payload);
     closeNote(); $('mText').value = '';
     if (strokesD.length) clearStrokes();
     if (featuresD.length) clearSelection();
     if (markD.length) { markers = []; markSel = -1; markEdit = false; storeMarkers(); drawMarkers(); hint(); }
-    toast('Sent to Claude ✔');
+    toast(`Sent to Claude ✔ (pin ${r.pin})`);
     loadNotes(true);
-  } catch (e) { toast('Saving the note failed: ' + e.message, true); }
+    return true;
+  } catch (e) { toast('Saving the note failed: ' + e.message, true); return false; }
   finally { $('mSend').disabled = false; }
 }

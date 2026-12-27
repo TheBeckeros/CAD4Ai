@@ -13,6 +13,7 @@ function slice(name, from, to) {
 }
 const run = (env, src) => new Function(...Object.keys(env), src)(...Object.values(env));
 const selection = slice('04-select', 'function pickAt', '// ---- highlighting');
+const tiny = slice('04-select', 'function tinyOnScreen', '/** Finds the feature');
 const world = slice('01-core', 'function partWorldMatrix', 'const dirToWorld');
 const screen = slice('04-select', 'function toScreen', 'function visibleAt');
 const model = { parts: [] };
@@ -35,8 +36,8 @@ for (const camera of [new THREE.OrthographicCamera(-5, 5, 5, -5, .1, 100), new T
     { index: 1, visible: true, mesh: distant, bbox, get an() { throw Error('distant part should have been skipped'); } },
   ];
   let clipped = false;
-  const pick = run({ THREE, model, camera, faceHit: () => null, eventPx: e => e, visibleAt: () => !clipped },
-    world + screen + selection + 'return pickAt;');
+  const pick = run({ THREE, model, camera, faceHit: () => null, eventPx: e => e, visibleAt: () => !clipped, tool: 'select', view: { clientWidth: 1000, clientHeight: 1000 } },
+    world + screen + tiny + selection + 'return pickAt;');
   const pixel = (x, y, z) => {
     const v = new THREE.Vector3(x, y, z).project(camera);
     return { x: 500 * (1 + v.x), y: 500 * (1 - v.y), w: 1000, h: 1000 };
@@ -51,6 +52,14 @@ for (const camera of [new THREE.OrthographicCamera(-5, 5, 5, -5, .1, 100), new T
   clipped = true;
   assert.equal(pick(point, 'auto'), null);
   assert.equal(pick(pixel(4, 4, 0), 'edge'), null);
+  // seen from far away nobody aims at a corner: the part under the cursor is meant, and a tiny neighbour is left alone
+  clipped = false;
+  camera.zoom = 0.004; camera.updateProjectionMatrix();
+  const hit = { part: 0, faceId: 7, local: [0, 0, 3], normal: [0, 0, 1], world: new THREE.Vector3(1, 0, 3) };
+  assert.equal(pick(pixel(1, 0, 1.5), 'auto', hit).type, 'part');
+  assert.equal(pick(pixel(1, 0, 1.5), 'auto'), null);
+  assert.equal(pick(pixel(1, 0, 1.5), 'vertex').type, 'vertex', 'asked for by the filter');
+  camera.zoom = 1; camera.updateProjectionMatrix();
 }
 
 const staging = slice('02-model', 'function partMaterials', 'async function loadModel');
@@ -86,14 +95,16 @@ assert.equal(partState({ pin: 'legacy' }, parts[0]), 'legacy');
 parts.forEach(disposePart);
 assert.equal(disposed, 4);
 
-let notes = [{ id: '1', status: 'open', statusNote: 'before' }], draws = 0;
-const loadNotes = run({ api: async () => notes, renderNotes() { draws++; }, renderPins() {} },
-  'let notes; ' + slice('07-versions', 'async function loadNotes', 'function noteAnchor') + 'return loadNotes;');
+let notes = [{ id: '1', number: 1, status: 'open', statusNote: 'before' }], draws = 0;
+const told = [];
+const loadNotes = run({ api: async () => notes, renderNotes() { draws++; }, renderPins() {}, TK: { noteWords: null }, toast: t => told.push(t) },
+  'let notes; ' + slice('26-talk', 'function noteNews', 'async function replyNote') + slice('07-versions', 'async function loadNotes', 'function noteAnchor') + 'return loadNotes;');
 await loadNotes(true);
 await loadNotes(false);
 notes = [{ ...notes[0], statusNote: 'after' }];
 await loadNotes(false);
 assert.equal(draws, 2);
+assert.deepEqual(told, ['Pin 1, Claude: after'], 'new words of Claude are said once, old ones not at all');
 
 // Vertex colours that come out as they are are not sent to the graphics card again: every update of the model did, for all parts, which also
 // broke all merged chunks (19-batch). A colour painted over them (a map, paint) is still taken away.

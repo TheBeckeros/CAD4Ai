@@ -309,7 +309,7 @@ a.btn{display:inline-flex;align-items:center;border:1px solid var(--line2);borde
 #top #bVersion{flex:none}
 #partList .item.flash{animation:pflash 1.4s ease-out}
 @keyframes pflash{0%,40%{border-color:var(--accent);background:var(--accent-bg)}100%{}}
-#view:has(#variants.on) #hint{display:none}
+#view:has(#variants.on) #hint,#view:has(#talk:not([style*="none"]) .tkrow) #hint{display:none}
 #hint{position:absolute;left:104px;bottom:9px;color:var(--faint);font-size:11.5px;pointer-events:none;text-shadow:0 1px 2px #000;max-width:max(200px,calc(100% - 360px))}
 #legend{position:absolute;right:12px;bottom:10px;display:none;background:rgba(42,41,39,.92);border:1px solid var(--line2);border-radius:10px;padding:7px 9px;font-size:11.5px;pointer-events:none;max-width:230px}
 #legend.on{display:block}
@@ -387,6 +387,23 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--accent);outline-
 .mh{width:12px;height:12px;border-radius:50%;border:2px solid #e0b050;background:rgba(31,30,29,.6);cursor:grab;pointer-events:auto}
 .pin{width:22px;height:22px;border-radius:50% 50% 50% 0;transform:translate(0,-11px) rotate(-45deg);display:flex;align-items:center;justify-content:center;border:2px solid #fff;cursor:pointer;pointer-events:auto;box-shadow:0 2px 6px rgba(0,0,0,.6)}
 .pin span{transform:rotate(45deg);font:700 11px system-ui;color:#111}
+#talk{position:absolute;left:50%;bottom:36px;transform:translateX(-50%);z-index:7;width:min(600px,calc(100% - 24px));display:flex;flex-direction:column;gap:6px;pointer-events:none}
+#view:has(#variants.on) #talk,#view:has(#ovBar:not([style*="none"])) #talk{bottom:78px}
+.tkrow{pointer-events:auto;background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:7px 9px;box-shadow:0 6px 20px rgba(0,0,0,.35);font-size:12.5px}
+#tkChanged{position:absolute;top:58px;left:12px;z-index:6;max-width:min(520px,calc(100% - 190px));display:flex;align-items:center;gap:8px;padding:4px 6px 4px 10px}
+#tkChanged .grow,#tkWhat{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tkChanged .dot{width:9px;height:9px;border-radius:50%;background:#5fc46b;flex:none}
+#tkTold{font-size:11px;color:var(--ok);white-space:nowrap}
+#tkChips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.tkc{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:7px;padding:1px 3px 1px 7px;color:var(--dim)}
+.tkc input{width:58px;padding:1px 5px;text-align:right}
+.tkc.par{font-family:ui-monospace,Consolas,monospace;font-size:11.5px}
+.tkp{display:inline-flex;align-items:center;gap:5px;color:var(--warn)}
+.tkopts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.tkopts button{white-space:normal;text-align:left}
+.lbl.said{border-width:2px;pointer-events:none;font:600 12.5px/1.25 system-ui;max-width:260px;white-space:normal}.lbl.said.ask{pointer-events:auto;cursor:pointer}
+.say{margin:4px 0;padding:4px 7px;border-radius:8px;background:rgba(127,127,127,.12);word-break:break-word}.say.cl{border-left:3px solid var(--accent)}
+.pin.question{background:#4c9be8}.pin.doing{background:#c77be0}
+.badge.question{background:#1f4468;color:#b9dcff}.badge.doing{background:#4a2b57;color:#ecc7fa}
 .pin.open{background:var(--warn)}.pin.done{background:var(--ok)}.pin.active{outline:3px solid var(--accent2)}
 #pinpop{position:absolute;display:none;z-index:15;width:250px;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:9px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 #pinpop .c{margin:4px 0 6px;word-break:break-word}
@@ -421,7 +438,7 @@ body.dash #overlay a{color:var(--accent2)}
 body.dash #variants{max-height:none;padding:2px 4px;left:auto;right:auto;width:auto}
 body.dash #side{position:static;width:auto;flex:1;min-height:0;border-left:0;box-shadow:none}
 body.dash #side #tabbody{display:block;width:auto;flex:1;min-width:0}
-body.dash :is(#pside,#hint,#legend,#ovBar,#pinpop,#view canvas,#mShot,#ctxGrp,#bShot,#bMarkSend,#bHelp){display:none!important}
+body.dash :is(#pside,#hint,#legend,#ovBar,#pinpop,#talk,#tkChanged,#view canvas,#mShot,#ctxGrp,#bShot,#bMarkSend,#bHelp){display:none!important}
 body.dash .grp:is(:has(#tSelect),:has(#bFit),:has(#bParts)){display:none}
 body.dash #tabs :is([data-tab=sel],[data-tab=meas],[data-tab=sect],[data-tab=ana],[data-tab=motion]){display:none!important}
 /* look, visibility and the radial explode are SolidCraft's; the disassembly plan stays as a list of steps */
@@ -604,6 +621,15 @@ body.dash #bar .cap,body.dash #bar .sp{display:none}
       <div id="legend"></div>
       <div id="toast"></div>
       <div id="pinpop"></div>
+      <div id="tkChanged" class="tkrow" style="display:none"></div>
+      <div id="talk" style="display:none">
+        <div id="tkSaid" class="tkrow" style="display:none"></div>
+        <div id="tkSel" class="tkrow" style="display:none">
+          <div class="row" style="margin:0"><span id="tkWhat" class="grow"></span><span class="seg" id="tkScope"></span><span id="tkTold" class="muted" style="display:none" title="Your next chat message carries what is selected here: just write &quot;make this bigger&quot;">● Claude sees this</span><button class="icon" id="tkClose" title="Clear the selection">✕</button></div>
+          <div id="tkChips"></div>
+          <div class="row" style="margin:6px 0 0"><input id="tkText" class="grow" autocomplete="off" placeholder="What should change here? Enter sends it to Claude"><button id="tkSend" class="primary">Send</button><button id="tkMore" class="ghost" title="Choose what goes along: drawing, dimensions, section, picture">…</button></div>
+        </div>
+      </div>
       <div id="variants"><span class="muted">Variant</span><span class="seg" id="varSeg"></span><button id="varChoose" class="primary" title="Tell Claude this is the variant to continue with">Choose</button></div>
       <div id="loading">Loading model…</div>
     </div>
@@ -716,7 +742,7 @@ body.dash #bar .cap,body.dash #bar .sp{display:none}
         <!-- NOTES -->
         <div class="tab" id="tab-notes">
           <div class="row"><span class="seg" id="noteFilter"><button data-f="all" class="on">All</button><button data-f="open">Open</button><button data-f="done">Done</button></span>
-            <span class="grow"></span><label><input type="checkbox" id="pinsOn"> Pins</label>
+            <span class="grow"></span><label><input type="checkbox" id="pinsOn" checked> Pins</label>
             <button id="noteClear" title="Move all notes of this model out of the list">Delete all</button></div>
           <div id="noteList" class="muted">No notes yet.</div>
         </div>
@@ -866,7 +892,7 @@ body.dash #bar .cap,body.dash #bar .sp{display:none}
     <h3>Keyboard and mouse</h3>
     <div class="keys">
       <kbd>Mouse</kbd><span>Middle drag rotates (pivot under the cursor) · right drag or Ctrl + middle drag pans · wheel zooms</span>
-      <kbd>S</kbd><span>Select (Shift+click adds)</span>
+      <kbd>S</kbd><span>Select (Shift+click adds) · what is selected goes along with your next chat message</span>
       <kbd>M</kbd><span>Measure · middle click deletes all dimensions</span>
       <kbd>Shift</kbd><span>Press and release over a part: find it in the parts tree</span>
       <kbd>D</kbd><span>Draw over the view</span>
@@ -874,7 +900,7 @@ body.dash #bar .cap,body.dash #bar .sp{display:none}
       <kbd>K</kbd><span>Markers: click = point / line / area with a note · Delete = remove the selected one</span>
       <kbd>Drag</kbd><span>a moving part (hand cursor): moves it along its joint · right-drag a free part turns it · Motion › Home puts all back</span>
       <kbd>Ctrl+S</kbd><span>Save the project · with Shift: Pack and Go…</span>
-      <kbd>Enter</kbd><span>Note for Claude</span>
+      <kbd>Enter</kbd><span>Write what should change here (the bar under the model)</span>
       <kbd>H</kbd><span>Hide the part under the cursor (or the selected parts)</span>
       <kbd>Shift+H</kbd><span>Show all parts</span>
       <kbd>T</kbd><span>Cycle transparency of the part under the cursor</span>

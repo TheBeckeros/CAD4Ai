@@ -58,13 +58,23 @@ function visibleAt(world, hit, p) {
     : hit.distance;
   return d <= hd + model.radius * 0.015;
 }
+/** So small on the screen that nobody can aim at its corners and edges: a batten of a whole house. */
+function tinyOnScreen(p, world) {
+  const side = p.bbox.getSize(new THREE.Vector3()).toArray().sort((a, b) => b - a)[1];   // the second size: a long rod is thin
+  const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(side), px = { w: view.clientWidth, h: view.clientHeight };
+  const a = toScreen(world, px), b = toScreen(world.clone().add(right), px);
+  return Math.hypot(a.x - b.x, a.y - b.y) < 14;
+}
 /** Finds the feature under the cursor according to the filter (auto/face/edge/vertex/part). */
 function pickAt(ev, filter, hit = faceHit(ev)) {
   const px = eventPx(ev);
+  if (filter === 'auto' && tool === 'select' && hit && tinyOnScreen(model.parts[hit.part], hit.world)) filter = 'part';
   const wantV = filter === 'auto' || filter === 'vertex';
   const wantE = filter === 'auto' || filter === 'edge';
   const tolV = filter === 'vertex' ? 14 : 9, tolE = filter === 'edge' ? 11 : 6;
-  const candidates = wantV || wantE ? pickCandidates(px, Math.max(wantV ? tolV : 0, wantE ? tolE : 0)) : [];
+  let candidates = wantV || wantE ? pickCandidates(px, Math.max(wantV ? tolV : 0, wantE ? tolE : 0)) : [];
+  // the handle of a door seen from the street must not take the click meant for the door
+  if (filter === 'auto' && tool === 'select') candidates = candidates.filter(c => !tinyOnScreen(c.p, c.p.bbox.getCenter(new THREE.Vector3()).applyMatrix4(c.matrix)));
   let best = null;
   if (wantV) {
     for (const { p, matrix } of candidates) {
@@ -212,7 +222,7 @@ function renderSelection() {
   markPartRows();
   $('nSel').textContent = selection.length;
   const el = $('selList');
-  if (!selection.length) { el.innerHTML = '<div class="muted">With the Select tool (S) click a face, edge or vertex. Shift adds more.</div>'; }
+  if (!selection.length) { el.innerHTML = '<div class="muted">With the Select tool (S) click a face, edge or vertex. Shift adds more. Your next chat message then knows what "this" is.</div>'; }
   else {
     el.innerHTML = selection.map((s, i) => { const inf = entityInfo(s); return `<div class="item"><div class="t">${esc(inf.title)}</div><div class="d">${esc(inf.desc)}</div><div class="acts"><button data-i="${i}" data-a="rm">Remove</button><button data-i="${i}" data-a="zoom">Focus</button></div></div>`; }).join('');
   }
@@ -224,6 +234,7 @@ function renderSelection() {
   const fSel = selection.find(s => s.type === 'face' && model.parts[s.part].an.faces[s.id].type === 'plane');
   $('selSection').disabled = !fSel;
   $('selFocus').disabled = !selection.length;
+  talkBar();
   renderStrokeInfo();
 }
 function pickSphere(s) {
@@ -280,6 +291,7 @@ function clearStrokes(silent) {
 }
 function undoStroke() { strokes.pop(); drawInk(); lockView(); renderStrokeInfo(); }
 function renderStrokeInfo() {
+  talkBar();
   $('strokeInfo').textContent = strokes.length ? `${strokes.length} pen ${strokes.length === 1 ? 'stroke' : 'strokes'}.` : 'No strokes.';
   hint();
 }

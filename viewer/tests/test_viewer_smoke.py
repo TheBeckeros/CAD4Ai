@@ -1,7 +1,10 @@
 """Smoke test of the viewer in a real (headless) browser: the page and the windows load a model without an uncaught
 error in the console. Born from the app.js split (log 7): the split passed every syntax check and the viewer was dead.
 Skipped when no Chrome / Edge is installed. Run: python tests/test_viewer_smoke.py"""
+import html
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -33,7 +36,7 @@ if not browser:
     sys.exit(0)
 
 import cadquery as cq  # noqa: E402
-from cadtools import native, selfenhance  # noqa: E402
+from cadtools import native, selfenhance, talk  # noqa: E402
 import server as S  # noqa: E402
 
 selfenhance.add("check", "smoke entry", cause="c", proposal="p", target="check", cost=3, sev="high", theme="smoke")
@@ -60,12 +63,24 @@ def load(hash_):
     return p, console
 
 
-asked = []
+asked, inject = [], []
 keep_get = S.Handler.do_GET
 
 
 def do_get(self):
     asked.append(self.path)
+    if self.path == "/test/thicker":   # the model is saved again while the page is open
+        b = cq.Assembly(name="m")
+        b.add(cq.Workplane("XY").box(20, 20, 9).faces(">Z").workplane().rarray(12, 12, 2, 2).hole(3), name="PLATE")
+        b.add(cq.Workplane("XY").cylinder(10, 3).translate((0, 0, 8)), name="PIN_M6x10")
+        native.save(b, os.path.join(tmp, "smoke.cad4ai"))
+        return self._send(200, {"ok": True})
+    if self.path == "/test/point":     # Claude asks about a place
+        talk.say(os.path.join(tmp, "smoke.cad4ai"), ["PLATE: this one", "PIN_*: or this"], "Which one?", ask=True)
+        return self._send(200, {"ok": True})
+    if inject and self.path.startswith("/appjs.js"):
+        send = self._send
+        self._send = lambda code, body, *a: send(code, body + inject[0], *a)
     keep_get(self)
 
 
@@ -83,5 +98,48 @@ for hash_, expect in (("", "PLATE"), ("#selfenhance", "new ideas"), ("#system", 
     assert ("<body class=\"dash\">" in p.stdout) == hash_.startswith("?dash"), hash_
     assert expect in p.stdout, (hash_, "not in the page: " + expect)
     print(f"{hash_ or '/'}: ok")
+
+# the bar under the model, a selection that outlives a rebuild, what changed, a question on the model (appjs/26-talk.js)
+inject.append(r"""
+;(async () => {
+  const out = {}, wait = async f => { for (let i = 0; i < 80; i++) { if (f()) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
+  try {
+    await wait(() => model.info);
+    const top = () => model.parts[0].an.faces.findIndex(f => f.type === 'plane' && f.normal[2] > 0.99);
+    TK.touched = true;
+    toggleSelect({ type: 'face', part: 0, id: top(), local: [5, 5, 2.5] }, false);
+    out.bar = $('tkWhat').textContent;
+    out.told = await wait(() => TK.told);
+    await fetch('/test/thicker'); await checkLatest();
+    out.kept = selection.map(s => [s.type, s.id === top(), s.local[2]]);
+    out.changed = $('tkChanged').textContent;
+    const p = model.parts[0], hole = p.an.faces.findIndex(f => f.type === 'cylinder');
+    const rim = p.an.edges.findIndex(e => e.type === 'circle');
+    toggleSelect({ type: 'edge', part: 0, id: rim, local: p.an.edges[rim].points[0] }, false);
+    out.rim = $('tkWhat').textContent; out.scope = $('tkScope').textContent;
+    $('tkScope').querySelector('[data-s=all]').click(); out.twins = TK.twins.length;
+    out.sent = await sendNote('make them M4');
+    await loadNotes(true); out.pins = pinGroup.children.length; out.note = notes.map(n => [n.number, n.features[0].scope, n.features[0].same]);
+    await fetch('/test/point'); await checkLatest();
+    out.ask = $('tkSaid').textContent; out.labels = TK.saidObjs.filter(o => o.element?.classList.contains('ask')).length;
+    await answerSaid('B'); out.after = [TK.said, TK.saidObjs.length];
+  } catch (e) { out.error = String(e.stack || e); }
+  const d = document.createElement('pre'); d.id = 'talktest'; d.textContent = JSON.stringify(out); document.body.append(d);
+})();
+""")
+p, console = load("")
+m = re.search(r'<pre id="talktest">(.*?)</pre>', p.stdout, re.S)
+assert m, ("the talk script did not finish", console[-3:])
+r = json.loads(html.unescape(m.group(1)))
+assert "error" not in r, r["error"]
+assert r["bar"].startswith("top face (+Z)") and r["told"], r
+assert r["kept"] == [["face", True, 4.5]], ("the top face of the thicker plate stays selected, not the nearer bottom", r["kept"])
+assert "1 part changed" in r["changed"] and "PLATE" in r["changed"], ("the pin's mesh got finer, its shape did not change", r["changed"])
+assert r["rim"].startswith("rim of hole Ø3, 9 long") and "All 4 the same" in r["scope"] and r["twins"] == 3, r
+assert r["sent"] is True and r["pins"] == 1 and r["note"] == [[1, "all", 4]], r
+assert "Which one?" in r["ask"] and r["labels"] == 2 and r["after"] == [None, 0], r
+said = [json.load(open(os.path.join(S.STATE["data"], "inbox", n), encoding="utf-8")) for n in os.listdir(os.path.join(S.STATE["data"], "inbox"))]
+assert any("B = PIN_M6x10" in x["comment"] for x in said), said
+print("talk bar: ok")
 srv.shutdown()
 print("OK")

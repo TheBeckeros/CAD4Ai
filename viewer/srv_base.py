@@ -310,13 +310,13 @@ def open_model(path):
 def change_sig():
     """A cheap fingerprint (a few os.stat) of all that /api/latest depends on: the pointer to the model, its files and
     the live views of running scripts."""
-    from cadtools import live
+    from cadtools import live, talk
     latest = os.path.join(data_dir(), "latest.json")
     paths = [latest]
     path = read_json(latest, {}).get("path")
     if path:
         stem = os.path.splitext(path)[0]
-        paths += [path, os.path.join(path, "manifest.json"), stem + ".step"]
+        paths += [path, os.path.join(path, "manifest.json"), stem + ".step", talk._said_file(path)]
         paths += [s + e for s in dict.fromkeys((stem, core_variant_base(stem))) for e in (".motion.json", ".explode.json", ".parts.json")]
     try:
         runs = os.listdir(live.root())

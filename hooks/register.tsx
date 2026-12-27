@@ -544,11 +544,15 @@ type Feature = {
   description: string
   point?: number[]
   centroid?: number[]
+  words?: string // "hole Ø6.6, 10 long"
+  same?: number // how many equal ones the part has
+  scope?: string // 'one' | 'all': which of them the user means
 }
 type Measure = { index: number; text: string; refs: string[]; from: number[]; to: number[] }
 type Marker = { label: string; type: 'point' | 'line' | 'area'; points: number[][]; faceNormal: number[]; part?: string | null; note: string; features?: (string | null)[] }
 type Annotation = {
   id?: string
+  pin?: number
   kind?: string
   model: string
   name: string
@@ -582,6 +586,13 @@ const COLORS: Record<string, string> = {
 }
 const vec = (v: number[]): string => `[${v.join(', ')}]`
 const vec1 = (v: number[]): string => `[${v.map(x => Math.round(x * 10) / 10).join(', ')}]`
+
+function sameWords(f: Feature): string {
+  if (!f.same || f.same < 2) return ''
+  if (f.scope === 'all') return `; the user means ALL ${f.same} equal ones`
+  if (f.scope === 'one') return `; the user means ONLY this one of ${f.same} equal ones`
+  return `; one of ${f.same} equal ones (the user did not say whether all are meant)`
+}
 
 function markerLines(ms: Marker[]): string[] {
   const out = ['Markers (model coordinates in mm, Z up):']
@@ -649,7 +660,7 @@ function annotationPrompt(a: Annotation, dataPath?: string): string {
   for (const h of a.hints ?? []) lines.push(h)
   if (a.kind === 'quick') lines.push('Quick change: do only this, without other improvements; no screenshot was sent, the lists below say where.')
   if (dataPath) lines.push(`Annotation data: ${dataPath} (skill cad-annotate, script locate.py)`)
-  if (a.id) lines.push(`Note ID: ${a.id} (mark it done when handled, see skill cad-annotate)`)
+  if (a.id) lines.push(`Note ID: ${a.id}${a.pin ? `, pin ${a.pin} on the model` : ''} (answer on the pin when handled, see skill cad-annotate)`)
   if (a.camera?.viewDir) lines.push(`Camera view direction: ${vec(a.camera.viewDir)}`)
   if (a.parts && a.parts.length > 1) lines.push(`Assembly, parts: ${a.parts.join(', ')}`)
   const strokes = a.strokes ?? []
@@ -659,7 +670,7 @@ function annotationPrompt(a: Annotation, dataPath?: string): string {
     lines.push('Selected features (exact B-rep, coordinates in mm, Z up):')
     for (const f of features) {
       const at = f.point ?? f.centroid
-      lines.push(`${f.index}) ${f.title}: ${f.description}${at ? `; point ${vec(at)}` : ''}`)
+      lines.push(`${f.index}) ${f.words ? `${f.words} - ` : ''}${f.title}: ${f.description}${at ? `; point ${vec(at)}` : ''}${sameWords(f)}`)
     }
   }
   if (measures.length) {
@@ -711,8 +722,11 @@ async function checkInbox($: any): Promise<void> {
       // A file that does not read or parse (half written, or an older shape) is retried a few ticks, then skipped,
       // so it never holds up the notes after it. It stays in the inbox.
       let body: string
+      let isPlain: boolean // a reply on a pin or an answer has the pin's number already
       try {
-        body = annotationPrompt(JSON.parse(await $.fs.read(id)) as Annotation, id)
+        const a = JSON.parse(await $.fs.read(id)) as Annotation
+        isPlain = a.kind === 'ask' && /^(Reply on pin|Answer on the model) /.test(a.comment)
+        body = annotationPrompt(a, id)
       } catch (err) {
         const n = (inboxFails.get(id) ?? 0) + 1
         inboxFails.set(id, n)
@@ -725,7 +739,7 @@ async function checkInbox($: any): Promise<void> {
       // Never sent automatically: appended to the draft, the user decides when to send.
       const box = await $.prompt.read()
       const count = (box.text.match(/^— 3D annotation from CAD4Ai/gm) ?? []).length
-      const head = `Note ${count + 1}: `
+      const head = isPlain ? '' : `Note ${count + 1}: `
       const sep = box.text.trim() === '' ? '' : '\n\n'
       let filled = await $.prompt.fill({ text: sep + head + body, mode: 'append' })
       // The desktop app draws its own composer (no_composer): the draft cannot be filled, so send the note as a prompt.
@@ -787,6 +801,21 @@ async function openedNote($: any): Promise<{ id: string; text: string } | undefi
   }
 }
 
+// What is selected, marked or cut open in the viewer right now (server.py keep_pointing writes the text): "make this
+// bigger" in the chat needs no formal note. It goes with every message for as long as it is selected.
+async function pointedNow($: any): Promise<string | undefined> {
+  if (dataDir === undefined) return
+  try {
+    const p = JSON.parse(await $.fs.read(joinPath(dataDir, 'pointing.json'))) as { text?: unknown; time?: unknown }
+    if (typeof p.text !== 'string' || p.text === '' || typeof p.time !== 'number') return
+    const min = Math.round((Date.now() / 1000 - p.time) / 60)
+    if (min > 12 * 60) return // left on a page of another day
+    return min > 15 ? `${p.text}\n(selected ${min} minutes ago, so it may be about something else)` : p.text
+  } catch {
+    return // nothing selected yet
+  }
+}
+
 // ------------------------------------------------------------ register ----
 
 export const register: Register = on => {
@@ -810,10 +839,13 @@ export const register: Register = on => {
   on('prompt.submit', async ($, e, next) => {
     if (inUse) void claimViewer($).catch(err => note($, 'server', err))
     // a slash command or a notification is not the user's request: the opening waits for one
-    const opened = e.command || e.isMeta ? undefined : await openedNote($)
-    if (!opened) return next(e)
-    const res = await next({ ...e, context: [...(e.context ?? []), opened.text] })
-    if (res.drop === undefined) announced = opened.id
+    const own = !e.command && !e.isMeta
+    const opened = own ? await openedNote($) : undefined
+    // a note from the viewer already says where: the selection would only repeat it
+    const pointed = own && !/— 3D annotation from CAD4Ai|^Answer on the model |^Reply on pin /m.test(String((e as { text?: unknown }).text ?? '')) ? await pointedNow($) : undefined
+    if (!opened && !pointed) return next(e)
+    const res = await next({ ...e, context: [...(e.context ?? []), ...(opened ? [opened.text] : []), ...(pointed ? [pointed] : [])] })
+    if (opened && res.drop === undefined) announced = opened.id
     return res
   })
 

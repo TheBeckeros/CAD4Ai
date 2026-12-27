@@ -322,6 +322,7 @@ async function loadModel(info, keepCamera) {
     for (const [n, k] of model.keepLook) if (!keepVis.has(n)) keepVis.set(n, k);
   }
   model.keepLook = info.live ? keepVis : null;
+  const heldSel = keepCamera && !DASH && model.info?.path === info.path ? holdSelection() : [];
   clearSelection(); clearStrokes(true); clearMeasurements(true);
   const kept = new Set(model.parts);
   disposeModel(next);
@@ -358,7 +359,7 @@ async function loadModel(info, keepCamera) {
   $('src').textContent = (info.live ? (info.live.over != null ? `REBUILDING, ${info.live.over} part${info.live.over === 1 ? '' : 's'} changed so far, not saved · ` : `LIVE, ${info.live.n} parts, not saved · `) : info.preview ? 'PREVIEW, not saved · ' : '') + source;
   $('loading').classList.remove('on');
   if (!DASH) renderParts();   // loadPartsMeta draws them as well, in a moment
-  renderSelection(); loadParams(); loadVersions(); loadNotes(true); loadMotion(); loadVariants(); loadExplode(); loadMarkers(); loadPartsMeta();
+  renderSelection(); restoreSelection(heldSel); noteChanges(info); loadParams(); loadVersions(); loadNotes(true); loadMotion(); loadVariants(); loadExplode(); loadMarkers(); loadPartsMeta();
   if (ghost.id) loadGhost(ghost.id);
   renderSavedViews(); restoreMeas(); restorePaint();
   if (!DASH) renderCuts();
@@ -449,7 +450,8 @@ async function poll() {
 async function checkLatestOnce() {
   try {
     const info = await api('/api/latest');
-    const cur = model.info;
+    const cur = model.info, said = info.said;
+    delete info.said;
     const stamp = info.path + '|' + info.mtimeMs + '|' + info.stepMtimeMs, failed = model.failed;
     const waiting = !!failed && failed.stamp === stamp && Date.now() - failed.at < LOAD_RETRY_MS;   // this state failed a moment ago
     if (info.path && (!cur || info.path !== cur.path || info.mtimeMs !== cur.mtimeMs || info.stepMtimeMs !== cur.stepMtimeMs) && !waiting) {
@@ -471,5 +473,6 @@ async function checkLatestOnce() {
       const m = info.motionMtimeMs !== cur.motionMtimeMs, x = info.explodeMtimeMs !== cur.explodeMtimeMs, pm = info.partsMtimeMs !== cur.partsMtimeMs;
       model.info = info; if (m) loadMotion(); if (x) loadExplode(); if (pm) loadPartsMeta();
     }
+    if (model.info?.path === info.path) try { showSaid(info.live ? null : said); } catch (e) { console.error(e); }
   } catch (e) { /* server is restarting */ }
 }

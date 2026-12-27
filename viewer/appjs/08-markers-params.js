@@ -244,6 +244,7 @@ async function loadParams() {
   paramPreview = res.preview || null;
   params = res.params || []; paramEdits = { ...(paramPreview || {}) };
   paramScript = res.script || '';
+  talkBar();
   paramOrig = pLoad('Orig', {}); paramPins = new Set(pLoad('Pins', []));
   let added = false;
   for (const p of params) if (!(p.name in paramOrig)) { paramOrig[p.name] = p.value; added = true; }

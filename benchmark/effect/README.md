@@ -32,3 +32,8 @@ Hypothesis: orientation, `can` and the solution memory (3.10) cut web searches a
 - **A forked session copies the old one.** 16 % of all tool calls stood in two or more files, 69 % in one project. The copies keep their
   `uuid`; the miner counts each once.
 - **The hook log holds two weeks** (2 MB, then one older file). "Gone" for six checks meant that the records were gone.
+
+## Places (`places.py`, since 3.54)
+How often a message carried a selection from the viewer, notes, replies on pins, Claude's questions on the model and the answers, per week.
+Sessions in the plugin's own repository are left out. Before 3.54 (2026-12-27): three notes in all sessions, all sent from the Self-enhance
+window, none about a model.

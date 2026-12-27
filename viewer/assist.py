@@ -94,7 +94,7 @@ def related_for(script, parts, values, params, settings):
         if k not in seen:
             seen.add(k)
             uniq.append(ln)
-    return sorted(best.values(), key=lambda x: -x["score"]), uniq
+    return sorted(best.values(), key=lambda x: (-x["score"], x["name"])), uniq
 
 
 def _note_parts(body):

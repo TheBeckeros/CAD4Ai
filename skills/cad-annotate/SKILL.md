@@ -1,97 +1,63 @@
 ---
 name: cad-annotate
-description: Use when a message contains "3D annotation from CAD4Ai" or the user refers to a place they marked on a 3D model.
+description: Use when a message contains "3D annotation from CAD4Ai", "Reply on pin" or "Answer on the model", when the user refers to a place they marked or selected on a 3D model, or when it is unclear which place on the model they mean and you want to point at it or ask.
 ---
 
-# Reading 3D notes from the CAD4Ai viewer
+# Meaning the same place on the model
 
-The user works in the interactive viewer in the browser pane. They orbit the model, select
-faces, edges and vertices, measure, cut sections, compare versions and draw with a pen.
-Then they write a request. A `Note N:` block is appended to their chat message. It contains:
+`cad4ai` = `python "<plugin>/viewer/cad4ai.py"`. All coordinates are **model coordinates in mm, Z up** (the exploded view is not in them).
+
+## What the user points at reaches you in three ways
+
+| It looks like | What it is |
+|---|---|
+| "In the CAD4Ai viewer the user is pointing at this ..." beside a normal message | their selection, dimensions, markers and section right now. "This", "here", "it" mean it, unless the words clearly say otherwise. Left and right in their words are those of THEIR screen: the last line says which axis that is |
+| `Note N:` ... "3D annotation from CAD4Ai" | a note with a pin on the model: the request, then the lists below |
+| "Reply on pin N", "Answer on the model: B = ..." | their answer to what you wrote on a pin or asked on the model |
+
+Each place comes as words ("hole Ø6.6, 8 long of PLATE"), a point, the source line that adds the part and the parameters that may
+drive it. Usually that is enough: change it straight away (`change M HOLE_D=9`). Check the parameter's line when several are named.
+
+**One or all:** "one of 4 equal ones (the user did not say whether all are meant)": a hole pattern or a fit is normally changed as a
+whole; do that and say so in one sentence. Ask only when both make sense and the wrong one costs work.
+
+## You point too
+
+```
+cad4ai point M "PLATE: this gets 2 mm thicker" "PIN_*: these move with it"        shown on the model, no answer needed
+cad4ai point M "A=RIB_1: this rib" "B=10,20,5: or a new one here" --say "Which one do you mean?" --ask
+```
+With `--ask` the user clicks a letter and the answer comes as a chat message: end your turn after it. Point instead of describing a
+place in words when the design has many parts, before a change that reaches further than they may expect, and to offer places to
+choose from. A question about anything else than a place belongs into AskUserQuestion. The marks go with the next save of the model.
+
+## A note
 
 | Line | Meaning |
 |---|---|
-| first line | the user's request |
-| `Model:` | the model file the user worked on (normally the .cad4ai folder) |
-| `Screenshot:` | PNG of what the user saw, with labels burnt in: marker letters (A, B…), orange circles with the numbers of the selected features, blue dimension labels |
-| `Script:` / `Parameters:` | the parametric source of the model and its named parameters: where the change goes |
-| `Annotation data:` | JSON with all the data, input for `locate.py` |
-| `Note ID:` | used to mark the note as done |
-| `Selected features` | **exact** features from the STEP (type, size, axis, clicked point); the number matches the circle on the screenshot |
-| `Markers` | places clicked with the Markers tool: point, line A → B or area, the feature under each (`on:`) and a note each; the letter matches the screenshot |
-| `Painted in the viewer` | faces (or whole parts) the user coloured with the Paint tool: part, face number, face description and centre; the request says what each colour means ("red faces: chamfer 1 mm"). Find each face with `locate.py --points "<centre>"` |
-| `Dimensions` | measured values and what they were measured between. "Dimension N … should be X" means change that size to X |
-| `Section` | the section plane the user was looking at |
-| `Pen drawing` | free-hand strokes drawn over the view (an 8-point outline in mm; all points are in the annotation data). Points on the model are exact; a stroke drawn next to the model lies on the plane through the view centre |
+| `Screenshot:` | what the user saw, with the labels burnt in: marker letters, orange circles with the numbers of the selected features, blue dimensions. Look at it first when there is a drawing, or when the words and the lists do not fit together |
+| `Script:` / `Parameters:` / script map | where the change goes |
+| `Selected features` | exact features (type, size, clicked point) |
+| `Dimensions` | "Dimension 2 should be 30": change the model so that this measures 30 |
+| `Markers` | point, line A to B or area, each with its own note |
+| `Painted in the viewer` | faces in a colour; the request says what the colour means |
+| `Pen drawing` | strokes over the view; points on the model are exact, one drawn beside it lies on the plane through the view centre |
 
-All coordinates are **model coordinates in mm, Z up** (the exploded view is not applied to
-them). The screenshot says **what** the user means and where it is on the part; the lists and
-`locate.py` say **exactly** which face, edge or point it is. Use both.
-
-## Steps for every note
-
-1. **Look first:** Read the screenshot. Find each label (letter, numbered circle, dimension) and
-   understand what the user points at and what they want, in words: "the left mounting hole
-   of the base plate", "the top edge of the lid". If the request is still unclear after that,
-   ask (step 4) before touching geometry.
-2. **Determine the target exactly:**
+1. A selected feature needs no search. For **strokes, markers and painted faces** find the exact face or edge:
    ```
-   python "<this skill's folder>/scripts/locate.py" --step <model>.cad4ai --annotation <Annotation data>
+   python "<this skill's folder>/scripts/locate.py" --step M --annotation <Annotation data>        (or --points "x,y,z;x,y,z")
    ```
-   - For selected features the script finds the matching B-rep face, edge or vertex by
-     coordinates and prints `exact`. If it prints "deviation … (did the model change?)",
-     the model changed after the note was made: say so and confirm with the user.
-   - For pen strokes it prints the most likely target: a loop around a vertex is `VERTEX`,
-     around several vertices `CORNER / REGION`, a loop inside one face is a spot on that `FACE`,
-     a line across an edge is `EDGE`.
-   - For markers run it per marker with `--points` (see Markers below); the `on:` line already
-     names the feature under each point.
-   - If the screenshot and the coordinates disagree, trust the coordinates for the geometry
-     and say what you saw.
-3. **Find it in the script** (`Script:`): which operation and which parameter make that face,
-   edge or hole. Prefer changing an existing parameter (`Parameters:`) over new geometry.
-4. **Combine the target with the request.** A dimension with "should be X" means change a
-   parameter or the geometry so that the measured value becomes X. Additional strokes may
-   define a size, e.g. a dash across an edge shows how far a feature should reach: measure
-   the distance from the target. If the note can be read in several ways that lead to
-   different geometry, **ask** with AskUserQuestion and concrete options. Put the
-   recommended option first and include the derived dimension.
-5. **Make the change in the parametric script** (conventions: skill cad-tools). Put new sizes into named parameters in the script header
-   (`NAME = value  # description [mm] min..max`, under a `# --- Group ---` line). The viewer then shows them in the Parameters tab and
-   the user can tune them. Select edges and vertices by coordinates, not by index.
-6. **Save the .cad4ai model (assy.export("<name>.cad4ai"); STEP or STL only if the task asks) and verify.** Do not write a check script: the
-   CAD4Ai hook reports validity, the diff to the previous version, collisions and the script's `expect()`
-   results right after the export. Add an `expect()` line for the size you just changed (skill cad-tools)
-   so the hook confirms it. The viewer reloads by itself after the export and stores a new
-   version, which the user can compare with the old one in the Versions tab.
-7. **Mark the note as done** (its pin turns green in the viewer):
+   A loop round a corner is `VERTEX`, a loop inside a face a spot on that `FACE`, a line across an edge `EDGE`. "deviation (did the
+   model change?)" means that the model is newer than the note: say so. Coordinates win over the picture for the geometry.
+2. Change the parametric script (skill cad-tools): an existing parameter before new geometry, a new size as a named parameter,
+   edges and faces selected by position, not by index. Add an `expect()` for a size they asked for. The hook reports the checks after
+   the export; the viewer shows by itself which parts changed.
+3. **Answer on the pin**, in one sentence in the user's language: what was done, with the number they will look for.
    ```
-   curl -s -X POST <viewer URL>api/annotations/status -H "Content-Type: application/json" -d "{\"id\":\"<Note ID>\",\"status\":\"done\",\"note\":\"<what you did, one sentence>\"}"
+   cad4ai note M 7 done "All four holes are 9 mm, loose fit for M8"        (pin number or Note ID; ask = your question, doing = you are on it)
    ```
-8. **Reply briefly:** what you understood each label to mean (in words), which feature it is
-   (coordinates), what changed, a table of the checks and the name of the parameter that tunes it.
+   A note you did not handle stays open; if something is unclear, `ask` on its pin or in the chat.
+4. Reply briefly in the chat: what you took each place to be, what changed, what to tune.
 
-## Markers
-
-A `Markers` list comes from the viewer's Markers tool: several places, each with its own note, sent in
-one note together with the screenshot (older notes have `kind: batch` and no screenshot). Each marker is a `point` (one click), a `line` A → B (two clicks, e.g. "hole from
-A to B") or an `area` (a closed polygon of clicks on the model), with model coordinates, the face
-normal and the part. The annotation data has the same list under `markers` (no strokes or features).
-
-1. For each marker run `locate.py --step <model>.cad4ai --points "x,y,z;x,y,z;..."` with that marker's
-   points (from the annotation data). A point gives the face / edge / vertex under it, a line its two
-   ends, an area the region it encloses.
-2. Handle each marker's note with steps 3 to 6 above, in label order unless they depend on each other.
-   A line gives a direction and length (`B − A`); a hole "from A to B" runs along it.
-3. Mark the one Note ID done when all markers are handled, and reply with one row per marker label.
-
-Handle several notes in one message in order. If they affect each other, decide the order
-and say it. If you do not handle a note (unclear, waiting for an answer), leave it open.
-
-## When something is missing
-
-- No drawing and no selection: the request applies to the whole model.
-- No `Annotation data` (older note): pass the points from the message with `--points "x,y,z;x,y,z;..."`.
-- No model file: `locate.py` needs the .cad4ai folder (or a STEP). Save the model first, or work from the points and
-  the feature description.
-- The viewer can be opened manually with `/CAD4Ai [path.cad4ai]`. The server runs on `<viewer URL>`.
+`cad4ai notes M` lists the notes that still wait, also those from earlier chats: look when you take up a model again. Several notes in
+one message: in their order, unless one depends on another.

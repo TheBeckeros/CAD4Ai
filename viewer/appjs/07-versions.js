@@ -183,6 +183,7 @@ async function loadNotes(force) {
     if (!force && sig === loadNotes.sig) return;
     loadNotes.sig = sig;
     notes = list;
+    noteNews(list);
   } catch { return; }
   renderNotes(); renderPins();
 }
@@ -192,12 +193,13 @@ function noteAnchor(n) {
   if (n.strokes?.length) return n.strokes[0].center;
   return model.center.toArray();
 }
+const noteShown = n => noteFilter === 'all' || (noteFilter === 'open' ? noteWaits(n) : n.status === noteFilter);
 function renderPins() {
   for (const o of [...pinGroup.children]) { pinGroup.remove(o); o.element?.remove(); }
   if (!$('pinsOn').checked) return;
   for (const n of notes) {
     if (n.status === 'hidden') continue;
-    if (noteFilter !== 'all' && n.status !== noteFilter) continue;
+    if (!noteShown(n) || (noteFilter === 'all' && !noteWaits(n) && activePin !== n.id && !noteRecent(n))) continue;   // old finished ones only on request
     const div = document.createElement('div');
     div.className = `pin ${n.status}${activePin === n.id ? ' active' : ''}`;
     div.innerHTML = `<span>${n.number}</span>`;
@@ -244,11 +246,17 @@ async function setNoteStatus(n, status) {
 }
 function showPinPop(n, anchorEl) {
   const pop = $('pinpop');
-  pop.innerHTML = `<div class="row" style="margin:0"><b>#${n.number}</b><span class="badge ${n.status}">${n.status === 'done' ? 'done' : n.status === 'hidden' ? 'hidden' : 'open'}</span><span class="grow"></span><button class="icon" data-a="x">✕</button></div>
-    <div class="c">${esc(n.comment)}</div>${n.statusNote ? `<div class="d muted">Claude: ${esc(n.statusNote)}</div>` : ''}
+  pop.innerHTML = `<div class="row" style="margin:0"><b>#${n.number}</b><span class="badge ${n.status}">${noteState(n)}</span><span class="grow"></span><button class="icon" data-a="x">✕</button></div>
+    <div class="c">${esc(n.comment)}</div>${threadHtml(n)}
+    <input id="pinReply" style="width:100%" autocomplete="off" placeholder="${n.status === 'question' ? 'Answer Claude' : 'Not right yet? Write why'}, Enter sends">
     <div class="d muted">${n.created ? fmtTime(n.created) : ''}</div>
     <div class="row"><button data-a="show">Show</button>${n.status !== 'done' ? '<button data-a="done">✓ Done</button>' : '<button data-a="open">Reopen</button>'}<button data-a="hide">Hide</button></div>`;
   const vr = view.getBoundingClientRect(), ar = anchorEl.getBoundingClientRect();
+  pop.querySelector('#pinReply').onkeydown = async e => {
+    e.stopPropagation();
+    if (e.key === 'Enter' && await replyNote(n, e.target.value)) pop.style.display = 'none';
+    if (e.key === 'Escape') pop.style.display = 'none';
+  };
   pop.style.display = 'block';
   pop.style.left = Math.min(vr.width - 260, Math.max(6, ar.left - vr.left + 16)) + 'px';
   pop.style.top = Math.min(vr.height - pop.offsetHeight - 6, Math.max(6, ar.top - vr.top - 10)) + 'px';
@@ -260,16 +268,16 @@ function showPinPop(n, anchorEl) {
   });
 }
 function renderNotes() {
-  const open = notes.filter(n => n.status === 'open').length;
+  const open = notes.filter(noteWaits).length;
   $('nNotes').textContent = open;
   const el = $('noteList');
-  const list = notes.filter(n => noteFilter === 'all' || n.status === noteFilter);
+  const list = notes.filter(noteShown);
   el.classList.toggle('muted', !list.length);
   el.innerHTML = list.map(n => `<div class="item ${activePin === n.id ? 'sel' : ''}"><div class="row" style="margin:0"><b>#${n.number}</b>
-    <span class="badge ${n.status}">${n.status === 'done' ? 'done' : n.status === 'hidden' ? 'hidden' : 'open'}</span><span class="grow"></span><span class="muted">${n.created ? fmtTime(n.created) : ''}</span></div>
+    <span class="badge ${n.status}">${noteState(n)}</span><span class="grow"></span><span class="muted">${n.created ? fmtTime(n.created) : ''}</span></div>
     <div>${esc(n.comment)}</div>
     <div class="d">${[n.markers?.length ? `${n.markers.length}× marker` : '', n.strokes?.length ? `${n.strokes.length}× drawing` : '', n.features?.length ? `${n.features.length}× feature` : '', n.measurements?.length ? `${n.measurements.length}× dimension` : '', n.section ? 'section' : ''].filter(Boolean).join(' · ')}</div>
-    ${n.statusNote ? `<div class="d">Claude: ${esc(n.statusNote)}</div>` : ''}
+    ${threadHtml(n)}
     <div class="acts"><button data-id="${n.id}" data-a="show">Show</button>${n.status !== 'done' ? `<button data-id="${n.id}" data-a="done">✓ Done</button>` : `<button data-id="${n.id}" data-a="open">Reopen</button>`}
     ${n.status !== 'hidden' ? `<button data-id="${n.id}" data-a="hide">Hide</button>` : ''}</div></div>`).join('') || 'No notes match this filter.';
   el.querySelectorAll('button').forEach(b => b.onclick = () => {

@@ -399,6 +399,72 @@ export function describeFace(f) {
   if (f.type === 'cylinder') return `cylindrical face ${f.inner ? '(hole)' : '(pin)'} Ø${fmtn(2 * f.radius)} mm, axis ${fmtv(f.axis)} through ${fmtv(f.center)}, length ${fmtn(f.length)} mm`;
   return `curved face, area ${fmtn(f.area)} mm²`;
 }
+const SIDES = [['right', '+X'], ['back', '+Y'], ['top', '+Z'], ['left', '-X'], ['front', '-Y'], ['bottom', '-Z']];
+/** Axis line of a cylinder as numbers: equal for faces on one axis, whichever half or end they are. */
+const axisLine = f => {
+  const k = v3.dot(f.center, f.axis), foot = f.center.map((c, i) => c - f.axis[i] * k);
+  const lead = f.axis.find(c => Math.abs(c) > 1e-3) < 0 ? -1 : 1;
+  return { foot, dir: f.axis.map(c => c * lead) };
+};
+const near3 = (a, b, tol) => a.every((c, i) => Math.abs(c - b[i]) <= tol);
+/** How much of the full turn a cylinder covers, together with its other faces on the same axis (a hole is often two halves). */
+function turnOf(an, f) {
+  const L = axisLine(f);
+  let area = 0;
+  for (const g of an.faces) {
+    if (g.type !== 'cylinder' || g.inner !== f.inner || Math.abs(g.radius - f.radius) > 0.01) continue;
+    const M = axisLine(g);
+    if (near3(M.dir, L.dir, 0.01) && near3(M.foot, L.foot, 0.02) && Math.abs(v3.dot(g.center, L.dir) - v3.dot(f.center, L.dir)) <= 0.05 + Math.abs(g.length - f.length) / 2) area += g.area;
+  }
+  return area / (2 * Math.PI * f.radius * Math.max(f.length, 1e-6));
+}
+const short = v => String(+v.toFixed(2));
+/** The hole (or boss) a round edge belongs to: a click on a hole mostly lands on its rim. -1 when there is none. */
+export function rimOf(an, id) {
+  const e = an.edges[id];
+  if (e?.type !== 'circle') return -1;
+  return (e.faces || []).find(k => { const f = an.faces[k]; return f?.type === 'cylinder' && Math.abs(f.radius - e.radius) < 0.02 && turnOf(an, f) >= 0.6; }) ?? -1;
+}
+/** What a person would call the thing under the cursor: "hole Ø6.6, 10 long", "top face", "rounding R3". */
+export function featureWords(an, type, id, bbox) {
+  if (type === 'face') {
+    const f = an.faces[id];
+    if (!f) return 'face';
+    if (f.type === 'cylinder') {
+      if (turnOf(an, f) < 0.6) return `${f.inner ? 'inside' : 'outside'} rounding R${short(f.radius)}`;
+      return `${f.inner ? 'hole' : 'round'} Ø${short(2 * f.radius)}, ${short(f.length)} long`;
+    }
+    if (f.type !== 'plane') return 'curved face';
+    const i = f.normal.findIndex(c => Math.abs(c) > 0.996);
+    if (i < 0) return 'slanted face';
+    const side = SIDES[i + (f.normal[i] < 0 ? 3 : 0)];
+    const at = f.normal[i] > 0 ? bbox?.max[i] : bbox?.min[i];
+    return at === undefined || Math.abs(f.centroid[i] - at) < 0.02 ? `${side[0]} face (${side[1]})` : `inner flat face towards ${side[0]} (${side[1]})`;
+  }
+  if (type === 'edge') {
+    const e = an.edges[id];
+    if (!e) return 'edge';
+    if (e.type === 'line') return `straight edge, ${short(e.length)} long`;
+    const rim = rimOf(an, id);
+    if (rim >= 0) return `rim of ${featureWords(an, 'face', rim, bbox)}`;
+    if (e.type === 'circle') return `round edge Ø${short(2 * e.radius)}`;
+    return e.type === 'arc' ? `arc edge R${short(e.radius)}` : `curved edge, ${short(e.length)} long`;
+  }
+  return type === 'vertex' ? 'corner' : 'whole part';
+}
+/** Faces like this one in the same part: one per hole / boss of the same size and direction, this one first. */
+export function sameFaces(an, id) {
+  const f = an.faces[id];
+  if (f?.type !== 'cylinder' || turnOf(an, f) < 0.6) return [id];
+  const out = [id], lines = [axisLine(f)];
+  for (const g of an.faces) {
+    if (g === f || g.type !== 'cylinder' || g.inner !== f.inner || Math.abs(g.radius - f.radius) > 0.01 || Math.abs(g.length - f.length) > 0.05) continue;
+    const M = axisLine(g);
+    if (!near3(M.dir, lines[0].dir, 0.01) || lines.some(L => near3(L.foot, M.foot, 0.02)) || turnOf(an, g) < 0.6) continue;
+    lines.push(M); out.push(an.faces.indexOf(g));
+  }
+  return out;
+}
 export function describeEdge(e) {
   if (e.type === 'line') return `straight edge ${fmtv(e.points[0])} → ${fmtv(e.points[e.points.length - 1])}, length ${fmtn(e.length)} mm`;
   if (e.type === 'circle') return `circular edge Ø${fmtn(2 * e.radius)} mm, center ${fmtv(e.center)}, normal ${fmtv(e.normal)}`;

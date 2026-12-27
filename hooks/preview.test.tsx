@@ -283,3 +283,37 @@ test('/CAD4Ai answers with a context list (the host refuses a plain string)', as
   expect(Array.isArray(res.context)).toBe(true)
   expect(res.context!.join()).toContain('preview_start')
 })
+
+test('what is selected in the viewer goes along with the message, once a note says it itself it does not', async ($, on) => {
+  mock.clock(on)
+  const seen: string[][] = []
+  let text = 'pointing: hole Ø6.6 of PLATE'
+  on('command.register', () => ({ value: { command: 'CAD4Ai' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.cwd', () => ({ value: '/w' }))
+  on('process.run', () => ({ value: { exitCode: 0, stdout: 'started', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  on('store.get', () => ({ value: undefined }))
+  on('store.set', () => ({ value: undefined }))
+  on('fs.list', () => ({ value: [] }))
+  on('http.fetch', () => ({ value: { status: 200, ok: true, headers: {}, text: '{"ok": true}' } }))
+  on('fs.read', (_, e) => ({ value: /pointing\.json$/.test((e as { path: string }).path) ? JSON.stringify({ text, time: Date.now() / 1000 }) : '{}' }))
+  on('prompt.submit', (_, e) => {
+    seen.push([...((e as { context?: string[] }).context ?? [])])
+    return e
+  })
+
+  await $.session.start({ cwd: '/w', surface: 'desktop', isInteractive: true })
+  await $.prompt.submit({ text: 'zvětši to na M8', wait: false })
+  await new Promise(r => setTimeout(r, 0))
+  expect(seen.at(-1)).toEqual(['pointing: hole Ø6.6 of PLATE'])
+  await $.prompt.submit({ text: 'Note 1: bigger\n\n— 3D annotation from CAD4Ai, model m', wait: false })
+  await new Promise(r => setTimeout(r, 0))
+  expect(seen.at(-1)).toEqual([])
+  await $.prompt.submit({ text: 'Reply on pin 7 of m.cad4ai: loose', wait: false })
+  await new Promise(r => setTimeout(r, 0))
+  expect(seen.at(-1)).toEqual([])
+  text = ''
+  await $.prompt.submit({ text: 'a teď něco jiného', wait: false })
+  await new Promise(r => setTimeout(r, 0))
+  expect(seen.at(-1)).toEqual([])
+})

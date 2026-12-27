@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.54.0] - 2026-12-27
+
+The person and Claude mean the same place.
+
+### Added
+- **What is selected in the viewer goes along with the next chat message** by itself: the hole, face, edge or part in words, the
+  source line that adds it, the parameter that drives it, dimensions, markers, the section, what is hidden, and which axis is
+  "right" and "up" on the person's screen. "Make this bigger" needs no note.
+- **A bar under the model** names what was clicked ("rim of hole Ø6.6, 8 long of PLATE"), asks "only this" or "all 4 the same", lets its size
+  (a wish to Claude) or its parameters (a preview at once, Save / Undo) be typed over, and has one line for a wish. Enter opens it.
+- **Claude points at the model**: `cad4ai point M "A=PLATE: this one" "B=PIN_*: or these" --say "Which?" --ask`; a click answers in the chat.
+- **What a save changed** lights up and is named ("2 parts changed, 1 new"), with *Show* and *Compare with before*.
+- **Pins are conversations**: a reply field on every pin, `cad4ai note M PIN done|ask|doing "text"`, new words of Claude shown as a message.
+- `cad4ai notes M`: the notes that wait, also those of the folder's other chats; the viewer shows them too.
+- `benchmark/effect/places.py` counts whether all this is used.
+
+### Changed
+- A selection survives a rebuild: the same feature, facing the same way, is selected again.
+- A click on something too small to aim at (a door handle on a whole house) takes the part, and leaves its neighbours alone.
+- A pin keeps its number, and the message to Claude names it. The skill cad-annotate is written anew around these ways.
+
+### Fixed
+- **Pins were switched off by default**, so nobody saw Claude's answers on them.
+- Notes of an earlier chat disappeared from the viewer although they were still open.
+- The search for the parameters behind a part took 1.4 s on the house at every click, now 0.2 s, and its order no longer varies.
+
 ## [3.53.1] - 2026-12-27
 
 ### Fixed

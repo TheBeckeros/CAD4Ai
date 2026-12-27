@@ -35,6 +35,8 @@ API:
   POST /api/open {path}             shows an existing .cad4ai folder (or its manifest.json) / .stl / .step
   GET  /api/variants                design variants <base>@<label>.step next to the model
   POST /api/variants/choose {path}  marks the chosen variant, adds a message for Claude
+  POST /api/pointing {features, camera, ...}  what the person points at now (<data>/pointing.json, for the next message)
+  POST /api/annotations/reply {id, text}      the person's answer on a pin; /api/said/answer {label}: on a place Claude asked about
   POST /api/ask {text}              a ready request for Claude, appended to the chat draft (Ask Claude buttons)
   GET  /api/export/formats          formats the Export menu offers
   POST /api/export {format, quality} converts the model, asks where to save (native dialog)
@@ -203,7 +205,14 @@ from srv_notes import (  # noqa: E402,F401
     _vec3,
     annotate_batch,
     annotations_for,
+    answer_said,
+    keep_pointing,
+    note_dir,
+    note_dirs,
+    note_reply,
+    note_status,
     project_notes,
+    talk,
 )
 from srv_runner import (  # noqa: E402,F401
     RUNNER,
@@ -337,6 +346,9 @@ class Handler(BaseHTTPRequestHandler):
                             cur.update(motion=pv["motion"], motionMtimeMs=os.path.getmtime(pv["motion"]) * 1000)
                         if preview_path.lower().endswith(".cad4ai"):
                             cur["format"] = "cad4ai"
+                    said = talk.said(cur["path"])
+                    if said:
+                        cur["said"] = said
                     show_live(cur)
                 return self._send(200, cur)
             if url.path == "/api/file":
@@ -860,27 +872,41 @@ class Handler(BaseHTTPRequestHandler):
                     pass
                 body.pop("nearParts", None)
                 body["id"] = sid
+                body["pin"] = talk.next_pin(body.get("model"), note_dirs())
                 body["created"] = time.time()
                 tmp = os.path.join(inbox, f"{sid}.tmp")
                 with open(tmp, "w", encoding="utf-8") as f:
                     json.dump(body, f, ensure_ascii=False)
                 os.replace(tmp, os.path.join(inbox, f"{sid}.json"))
-                return self._send(200, {"ok": True, "id": sid})
+                return self._send(200, {"ok": True, "id": sid, "pin": body["pin"]})
+
+            if url.path == "/api/pointing":   # what is selected on the page: goes along with the next chat message
+                if not STATE["data"]:
+                    return self._send(200, {"ok": False})
+                return self._send(200, {"ok": True, "text": keep_pointing(body, current().get("script"))})
+            if url.path in ("/api/annotations/reply", "/api/said/answer", "/api/said/clear"):
+                cur = current()
+                try:
+                    if url.path.endswith("clear"):
+                        talk.unsay(cur.get("path") or "")
+                        return self._send(200, {"ok": True})
+                    text = str(body.get("text") or "").strip()[:2000]
+                    if url.path.endswith("answer"):
+                        return self._send(200, {"ok": True, "id": answer_said(cur.get("path") or "", str(body.get("label") or ""), text)})
+                    if not text:
+                        return self._send(400, {"error": "no text"})
+                    return self._send(200, {"ok": True, "id": note_reply(str(body.get("id") or ""), text, cur.get("path"))})
+                except ValueError as exc:
+                    return self._send(400, {"error": str(exc)})
 
             if url.path == "/api/annotations/clear":
                 # move (not delete) the model's note files into inbox/_trash, so they can be restored by hand
-                inbox = os.path.join(data_dir(), "inbox")
-                trash = os.path.join(inbox, "_trash")
-                os.makedirs(trash, exist_ok=True)
-                norm = os.path.normcase(os.path.abspath(body.get("model") or "")) if body.get("model") else None
                 moved = 0
-                for n in os.listdir(inbox):
-                    p = os.path.join(inbox, n)
-                    if not n.endswith(".json") or not os.path.isfile(p):
-                        continue
-                    a = read_json(p, None)
-                    if a and norm and os.path.normcase(os.path.abspath(a.get("model") or "")) == norm:
-                        os.replace(p, os.path.join(trash, n))
+                for a in annotations_for(body.get("model")):   # what the page lists, from the folder's other chats too
+                    p = os.path.join(a["dir"], "inbox", a["id"] + ".json")
+                    if os.path.isfile(p):
+                        os.makedirs(os.path.join(a["dir"], "inbox", "_trash"), exist_ok=True)
+                        os.replace(p, os.path.join(a["dir"], "inbox", "_trash", a["id"] + ".json"))
                         moved += 1
                 return self._send(200, {"ok": True, "moved": moved})
 
@@ -911,13 +937,9 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/annotations/status":
                 sid = str(body.get("id", ""))
                 st = body.get("status", "open")
-                if not re.match(r"^[0-9-]+$", sid) or st not in ("open", "done", "hidden"):
+                if not re.match(r"^[0-9-]+$", sid) or st not in talk.STATUS:
                     return self._send(400, {"error": "bad id or status"})
-                with LOCK:
-                    path = os.path.join(data_dir(), "status.json")
-                    status = read_json(path, {})
-                    status[sid] = {"status": st, "note": str(body.get("note", ""))[:500], "time": time.time()}
-                    write_json(path, status)
+                note_status(sid, st, body.get("note", ""), current().get("path"))
                 return self._send(200, {"ok": True})
 
             if url.path == "/api/settings":
@@ -964,7 +986,7 @@ class Handler(BaseHTTPRequestHandler):
                     ps = parse_params(script)
                     rel, lines = assist.related_for(script, [x for x in (body.get("parts") or []) if isinstance(x, str)],
                                                     body.get("values") or [], ps, assist.load_settings())
-                    return self._send(200, {"params": rel, "lines": lines, "script": script})
+                    return self._send(200, {"params": rel, "fitting": [r["name"] for r in talk.fitting(rel)], "lines": lines, "script": script})
                 except (SyntaxError, OSError, ValueError) as e:
                     return self._send(200, {"params": [], "lines": [], "error": f"{type(e).__name__}: {e}"})
             if url.path == "/api/sweep":

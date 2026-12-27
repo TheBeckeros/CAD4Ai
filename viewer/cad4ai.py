@@ -40,6 +40,8 @@
   cad4ai sc       notes|selection M.cad4ai    what the person noted / selected there;  resolve M ID --reason "..."
   cad4ai index    [folders..]  /  cad4ai find "text"      search your own CadQuery scripts
   cad4ai can      [WORDS..] [--full]          does the plugin already do this? no words: orientation; --full: everything
+  cad4ai point    M.cad4ai "PLATE: gets thicker" "B=PIN_*: these?" --say "Which?" --ask    point at places in the viewer, or ask
+  cad4ai notes    M.cad4ai                    the user's notes that still wait; note M PIN done|ask|doing "text" answers on the pin
   cad4ai where    M.cad4ai "window room b"    which source lines, parameters and parts it is: before a change, instead of searching
   cad4ai change   M.cad4ai NAME=350 | lib.py:89 "old" "new" ...   change values in the source, check them, build: one command
   cad4ai standard M.cad4ai                    custom parts that match a standard one by shape (design rule 21)
@@ -866,6 +868,41 @@ def cmd_where(a):
         _text(where.text(r))
 
 
+def cmd_point(a):
+    """Claude points at places of the model in the viewer, each with a letter and a few words (cadtools/talk.py)."""
+    from cadtools import talk
+    if a.clear:
+        talk.unsay(a.model)
+        return _text(["nothing is pointed at any more"])
+    try:
+        r = talk.say(a.model, a.places, a.say, a.ask)
+    except ValueError as e:
+        _text([f"point: {e}"])
+        sys.exit(1)
+    _text([f"{m['label']}: {', '.join(m['parts'][:4]) or m['at']}" + (f" and {len(m['parts']) - 4} more" if len(m["parts"]) > 4 else "") for m in r["marks"]]
+          + (["the user answers with a click, it comes as a chat message: end your turn"] if a.ask else []))
+
+
+def cmd_notes(a):
+    """The notes people left on a model, from every chat of the folder, with the talk under each."""
+    from cadtools import talk
+    _text(talk.text(talk.all_notes(a.model), a.all))
+
+
+def cmd_note(a):
+    """Answer on a pin: done, ask (a question), doing, open."""
+    from cadtools import talk
+    n = talk.find(talk.all_notes(a.model), a.pin)
+    if not n:
+        _text([f"no note {a.pin} on this model (cad4ai notes M --all)"])
+        sys.exit(1)
+    if a.state == "ask" and not a.text:
+        _text(["ask what? the question comes last"])
+        sys.exit(1)
+    talk.answer(n, "question" if a.state == "ask" else a.state, " ".join(a.text))
+    _text([f"pin {n['number']}: {a.state}"])
+
+
 def cmd_change(a):
     """Change values in the model's source, check that they are written, build: one command."""
     from cadtools import change
@@ -1162,6 +1199,17 @@ def main(argv=None):
     s = add("where", cmd_where, "model")
     s.add_argument("words", nargs="+")
     s.add_argument("--json", action="store_true")
+    s = add("point", cmd_point, "model")
+    s.add_argument("places", nargs="*", help='PART or PIN_* or x,y,z, with words: "B=PART: this rib gets thicker"')
+    s.add_argument("--say", default="", help="one sentence over the places")
+    s.add_argument("--ask", action="store_true", help="the person answers by clicking one of them")
+    s.add_argument("--clear", action="store_true")
+    s = add("notes", cmd_notes, "model")
+    s.add_argument("--all", action="store_true", help="done and hidden ones too")
+    s = add("note", cmd_note, "model")
+    s.add_argument("pin", help="the pin's number or the Note ID")
+    s.add_argument("state", choices=("done", "ask", "doing", "open"))
+    s.add_argument("text", nargs="*", help="what you did, or the question")
     s = add("change", cmd_change, "model")
     s.add_argument("changes", nargs="+", help='NAME=VALUE, or FILE.py:LINE "old text" "new text"; as many as belong to one build')
     s.add_argument("--env", action="append", default=[], help="NAME=VALUE for the script (default: as its last build had), or none")
