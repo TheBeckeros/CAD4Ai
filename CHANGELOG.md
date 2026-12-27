@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.56.0] - 2026-12-28
+
+Linkages in one word.
+
+### Added
+- **Motion kind `linkage`**: any closed loop in one plane (toggle clamp, scissors, four and six bars, a crank with a slide) from the names of its moving
+  bodies. The pivots are found from the holes they share, the loop is solved through dead centres, its ends are where something collides, and every link
+  can be dragged in the viewer. `hazard` moves it as a whole; what has two ways to move, or none, is refused with the reason.
+- **`parts.pin_joint(d, grip, at, up)`**: a pivot in one call - pin with a head, washer, split pin in stock sizes that fit each other, and the turning hole.
+- **`loads` judges pins and rivets** by bending and shear (they were "by its maker's data"), with the advice that fits: thicker, or the plates closer together.
+- `loads` counts the toughness of a material in a fall (equal energy rule): a small PETG case no longer "breaks" at every drop; across the layers of a print nothing
+  is added. It says that a fall is an upper estimate.
+- `loads`: a part that nothing holds may lean on what is up to 0.6 mm away; it is said after how much play.
+
+### Fixed
+- `loads` named parts "joined but not touching" only when no joined pair touched at all.
+- `function` called a pin with a head a screw without a nut that crushes the walls; it now asks for the split pin when there is none. Names like `PIN_1` count as pins.
+- A part placed from the library is known by what the script placed, not by a guess from its name, also before parts.json is written.
+- `motion` said "no part has a motion key" when a linkage could not be built; it gives the reason. `joints.py` takes points that begin with a minus.
+
 ## [3.55.0] - 2026-12-28
 
 A foreign part becomes one's own.

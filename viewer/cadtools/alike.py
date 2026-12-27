@@ -164,10 +164,15 @@ def recognised(step, model=None):
     """{owner: {type, standard, read}} for the parts whose entry in parts.json says neither type nor standard (nor custom_reason)."""
     def go():
         given, by, seen, out = core.parts_info(step), {}, {}, {}
+        from .insight import record
+        placed = (record.read(step) or {}).get("library") or {}      # what parts.place() put there: no guess
         for i in model or core._load(step):      # not load(): it asks here again and would wait for its own lock
             by.setdefault(i.owner, []).append(i)
         for o, sols in by.items():
             if said(core._info_for(given, o)):
+                continue
+            if (placed.get(o) or {}).get("standard"):
+                out[o] = {**placed[o], "read": "script"}
                 continue
             k = scaffold.known(o)
             if k:
@@ -182,7 +187,7 @@ def recognised(step, model=None):
             if seen[key]:
                 out[o] = {**seen[key], "read": "shape"}
         return out
-    return core.cached(step, "alike", "v3", lambda: {"parts": go()})["parts"]
+    return core.cached(step, "alike", "v4", lambda: {"parts": go()})["parts"]
 
 
 def text(step):

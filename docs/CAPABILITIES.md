@@ -12,7 +12,7 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
 - MODEL: a Python CadQuery script that puts the helpers on its path, `sys.path.insert(0, os.path.expanduser("~/.CAD4Ai/lib"))`
   (never the versioned plugin path), imports `cadtools` and ends with `assy.export("<name>.cad4ai")`; variants
   `<name>@<label>.cad4ai`. STEP only on request. The 3D viewer and SolidCraft follow every export.
-- LIBRARY, real standard sizes with their counterpart holes: `cadtools.parts` (place / cut / bolt_joint: fasteners, pins, keys,
+- LIBRARY, real standard sizes with their counterpart holes: `cadtools.parts` (place / cut / bolt_joint / pin_joint: fasteners, pins, keys,
   circlips, seals, bearings, gears, profiles, linear guides, ball screws, motors, energy chains), `cadtools.shaft` (a shaft from
   the list of what sits on it), `cadtools.strojtab.light`
   (engineering tables: grooves, keyseats, undercuts, bearing seats, threads, pulleys), `cadtools.sheet` (bent sheet metal
@@ -41,6 +41,7 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
 | Where is it made: the line, parameter and parts to change for a wish in everyday words (kde to je v kódu, uprav okno, změň rozměr, find in script) | `where M "okno pokoj b"` (`cadtools/where.py`) | cad-tools |
 | Change a value and build, in one command (uprav a postav, změň rozměr, edit and rebuild); nothing is built when an edit does not fit | `change M WALL_T=350`, `change M lib.py:89 "old" "new"`, several at once (`cadtools/change.py`) | cad-tools |
 | Rebuilds that take a second instead of a fresh Python (rychlost, pomalý skript, warm) | by itself: `python model.py` runs in the warm process `viewer/buildd.py` once it was built before (`cadtools/warm.py`; off: `CAD4AI_WARM=0`) | cad-tools |
+| A mechanism of links that closes on itself: toggle clamp, scissor lift, four bars (pákový mechanismus, čtyřkloub, nůžkový zvedák, upínka) | parts.json `"motion": {"type": "linkage", "links": [..]}` (`cadtools/linkage.py`), its pivots `parts.pin_joint` | cad-tools |
 | Edit parts.json / motion.json | `set` (validated; never a json script), `partsjson`, `motion` | cad-tools |
 | Script fails, or check before running | `doctor`, `lint` | cad-tools |
 | New script skeleton, picture of a model | `new`, `views` | cad-tools |
@@ -81,7 +82,7 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
   (`shaft([...])`, `hub_joint(d, L)`), example in library.md. Which bearing for a load and life (životnost, únosnost): `st.bearing_for`.
 - **Standard parts, 139 families** (Czech: šrouby, matice, podložky, čepy, nýty, pera, kroužky, ložiska, převody,
   ozubená kola, řetězová kola, profily, vedení, kuličkový šroub, spojka, motor)
-  (`from cadtools.parts import place, cut, bolt_joint, drill, apply_colors`):
+  (`from cadtools.parts import place, cut, bolt_joint, pin_joint, drill, apply_colors`):
   screws `lib_screws`, nuts `lib_nuts`, washers `lib_washers`, pins and rivets `lib_pins`, keys and circlips `lib_shaft`,
   bearings `lib_bearings`, gears / racks / sprockets `lib_gears`, profiles IPE / HEA / UPN / L / RHS / ALU 4040
   `lib_profiles`, HIWIN guides, ball screws, BK/BF, couplings, energy chains, sensors, NEMA motors `lib_motion`.

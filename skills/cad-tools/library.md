@@ -13,6 +13,7 @@ shaft = cut(shaft, "DIN 471 20", "groove", at=(0, 0, 35))      #  screws clearan
 body = cut(body, "ISO 4032 M5", "pocket_open", at=(0, 0, 4))   #  nuts pocket|pocket_open (0.2 mm play, open to +Z),
 j = bolt_joint("M6", grip=12, at=(-25, 0, 12))         #  circlips groove, seals housing, bearings *_seat
 plate = j.cut(plate, "clearance"); j.add_to(assy, "J1")
+p = pin_joint(6, grip=20, at=(0, -10, 30), up=(0, -1, 0))   # a pivot: pin with head, washer, split pin; p.cut(plate) drills the turning hole, p.add_to(assy, "P1")
 j2 = bolt_joint("M6", grip=20, at=(25, 0, 20), recess=True); plate = j2.cut(plate, "cbore")   # head sunk below the face
 apply_colors(assy); assy.export("m.cad4ai")
 

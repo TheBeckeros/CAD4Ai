@@ -73,11 +73,12 @@ def check(step, points=700):
         model = [i for i in core.load(step) if not i.flexible and i.type not in ("fastener", "bearing", "seal", "spring")]
         info, traps, joints = core.parts_info(step), [], _groups(step)
         moving = {str(p).split("#")[0] for j in joints for p in j["parts"]}
-        linked = {str(j.get("name")) for j in joints if (j.get("drive") or {}).get("crank")}
+        tied = lambda j: set(j.get("drive") or {}) & {"crank", "table"}  # noqa: E731
+        linked = {str(j.get("name")) for j in joints if tied(j)}
         linked |= {str((j.get("drive") or {}).get("joint") or (j.get("drive") or {}).get("by") or "") for j in joints if str(j.get("name")) in linked} - {""}
         done = set()
         for j in joints:
-            follow = [f for f in joints if (f.get("drive") or {}).get("crank") and (f["drive"].get("joint") or f["drive"].get("by")) == j.get("name")]
+            follow = [f for f in joints if tied(f) and (f["drive"].get("joint") or f["drive"].get("by")) == j.get("name")]
             if follow and _linkage(traps, j, follow, model, info, points):
                 linked -= {str(x.get("name")) for x in (j, *follow)}
                 done |= {str(x.get("name")) for x in (j, *follow)}
@@ -177,14 +178,20 @@ def _crank(c, deg):
 def _linkage(traps, driver, followers, model, info, points, steps=24):
     """A crank with what hangs on it, all moving at once; every part against all that do not move with it. False when it is of another kind."""
     from . import dfm, stand
-    if driver.get("type") != "revolute" or any(not (f["drive"].get("crank") or {}).get("wrist") for f in followers):
+    table = all(f["drive"].get("table") for f in followers)
+    if not table and (driver.get("type") != "revolute" or any(not (f["drive"].get("crank") or {}).get("wrist") for f in followers)):
         return False
     role = {str(p).split("#")[0]: 0 for p in driver["parts"]}
     for k, f in enumerate(followers, 1):
         role.update({str(p).split("#")[0]: k for p in f["parts"]})
     span = min(float(driver.get("max") or 360) - float(driver.get("min") or 0), 360.0)
     poses = []
-    for v in np.linspace(0, span, steps, endpoint=span < 359):
+    if table:                                                  # any flat linkage: every body at every pose
+        from . import linkage
+        for v in np.linspace(float(driver["min"]), float(driver["max"]), steps):
+            at_ = linkage.poses([driver, *followers], driver["name"], v)
+            poses.append([at_[driver["name"]], *(at_[f["name"]] for f in followers), np.eye(4)])
+    for v in np.linspace(0, span, steps, endpoint=span < 359) if not table else ():
         T = [stand._matrix(driver, v)]
         for f in followers:
             two = _crank(f["drive"]["crank"], v)
@@ -192,7 +199,7 @@ def _linkage(traps, driver, followers, model, info, points, steps=24):
                 return False
             T.append(two[1 if f["drive"].get("out") == "rod" else 0])
         poses.append([*T, np.eye(4)])                          # the last one stands still
-    if poses and span >= 359:
+    if poses and span >= 359 and not table:
         poses.append(poses[0])
     A, who = _soup(model)
     kind = np.array([role.get(n, len(followers) + 1) for n in who])

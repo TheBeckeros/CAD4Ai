@@ -226,9 +226,18 @@ function crankDrag(from, dir, cost, span = 60) {
   const p = best(1), n = best(-1);
   return Math.abs(p.c - n.c) < 0.5 ? (dir >= 0 ? p.v : n.v) : p.c < n.c ? p.v : n.v;
 }
+// a link of a flat linkage (cadtools/linkage.py): its value between the rows [driver, own] of the table
+function tableValue(t, x) {
+  let a = 0, b = t.length - 1;
+  if (x <= t[0][0]) return t[0][1];
+  if (x >= t[b][0]) return t[b][1];
+  while (b - a > 1) { const m = (a + b) >> 1; if (t[m][0] <= x) a = m; else b = m; }
+  return t[a][1] + (t[b][1] - t[a][1]) * (x - t[a][0]) / ((t[b][0] - t[a][0]) || 1);
+}
 function jointValue(j, depth = 0) {
   const src = j.drive && depth < 16 && motion.byName[j.drive.joint];
   if (src && j.drive.crank) return crankSolve(j.drive.crank, jointValue(src, depth + 1) - jHome(src))[j.drive.out];
+  if (src && j.drive.table) return tableValue(j.drive.table, jointValue(src, depth + 1));
   if (src) return jointValue(src, depth + 1) *(j.drive.ratio ?? 1) + (j.drive.offset ?? 0);
   return motion.values[j.name] ?? jHome(j);
 }
@@ -402,7 +411,7 @@ function jointOfPart(i) {
 function dragTarget(j) {   // the joint that really moves, and how much of it reaches the dragged part
   let ratio = 1;
   for (let k = 0; j?.drive && k < 16 && motion.byName[j.drive.joint]; k++) {
-    if (j.drive.crank) return { j: motion.byName[j.drive.joint], ratio: 1, follower: j };
+    if (j.drive.crank || j.drive.table) return { j: motion.byName[j.drive.joint], ratio: 1, follower: j };
     ratio *= j.drive.ratio ?? 1; j =motion.byName[j.drive.joint];
   }
   return { j, ratio: ratio || 1 };
@@ -555,7 +564,7 @@ function renderMotion() {
     const head = `<span class="nm">${esc(j.name)}</span><span class="mono" data-jv="${esc(j.name)}"></span>`;
     if (isLoose(j)) return `<div class="param"><span class="nm">${esc(j.name)}</span><span class="cm">free part ${esc((j.parts ?? []).join(', '))} · drag it in the view, right-drag turns it · Home puts it back</span></div>`;
     const what = `${j.type === 'prismatic' ? 'slides' : 'rotates'} ${esc((j.parts ?? []).join(', '))}${j.parent ? ` · on ${esc(j.parent)}` : ''}${j.note ? ' · ' + esc(j.note) : ''}`;
-    if (!isFree(j)) return `<div class="param">${head}<span class="cm">${what} · follows ${esc(j.drive.joint)}${j.drive.crank ? ' (crank linkage)' : ` × ${j.drive.ratio ?? 1}`}${j.drive.offset ? ` + ${j.drive.offset}` : ''}</span></div>`;
+    if (!isFree(j)) return `<div class="param">${head}<span class="cm">${what} · follows ${esc(j.drive.joint)}${j.drive.crank || j.drive.table ? ' (linkage)' : ` × ${j.drive.ratio ?? 1}`}${j.drive.offset ? ` + ${j.drive.offset}` : ''}</span></div>`;
     return `<div class="param">${head}<input type="range" data-j="${esc(j.name)}" min="${jMin(j)}" max="${jMax(j)}" step="${j.type === 'prismatic' ? 0.1 : 0.5}">
       <span class="cm">${what} · ${jMin(j)} … ${jMax(j)} ${unit}</span></div>`;
   }).join('');

@@ -495,6 +495,48 @@ def bolt_joint(size, grip, at=(0, 0, 0), up=(0, 0, 1), screw="ISO 4762", washer=
     return j
 
 
+# ISO 1234: the length series of split pins (which of them a size has: strojtab pins.COTTER_L)
+SPLIT_LENGTHS = [4, 5, 6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40, 45, 50, 56, 63, 71, 80, 90, 100, 112, 125, 140, 160, 180, 200, 224, 250, 280]
+
+
+def pin_joint(d, grip, at=(0, 0, 0), up=(0, 0, 1), play=0.1, washer=True, spin=0.0):
+    """A pivot: a pin with a head through a stack of thickness `grip` [mm] whose face under the head is at `at` (`up` out of it),
+    kept by a washer and a split pin on the other side, all in stock sizes (ISO 2341 B, ISO 7089, ISO 1234). j.cut(plate) drills the
+    turning hole, `play` [mm] larger than the pin; the parts turn on the pin, nothing is clamped. -> Joint (.cut(), .add_to(), .info)"""
+    from .strojtab.full import pins
+    dd = int(d) if float(d).is_integer() else float(d)
+    row = pins.CLEVIS.get(dd)
+    if not row:
+        raise ValueError(f"no pin with a head of {d:g} mm (ISO 2341: {', '.join(f'{k:g}' for k in pins.CLEVIS)})")
+    up, m = _unit(up), f"M{dd:g}"
+    hole, le = row[0], row[2]
+    wt = std.ISO7089[m][2] if washer and m in std.ISO7089 else 0.0
+    need = grip + wt + hole / 2 + 0.3 + le
+    L = next((x for x in pins.CLEVIS_LENGTHS if x >= need - 1e-6), None)
+    if L is None:
+        raise ValueError(f"no stock pin is long enough for a grip of {grip:g} mm")
+    lo, hi = pins.COTTER_L[float(hole)]
+    legs = next((x for x in SPLIT_LENGTHS if lo <= x <= hi and x >= 1.7 * dd), hi)
+    j = Joint()
+    j.holes = {"clearance": round(dd + play, 3), "tap_drill": None}
+    fr = _frame(up)
+    x = _rot((1.0, 0.0, 0.0), *fr) if fr else (1.0, 0.0, 0.0)
+    if spin:
+        x = _rot(x, up, math.radians(spin))
+    code = f"ISO 2341 B {dd:g}x{L:g}"
+    j.parts["PIN"] = (code, place(code, at=at, up=up, spin=spin))
+    if wt:
+        j.parts["WASHER"] = (f"ISO 7089 {m}", place(f"ISO 7089 {m}", at=tuple(at[i] - up[i] * grip for i in range(3)), up=up, anchor="top"))
+    split = f"ISO 1234 {hole:g}x{legs:g}"
+    # the eye lies flat, across the pin: standing up it would hit the washer
+    f2 = _frame(x)
+    ex, ey = (_rot(v, *f2) if f2 else v for v in ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)))
+    flat = math.degrees(math.atan2(-sum(p * q for p, q in zip(ex, up)), sum(p * q for p, q in zip(ey, up)))) if abs(sum(p * q for p, q in zip(ex, up))) > 1e-9 else 0.0
+    j.parts["SPLIT"] = (split, place(split, at=tuple(at[i] - up[i] * (L - le) + x[i] * dd / 2 for i in range(3)), up=x, spin=flat))
+    j.info = {"d": dd, "pin": code, "L": L, "grip": grip, "at": tuple(at), "up": up, "split": split, "float": round(L - le - hole / 2 - grip - wt, 2)}
+    return j
+
+
 def part(code, **kw):
     return std.part(code, **kw)
 

@@ -8,7 +8,8 @@
               "WHEEL": {"motion": {"type": "rotate", "range": [-90, 90], "on": "ARM"}},
               "BALL":  {"motion": "free"}}                   # loose part, not held at all: drag and turn it freely
 
-Kinds: press|button, rotate|knob|wheel|spin, hinge|door|lid|lever, slide|drawer|rail, free|loose, crank.
+Kinds: press|button, rotate|knob|wheel|spin, hinge|door|lid|lever, slide|drawer|rail, free|loose, crank, linkage.
+linkage = any flat closed loop (toggle clamp, scissors, a lid on two arms): the moving bodies are named, the pivots found (linkage.py).
 crank = a linkage crank - rod - slider: {"type": "crank", "rod": "ROD", "slider": "PISTON"} on the crank's key. The
 pins, the rod length and the slide axis come from the cylinders the three parts share; parts of the same
 subassembly (or "with", "rod_with", "slider_with") move along. The viewer solves the linkage while any of the three
@@ -68,7 +69,7 @@ KINDS = {"press": "press", "button": "press", "push": "press",
          "rotate": "rotate", "knob": "rotate", "wheel": "rotate", "spin": "rotate", "dial": "rotate",
          "hinge": "hinge", "door": "hinge", "lid": "hinge", "lever": "hinge", "flap": "hinge",
          "slide": "slide", "drawer": "slide", "rail": "slide", "slider": "slide",
-         "free": "free", "loose": "free", "crank": "crank"}
+         "free": "free", "loose": "free", "crank": "crank", "linkage": "linkage"}
 AX = {"X": (1, 0, 0), "Y": (0, 1, 0), "Z": (0, 0, 1), "-X": (-1, 0, 0), "-Y": (0, -1, 0), "-Z": (0, 0, -1)}
 TOL = 0.5  # mm3 of new overlap that counts as a collision
 PIN_WORD = re.compile(r"pin|cep|čep|axle|shaft|hinge|pant|osa|osick|osičk|pivot|knuckle|bolzen|achse", re.I)
@@ -1019,7 +1020,16 @@ def build(step, only=None):
             linked_notes.append(note)
         except ValueError as e:
             linked_notes.append(f"WARNING {solids[0].owner}: crank linkage not built: {e}")
-    items = [it for it in items if it[1]["type"] != "crank" and not any(s.name in taken for s in it[0])]
+    for solids, sp, _ in [it for it in items if it[1]["type"] == "linkage"]:
+        from . import linkage
+        try:
+            js, note = linkage.build(geo, solids, sp, taken)
+            taken |= {n for j in js for n in j["parts"]}
+            linked += js
+            linked_notes.append(note)
+        except ValueError as e:
+            linked_notes.append(f"WARNING {solids[0].owner}: linkage not built: {e}")
+    items = [it for it in items if it[1]["type"] not in ("crank", "linkage") and not any(s.name in taken for s in it[0])]
     moving_owner = {g[0].owner for g, _, _ in items} | {i.owner for i in insts if i.name in taken}
     n_all = len(insts)
     plan = []
@@ -1319,7 +1329,7 @@ def build(step, only=None):
                 j.pop("drive")
     # a screw that drives a carriage by a ratio keeps its limits: turned round and round its value would jump back
     # by 360 deg and the carriage with it (a crank's loop is solved, not driven by a ratio, and keeps turning)
-    geared = {j["drive"]["joint"] for j in joints if j.get("drive") and "crank" not in j["drive"]}
+    geared = {j["drive"]["joint"] for j in joints if "ratio" in (j.get("drive") or {})}
     for j in joints:
         if j["name"] in geared:
             j.pop("wrap", None)
@@ -1329,7 +1339,7 @@ def build(step, only=None):
 
 
 MOTION_KEYS = {"type", "axis", "range", "with", "on", "home", "origin", "stroke", "pin", "max", "travel", "ignore",
-               "drive", "group", "rod", "slider", "slider_with", "rod_with"}
+               "drive", "group", "rod", "slider", "slider_with", "rod_with", "links"}
 
 
 def _check_keys(insts, joints, notes):
@@ -1483,7 +1493,7 @@ def generate(step, force=False):
         if generated:   # our own output of definitions that are gone: do not leave an animation of parts that no longer move
             os.remove(f)
             return {"ok": True, "removed": f}
-        return {"ok": False, "skipped": "no part has a 'motion' key in parts.json"}
+        return {"ok": False, "skipped": "no joint could be made", "notes": notes} if notes else {"ok": False, "skipped": "no part has a 'motion' key in parts.json"}
     anims = _animations(joints) if _wants_animations(step) else []
     for j in joints:
         j.pop("_group", None)

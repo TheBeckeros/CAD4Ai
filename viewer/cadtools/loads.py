@@ -32,6 +32,7 @@ from . import core
 G = 9.81
 UNIT = 1000.0                 # [N] of a fall before its real force is known
 GAP = 0.21                    # [mm] two faces this close carry a load (a running fit closes); a screw's clearance hole does not
+PLAY = 0.6                    # [mm] a part that nothing holds may lean on what is this near, once it has moved that far
 KN = 1e4                      # [N/mm per mm2] stiffness of a contact: only its share among the contacts matters
 MU = 0.12                     # steel on steel, slightly oiled
 MARGIN = {"INJURY": 3.0, "USE": 2.0, "MISHAP": 1.2}
@@ -149,17 +150,17 @@ def _samples(shape, box, target=300, least=0.35):
     return P, N, W
 
 
-def _touch(a, b, ba, bb):
+def _touch(a, b, ba, bb, gap=GAP):
     """Points of a's surface with b right in front of them."""
     from OCP.BRepClass3d import BRepClass3d_SolidClassifier
     from OCP.gp import gp_Pnt
     from OCP.TopAbs import TopAbs_IN
-    box = [max(ba[k], bb[k]) - GAP - 0.1 for k in range(3)] + [min(ba[k], bb[k]) + GAP + 0.1 for k in range(3, 6)]
+    box = [max(ba[k], bb[k]) - gap - 0.1 for k in range(3)] + [min(ba[k], bb[k]) + gap + 0.1 for k in range(3, 6)]
     P, N, W = _samples(a, box)
     if not len(P):
         return P, N, W
     c, hit = BRepClass3d_SolidClassifier(b), np.zeros(len(P), bool)
-    for k, q in enumerate(P + GAP * N):
+    for k, q in enumerate(P + gap * N):
         c.Perform(gp_Pnt(*q.tolist()), 1e-6)
         hit[k] = c.State() == TopAbs_IN
     return P[hit], N[hit], W[hit]
@@ -196,6 +197,32 @@ def contacts(step):
                              "w": np.round(w, 5).tolist(), "fast": bool(thread)})
         return {"ok": True, "parts": parts, "pairs": rows, **({"unverified": res["unverified"], "again": True} if res.get("unverified_n") else {})}
     return core.cached(step, "loads_contacts", core.side_stamp(step, ".parts.json"), go)
+
+
+def _leaning(step):
+    """Faces that would touch once a play of up to PLAY is used up, as contacts of their own: asked only when something is held by
+    nothing. A screw in its clearance hole is left out: there the joint slides, and that is said."""
+    import cadquery as cq
+    from . import collide
+
+    def go():
+        collide.check(step, PLAY + 0.05)
+        rows = []
+        for a, b, r in collide.known_pairs(step, PLAY + 0.05):
+            if a.owner == b.owner or r.get("dist", 1) > PLAY or a.flexible or b.flexible or collide._is_screw(a) or collide._is_screw(b):
+                continue
+            for x, y, way in ((a, b, 1), (b, a, -1)):
+                p, n, w = _touch(x.shape, y.shape, core.bbox(x.shape), core.bbox(y.shape), PLAY)
+                if len(p):
+                    other = cq.Shape.cast(y.shape)
+                    d = np.array([other.distance(cq.Vertex.makeVertex(*q)) for q in p.tolist()])
+                    far = d > GAP                             # what touches already is a contact of its own
+                    if far.sum() >= 3:
+                        rows.append({"a": a.owner, "b": b.owner, "p": np.round(p[far], 4).tolist(), "n": np.round(way * n[far], 5).tolist(),
+                                     "w": np.round(w[far], 5).tolist(), "fast": False, "play": round(float(d[far].min()), 2)})
+                        break
+        return {"ok": True, "pairs": rows}
+    return core.cached(step, "loads_leaning", core.side_stamp(step, ".parts.json"), go)["pairs"]
 
 
 # ---------------------------------------------------------------- strength
@@ -254,6 +281,38 @@ def _screw(q):
     return {"d": d, "As": As, "Rp": Rp, "class": name, "preload": 0.6 * Rp * As}       # tightened by hand or key, not by angle
 
 
+HARD_PIN = re.compile(r"ISO ?873[45]|DIN ?6325|DIN ?7979|ISO ?8752|ISO ?13337|ISO ?8750|DIN ?1481")
+PIN = re.compile(r"ISO ?234[01]|DIN ?144[34]|ISO ?2338|DIN ?7\b|ISO ?8733|ISO ?1051|DIN ?66[01]|ISO ?8739|ISO ?874\d|" + HARD_PIN.pattern)
+
+
+def _pin(q):
+    """(d [mm], yield [MPa], words) of a library pin or rivet, else None. The standards only give a hardness: plain steel 125 HV, hardened 550."""
+    if not PIN.search(q["standard"]):
+        return None
+    m = re.search(r"(\d+(?:\.\d+)?)(?:\s*m6|\s*h\d+)?\s*x\s*\d", re.sub(r"^\D*\d+", "", q["standard"], count=1))
+    if not m:
+        return None
+    hard = bool(HARD_PIN.search(q["standard"]))
+    return float(m.group(1)), 900.0 if hard else 235.0, "hardened" if hard else "plain steel assumed"
+
+
+def _pin_stress(q, d, P, F):
+    """(equivalent stress, shear N, bending Nmm, place) of the worst section of a pin under the forces across it."""
+    lo, hi = np.array(q["box"][:3]), np.array(q["box"][3:])
+    ax = np.asarray(q["axis"], float) if q.get("axis") else np.eye(3)[int((hi - lo).argmax())]
+    ax = ax / np.linalg.norm(ax)
+    mid = (lo + hi) / 2
+    t, across = (P - mid) @ ax, F - np.outer(F @ ax, ax)
+    worst = (0.0, 0.0, 0.0, mid)
+    for c in np.linspace(t.min(), t.max(), 41)[1:-1]:
+        m = t <= c
+        V, M = np.linalg.norm(across[m].sum(0)), np.linalg.norm((across[m] * (c - t[m])[:, None]).sum(0))
+        s = math.hypot(M / (math.pi * d ** 3 / 32), math.sqrt(3) * V / (math.pi * d * d / 4))
+        if s > worst[0]:
+            worst = (s, float(V), float(M), mid + c * ax)
+    return worst
+
+
 # ---------------------------------------------------------------- statics
 
 class Frame:
@@ -280,9 +339,10 @@ class Frame:
         for a, b, r in rows:
             na, nb = self.names[a], self.names[b]
             fast = r["fast"] or one(na, nb)
-            self.pairs.append({"a": na, "b": nb, "fast": fast, "soft": "bearing" in (c["parts"][na]["type"], c["parts"][nb]["type"])})
+            self.pairs.append({"a": na, "b": nb, "fast": fast, **({"play": r["play"]} if "play" in r else {}), "soft": "bearing" in (c["parts"][na]["type"], c["parts"][nb]["type"])})
             self._add(A, B, P, N, W, R, K, a, b, r["p"], r["n"], r["w"], len(self.pairs) - 1, fast)
-        self.missing = [g for g in glued if not any(one(p["a"], p["b"]) for p in self.pairs)]
+        meet = lambda g, a, b: any(fnmatch.fnmatchcase(a, x) and fnmatch.fnmatchcase(b, y) for x in g for y in g if x != y or a != b)  # noqa: E731
+        self.missing = [g for g in glued if not any(meet(g, p["a"], p["b"]) for p in self.pairs)]
         self._ground(A, B, P, N, W, R, K, box)
         self.a, self.b, self.p = np.array(A, int), np.array(B, int), np.array(P, float).reshape(-1, 3)
         self.n, self.w = np.array(N, float).reshape(-1, 3), np.array(W, float)
@@ -623,13 +683,15 @@ def _same(fr, job):
                      json.dumps(printed, sort_keys=True, default=str), hashlib.sha1(pts.tobytes()).hexdigest()])
 
 
-def frame(step, spec):
-    """The model as a Frame, ready to take loads."""
+def frame(step, spec, play=False):
+    """The model as a Frame, ready to take loads. play: with what parts lean on once their play is used up."""
     from . import attach
     c = dict(contacts(step))
     c["model"] = core.load(step)
+    if play:
+        c["pairs"] = c["pairs"] + _leaning(step)
     for i in c["model"]:
-        if c["parts"][i.owner]["screw"]:
+        if c["parts"][i.owner]["screw"] or PIN.search(c["parts"][i.owner]["standard"]):
             x = attach._axis(i.shape)
             c["parts"][i.owner]["axis"] = list(x[1]) if x else None
     fr = Frame(c, spec, _groups(step))
@@ -649,10 +711,19 @@ def check(step):
         c = fr.c
         out, jobs, skipped, alone = [], [], {}, {}
         over = spec.get("yield") or {}
+        first, loose = fr, None
         for load in spec["loads"]:
+            fr, leans = first, []
             s = fr.solve(load)
+            if s["free"]:
+                loose = loose or frame(step, spec, True)
+                s2 = loose.solve(load)
+                if len(s2["free"]) < len(s["free"]):
+                    fr, s = loose, s2
+                    leans = [{"a": p["a"], "b": p["b"], "mm": p["play"]} for k, p in enumerate(fr.pairs)
+                             if "play" in p and np.abs(s["X"][fr.pair == k]).sum() > 1]
             row = {"name": load["name"], "kind": load["kind"], "margin": float(load.get("margin", MARGIN[load["kind"]])), "often": load.get("often"),
-                   "free": s["free"], "slips": s["slips"], "parts": [], **({} if s["settled"] else {"unsettled": True})}
+                   "free": s["free"], "slips": s["slips"], "parts": [], **({} if s["settled"] else {"unsettled": True}), **({"leans": leans} if leans else {})}
             out.append(row)
             if s["free"] and fr.floor and "drop_m" not in load and len(s["free"]) == len(fr.names) and _in_one_piece(fr):
                 row["whole"] = True
@@ -676,6 +747,14 @@ def check(step):
                         fac = d["Rp"] * d["As"] / e * (0.4 if load.get("often") == "thousands" else 1)
                         row["parts"].append({"part": n, "factor": round(fac, 2), "axial_N": round(ax_n), "shear_N": round(sh), "class": d["class"],
                                              "tighten_Nm": float(f"{0.2 * d['preload'] * d['d'] / 1000:.2g}")})     # T = 0.2 F d, slightly oiled
+                    continue
+                pin = _pin(q)
+                if pin:
+                    e, V, M, at = _pin_stress(q, pin[0], P, F)
+                    if e > 0.5:
+                        allow = pin[1] * _often(load.get("often"), "steel")
+                        row["parts"].append({"part": n, "factor": round(min(allow / e, 999), 2), "MPa": round(e, 1), "allow_MPa": round(allow, 1), "at": core.r(at.tolist(), 1),
+                                             "axial_N": 0, "shear_N": round(V), "bend_Nmm": round(M), "pin": pin[0], "steel": pin[2], "bend_mm": 0.0, "voxel": 0.0})
                     continue
                 if q["type"] in ("fastener", "bearing", "seal", "spring", "purchased", "electrical"):
                     skipped[n] = f"{q['type']}: by its maker's data"
@@ -741,9 +820,11 @@ def check(step):
             if "drop" in row:
                 k = r.get("times") or row["drop"].get("times", 1.0)
                 r = {**r, "peak": r["peak"] * k, "bend": r["bend"] * k, "buckles": r["buckles"] / k if r.get("buckles") else None}
-            fac, lean = allow / max(r["peak"], 1e-6), r.get("buckles")
+            tough = toughness(c["parts"][n]["material"], r.get("between_layers")) if "drop" in row else 1.0
+            fac, lean = allow * tough / max(r["peak"], 1e-6), r.get("buckles")
             row["parts"].append({"part": n, "factor": round(min(fac, lean or fac, 999), 2), **({"buckles": round(lean, 2)} if lean and lean < fac else {}), "MPa": round(r["peak"], 1), "allow_MPa": round(allow, 1),
                                  "at": core.r(r["at"], 1), "bend_mm": round(r["bend"], 3), "voxel": round(r["voxel"], 2),
+                                 **({"dents": round(tough, 2)} if tough > 1 and r["peak"] > allow else {}),
                                  **({"assumed": "S235"} if known is None else {}), **({"layers": True} if r.get("between_layers") else {}),
                                  **({"alone": round(r["times"], 4)} if r.get("times") else {}),
                                  **({"print": row["printed"][n]} if n in row.get("printed", {}) else {}), **({"rough": True} if r["wall_voxels"] < 2 else {})})
@@ -759,6 +840,19 @@ def check(step):
                 "guessed": sum(bool(x.get("guess")) for x in spec["loads"]), "not_touching": [" + ".join(g) for g in fr.missing], "floor": fr.floor, **({"again": True} if failed else {})}
     stamp = os.stat(file_of(step))
     return core.cached(step, "loads", f"{stamp.st_mtime_ns}|{stamp.st_size}|{core.side_stamp(step, '.motion.json')}|{core.side_stamp(step, '.parts.json')}", go)
+
+
+# A blow is energy, not a force: what yields takes up much more of it than what stays elastic. By the equal energy rule (Newmark) a part whose
+# material stretches m times its yield strain before it breaks survives sqrt(2 m - 1) times the elastic stress. Stretch of prints along their layers,
+# of metals as delivered and taken at most ten times the yield strain; across the layers a print breaks without warning.
+STRETCH = {"steel": 10, "s355": 10, "c45": 8, "42crmo4": 6, "stainless": 10, "al": 5, "7075": 4, "brass": 6, "titan": 5, "pla": 1.5, "petg": 2.5, "abs": 2, "asa": 2,
+           "pa12": 5, "pa6": 4, "pa66": 4, "pom": 4, "pc": 4}
+
+
+def toughness(material, layers=False):
+    """How much more than its yield stress (worked out elastically) a part takes in one blow without breaking."""
+    m = 1.0 if layers else STRETCH.get(core.mech_known(material), 1.0)
+    return math.sqrt(2 * m - 1)
 
 
 def _often(often, material):
@@ -791,6 +885,8 @@ def text(r, limit=6):
             L.append(f"{head}: estimated pass, factor {x['parts'][0]['factor']:g} of {x['margin']:g} needed ({_one(x['parts'][0])})")
         else:
             L.append(f"{head}: not judged, no part of it has strength data")
+        if x.get("leans"):
+            L.append(f"{head}: holds only once play is used up: " + "; ".join(f"{q['a']} leans on {q['b']} after {q['mm']:g} mm" for q in x["leans"][:3]))
         if x.get("unsettled"):
             L.append(f"{head}: the contacts did not settle (which faces press and which part): take its numbers as rough")
     L.sort(key=lambda s: "estimated pass" in s)
@@ -813,7 +909,8 @@ def text(r, limit=6):
             kinds.setdefault(why, []).append(n)
         L.append("loads: not judged: " + "; ".join(f"{', '.join(v[:3])}{f' +{len(v) - 3}' if len(v) > 3 else ''} ({k})" for k, v in list(kinds.items())[:4]))
     L.append("loads: left out: notches finer than the grid (up to 40 % more stress at a small radius), sudden blows beyond the force given, buckling of thin walls, heat, welds"
-             + ("; it stands on the floor, held by nothing (\"hold\" says otherwise)" if r["floor"] else ""))
+             + ("; it stands on the floor, held by nothing (\"hold\" says otherwise)" if r["floor"] else "")
+             + ("; a fall is an upper estimate: a rigid floor, nothing slips or comes apart" if any("drop" in x for x in r["loads"]) else ""))
     return L
 
 
@@ -869,7 +966,7 @@ def draft(step, write=True):
     except (OSError, ValueError):
         joints = []
     for j in joints:
-        if j.get("type") not in ("revolute", "prismatic") or not j.get("axis") or (j.get("drive") or {}).get("crank") or len(rows) > 7:
+        if j.get("type") not in ("revolute", "prismatic") or not j.get("axis") or set(j.get("drive") or {}) & {"crank", "table"} or len(rows) > 7:
             continue
         own = [str(n).split("#")[0] for n in j.get("parts") or []]
         own = [n for n in own if n in parts]
@@ -918,6 +1015,8 @@ def _cure(p, need):
     k = need / max(p["factor"], 0.02)
     if p.get("buckles"):
         return f": about {k ** (1 / 3):.2g}x the thickness, or a shorter free length"
+    if p.get("pin"):
+        return f": a pin about {k ** (1 / 3):.2g}x as thick, or the plates closer together (what bends it is the distance between them)"
     if "MPa" not in p:
         return f": a screw about {math.sqrt(k):.2g}x as thick, more of them, or further apart"
     if k > 9:
@@ -928,9 +1027,12 @@ def _cure(p, need):
 def _one(p):
     if p.get("buckles"):
         return f"{p['part']} buckles as a column at {p['buckles']:g} times the load ({p['MPa']:g} MPa is not what decides)"
+    if p.get("pin"):
+        return (f"{p['part']} {p['MPa']:g} MPa of {p['allow_MPa']:g} (bent by {p['bend_Nmm'] / 1000:.1f} Nm, {p['shear_N']} N across it there, {p['steel']}), factor {p['factor']:g}")
     if "MPa" in p:
         return (f"{p['part']} {p['MPa']:g} MPa of {p['allow_MPa']:g} at {p['at']}, factor {p['factor']:g}" + (" (material not stated: S235)" if p.get("assumed") else "")
                 + (f" ({p['print']}{', torn between the layers' if p.get('layers') else ''})" if p.get("print") else "")
+                + (f" (it gives a little there; what it stretches takes up the blow, {p['dents']:g}x counted)" if p.get("dents") else "")
                 + (" (rough: thin wall)" if p.get("rough") else ""))
     return f"{p['part']} {p['axial_N']} N pull, {p['shear_N']} N shear, class {p['class']}, factor {p['factor']:g}"
 

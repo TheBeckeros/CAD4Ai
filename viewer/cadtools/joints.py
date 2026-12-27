@@ -16,7 +16,7 @@ import re
 
 from . import core
 
-NOT_SCREW = re.compile(r"nut|matice|washer|podlo|circlip|e.?clip|ring|kroužek|krouzek|pin\b|kol[ií]k|key|pero|set.?screw|"
+NOT_SCREW = re.compile(r"nut|matice|washer|podlo|circlip|e.?clip|ring|kroužek|krouzek|pin(?![a-z])|kol[ií]k|key|pero|set.?screw|"
                        r"grub|ISO ?(4026|4027|4028|4029|4032|4033|4034)|DIN ?(913|914|915|916|934|125|127|471|472)|sensor|snut", re.I)
 SLEEVE_PROBE = 1.18      # a sleeve ring is tested at this multiple of the bolt radius
 HOLLOW_FILL = 0.6        # a part fuller than this (volume / box volume) is no hollow section
@@ -76,6 +76,15 @@ def _vol(a, inst):
         return 0.0
 
 
+# a pin with a head goes through and is kept by a split pin or a ring: it clamps nothing and has no thread
+CLEVIS = re.compile(r"ISO 234[01]|DIN 144[34]|clevis|čep s hlavou", re.I)
+PIN_KEEPER = re.compile(r"ISO 1234|DIN 94\b|DIN 11024|DIN 471|DIN 6799|DIN 11023|split|cotter|závla|zavla|circlip|pojist|clip|e-?ring|nut|matice", re.I)
+
+
+def _clevis(i):
+    return bool(CLEVIS.search((i.info or {}).get("standard") or "") or CLEVIS.search(i.name or ""))
+
+
 NUTISH = re.compile(r"nut|matice|snut", re.I)
 
 
@@ -108,7 +117,7 @@ def reach(insts, deadline=None):
     out, n = [], 0
     others = [i for i in insts if not i.flexible]
     boxes = {i.name: _bb(i) for i in others}
-    for s in _screws(insts):
+    for s in _screws(insts) + [i for i in insts if i.type == "fastener" and _clevis(i) and NOT_SCREW.search(i.name or "")]:
         if deadline and time.time() > deadline:
             break
         ad = _axis_dir(s)
@@ -151,6 +160,11 @@ def reach(insts, deadline=None):
                 tip_cands.append(i)
         n += 1
         if engaged > 0.06 * pv or nut_hold:
+            continue
+        if _clevis(s):
+            if not any(i.owner != s.owner and i.type == "fastener" and _overlap(lb, boxes[i.name], .3)
+                       and PIN_KEEPER.search(f"{i.name} {(i.info or {}).get('standard') or ''}") for i in others):
+                out.append(_i("reach", s.name, "a pin with a head and nothing on its other end: the split pin, ring or clip that keeps it in is missing", "warn"))
             continue
         for i in tip_cands:
             q = tuple(tip[k] - sgn * 1.5 * d[k] for k in range(3))
@@ -327,7 +341,7 @@ def crush(insts, deadline=None):
     for b in insts:
         if deadline and time.time() > deadline:
             break
-        if b.type != "fastener" or re.search(r"nut|matice|washer|podlo|ring|clip|sensor|snut", b.name or "", re.I):
+        if b.type != "fastener" or _clevis(b) or re.search(r"nut|matice|washer|podlo|ring|clip|sensor|snut", b.name or "", re.I):
             continue
         ad = _axis_dir(b)
         ex = _extent(b.shape, *ad) if ad else None

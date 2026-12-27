@@ -5,8 +5,7 @@ description: Use before building, changing or measuring a CAD model on this PC (
 
 # CAD4Ai tools: syntax and conventions
 
-This is a manual of the tools, not a design method. Design as you judge best; what stands here is what you cannot know
-without reading it. More detail, read when you need it:
+A manual of the tools, not a design method: design as you judge best. More detail, read when you need it:
 
 | File | When |
 |---|---|
@@ -22,7 +21,7 @@ without reading it. More detail, read when you need it:
 import os, sys; sys.path.insert(0, os.path.expanduser("~/.CAD4Ai/lib"))   # never the versioned plugin path
 import cadtools                      # at the top: from here on every boolean / fillet is remembered, rebuilds are fast
 import cadquery as cq
-from cadtools.parts import place, cut, bolt_joint, drill, apply_colors
+from cadtools.parts import place, cut, bolt_joint, pin_joint, drill, apply_colors
 from cadtools.strojtab import light as st
 from cadtools.expect import expect
 
@@ -37,7 +36,7 @@ assy.add(plate, name="PLATE")
 expect("PLATE").size(80, 60, 8)
 apply_colors(assy); assy.export("bracket.cad4ai")
 ```
-`cad4ai new S.py` writes this skeleton. What the viewer and the checks rely on:
+`cad4ai new S.py` writes this. What the viewer and the checks rely on:
 - **Parameters**: `UPPER_CASE = number  # what [unit] lo..hi`, one per line, plain numbers (a computed value cannot be edited
   in the viewer), grouped under `# --- Name ---`.
 - **Names**: every part a unique name, stable between versions; a prefix per unit (`Y_...`), the size in a fastener's name
@@ -51,7 +50,7 @@ apply_colors(assy); assy.export("bracket.cad4ai")
 - **`expect()`** states what the user asked for and is checked on the saved model: `.size() .holes(4, d=5.5, pitch=(80, 40))
   .mass(max=300) .count(4) .inside(zmax=120)`, `expect("A", "B").clearance(min=0)`, `expect.no_collisions()`; a name ending
   with `_` is a prefix.
-- **Threads are cosmetic**: a smooth face marked with its pitch, the viewer draws the helix. A screw is modelled at its
+- **Threads are cosmetic**: a smooth face marked with its pitch. A screw is modelled at its
   nominal diameter, a tapped hole at its tap drill (M4 -> 3.3, `tap_drill("M4")`); that overlap is a thread, not a collision.
   Library parts mark it; your own: `drill(.., P=pitch)`, or last of all `screws.mark_thread(body, (r, z0, z1, P))`.
 - `@cached_part` (`cadtools.cache`) on a function that builds a finished part loads it from disk when nothing changed.
@@ -65,7 +64,8 @@ all loads pass. For the person: `guide M`, `loads M --out`.
 One word in parts.json; axis, stroke and limits are derived from the geometry and the user drags the part in the viewer.
 Keys are name prefixes: `"BTN_": {"motion": "press"}`, `"KNOB": {"motion": "rotate"}`, `"LID": {"motion": "hinge"}`,
 `"DRAWER": {"motion": "slide"}`, `"BALL": {"motion": "free"}` (held by nothing), and
-`"CRANK": {"motion": {"type": "crank", "rod": "ROD", "slider": "PISTON"}}`. Write it unasked for a part that moves in use, never
+`"CRANK": {"motion": {"type": "crank", "rod": "ROD", "slider": "PISTON"}}`, or for any closed loop (toggle clamp, scissors) `"HANDLE":
+{"motion": {"type": "linkage", "links": ["ARM_", ["LINK_", "KNOB"]]}}`: only the moving bodies, the pivots are found. Write it unasked for a part that moves in use, never
 for fasteners or fixed parts; animations only on request. A door with its lock and screws, stacked axes, chains:
 `moving-parts.md`.
 
@@ -102,4 +102,4 @@ Bent sheet metal: `cadtools.sheet` (real radii, flat blank by DIN 6935). A part 
 After a script run the hook reports by itself: a diagnosis when it failed, otherwise validity, the diff, `expect()`,
 collisions, attach, access and the derived joints. A big model finishes in the background and reports with a later
 command. Reported overlaps are real unless listed as threads, cables or press fits. A finding can be a false alarm: check it
-with `query` and say why it is one. Zero findings is no proof either, so look at a picture of what matters.
+with `query`. Zero findings is no proof either: look at a picture of what matters.

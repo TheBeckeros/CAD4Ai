@@ -106,7 +106,8 @@ def path(step, motion_data=None, budget=None):
         moving |= {n for link in ch.get("links", []) for n in link}
     for j in joints:
         jt = j.get("type")
-        if (j.get("drive") or {}).get("crank"):     # rod / slider of a linkage: swept alone they would leave the linkage
+        d = j.get("drive") or {}
+        if d.get("crank") or d.get("table") or "(linkage)" in str(j.get("note")):   # swept alone it would leave the linkage, whose own search ends at a collision
             continue
         if jt == "prismatic":
             jt = "press" if "(press)" in str(j.get("note")) else "slide"

@@ -106,6 +106,11 @@ await loadNotes(false);
 assert.equal(draws, 2);
 assert.deepEqual(told, ['Pin 1, Claude: after'], 'new words of Claude are said once, old ones not at all');
 
+{ // a link of a flat linkage follows its table between the rows and stops at the ends (cadtools/linkage.py)
+  const { tableValue } = run({}, slice('11-motion', 'function tableValue', 'function jointValue') + 'return { tableValue };');
+  const t = [[-10, 5], [0, 0], [4, -2], [20, -2]];
+  assert.deepEqual([-99, -10, -5, 0, 1, 4, 12, 20, 99].map(x => tableValue(t, x)), [5, 5, 2.5, 0, -0.5, -2, -2, -2, -2]);
+}
 // Vertex colours that come out as they are are not sent to the graphics card again: every update of the model did, for all parts, which also
 // broke all merged chunks (19-batch). A colour painted over them (a map, paint) is still taken away.
 {

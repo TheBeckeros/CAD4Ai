@@ -12,7 +12,7 @@ design; it costs a lot of tokens, so wait for a clear yes. `<model>.motion.json`
 the viewer's **Motion** tab joint sliders, Play / Pause, scrubbing and the joint axes.
 
 **Cheapest first:** buttons, knobs, wheels, lids/doors and drawers need no motion file. Add
-`"motion": "press" | "rotate" | "hinge" | "slide" | "free"` (free = a loose part held by nothing; linked crank - rod - slider: type `crank`, below) to those
+`"motion": "press" | "rotate" | "hinge" | "slide" | "free"` (free = a loose part held by nothing; linked crank - rod - slider: type `crank`, any other closed loop: `linkage`, below) to those
 parts in `<model>.parts.json`, never to screws, nuts, rivets, pins or fixed parts; the PC
 generates `<model>.motion.json` (axes, strokes, collision limits; animations only with a top-level `"animations": true` in parts.json, set it only when the user asks for animations) and regenerates it after every
 rebuild (`cad4ai motion M.cad4ai` runs it at once). A door that moves with its hinge leaf, lock and screws:
@@ -46,8 +46,8 @@ Read the geometry and the design intent, not just the names:
 | Rack and pinion | rack `prismatic` with `drive: {joint: <pinion>, ratio: π·m·z / 360}` (mm per degree) |
 | Part carried by a moving part (knob on a lid, wheel on an arm) | its own joint with `parent: <carrier joint>` |
 | Crank-slider (piston engine, pump) | no file: `"motion": {"type": "crank", "rod": "ROD", "slider": "PISTON"}` on the crank in parts.json; the viewer keeps the linkage closed while the user drags any of the three. A recorded animation (`joints.py slider-crank`) only when asked for |
-| Four-bar linkage | `joints.py four-bar` writes the whole file |
-| Other closed loop (scissor, …) | solve the positions yourself and write `animations[].keyframes` (see below) |
+| Four-bar, toggle clamp, scissors, any closed loop in one plane | no file: `"motion": {"type": "linkage", "links": [...]}` in parts.json, see `../cad-tools/moving-parts.md` |
+| A closed loop in space | solve the positions yourself and write `animations[].keyframes` (see below) |
 
 Take origins, axes and limits from the **same parameters** the CAD script uses
 (`HINGE_R`, `TRAVEL`, …), and write the motion file **from that script** in the same run that

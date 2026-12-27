@@ -8,6 +8,11 @@ Hand-written joints, linkages and animations: skill `cad-motion`.
   `"DRAWER": {"motion": "slide"}`, `"BALL": {"motion": "free"}` for a loose part held by nothing (keys are name
   prefixes, so one line covers all buttons). Only parts that move against the rest of the product in use:
   never screws, nuts, rivets, pins, welded or fixed parts; a door's screws go in its `"with"` list.
+  Any other closed loop in one plane (toggle clamp, scissor lift, four or six bars, a lid on two arms): `"HANDLE": {"motion": {"type": "linkage",
+  "links": ["ARM_", ["LINK_", "KNOB"], {"part": "SLED", "slide": [1, 0, 0]}]}}` on the body a hand moves. Name every moving body once (a list is one body of
+  several parts); the pivots come from the holes they share, pins and rings on them go along, the ends of travel are where something collides
+  (`"range": [lo, hi]` of the driver shortens it). It says so when the thing has two ways to move or none: then a link is missing or a pivot too many.
+  Draw a toggle a little past its dead centre against its stop. `loads` judges its pins; what bends a pin is the distance between the plates.
   Crank - rod - slider (engine, pump, press): `"CRANK": {"motion": {"type": "crank", "rod": "ROD", "slider": "PISTON"}}`;
   give each of the three its own `subassembly` so pins, rings, bolts, flywheel move along. Parts are linked for dragging;
   never write an animation with a model ("make it work" means links, not an animation).

@@ -252,6 +252,13 @@ def plan(model, instances):
                 out.append({"name": f"{n}: pin", "group": n, "parent": src, "kind": "pin", "at": frame(pin, j["axis"]),
                             "limits": None})
                 continue
+        elif src in filled and d.get("table"):       # a flat linkage: real joints, closed by the pivots its table leaves out
+            row["loop"] = True
+            out.append(row)
+            for k, c in enumerate(j.get("closes") or []):
+                if c.get("with") in filled:
+                    out.append({"name": f"{n}: pin {k + 1}", "group": n, "parent": c["with"], "kind": "pin", "at": frame(_vec(c["at"]), j["axis"]), "limits": None})
+            continue
         elif src in filled:
             ratio = float(d.get("ratio", 1))
             offset = ratio * float(ok[src].get("home") or 0.0) + float(d.get("offset") or 0.0) - home

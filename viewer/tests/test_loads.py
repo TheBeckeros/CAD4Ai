@@ -145,7 +145,10 @@ def test_fall():
     near(b / a, math.sqrt(2), 0.01, "twice the height")
     m, c = 0.02 * 0.02 * 0.3 * 7850, 300 / (3 * 210000 * 400)          # struck at one end and stopped by its own mass: c = l / 3EA
     near(a, math.sqrt(2 * m * 9.81 * 500 / c), 0.1, "force of the fall")
-    assert "from 0.5 m" in " ".join(loads.text(r))
+    assert "from 0.5 m" in " ".join(loads.text(r)) and "upper estimate" in loads.text(r)[-1]
+    p = r["loads"][1]["parts"][0]                          # steel gives before it breaks: sqrt(2 x 10 - 1) of the elastic stress
+    near(p["factor"], p["allow_MPa"] * math.sqrt(19) / p["MPa"], 0.02, "a blow taken up by yielding")
+    assert loads.toughness("PETG", True) == 1 and loads.toughness("PMMA") == 1 and 1.9 < loads.toughness("PETG") < 2.1
     # a case of two halves glued together, landing on its lower one: the upper mass goes through the joint, nothing flies away
     two = {"LOW": cq.Workplane().box(60, 60, 20), "TOP": cq.Workplane().box(60, 60, 20).translate((0, 0, 20))}
     spec = {"joined": ["LOW + TOP"], "loads": [{"name": "corner", "on": "LOW", "at": [30, 30, -10], "drop_m": 1, "kind": "MISHAP"}]}
@@ -239,6 +242,31 @@ def test_draft():
     big = {"FRAME": cq.Workplane().box(600, 400, 700).cut(cq.Workplane().box(540, 340, 700))}
     names = [r["name"] for r in loads.draft(model("big", big, {"FRAME": {"material": "S235"}}, None), write=False)["spec"]["loads"]]
     assert names == ["somebody leans on the top edge", "somebody sits or steps on it"], names
+
+
+def test_pin():
+    """A lug on a pin between two cheeks: the pin bends over the gaps, M = F / 2 (t1 / 2 + gap + t2 / 4)."""
+    plate = lambda y, t, z0, z1: cq.Workplane().box(30, t, z1 - z0, centered=(True, False, False)).translate((0, y, z0)).cut(  # noqa: E731
+        cq.Workplane("XZ", origin=(0, 40, 0)).circle(3.05).extrude(80))
+    parts = {"CHEEK_A": plate(-12, 6, -40, 15), "CHEEK_B": plate(6, 6, -40, 15), "LUG": plate(-4, 8, -15, 60), "PIN_1": place("ISO 2341 B 6x30", at=(0, -12, 0), up=(0, -1, 0))}
+    info = {**{n: {"material": "S235"} for n in ("CHEEK_A", "CHEEK_B", "LUG")}, "PIN_1": {"type": "fastener", "standard": "ISO 2341 B 6x30"}}
+    r = loads.check(model("lug", parts, info, {"hold": ["CHEEK_A zmin", "CHEEK_B zmin"], "loads": [{"name": "pull", "on": "LUG", "at": "zmax", "N": [0, 0, 2000]}]}))
+    p = next(p for p in r["loads"][0]["parts"] if p["part"] == "PIN_1")
+    near(p["bend_Nmm"], 1000 * (3 + 2 + 2), 0.12, "bending of the pin")
+    near(p["MPa"], 7000 / (math.pi * 6 ** 3 / 32), 0.12, "stress of the pin")
+    t = "\n".join(loads.text(r, 99))
+    assert "PIN_1" in t and "plates closer together" in t and "maker's data" not in t, t
+
+
+def test_play_and_joined():
+    """A sled 0.4 mm from its stop is not a gap in the design: it leans on it. Two parts said to be joined that do not touch are named."""
+    parts = {"BASE": cq.Workplane().box(80, 40, 10).union(cq.Workplane().box(10, 40, 30).translate((35, 0, 10))), "SLED": cq.Workplane().box(30, 30, 15).translate((14.6, 0, 12.5)),
+             "FAR": cq.Workplane().box(10, 10, 10).translate((-30, 0, 10))}
+    spec = {"hold": ["BASE zmin"], "joined": ["BASE + FAR", "SLED + FAR"], "loads": [{"name": "push", "on": "SLED", "at": "xmin", "N": [300, 0, 0]}]}
+    r = loads.check(model("sled", parts, {n: {"material": "S235"} for n in parts}, spec))
+    x = r["loads"][0]
+    assert not x["free"] and x["leans"][0]["mm"] == 0.4 and "after 0.4 mm" in "\n".join(loads.text(r, 99)), x
+    assert r["not_touching"] == ["SLED + FAR"], r["not_touching"]
 
 
 def test_file():

@@ -174,7 +174,14 @@ def main():
     f.add_argument("--min", type=float, default=0)
     f.add_argument("--max", type=float, default=360)
     f.add_argument("--steps", type=int, default=36)
-    a = ap.parse_args()
+    argv, k = [], 1
+    while k < len(sys.argv):       # "--b -27,0,48": a point that begins with a minus is no option
+        w = sys.argv[k]
+        if w.startswith("--") and k + 1 < len(sys.argv) and re.match(r"-[\d.]", sys.argv[k + 1]):
+            w, k = f"{w}={sys.argv[k + 1]}", k + 1
+        argv.append(w)
+        k += 1
+    a = ap.parse_args(argv)
     {"info": lambda: info(a.step), "slider-crank": lambda: slider_crank(a), "four-bar": lambda: four_bar(a)}[a.cmd]()
 
 
