@@ -358,8 +358,13 @@ def explode(r):
             "notes": [f"{', '.join(r['locked'][:6])}{' …' if n > 6 else ''}: cannot be taken apart as modelled"] if n else []}
 
 
+def full(step, base=None):
+    """The whole order with every name and place (assembly() shortens it for reading)."""
+    return core.cached(step, "assembly", f"v7|{base}", lambda: (warm(), _plain(order(step, base)))[1])
+
+
 def assembly(step, base=None, write=False, limit=60):
-    r = core.cached(step, "assembly", f"v7|{base}", lambda: (warm(), _plain(order(step, base)))[1])
+    r = full(step, base)
     if write:
         p = core.side_base(step) + ".explode.json"
         if os.path.isfile(p):

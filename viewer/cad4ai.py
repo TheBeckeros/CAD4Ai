@@ -651,6 +651,12 @@ def cmd_hazard(a):
     core.emit({**r, "text": hazard.text(r, 99) or ["hazard: no closing gap found in the range of the joints" if r["joints"] else "hazard: nothing moves (no motion.json)"]})
 
 
+def cmd_guide(a):
+    """One HTML file to build the design by: buy, cut, make every part, put it together."""
+    from cadtools import guide
+    core.emit(guide.write(a.step, a.out, a.lang))
+
+
 def cmd_work(a):
     """The work on one part step by step, a picture of every set-up (HTML)."""
     from cadtools import work
@@ -1087,6 +1093,9 @@ def main(argv=None):
     s.add_argument("--limit", type=int, default=60, help="steps in the answer")
     add("reach", cmd_reach, "step")
     s = add("hazard", cmd_hazard, "step")
+    s = add("guide", cmd_guide, "step")
+    s.add_argument("--out")
+    s.add_argument("--lang", choices=("en", "cs"), default="en")
     s = add("work", cmd_work, "step")
     s.add_argument("part")
     s.add_argument("--out")

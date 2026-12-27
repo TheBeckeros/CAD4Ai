@@ -347,7 +347,7 @@ def operations(inst, can, how, marks=None):
 
 def _side(d):
     k = int(np.argmax(np.abs(d)))
-    return ("+" if d[k] > 0 else "-") + "xyz"[k] if abs(d[k]) > 0.99 else f"direction {d}"
+    return ("+" if d[k] > 0 else "-") + "xyz"[k] + (f" {math.degrees(math.acos(min(1, abs(d[k])))):.0f}°" if abs(d[k]) < 0.999 else "")
 
 
 # ---------------------------------------------------------------- printed parts that meet

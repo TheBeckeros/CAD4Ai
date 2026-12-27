@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.50.0] - 2026-12-27
+
+One guide to build it by.
+
+### Added
+- **`guide M`**: one HTML file (English or Czech) with what to buy and cut, the work on every made part with a picture of each set-up, the assembly
+  step by step (the new part orange, seen from the side it comes from) with the key and the torque of every screw, and what has to be
+  decided before one starts.
+
 ## [3.49.1] - 2026-12-27
 
 ### Changed
