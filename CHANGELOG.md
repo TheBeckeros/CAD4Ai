@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.46.0] - 2026-12-27
+
+As it is really made.
+
+### Added
+- **`work M PART`**: the work on one part step by step as one HTML page: the stock, every set-up with a picture seen from the tool (orange is cut
+  now, grey is done, pale is still to come), what holds it, holes and threads. English or Czech.
+- **`cadtools.snap`**: a cantilever hook and its window in the other part, long enough not to crack and deep enough to hold on a tight, a usual
+  and a loose printer, with the forces in and out.
+- **`loads` judges a print as a print**: full walls, the inside as strong as its infill, weaker between the layers ("print" in parts.json: walls,
+  infill, up; else 2 walls and 15 %). It had been taken as solid plastic.
+
 ## [3.45.0] - 2026-12-27
 
 Can it be made, and does it bite?

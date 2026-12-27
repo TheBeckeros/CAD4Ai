@@ -111,6 +111,26 @@ def test_key_takes_over():
     assert "HUB" in x["free"] and x["slips"][0]["has_N"] < x["slips"][0]["need_N"], x
 
 
+def test_printed():
+    """A printed arm: sparse inside it is weaker than solid, standing on its end it tears between the layers."""
+    steel = (2100, 0.38, 45)
+    s = cq.Workplane().box(80, 12, 12).val().wrapped
+    P = [[x, y, -6] for x in (-36, 36) for y in (-4, 0, 4)] + [[x, y, 6] for y in (-4, 0, 4) for x in (-1, 1)]
+    F = [[0, 0, 50 / 3]] * 6 + [[0, 0, -100 / 6]] * 6
+    go = lambda **k: fem.free_body(s, steel, P, F, printed={"shell": 0.9, "core": 0.058, "up": [0, 0, 1], "layer": 0.6, **k})  # noqa: E731
+    solid = fem.free_body(s, steel, P, F)["peak"]
+    near(go(core=1.0)["peak"], solid, 0.02, "printed solid, lying")
+    sparse = go()
+    assert 1.4 * solid < sparse["peak"] < 6 * solid and not sparse["between_layers"], (solid, sparse)
+    stand = go(core=1.0, up=[1, 0, 0])
+    assert stand["between_layers"]
+    near(stand["peak"], solid / 0.6, 0.06, "standing: across the layers")
+    assert go(shell=2.7)["peak"] < sparse["peak"]
+    info = {"process": "FDM print", "print": {"walls": 4, "infill": 50}}
+    assert loads.printing(info, "PETG")["shell"] == 1.8 and loads.printing({}, "PETG")["said"] is False
+    assert loads.printing({}, "S235") is None and loads.printing({"process": "SLS print"}, "PA12") is None
+
+
 def test_joint_turns():
     """A lever on a pin turns under a force unless its joint is held."""
     pin, lever = cyl(10, -20, 20), cq.Workplane().box(10, 100, 20).translate((0, 40, 0)).cut(cyl(10, -10, 10))

@@ -332,15 +332,18 @@ def _straight(shape):
     return f if np.linalg.det(f) > 0 else f * np.array([[1], [1], [-1]])
 
 
-def free_body(shape, mech, P, F, body=None, elements=15000, tol=1e-5, maxiter=4000):
+def free_body(shape, mech, P, F, body=None, elements=15000, tol=1e-5, maxiter=4000, printed=None):
     """Stress of one part held by nothing but its own forces: F [N] at the points P (contacts, loads), `body` = [N] spread over its
     volume (weight). What is left of the balance is taken by its inertia, so no region has to be fixed. The stress is averaged at the
     nodes: a wall three voxels thick shows the stress of its surface.
+    printed: {"shell": mm of full walls, "core": share of stiffness and strength inside, "up": build direction, "layer": share of the strength
+    between layers}; "peak" is then the stress a full, even material would need to bear the same, "between_layers" when they decide.
     -> {"peak", "at", "bend", "elements", "voxel", "wall_voxels"}, or {"not": why}."""
     from scipy import ndimage
     E, nu, _ = mech
     P, F = np.asarray(P, float).reshape(-1, 3), np.asarray(F, float).reshape(-1, 3)
     turn = _straight(shape)
+    up = None if not printed else np.asarray(printed["up"], float) / np.linalg.norm(printed["up"])
     if turn is not None:
         import cadquery as cq
         from OCP.gp import gp_Trsf
@@ -350,6 +353,7 @@ def free_body(shape, mech, P, F, body=None, elements=15000, tol=1e-5, maxiter=40
         shape = cq.Shape.cast(shape).wrapped.Moved(TopLoc_Location(t))
         P, F = P @ turn.T, F @ turn.T
         body = None if body is None else turn @ np.asarray(body, float)
+        up = None if up is None else turn @ up
     vol, area, _ = core.props(shape)
     wall = 2 * vol / area                                       # of a plate: its thickness
     h = max(min((vol / elements) ** (1 / 3), wall / 3), (vol / (4 * elements)) ** (1 / 3))
@@ -372,6 +376,11 @@ def free_body(shape, mech, P, F, body=None, elements=15000, tol=1e-5, maxiter=40
     edof = (en[:, :, None] * 3 + np.arange(3)).reshape(-1, 24)
     Ke, _, D = hex8(E, nu, hv)
     ndof = 3 * nn
+    share = np.ones(len(el))
+    if printed:                                                 # how much of a voxel lies in the walls, how much in the infill
+        deep = ndimage.distance_transform_edt(np.pad(occ, 1), sampling=hv)[1:-1, 1:-1, 1:-1][tuple(el.T)] - 0.5 * float(hv.min())
+        full = np.clip((printed["shell"] - deep) / float(hv.min()), 0, 1)
+        share = full + (1 - full) * printed["core"]
     # every force is spread over the surface voxels as far as half way to its neighbours: points further apart than the grid would
     # each make a peak of their own
     from scipy.spatial import cKDTree
@@ -412,8 +421,8 @@ def free_body(shape, mech, P, F, body=None, elements=15000, tol=1e-5, maxiter=40
     ed = edof.ravel()
 
     def K(u):
-        return np.bincount(ed, weights=(u[edof] @ Ke).ravel(), minlength=ndof)
-    Mi = 1 / np.maximum(np.bincount(ed, weights=np.tile(np.diag(Ke), len(edof)), minlength=ndof), 1e-30)
+        return np.bincount(ed, weights=((u[edof] @ Ke) * share[:, None]).ravel(), minlength=ndof)
+    Mi = 1 / np.maximum(np.bincount(ed, weights=(share[:, None] * np.diag(Ke)).ravel(), minlength=ndof), 1e-30)
     u, q, nb = np.zeros(ndof), b.copy(), math.sqrt(b @ b)
     if nb < 1e-9:
         return {"peak": 0.0, "at": None, "bend": 0.0, "elements": len(el), "voxel": float(h), "wall_voxels": wall / h}
@@ -444,10 +453,16 @@ def free_body(shape, mech, P, F, body=None, elements=15000, tol=1e-5, maxiter=40
     S /= cnt[:, None]
     x, y, z, xy, yz, xz = S.T
     vm = np.sqrt(0.5 * ((x - y) ** 2 + (y - z) ** 2 + (z - x) ** 2) + 3 * (xy ** 2 + yz ** 2 + xz ** 2))
+    between = False
+    if printed:                                                 # S is stress over strength share: what tears the layers apart counts more
+        a, b, c = up
+        apart = (x * a * a + y * b * b + z * c * c + 2 * (xy * a * b + yz * b * c + xz * a * c)) / printed["layer"]
+        between = bool(apart.max() > vm.max())
+        vm = np.maximum(vm, apart)
     top = int(vm.argmax())
     U = u.reshape(-1, 3)
     return {"peak": float(vm[top]), "at": (X[top] if turn is None else X[top] @ turn).tolist(), "bend": float(np.linalg.norm(U - U[int(np.argmin(np.linalg.norm(U, axis=1)))], axis=1).max()),
-            "elements": len(el), "voxel": float(h), "wall_voxels": float(wall / h), "buckles": lean}
+            "elements": len(el), "voxel": float(h), "wall_voxels": float(wall / h), "buckles": lean, **({"between_layers": between} if printed else {})}
 
 
 def _column(occ, x0, hv, P, F, E):

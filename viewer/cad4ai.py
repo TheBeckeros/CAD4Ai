@@ -644,6 +644,12 @@ def cmd_hazard(a):
     core.emit({**r, "text": hazard.text(r, 99) or ["hazard: no closing gap found in the range of the joints" if r["joints"] else "hazard: nothing moves (no motion.json)"]})
 
 
+def cmd_work(a):
+    """The work on one part step by step, a picture of every set-up (HTML)."""
+    from cadtools import work
+    core.emit(work.write(a.step, a.part, a.out, a.lang))
+
+
 def cmd_stand(a):
     """Does it stand, and what tips it over (cadtools/stand.py)."""
     from cadtools import stand
@@ -1074,6 +1080,10 @@ def main(argv=None):
     s.add_argument("--limit", type=int, default=60, help="steps in the answer")
     add("reach", cmd_reach, "step")
     s = add("hazard", cmd_hazard, "step")
+    s = add("work", cmd_work, "step")
+    s.add_argument("part")
+    s.add_argument("--out")
+    s.add_argument("--lang", choices=("en", "cs"), default="en")
     s = add("make", cmd_make, "step")
     s.add_argument("parts", nargs="*")
     s.add_argument("--full", action="store_true", help="every figure")

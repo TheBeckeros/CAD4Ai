@@ -11,6 +11,7 @@ at      a side of the part ("zmax"), or a point of the model; "spread" mm round 
 N       [x, y, z] in newtons; "kg" = a weight; "Nm" = a torque vector. The realistic peak, no safety factor in it.
 locked  motion joints that are held during this load; "often": "sustained" | "thousands"
 yield   {"PART*": MPa} for a material without strength data
+A printed part is judged with its walls, infill and layers: parts.json "print": {"walls": 3, "infill": 40, "up": [0, 0, 1]}, else 2 walls and 15 %.
 
 Parts are rigid bodies here and contacts push but do not pull (threads, joined and held ones do both), then every part is a body of its own in
 balance under what its neighbours do to it (fem.free_body). An estimate: the forces share themselves by the size of the contacts.
@@ -19,6 +20,7 @@ import fnmatch
 import json
 import math
 import os
+import re
 
 import numpy as np
 
@@ -167,7 +169,7 @@ def contacts(step):
             bb, (vol, _, com) = core.bbox(i.shape), core.props(i.shape)
             d = {**(i.info or {}), **core._info_for(info, i.owner)}
             q = parts.setdefault(i.owner, {"box": list(bb), "vol": 0.0, "com": [0, 0, 0], "solids": 0, "type": i.type, "material": d.get("material") or "",
-                                           "standard": str(d.get("standard") or ""), "screw": collide._is_screw(i), "flexible": bool(i.flexible)})
+                                           "standard": str(d.get("standard") or ""), "screw": collide._is_screw(i), "info": {k: d[k] for k in ("process", "print") if k in d}, "flexible": bool(i.flexible)})
             q["box"] = [min(x, y) for x, y in zip(q["box"][:3], bb[:3])] + [max(x, y) for x, y in zip(q["box"][3:], bb[3:])]
             q["com"] = [(c * q["vol"] + e * vol) / max(q["vol"] + vol, 1e-9) for c, e in zip(q["com"], com)]
             q["vol"] += vol
@@ -201,9 +203,24 @@ def strength(material, over=None):
     return (E, nu, float(over or fy)), bool(over or hit)
 
 
+LINE = 0.45                   # [mm] width of a printed line
+LAYER = 0.6                   # strength between layers against along them (PETG 30 to 47 MPa in published tests; up to 60 % less)
+
+
+def printing(info, material, shape=None):
+    """The print settings free_body needs, None for a part that is not a filament print."""
+    from . import make
+    if make.process_of(info) != "print" and not (make.process_of(info) is None and make.FILAMENT.search(material or "")):
+        return None
+    if re.search(r"sls|mjf|sla|resin", str((info or {}).get("process") or ""), re.I):
+        return None                                           # nearly even in all directions
+    s = (info or {}).get("print") if isinstance((info or {}).get("print"), dict) else {}
+    walls, infill = float(s.get("walls", 2)), min(max(float(s.get("infill", 15)), 1), 100) / 100
+    return {"shell": walls * LINE, "core": infill ** 1.5, "up": s.get("up") or [0, 0, 1], "layer": LAYER, "said": bool(s), "text": f"{walls:g} walls, {100 * infill:g} % infill"}
+
+
 def _class(code):
     """(Rp0.2 [MPa], name of the property class) of a screw; 8.8 when nothing says it."""
-    import re
     m = re.search(r"(?<![\d.])(4\.6|4\.8|5\.6|5\.8|6\.8|8\.8|9\.8|10\.9|12\.9)(?!\d)", code)
     if m:
         a, b = m.group(1).split(".")
@@ -501,12 +518,12 @@ def _init(step):
 
 def _part_job(job):
     from . import fem
-    name, mech, P, F, body = job
+    name, mech, P, F, body, printed = job
     s = _W["by"][name]
     if len(s) > 1:
         import cadquery as cq
         s = [cq.Compound.makeCompound([cq.Shape.cast(x) for x in s]).wrapped]
-    return fem.free_body(s[0], mech, P, F, body)
+    return fem.free_body(s[0], mech, P, F, body, printed=printed)
 
 
 def _groups(step):
@@ -585,7 +602,10 @@ def check(step):
                     continue
                 cut = _often(load.get("often"), q["material"])
                 body = [0, 0, -float(fr.kg[fr.ix[n]]) * G] if fr.gravity else None
-                jobs.append((row, n, mech, cut, known, (n, mech, P, F, body)))
+                pr = printing(q["info"], q["material"])
+                if pr:
+                    row.setdefault("printed", {})[n] = pr["text"] + ("" if pr["said"] else " assumed")
+                jobs.append((row, n, mech, cut, known, (n, mech, P, F, body, pr)))
         got = None
         if len(jobs) > 4 and core.spawn_safe():            # starting the workers costs as much as four parts
             n = min(len(jobs), max(1, (os.cpu_count() or 2) // 2))
@@ -606,7 +626,8 @@ def check(step):
             fac, lean = allow / max(r["peak"], 1e-6), r.get("buckles")
             row["parts"].append({"part": n, "factor": round(min(fac, lean or fac, 999), 2), **({"buckles": round(lean, 2)} if lean and lean < fac else {}), "MPa": round(r["peak"], 1), "allow_MPa": round(allow, 1),
                                  "at": core.r(r["at"], 1), "bend_mm": round(r["bend"], 3), "voxel": round(r["voxel"], 2),
-                                 **({"assumed": "S235"} if known is None else {}), **({"rough": True} if r["wall_voxels"] < 2 else {})})
+                                 **({"assumed": "S235"} if known is None else {}), **({"layers": True} if r.get("between_layers") else {}),
+                                 **({"print": row["printed"][n]} if n in row.get("printed", {}) else {}), **({"rough": True} if r["wall_voxels"] < 2 else {})})
         for row in out:
             row["parts"].sort(key=lambda p: p["factor"])
             row["ok"] = not row["free"] and bool(row["parts"]) and row["parts"][0]["factor"] >= row["margin"] and not row["slips"]
@@ -657,7 +678,7 @@ def text(r, limit=6):
         for n, why in r["not_judged"].items():
             kinds.setdefault(why, []).append(n)
         L.append("loads: not judged: " + "; ".join(f"{', '.join(v[:3])}{f' +{len(v) - 3}' if len(v) > 3 else ''} ({k})" for k, v in list(kinds.items())[:4]))
-    L.append("loads: left out: notches finer than the grid (up to 40 % more stress at a small radius), sudden blows beyond the force given, buckling of thin walls, heat, welds, printed layers"
+    L.append("loads: left out: notches finer than the grid (up to 40 % more stress at a small radius), sudden blows beyond the force given, buckling of thin walls, heat, welds"
              + ("; it stands on the floor, held by nothing (\"hold\" says otherwise)" if r["floor"] else ""))
     return L
 
@@ -678,5 +699,6 @@ def _one(p):
         return f"{p['part']} buckles as a column at {p['buckles']:g} times the load ({p['MPa']:g} MPa is not what decides)"
     if "MPa" in p:
         return (f"{p['part']} {p['MPa']:g} MPa of {p['allow_MPa']:g} at {p['at']}, factor {p['factor']:g}" + (" (material not stated: S235)" if p.get("assumed") else "")
+                + (f" ({p['print']}{', torn between the layers' if p.get('layers') else ''})" if p.get("print") else "")
                 + (" (rough: thin wall)" if p.get("rough") else ""))
     return f"{p['part']} {p['axial_N']} N pull, {p['shear_N']} N shear, class {p['class']}, factor {p['factor']:g}"
