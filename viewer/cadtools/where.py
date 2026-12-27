@@ -50,7 +50,7 @@ def where(path, words):
     stems = _stems(words)
     out = {"ok": bool(script and stems), "script": script, "model": os.path.abspath(path), "words": stems, "parts": [], "lines": [], "params": []}
     if not out["ok"]:
-        out["error"] = "no words to look for" if script else "the script of this model is not known; give the .py instead"
+        out["error"] = "no words to look for" if script else "no script of this model is known: give the .py, or read a foreign model back into one with `cad4ai retrace M`"
         return out
     here = os.path.dirname(os.path.abspath(__file__))
     sys.path.insert(0, os.path.dirname(here))

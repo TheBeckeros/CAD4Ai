@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.55.0] - 2026-12-28
+
+A foreign part becomes one's own.
+
+### Added
+- **`retrace X.step [PART]` reads a foreign part back into a parametric script**: outline, steps, holes with their pattern and distance from the edge,
+  countersinks, pockets, turned profiles, chamfers and roundings, hexagons worked off by a cone. Sizes are named parameters with a hint
+  ("clearance for M6"). Screws, nuts, washers and bearings a nameless assembly holds come from the library, in their place. The script is run and compared with the original, every size is tried 5 % larger, and what could not be
+  read is said; such a part stays as it came. Of an assembly equal parts are written once. 89 of 95 parts of the examples come back as the same solid.
+- A STEP opened in the viewer, `where` and `change` on a model without a script now point to it.
+- **Design variants side by side**: all `NAME@label` models in one picture, turned together, each with a line for what is good or bad about it; one
+  message brings the choice and the words. By the button beside the variants, or `cad4ai point M --variants --say "Which way?"`.
+- `benchmark/retrace/`: the measurement and what was learned.
+
+### Fixed
+- **91 of the 112 circlips of the library (DIN 471 / 472) were closed rings**: the gap was not cut right through.
+- A screw recognised by its shape as ISO 7380 or ISO 10642 has to have the head of that size: a low-head M8 passed for an M10.
+
 ## [3.54.0] - 2026-12-27
 
 The person and Claude mean the same place.

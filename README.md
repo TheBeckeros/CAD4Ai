@@ -6,7 +6,7 @@
 Claude writes parametric CadQuery models; you inspect, measure, cut, tweak and annotate them in a real B-rep viewer
 next to the chat, and your notes go straight back to Claude with the exact geometry attached.
 
-[![Version](https://img.shields.io/badge/version-3.54.0-d97757)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-3.55.0-d97757)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-8a63d2)
 ![CadQuery](https://img.shields.io/badge/CadQuery-.cad4ai-4c8bf5)
@@ -109,6 +109,7 @@ The browser renders the meshes with three.js and preserves the B-rep face bounda
 - **The bar under the model** names what you clicked, lets you type over its size or its parameter, and has one line for a wish.
 - **Claude points back**: it marks places on the model and asks "A or B?"; a click is your answer.
 - **After every change** the parts that changed light up; *Compare with before* shows new surface in green and removed in red.
+- **Variants side by side**: all designs in one picture, turned together; take one and say what to keep from the others.
 - **Pins are conversations**: Claude answers on the pin, you reply there. A note that still waits shows up in later chats too.
 - **Note for Claude** (`…` in the bar) packs what you selected, measured, sectioned, painted and marked into one message.
   It includes a screenshot with numbered labels burnt in, so Claude sees what you see.
@@ -116,6 +117,11 @@ The browser renders the meshes with three.js and preserves the B-rep face bounda
   script that creates it.
 - **Quick change** (right-click): one face, the parameters that drive it and one sentence.
 - **Show related parameters** (right-click): finds the parameters that drive the clicked part.
+
+### A foreign part becomes your own
+
+`cad4ai retrace X.step` reads a STEP without any history back into a parametric script: outline, steps, hole patterns, countersinks, chamfers
+as named sizes. The script is run and compared with the original, so you know how exact it is, and what could not be read stays as it came.
 
 ### Parameters, versions and variants
 

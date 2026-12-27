@@ -262,7 +262,7 @@ test('a model the user opened goes with the next message, once', async ($, on) =
   expect(seen[0]!.join()).toContain('plate.step')
   expect(seen[0]!.join()).toContain('plate.py')
   expect(seen[1]!.length).toBe(0)
-  expect(seen[2]!.join()).toContain('bought.orig.step')
+  expect(seen[2]!.join()).toContain('cad4ai retrace')
   expect(seen[2]!.join()).toContain('bought.py')
 })
 

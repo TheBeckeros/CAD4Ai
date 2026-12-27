@@ -112,10 +112,10 @@ def read(shape):
             code, L = "ISO 4762", n - std.ISO4762[m][1]
         elif m in std.ISO4017 and _hex(g, std.ISO4017[m][0]) and any(_is(n - e, std.ISO4017[m][1]) or _is(e, std.ISO4017[m][1]) for e in g["ends"]):
             code, L = "ISO 4017", n - std.ISO4017[m][1]
-        elif m in std.ISO7380 and g["round"] and _hex(g, std.ISO7380[m][2]):
+        elif m in std.ISO7380 and _is(std.ISO7380[m][0], big, .5) and g["round"] and _hex(g, std.ISO7380[m][2]):
             seat = [x for e in g["ends"] for x in (e, n - e) if abs(n - x - std.ISO7380[m][1]) < .15 * d and _is(x, round(x))]
             code, L = "ISO 7380", seat[0] if seat else None
-        elif m in std.ISO10642 and g["cone"] and _hex(g, std.ISO10642[m][2]):
+        elif m in std.ISO10642 and .85 < big / std.ISO10642[m][0] < 1.15 and g["cone"] and _hex(g, std.ISO10642[m][2]):
             code, L = "ISO 10642", n
         elif m in std.SETSCREW and _is(big, d) and _hex(g, std.SETSCREW[m]) and len(g["ext"]) <= 2 and n <= 6 * d:
             code, L = "ISO 4026", n
@@ -182,7 +182,7 @@ def recognised(step, model=None):
             if seen[key]:
                 out[o] = {**seen[key], "read": "shape"}
         return out
-    return core.cached(step, "alike", "v2", lambda: {"parts": go()})["parts"]
+    return core.cached(step, "alike", "v3", lambda: {"parts": go()})["parts"]
 
 
 def text(step):

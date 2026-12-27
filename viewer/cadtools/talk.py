@@ -181,10 +181,10 @@ def _instances(model):
     return native.read_manifest(native.folder_of(os.path.abspath(model)))["instances"]
 
 
-def say(model, marks, title="", ask=False):
-    """marks: ["PART*", "B=PART: this rib gets thicker", "10,20,5: or here?"]. Letters are given in order when missing."""
+def say(model, marks, title="", ask=False, variants=False):
+    """variants: the viewer opens the design variants side by side. marks: ["PART*", "B=PART: this rib gets thicker", "10,20,5: or here?"]. Letters are given in order when missing."""
     names, out = [i["name"] for i in _instances(model)], []
-    if not 0 < len(marks) <= MAX_MARKS:
+    if not (0 < len(marks) <= MAX_MARKS or variants and not marks):
         raise ValueError(f"1 to {MAX_MARKS} places")
     used = {m.group(1) for m in (re.match(r"([A-Z])=", x) for x in marks) if m}
     free = iter(c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if c not in used)
@@ -205,7 +205,7 @@ def say(model, marks, title="", ask=False):
     if len({r["label"] for r in out}) != len(out):
         raise ValueError("each letter only once")
     rec = {"id": time.strftime("%Y%m%d-%H%M%S-") + f"{time.time_ns() % 1000000:06d}", "time": time.time(), "model": os.path.abspath(model),
-           "title": title[:300], "ask": bool(ask), "marks": out}
+           "title": title[:300], "ask": bool(ask), "marks": out, **({"variants": True} if variants else {})}
     _write(_said_file(model), rec)
     return rec
 

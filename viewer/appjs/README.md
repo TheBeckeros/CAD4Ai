@@ -33,6 +33,7 @@ Order matters only for top-level statements; functions are called later from eve
 | 22-cage | Shape tab: pull the cage points of an organic body (`subd.Cage.tune`), the surface follows in the page |
 | 23-build | Build window: what to buy, cut and make (`cadtools/bom.py`), a click shows the parts |
 | 26-talk | the bar under the model (what is selected in words, sizes, parameters, one line to write in), what the chat is told about the selection (`/api/pointing`), places Claude points at or asks about, what the last save changed, talk on a pin |
+| 27-gallery | the design variants side by side in one canvas, turned together; one message with the choice and what was said about each |
 | 25-section | the cut face (fill, hatching, its depth), the arrow that drags the plane, parts left whole, saved cuts; the planes themselves are in 06-parts, `CLIP` in 01-core holds those that cut now |
 | 24-panels | width of the left and right panel, dragged at the edge towards the view, kept in the browser |
 

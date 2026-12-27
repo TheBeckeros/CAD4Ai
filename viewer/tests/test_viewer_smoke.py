@@ -75,6 +75,10 @@ def do_get(self):
         b.add(cq.Workplane("XY").cylinder(10, 3).translate((0, 0, 8)), name="PIN_M6x10")
         native.save(b, os.path.join(tmp, "smoke.cad4ai"))
         return self._send(200, {"ok": True})
+    if self.path == "/test/variants":  # Claude shows two designs side by side
+        native.save(cq.Assembly(name="m").add(cq.Workplane("XY").box(30, 20, 5), name="PLATE"), os.path.join(tmp, "smoke@wide.cad4ai"))
+        talk.say(os.path.join(tmp, "smoke.cad4ai"), [], "Which way?", variants=True)
+        return self._send(200, {"ok": True})
     if self.path == "/test/point":     # Claude asks about a place
         talk.say(os.path.join(tmp, "smoke.cad4ai"), ["PLATE: this one", "PIN_*: or this"], "Which one?", ask=True)
         return self._send(200, {"ok": True})
@@ -123,6 +127,11 @@ inject.append(r"""
     await fetch('/test/point'); await checkLatest();
     out.ask = $('tkSaid').textContent; out.labels = TK.saidObjs.filter(o => o.element?.classList.contains('ask')).length;
     await answerSaid('B'); out.after = [TK.said, TK.saidObjs.length];
+    await fetch('/test/variants'); await checkLatest();
+    out.gallery = await wait(() => GAL.on && GAL.tiles.length === 2 && GAL.tiles.every(t => t.s));
+    out.tiles = GAL.tiles.map(t => [t.letter, t.v.label, t.s?.tris > 0]); out.title = $('galTitle').textContent;
+    GAL.words[GAL.tiles[0].v.path] = 'the holes'; GAL.tiles[1].el.querySelector('.gp').click();
+    await sendGallery(); out.closed = !GAL.on;
   } catch (e) { out.error = String(e.stack || e); }
   const d = document.createElement('pre'); d.id = 'talktest'; d.textContent = JSON.stringify(out); document.body.append(d);
 })();
@@ -141,5 +150,10 @@ assert "Which one?" in r["ask"] and r["labels"] == 2 and r["after"] == [None, 0]
 said = [json.load(open(os.path.join(S.STATE["data"], "inbox", n), encoding="utf-8")) for n in os.listdir(os.path.join(S.STATE["data"], "inbox"))]
 assert any("B = PIN_M6x10" in x["comment"] for x in said), said
 print("talk bar: ok")
+assert r["gallery"] and r["tiles"] == [["A", "base", True], ["B", "wide", True]] and r["title"] == "Which way?" and r["closed"], r
+both = [x["comment"] for x in said if x["comment"].startswith("About the design variants")]
+assert len(both) == 1 and "I take B = wide" in both[0] and "- A = base: the holes" in both[0], both
+assert not any(x.get("kind") == "variant" for x in said), "one message, not two"
+print("gallery of variants: ok")
 srv.shutdown()
 print("OK")

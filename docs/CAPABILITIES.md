@@ -37,6 +37,7 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
 | Collisions / clearances (kolize), fastener reach and shear | `collide`, `joints` | cad-tools |
 | Does it hold, come apart, work (not only fit); a shaft that slides out of its housing, a shaft seal the wrong way round (gufero obráceně, posuvná hřídel; `cadtools/axial.py`, in `retain`) | `attach`, `access`, `retain`, `function`, `verify` | cad-tools, design-rules 4, 11, 18 |
 | Point at a place on the model or ask which one is meant; notes that wait, answers on their pins (ukaž na modelu, zeptej se kde, poznámky, připomínky) | `point M "PART: words" --ask`, `notes M`, `note M PIN done "text"` (`cadtools/talk.py`, skill cad-annotate) | 
+| Several designs side by side in the viewer, the user takes one and says what to keep from the others (varianty vedle sebe, návrhy na výběr, porovnat designy) | `point M --variants --say "Which?"` (viewer `appjs/27-gallery.js`) | cad-annotate |
 | Where is it made: the line, parameter and parts to change for a wish in everyday words (kde to je v kódu, uprav okno, změň rozměr, find in script) | `where M "okno pokoj b"` (`cadtools/where.py`) | cad-tools |
 | Change a value and build, in one command (uprav a postav, změň rozměr, edit and rebuild); nothing is built when an edit does not fit | `change M WALL_T=350`, `change M lib.py:89 "old" "new"`, several at once (`cadtools/change.py`) | cad-tools |
 | Rebuilds that take a second instead of a fresh Python (rychlost, pomalý skript, warm) | by itself: `python model.py` runs in the warm process `viewer/buildd.py` once it was built before (`cadtools/warm.py`; off: `CAD4AI_WARM=0`) | cad-tools |
@@ -46,6 +47,7 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
 | Stress, printability / millable / mouldable, best parameter (pevnost, tisk, podkos, úkos, jde to vyjmout z formy, tenké stěny, undercut, draft) | `fem`, `dfm`, `optimize` | cad-tools |
 | Is a custom part really custom? Is a feature by the tables? (a washer, pin, nut or sheet in an odd size; circlip grooves, keyseats, undercuts, bearing shoulders typed from memory; design rule 21 "standard first") | `standard` (also in the after-export report; `cadtools/standard.py`; silenced by "custom_reason") | cad-tools |
 | Standard part sizes, holes, keys | `std` (`std find "czech or english words"`, `std info CODE`) | cad-tools |
+| A foreign part or a model without its script back as a parametric script: outlines, holes, patterns, chamfers as named sizes, run and compared with the original (cizí STEP, přepiš na parametrický, uprav cizí díl, reverse engineering, redraw) | `retrace X.step [PART]` (`cadtools/retrace.py`, `redraw.py`) | cad-tools |
 | A vendor's STEP (motor, rail) / foreign STEP / STEP out | `vendor`, `convert`, `export` | cad-tools |
 | Built something similar before? | `index`, `find` | cad-tools |
 | Own library families | `lib` | cad-tools |

@@ -791,13 +791,13 @@ async function openedNote($: any): Promise<{ id: string; text: string } | undefi
   const how =
     typeof script === 'string'
       ? `Its parametric source is ${JSON.stringify(script)}: make changes there and re-export to the same files.`
-      : `No script builds it. To change it, keep a copy of the original as ${stem}.orig${path.slice(path.lastIndexOf('.'))}, ` +
-        `write ${stem}.py next to it that imports the copy and exports to the original file name.`
+      : `No script builds it. To change it, read it back into one with named sizes: cad4ai retrace ${JSON.stringify(path)} writes ` +
+        `${stem}_param.py (the original stays as it is; parts it cannot read are taken over as they came). Only for one cut or hole, a script that imports the file is enough.`
   return {
     id,
     text:
       `The user opened this model in the CAD4Ai viewer: ${JSON.stringify(path)}. Requests about the model mean this one. ` +
-      `${how} Changes go into the original files in ${JSON.stringify(dir)}.`,
+      `${how} ${typeof script === 'string' ? `Changes go into the original files in ${JSON.stringify(dir)}.` : `The new model goes beside it, in ${JSON.stringify(dir)}.`}`,
   }
 }
 

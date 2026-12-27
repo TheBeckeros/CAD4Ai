@@ -1,6 +1,6 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.54.0 -->
+<!-- reviewed: 3.55.0 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
@@ -55,6 +55,7 @@ Every doubt is decided by four principles:
 | 3.47 | It falls | the force of a fall from its energy and how much the design gives; thin shells solved 9x faster; a page with the stress on the part that gives first (3.48); a first list of loads drafted from the model (3.49) |
 | 3.50 | One guide | everything to build a design by in one file, put together from bom, work, assembly and loads; pictures without a graphics driver (3.51) |
 | 3.54 | The same place | a selection travels with every message, Claude points and asks on the model, pins are conversations, a save shows what it changed |
+| 3.55 | One's own again | a foreign STEP read back into a script with named sizes, run and compared with the original (89 of 95 parts the same solid) |
 
 **The pattern (use it to predict):** every stage built a capability, then found it was not USED - the tables in 0 of
 102 models, the review loop never run, 17 of 49 commands untouched for 90 days, lessons left in scratch folders. The
@@ -100,6 +101,7 @@ cuts of a script guessed and begun in another process (0 of 5 right, and its fac
 | F9 | Done: every check names what it could not judge (`retain`, `access`, `function`, motion; `inspect` did already); nameless parts are known by shape (`alike.py`). Watch new checks for it | P3 | silent gaps mislead more than false alarms | seeded models with nothing recognised |
 | F10 | What Claude 3D Builds does better (`docs/design/2026-12-27-loads.md`): done: loads (3.44), how each part is made, pinch gaps (3.45), work steps, printed strength, snap fits (3.46). Next: a scene with real physics once it is shown which faults it finds | P3, P2 | decisions made before the shape beat checks after it | designs with loads.json; faults found by `loads` |
 | F11 | Meaning the same place (3.54). Before: 3 notes in all recorded sessions, none about a model, while 95 of 1465 short messages came with a picture: a note was a form to fill in, and pins were off. Next, if it is used: options as live models side by side, a drawing as the limit of a change | P1, P6 | people point and write one sentence; they do not fill in forms | `benchmark/effect/places.py`: messages with a selection, Claude's questions answered by a click |
+| F12 | Foreign parts (3.55). Standard parts of a foreign assembly are placed from the library. Next: parts milled from many sides (piston 17 % off); bent sheet as `cadtools.sheet` | P1, P2 | most changes a person wants are on parts that came without a script | `benchmark/retrace/measure.py`; `retrace` in the transcripts |
 | F3 | Command surface: merge / hide the unused (waits for the person's yes) | P1, P5 | fewer, clearer commands get used more | commands used / commands offered |
 | F4 | Standard first, wider. Done in 3.36: empty screw holes, bearing seats, plain bushes, own families found. Done in 3.37: a shaft seal the wrong way round, a shaft loose in its housing. Done in 3.38: 68 families against a second source, lengths nobody sells, property class in the bill. Next: whether `shaft` is used in the next machine; a library part covered only by a prefix entry in parts.json (`"Y_"`) still gets no standard of its own | P2 | most custom parts are standard ones in disguise | `standard:` findings per model (solution memory) |
 | F5 | A real project with the new tools: the container house V1 repair | all | real work finds what benchmarks do not | frictions logged, faults the person still finds |

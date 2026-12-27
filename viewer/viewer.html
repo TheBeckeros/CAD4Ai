@@ -402,6 +402,14 @@ textarea:focus,select:focus,input:focus{outline:2px solid var(--accent);outline-
 .tkopts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.tkopts button{white-space:normal;text-align:left}
 .lbl.said{border-width:2px;pointer-events:none;font:600 12.5px/1.25 system-ui;max-width:260px;white-space:normal}.lbl.said.ask{pointer-events:auto;cursor:pointer}
 .say{margin:4px 0;padding:4px 7px;border-radius:8px;background:rgba(127,127,127,.12);word-break:break-word}.say.cl{border-left:3px solid var(--accent)}
+#gal{position:absolute;inset:0;z-index:20;background:var(--bg);flex-direction:column;gap:8px;padding:10px 12px}
+#galGrid{position:relative;flex:1;min-height:0;overflow:auto;display:grid;gap:10px;grid-auto-rows:minmax(210px,1fr)}
+#galGrid .gc{position:absolute;left:0;top:0;pointer-events:none;z-index:1}
+.gt{display:flex;flex-direction:column;gap:5px;border:1px solid var(--line);border-radius:10px;padding:6px;min-width:0}.gt.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.gv{flex:1;min-height:0;position:relative;cursor:grab;touch-action:none;border-radius:7px;overflow:hidden}
+.gl{position:absolute;left:8px;top:5px;z-index:2;font:700 17px system-ui;color:var(--text)}.gs{position:absolute;left:0;right:0;top:45%;text-align:center;z-index:2}
+.gf{display:flex;align-items:center;gap:8px;min-width:0}.gf .grow{flex:1}.gf b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gd{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gt.on .gp{background:var(--accent);color:#fff}.gw{width:100%}
 .pin.question{background:#4c9be8}.pin.doing{background:#c77be0}
 .badge.question{background:#1f4468;color:#b9dcff}.badge.doing{background:#4a2b57;color:#ecc7fa}
 .pin.open{background:var(--warn)}.pin.done{background:var(--ok)}.pin.active{outline:3px solid var(--accent2)}
@@ -630,7 +638,12 @@ body.dash #bar .cap,body.dash #bar .sp{display:none}
           <div class="row" style="margin:6px 0 0"><input id="tkText" class="grow" autocomplete="off" placeholder="What should change here? Enter sends it to Claude"><button id="tkSend" class="primary">Send</button><button id="tkMore" class="ghost" title="Choose what goes along: drawing, dimensions, section, picture">…</button></div>
         </div>
       </div>
-      <div id="variants"><span class="muted">Variant</span><span class="seg" id="varSeg"></span><button id="varChoose" class="primary" title="Tell Claude this is the variant to continue with">Choose</button></div>
+      <div id="variants"><span class="muted">Variant</span><span class="seg" id="varSeg"></span><button id="varSide" title="All variants side by side: turn them together, say what you like">Side by side</button><button id="varChoose" class="primary" title="Tell Claude this is the variant to continue with">Choose</button></div>
+      <div id="gal" style="display:none">
+        <div class="row" style="margin:0"><b id="galTitle" class="grow"></b><label title="Off: each fills its window"><input type="checkbox" id="galSame" checked> Same scale</label><button class="icon" id="galX" title="Close (Esc)">✕</button></div>
+        <div id="galGrid"></div>
+        <div class="row" style="margin:0"><input id="galAll" class="grow" autocomplete="off" placeholder="To all of them, e.g. “the handle of A on the body of C, all of it lower”"><button id="galSend" class="primary">Send to Claude</button></div>
+      </div>
       <div id="loading">Loading model…</div>
     </div>
     <div id="side">

@@ -309,6 +309,13 @@ function showSaid(said) {
     const dot = new THREE.Points(g, new THREE.PointsMaterial({ color, size: 13, sizeAttenuation: false, depthTest: false }));
     dot.renderOrder = 14; scene.add(dot); TK.saidObjs.push(dot);
   });
+  if (said.variants) {
+    if (fresh) openGallery(said.title);
+    el.innerHTML = `<div class="row" style="margin:0"><b>Claude:</b><span class="grow">${esc(said.title || 'the variants')}</span><button class="primary" data-a="gal">Side by side</button><button class="icon" data-a="x" title="Close">✕</button></div>`;
+    el.querySelector('[data-a=gal]').onclick = () => openGallery(said.title);
+    el.querySelector('[data-a=x]').onclick = () => { api('/api/said/clear', {}).catch(() => {}); showSaid(null); };
+    return talkBar();
+  }
   el.innerHTML = `<div class="row" style="margin:0"><b>Claude${said.ask ? ' asks' : ''}:</b><span class="grow">${esc(said.title || (said.ask ? 'which one?' : 'look here'))}</span><button class="ghost" data-a="show">Show</button><button class="icon" data-a="x" title="Close">✕</button></div>
     <div class="tkopts">${said.marks.map((m, i) => `<button data-l="${esc(m.label)}" style="border-color:${SAID_COLORS[i % SAID_COLORS.length]}"><b>${esc(m.label)}</b> ${esc(m.text || m.parts[0] || 'this place')}</button>`).join('')}</div>`;
   el.querySelector('[data-a=show]').onclick = () => lookAtSaid();

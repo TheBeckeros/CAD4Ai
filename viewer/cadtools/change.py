@@ -171,7 +171,7 @@ def change(path, items, given=()):
     from .where import _script
     script, man = _script(path)
     if not script or not os.path.isfile(script):
-        return 1, ["change: the script of this model is not known; give the .py instead"]
+        return 1, ["change: no script of this model is known: give the .py, or read a foreign model back into one with `cad4ai retrace M`"]
     from . import fsutil, native
     model = native.folder_of(os.path.abspath(path)) if man else None
     try:

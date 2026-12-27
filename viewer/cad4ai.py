@@ -42,6 +42,7 @@
   cad4ai can      [WORDS..] [--full]          does the plugin already do this? no words: orientation; --full: everything
   cad4ai point    M.cad4ai "PLATE: gets thicker" "B=PIN_*: these?" --say "Which?" --ask    point at places in the viewer, or ask
   cad4ai notes    M.cad4ai                    the user's notes that still wait; note M PIN done|ask|doing "text" answers on the pin
+  cad4ai retrace  X.step [PART] [--out F.py]  a foreign part as a script with named sizes, run and compared with the original
   cad4ai where    M.cad4ai "window room b"    which source lines, parameters and parts it is: before a change, instead of searching
   cad4ai change   M.cad4ai NAME=350 | lib.py:89 "old" "new" ...   change values in the source, check them, build: one command
   cad4ai standard M.cad4ai                    custom parts that match a standard one by shape (design rule 21)
@@ -687,6 +688,22 @@ def cmd_unfold(a):
     core.emit(unfold.report(a.step, a.part, a.out))
 
 
+def cmd_retrace(a):
+    """A foreign part or assembly as a parametric script, checked against the original (cadtools/retrace.py)."""
+    from cadtools import retrace
+    try:
+        r = retrace.retrace(a.step, a.part, a.out)
+    except retrace.NoTrace as e:
+        _text([f"retrace: {e}"])
+        sys.exit(1)
+    if a.json:
+        core.emit(r)
+    else:
+        _text(retrace.text(r))
+    if not r["ok"]:
+        sys.exit(1)
+
+
 def cmd_fits(a):
     """Fits proposed for made parts from the bearings, pins, seals and keys that sit on them (cadtools/fits.py)."""
     from cadtools import fits
@@ -875,11 +892,12 @@ def cmd_point(a):
         talk.unsay(a.model)
         return _text(["nothing is pointed at any more"])
     try:
-        r = talk.say(a.model, a.places, a.say, a.ask)
+        r = talk.say(a.model, a.places, a.say, a.ask, a.variants)
     except ValueError as e:
         _text([f"point: {e}"])
         sys.exit(1)
     _text([f"{m['label']}: {', '.join(m['parts'][:4]) or m['at']}" + (f" and {len(m['parts']) - 4} more" if len(m["parts"]) > 4 else "") for m in r["marks"]]
+          + (["the variants are shown side by side; what the user thinks of each comes as one chat message: end your turn"] if a.variants else [])
           + (["the user answers with a click, it comes as a chat message: end your turn"] if a.ask else []))
 
 
@@ -1203,6 +1221,7 @@ def main(argv=None):
     s.add_argument("places", nargs="*", help='PART or PIN_* or x,y,z, with words: "B=PART: this rib gets thicker"')
     s.add_argument("--say", default="", help="one sentence over the places")
     s.add_argument("--ask", action="store_true", help="the person answers by clicking one of them")
+    s.add_argument("--variants", action="store_true", help="the variants M@label side by side: which one, what to take from the others")
     s.add_argument("--clear", action="store_true")
     s = add("notes", cmd_notes, "model")
     s.add_argument("--all", action="store_true", help="done and hidden ones too")
@@ -1210,6 +1229,10 @@ def main(argv=None):
     s.add_argument("pin", help="the pin's number or the Note ID")
     s.add_argument("state", choices=("done", "ask", "doing", "open"))
     s.add_argument("text", nargs="*", help="what you did, or the question")
+    s = add("retrace", cmd_retrace, "step")
+    s.add_argument("part", nargs="?", help="one part of an assembly")
+    s.add_argument("--out", help="the script (default: <name>_param.py beside the model)")
+    s.add_argument("--json", action="store_true")
     s = add("change", cmd_change, "model")
     s.add_argument("changes", nargs="+", help='NAME=VALUE, or FILE.py:LINE "old text" "new text"; as many as belong to one build')
     s.add_argument("--env", action="append", default=[], help="NAME=VALUE for the script (default: as its last build had), or none")

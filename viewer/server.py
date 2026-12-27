@@ -725,6 +725,8 @@ class Handler(BaseHTTPRequestHandler):
                 folder = os.path.dirname(path)
                 write_json(os.path.join(folder, v["base"] + ".variants.json"),
                            {"chosen": item["label"], "path": path, "time": time.time()})
+                if body.get("quiet"):     # the gallery sends one message with the choice and what was said about the others
+                    return self._send(200, {"ok": True})
                 inbox = os.path.join(data_dir(), "inbox")
                 os.makedirs(inbox, exist_ok=True)
                 sid = stamp()

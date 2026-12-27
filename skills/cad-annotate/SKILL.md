@@ -31,6 +31,10 @@ With `--ask` the user clicks a letter and the answer comes as a chat message: en
 place in words when the design has many parts, before a change that reaches further than they may expect, and to offer places to
 choose from. A question about anything else than a place belongs into AskUserQuestion. The marks go with the next save of the model.
 
+**Designs to choose from:** save them as `NAME@label.cad4ai` beside each other and end the turn with
+`cad4ai point NAME.cad4ai --variants --say "Which direction?"`: they stand side by side, turn together, and one message brings the choice
+and what the user likes or dislikes about each ("the foot of A on the body of C"). Make them differ in the idea, not in a radius.
+
 ## A note
 
 | Line | Meaning |

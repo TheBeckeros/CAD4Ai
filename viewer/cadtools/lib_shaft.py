@@ -153,7 +153,8 @@ def circlip_geom(d0, d2, s, a, shaft=True):
         ringw = F.ring(r_out, 0, s).cut(inner)
         lug_r = r_out - a * 0.55
     gap = 0.45 * a + 0.5
-    ringw = ringw.cut(cq.Workplane("XY").center((lug_r + a) if shaft else (lug_r - a), 0).rect(2 * a + 4, gap).extrude(s + 2).translate((0, 0, -1)))
+    far = lug_r + 2 * a + 4       # from the axis to well outside: a slot of 2a + 4 left 91 of 112 sizes a closed ring
+    ringw = ringw.cut(cq.Workplane("XY").center(far / 2, 0).rect(far, gap).extrude(s + 2).translate((0, 0, -1)))
     for sgn in (1, -1):
         ang = sgn * (gap / 2 + 0.55 * a) / max(lug_r, 1)
         cx, cy = lug_r * math.cos(ang), lug_r * math.sin(ang)

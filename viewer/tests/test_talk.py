@@ -118,6 +118,8 @@ for bad in (["PLAET"], [], ["A=PLATE", "A=PIN_1"]):
     except ValueError as e:
         assert bad != ["PLAET"] or "PLATE" in str(e), e
 assert talk.said(model)["id"] == rec["id"]
+assert talk.say(model, [], "Which way?", variants=True)["variants"] and "variants" not in rec
+rec = talk.say(model, ["C=PLATE: this one gets thicker", "PIN_*: or these?", "1,2,-3.5"], "Which?", ask=True)
 sig = S.change_sig() if hasattr(S, "change_sig") else None
 S.answer_said(model, "A", "only the first")
 new = max((x for n in os.listdir(os.path.join(one, "inbox")) for x in [json.load(open(os.path.join(one, "inbox", n), encoding="utf-8"))]), key=lambda x: x["created"])
