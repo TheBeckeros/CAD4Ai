@@ -19,7 +19,7 @@ and its risk, in any order. `cad4ai <cmd> M`, M = the `.cad4ai` model.
 | Would the checks notice a fault in this model at all | `mutate M` | a miss is a blind spot: look there yourself |
 
 What no tool here sees, so think it through yourself: the order of assembly, a hand and a tool reaching in, what the user will do
-with it, loads and stiffness (`fem` for one part), wear, leaks, heat, and the part every real design of this kind has and
+with it, stiffness, and loads nobody listed (`loads M` follows the listed ones), wear, leaks, heat, and the part every real design of this kind has and
 this one does not. `docs/design-rules.md` lists faults that passed all checks once.
 
 - For a documented handover, [the engineering workflow](../../docs/engineering-workflow.md) lists the evidence to record.

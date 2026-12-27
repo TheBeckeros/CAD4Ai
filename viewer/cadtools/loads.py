@@ -1,0 +1,679 @@
+"""Does the whole design carry what its life brings: the listed loads followed through every contact, screw and part.
+
+<model>.loads.json (docs/design/2026-12-27-loads.md; a variant falls back to the model's):
+  {"hold": ["WALL_PLATE ymax"], "joined": ["FRAME* + FOOT*"], "loads": [
+    {"name": "a child hangs on it", "kind": "INJURY", "on": "HOOK", "at": [0, -60, 20], "kg": 35},
+    {"name": "key torque", "on": "SHAFT", "at": "xmax", "Nm": [40, 0, 0], "locked": ["CRANK"], "often": "thousands"}]}
+hold    what the world holds ("PART xmin|xmax|ymin|ymax|zmin|zmax", "PART" whole); without it the model stands on the floor (+Z up)
+joined  parts welded, glued or pressed together ("A* + B*"); threads and interference are found by themselves
+kind    INJURY (breaking hurts somebody: margin 3), USE (2, also hard or clumsy use), MISHAP (1.2, a rare accident); "margin" says another
+at      a side of the part ("zmax"), or a point of the model; "spread" mm round it (8)
+N       [x, y, z] in newtons; "kg" = a weight; "Nm" = a torque vector. The realistic peak, no safety factor in it.
+locked  motion joints that are held during this load; "often": "sustained" | "thousands"
+yield   {"PART*": MPa} for a material without strength data
+
+Parts are rigid bodies here and contacts push but do not pull (threads, joined and held ones do both), then every part is a body of its own in
+balance under what its neighbours do to it (fem.free_body). An estimate: the forces share themselves by the size of the contacts.
+"""
+import fnmatch
+import json
+import math
+import os
+
+import numpy as np
+
+from . import core
+
+G = 9.81
+GAP = 0.21                    # [mm] two faces this close carry a load (a running fit closes); a screw's clearance hole does not
+KN = 1e4                      # [N/mm per mm2] stiffness of a contact: only its share among the contacts matters
+MU = 0.12                     # steel on steel, slightly oiled
+MARGIN = {"INJURY": 3.0, "USE": 2.0, "MISHAP": 1.2}
+PLASTIC = ("pla", "petg", "abs", "asa", "pa6", "pa12", "pa66", "nylon", "pom", "pc", "pe", "pp", "pmma", "tpu", "pvc", "ptfe")
+SIDES = {f"{a}{e}": (k, e == "max") for k, a in enumerate("xyz") for e in ("min", "max")}
+HOW = ('no loads listed. Before the parts are settled, write <model>.loads.json: 5 to 9 loads of its real life at their real peak (the job at full '
+       'effort, clumsy use, forced or jammed, leaned on, dropped), each with where it lands and what holds the design: {"hold": ["PLATE ymax"], '
+       '"joined": ["FRAME* + FOOT*"], "loads": [{"name": "..", "kind": "USE|INJURY|MISHAP", "on": "PART", "at": "zmax" or [x,y,z], '
+       '"N": [0,0,-200] | "kg": 20 | "Nm": [0,0,5], "locked": ["JOINT"]}]}')
+
+
+def file_of(step):
+    base = core.side_base(step)
+    return next((c for c in (base + ".loads.json", core.variant_base(base) + ".loads.json") if os.path.isfile(c)), None)
+
+
+def read(step):
+    f = file_of(step)
+    if not f:
+        return None
+    with open(f, encoding="utf-8") as h:
+        d = json.load(h)
+    d = {"loads": d} if isinstance(d, list) else d
+    if not isinstance(d, dict) or not isinstance(d.get("loads"), list) or not d["loads"]:
+        raise ValueError(f"{os.path.basename(f)}: a list \"loads\" is missing")
+    for k, x in enumerate(d["loads"], 1):
+        x.setdefault("name", f"load {k}")
+        bad = sorted(set(x) - {"name", "kind", "on", "at", "spread", "N", "kg", "Nm", "locked", "often", "margin", "why"})
+        if bad:
+            raise ValueError(f"{x['name']}: unknown key {', '.join(bad)}")
+        if not x.get("on") or not any(q in x for q in ("N", "kg", "Nm")):
+            raise ValueError(f"{x['name']}: \"on\" (a part) and one of \"N\", \"kg\", \"Nm\" are needed")
+        x["kind"] = str(x.get("kind", "USE")).upper()
+        if x["kind"] not in MARGIN:
+            raise ValueError(f"{x['name']}: kind is USE, INJURY or MISHAP")
+        if x.get("often") not in (None, "sustained", "thousands"):
+            raise ValueError(f"{x['name']}: \"often\" is \"sustained\" or \"thousands\"")
+    return d
+
+
+# ---------------------------------------------------------------- the surface of a part, where it touches
+
+def _rounds(shape):
+    """[(axis point, axis direction, radius)] of the cylinders of a shape."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_Cylinder
+    out = {}
+    for f in core.faces(shape):
+        s = BRepAdaptor_Surface(f)
+        if s.GetType() == GeomAbs_Cylinder:
+            c = s.Cylinder()
+            o, d = c.Axis().Location(), c.Axis().Direction()
+            d = np.array([d.X(), d.Y(), d.Z()])
+            o = np.array([o.X(), o.Y(), o.Z()])
+            out[tuple(np.round(np.r_[o - (o @ d) * d, np.abs(d), c.Radius()], 3))] = (o, d, c.Radius())
+    return list(out.values())
+
+
+def _true(P, N, rounds):
+    """The points of a meshed cylinder and their normals back on the cylinder: a pin of flat facets would not turn in its hole."""
+    P, N = P.copy(), N.copy()
+    for o, d, r in rounds:
+        q = P - o
+        q = q - (q @ d)[:, None] * d
+        R = np.linalg.norm(q, axis=1)
+        e = q / np.maximum(R, 1e-9)[:, None]
+        c = (N * e).sum(1)
+        m = (np.abs(R - r) < 0.03 * r + 0.02) & (np.abs(c) > 0.95) & (np.abs(N @ d) < 0.02)
+        P[m] += (r - R[m])[:, None] * e[m]
+        N[m] = e[m] * np.sign(c[m])[:, None]
+    return P, N
+
+
+def _samples(shape, box, target=300, least=0.35):
+    """Points of the surface inside a box: (points, outward normals, areas)."""
+    from .views import clip_triangles
+    V, T = core.mesh(shape)
+    for a in range(3):
+        for op, v in ((">=", box[a]), ("<=", box[a + 3])):
+            if len(T):
+                V, T = clip_triangles(V, T, a, op, v)
+    if not len(T):
+        return np.zeros((0, 3)), np.zeros((0, 3)), np.zeros(0)
+    a, b, c = V[T[:, 0]], V[T[:, 1]], V[T[:, 2]]
+    n = np.cross(b - a, c - a)
+    A = np.linalg.norm(n, axis=1) / 2
+    keep = A > 1e-9
+    a, b, c, n, A = a[keep], b[keep], c[keep], n[keep], A[keep]
+    n = n / (2 * A[:, None])
+    s = max(least, math.sqrt(A.sum() / target))
+    longest = np.sqrt(np.max([((x - y) ** 2).sum(1) for x, y in ((a, b), (b, c), (c, a))], axis=0))
+    P, N, W = [], [], []
+    m = np.clip(np.ceil(longest / s), 1, 60).astype(int)
+    for k in np.unique(m):                         # a triangle cut into k x k equal ones: their centres
+        t = m == k
+        i, j = np.meshgrid(np.arange(k), np.arange(k), indexing="ij")
+        up, dn = i + j < k, i + j < k - 1
+        u = np.r_[(i[up] + 1 / 3) / k, (i[dn] + 2 / 3) / k]
+        v = np.r_[(j[up] + 1 / 3) / k, (j[dn] + 2 / 3) / k]
+        p = a[t][:, None] * (1 - u - v)[None, :, None] + b[t][:, None] * u[None, :, None] + c[t][:, None] * v[None, :, None]
+        P.append(p.reshape(-1, 3))
+        N.append(np.repeat(n[t], len(u), 0))
+        W.append(np.repeat(A[t] / len(u), len(u)))
+    P, N, W = np.concatenate(P), np.concatenate(N), np.concatenate(W)
+    P, N = _true(P, N, _rounds(shape))
+    if len(P) > 1.5 * target:                      # finely meshed: the points of a cell that look the same way become one
+        key = np.c_[np.floor(P / s), np.round(N * 1.5)].astype(int)
+        inv = np.unique(key, axis=0, return_inverse=True)[1].ravel()
+        w = np.bincount(inv, weights=W)
+        P, N = (np.stack([np.bincount(inv, weights=W * q[:, k]) / w for k in range(3)], 1) for q in (P, N))
+        N, W = N / np.linalg.norm(N, axis=1)[:, None], w
+    return P, N, W
+
+
+def _touch(a, b, ba, bb):
+    """Points of a's surface with b right in front of them."""
+    from OCP.BRepClass3d import BRepClass3d_SolidClassifier
+    from OCP.gp import gp_Pnt
+    from OCP.TopAbs import TopAbs_IN
+    box = [max(ba[k], bb[k]) - GAP - 0.1 for k in range(3)] + [min(ba[k], bb[k]) + GAP + 0.1 for k in range(3, 6)]
+    P, N, W = _samples(a, box)
+    if not len(P):
+        return P, N, W
+    c, hit = BRepClass3d_SolidClassifier(b), np.zeros(len(P), bool)
+    for k, q in enumerate(P + GAP * N):
+        c.Perform(gp_Pnt(*q.tolist()), 1e-6)
+        hit[k] = c.State() == TopAbs_IN
+    return P[hit], N[hit], W[hit]
+
+
+def contacts(step):
+    """{"parts": {owner: {box, com, kg, solids, type, material, standard}}, "pairs": [{a, b, p, n, w, fast}]} of the model, n pointing from a into b."""
+    from . import collide
+
+    def go():
+        model = [i for i in core.load(step)]
+        info, parts = core.parts_info(step), {}
+        for i in model:
+            bb, (vol, _, com) = core.bbox(i.shape), core.props(i.shape)
+            d = {**(i.info or {}), **core._info_for(info, i.owner)}
+            q = parts.setdefault(i.owner, {"box": list(bb), "vol": 0.0, "com": [0, 0, 0], "solids": 0, "type": i.type, "material": d.get("material") or "",
+                                           "standard": str(d.get("standard") or ""), "screw": collide._is_screw(i), "flexible": bool(i.flexible)})
+            q["box"] = [min(x, y) for x, y in zip(q["box"][:3], bb[:3])] + [max(x, y) for x, y in zip(q["box"][3:], bb[3:])]
+            q["com"] = [(c * q["vol"] + e * vol) / max(q["vol"] + vol, 1e-9) for c, e in zip(q["com"], com)]
+            q["vol"] += vol
+            q["solids"] += 1
+        res = collide.check(step, GAP + 0.05)
+        rows = []
+        for a, b, r in collide.known_pairs(step, GAP + 0.05):
+            if a.owner == b.owner or r.get("dist", 1) > GAP or a.flexible or b.flexible:
+                continue
+            p, n, w = _touch(a.shape, b.shape, core.bbox(a.shape), core.bbox(b.shape))
+            if len(p) < 3:                                    # an edge of a on a face of b: from the other side
+                p, n, w = _touch(b.shape, a.shape, core.bbox(b.shape), core.bbox(a.shape))
+                n = -n
+            if len(p):
+                thread = r.get("overlap_mm3", 0) > 1e-3       # a thread or a press fit holds in every direction
+                rows.append({"a": a.owner, "b": b.owner, "p": np.round(p, 4).tolist(), "n": np.round(n, 5).tolist(),
+                             "w": np.round(w, 5).tolist(), "fast": bool(thread)})
+        return {"ok": True, "parts": parts, "pairs": rows, **({"unverified": res["unverified"], "again": True} if res.get("unverified_n") else {})}
+    return core.cached(step, "loads_contacts", core.side_stamp(step, ".parts.json"), go)
+
+
+# ---------------------------------------------------------------- strength
+
+def strength(material, over=None):
+    """((E, nu, yield), known): the strength table of core by the longest name found, `over` = a yield given by the person."""
+    m = (material or "").lower().strip()
+    if not m:
+        return core.mech_of("steel"), bool(over) or None      # None: nothing stated, counted as steel S235
+    hit = core.mech_known(m)
+    E, nu, fy = core.mech_of(m)
+    return (E, nu, float(over or fy)), bool(over or hit)
+
+
+def _class(code):
+    """(Rp0.2 [MPa], name of the property class) of a screw; 8.8 when nothing says it."""
+    import re
+    m = re.search(r"(?<![\d.])(4\.6|4\.8|5\.6|5\.8|6\.8|8\.8|9\.8|10\.9|12\.9)(?!\d)", code)
+    if m:
+        a, b = m.group(1).split(".")
+        return float(a) * 100 * float(b) / 10, m.group(1)
+    m = re.search(r"A[24]-(50|70|80)", code)
+    if m:
+        return {"50": 210.0, "70": 450.0, "80": 600.0}[m.group(1)], m.group(0)
+    return 640.0, "8.8 assumed"
+
+
+def _screw(q):
+    """{d, As, Rp, preload, class} of a library screw, None when its thread is not known."""
+    from . import collide, std
+    m = collide.M_SIZE.search(q["standard"])
+    if not m:
+        return None
+    d = float(m.group(1))
+    try:
+        P = float(std.dims(q["standard"]).get("P") or std.THREAD[f"M{d:g}"][0])
+    except (KeyError, ValueError, AttributeError, TypeError):
+        return None
+    As = math.pi / 4 * (d - 0.9382 * P) ** 2                  # ISO 898-1
+    Rp, name = _class(q["standard"])
+    return {"d": d, "As": As, "Rp": Rp, "class": name, "preload": 0.6 * Rp * As}       # tightened by hand or key, not by angle
+
+
+# ---------------------------------------------------------------- statics
+
+class Frame:
+    """The parts as rigid bodies on the springs of their contacts."""
+
+    def __init__(self, c, spec, groups):
+        self.c, self.spec, self.groups = c, spec, groups
+        self.names = [n for n, q in c["parts"].items() if not q["flexible"]]
+        self.ix = {n: k for k, n in enumerate(self.names)}
+        q = [c["parts"][n] for n in self.names]
+        self.com = np.array([x["com"] for x in q], float)
+        self.kg = np.array([x["vol"] * core.density_of(x["material"]) / 1e6 for x in q])
+        box = np.array([x["box"] for x in q], float)
+        self.L = float(np.linalg.norm(box[:, 3:].max(0) - box[:, :3].min(0))) / 2
+        rows = [(self.ix[r["a"]], self.ix[r["b"]], r) for r in c["pairs"] if r["a"] in self.ix and r["b"] in self.ix]
+        glued = [tuple(s.strip() for s in j.split("+")) for j in spec.get("joined", [])]
+        for g in glued:
+            if len(g) < 2 or any(not fnmatch.filter(self.names, x) for x in g):
+                raise ValueError(f"joined \"{' + '.join(g)}\": two parts of the model, \"A* + B*\"")
+
+        def one(a, b):
+            return any(fnmatch.fnmatchcase(a, x) and fnmatch.fnmatchcase(b, y) for g in glued for x in g for y in g if x != y or a != b)
+        self.pairs, A, B, P, N, W, R, K = [], [], [], [], [], [], [], []
+        for a, b, r in rows:
+            na, nb = self.names[a], self.names[b]
+            fast = r["fast"] or one(na, nb)
+            self.pairs.append({"a": na, "b": nb, "fast": fast, "soft": "bearing" in (c["parts"][na]["type"], c["parts"][nb]["type"])})
+            self._add(A, B, P, N, W, R, K, a, b, r["p"], r["n"], r["w"], len(self.pairs) - 1, fast)
+        self.missing = [g for g in glued if not any(one(p["a"], p["b"]) for p in self.pairs)]
+        self._ground(A, B, P, N, W, R, K, box)
+        self.a, self.b, self.p = np.array(A, int), np.array(B, int), np.array(P, float).reshape(-1, 3)
+        self.n, self.w = np.array(N, float).reshape(-1, 3), np.array(W, float)
+        self.pair, self.fast = np.array(R, int), np.array(K, bool)
+        self.clamped = self._clamped()
+
+    @staticmethod
+    def _add(A, B, P, N, W, R, K, a, b, p, n, w, row, fast):
+        A += [a] * len(p)
+        B += [b] * len(p)
+        P += list(p)
+        N += list(n)
+        W += list(w)
+        R += [row] * len(p)
+        K += [fast] * len(p)
+
+    def surface(self, name, at=None, spread=8.0):
+        """(points, areas) of a part's surface: on one side of it, round a point, or all of it."""
+        q = self.c["parts"][name]
+        shapes = [i.shape for i in self.model if i.owner == name]
+        got = [_samples(s, [v - 1 for v in q["box"][:3]] + [v + 1 for v in q["box"][3:]], 1500) for s in shapes]
+        P, W = np.concatenate([g[0] for g in got]), np.concatenate([g[2] for g in got])
+        if isinstance(at, str):
+            if at not in SIDES:
+                raise ValueError(f"\"{at}\": a side is xmin, xmax, ymin, ymax, zmin or zmax")
+            k, hi = SIDES[at]
+            v = P[:, k].max() if hi else P[:, k].min()
+            m = np.abs(P[:, k] - v) < max(0.3, 0.01 * (q["box"][k + 3] - q["box"][k]))
+        elif at is not None:
+            d = np.linalg.norm(P - np.asarray(at, float), axis=1)
+            if d.min() > max(3 * spread, 20):
+                raise ValueError(f"the point {list(at)} is {d.min():.0f} mm away from {name}")
+            m = d <= max(spread, d.min() + 0.6 * spread)
+        else:
+            m = np.ones(len(P), bool)
+        return P[m], W[m]
+
+    def _ground(self, A, B, P, N, W, R, K, box):
+        self.model = self.c["model"]
+        hold = self.spec.get("hold")
+        self.floor = not hold
+        if hold:
+            for h in hold:
+                name, _, side = h.strip().rpartition(" ")
+                if side not in SIDES:
+                    name, side = h.strip(), None
+                hits = fnmatch.filter(self.names, name)
+                if not hits:
+                    raise ValueError(f"hold \"{h}\": no such part")
+                for x in hits:
+                    p, w = self.surface(x, side)
+                    self.pairs.append({"a": x, "b": "the ground", "fast": True, "soft": False})
+                    self._add(A, B, P, N, W, R, K, self.ix[x], -1, p, [[0, 0, -1]] * len(p), w, len(self.pairs) - 1, True)
+            return
+        z = box[:, 2].min()
+        for k in np.nonzero(box[:, 2] < z + 0.05)[0]:
+            p, w = self.surface(self.names[k], "zmin")
+            self.pairs.append({"a": self.names[k], "b": "the ground", "fast": False, "soft": False})
+            self._add(A, B, P, N, W, R, K, int(k), -1, p, [[0, 0, -1]] * len(p), w, len(self.pairs) - 1, False)
+
+    def _clamped(self):
+        """{index of a pair: preload of the screws that press its two parts together [N]}."""
+        near, out = {}, {}
+        for p in self.pairs:
+            near.setdefault(p["a"], set()).add(p["b"])
+            near.setdefault(p["b"], set()).add(p["a"])
+        for n in self.names:
+            q = self.c["parts"][n]
+            s = _screw(q) if q["screw"] else None
+            if not s:
+                continue
+            seen, todo, stack = {n}, [n], set()
+            while todo:                                       # through washers and nuts to the parts they press
+                for x in near.get(todo.pop(), ()):
+                    if x in seen or x == "the ground":
+                        continue
+                    seen.add(x)
+                    if self.c["parts"][x]["type"] == "fastener":
+                        todo.append(x)
+                    else:
+                        stack.add(x)
+            mid = [(q["box"][k] + q["box"][k + 3]) / 2 for k in range(3)]
+            for x, o in self.c["parts"].items():              # a plate between them that the shank does not touch
+                over = [min(o["box"][k + 3], q["box"][k + 3]) - max(o["box"][k], q["box"][k]) for k in range(3)]
+                if near.get(x, set()) & stack and sum(o["box"][k] < mid[k] < o["box"][k + 3] for k in range(3)) >= 2 and min(over) > 0.5:
+                    stack.add(x)
+            for k, p in enumerate(self.pairs):
+                if p["a"] in stack and p["b"] in stack:
+                    out[k] = out.get(k, 0.0) + s["preload"]
+        return out
+
+    def solve(self, load):
+        """The forces of one load: {"F": force on part a of every contact point, "free": parts nothing holds, "slips": [...]}."""
+        nb, L = len(self.names), self.L
+        locked = load.get("locked") or []
+        kt, held = np.full(len(self.w), 0.5 * KN), set()
+        for k, p in enumerate(self.pairs):
+            if p["fast"]:
+                continue
+            g = [self.groups.get(p[s]) for s in "ab"]
+            loose = g[0] != g[1] and not all(x is None or x in locked for x in g) and "all" not in locked
+            if g[0] != g[1] and not loose:                    # what locks the joint is not friction
+                held.add(k)
+            if loose or p["soft"]:
+                kt[self.pair == k] = 0.0 if loose else 1e-3 * KN
+        # J: the motion of the point on a against that on b, in the 6 unknowns of each body (turning scaled by L)
+        rows = np.arange(len(self.w))
+
+        def arms(body):
+            r = np.zeros((len(rows), 3, 6))
+            on = body >= 0
+            d = np.zeros((len(rows), 3))
+            d[on] = (self.p[on] - self.com[body[on]]) / L
+            r[on, 0, 0] = r[on, 1, 1] = r[on, 2, 2] = 1
+            r[:, 0, 4], r[:, 0, 5] = d[:, 2], -d[:, 1]
+            r[:, 1, 3], r[:, 1, 5] = -d[:, 2], d[:, 0]
+            r[:, 2, 3], r[:, 2, 4] = d[:, 1], -d[:, 0]
+            return r
+        Ja, Jb = arms(self.a), arms(self.b)
+        nn = self.n[:, :, None] * self.n[:, None, :]
+        P = self._applied(load)
+        f = np.zeros((nb, 6))
+        for name, p, v in P:
+            k = self.ix[name]
+            f[k, :3] += v.sum(0)
+            f[k, 3:] += np.cross(p - self.com[k], v).sum(0) / L
+        f[:, 2] -= self.kg * G if self.gravity else 0
+        soft = 0.05                                           # [N/mm] to the world: carries nothing unless nothing else does
+        total = max(np.abs(np.concatenate([f[:, :3], f[:, 3:]])).max(), 1e-6)
+        slid, free = {}, []
+        for _ in range(6):
+            C = (KN * nn + kt[:, None, None] * (np.eye(3) - nn)) * self.w[:, None, None]
+            X, u, settled = self._balance(C, Ja, Jb, f, soft)
+            free = [self.names[k] for k in np.nonzero(np.abs(soft * u).max(1) > 0.02 * total)[0]]
+            new = {} if free else self._sliding(X, kt, held, 0.02 * total)
+            if not new:
+                break
+            for k, q in new.items():                          # friction gives way: a key, pin or shoulder has to take it now
+                kt[self.pair == k] = 0.0
+                slid[k] = q
+        slips = list(slid.values()) if free else []           # nothing took it over
+        return {"X": X, "free": free, "slips": slips, "applied": P, "settled": settled}
+
+    def _balance(self, C, Ja, Jb, f, soft):
+        """(forces on a at every point, motion of the bodies, settled) with the contacts that press."""
+        nb = len(self.names)
+        active, settled = np.ones(len(self.w), bool), False
+        for turn in range(90):
+            K = np.zeros((nb, nb, 6, 6))
+            t = np.nonzero(active)[0]
+            CJa, CJb = np.einsum("kij,kjl->kil", C[t], Ja[t]), np.einsum("kij,kjl->kil", C[t], Jb[t])
+            a, b = self.a[t], self.b[t]
+            np.add.at(K, (a, a), np.einsum("kji,kjl->kil", Ja[t], CJa))
+            on = b >= 0
+            np.add.at(K, (b[on], b[on]), np.einsum("kji,kjl->kil", Jb[t][on], CJb[on]))
+            ab = np.einsum("kji,kjl->kil", Ja[t][on], CJb[on])
+            np.add.at(K, (a[on], b[on]), -ab)
+            np.add.at(K, (b[on], a[on]), -ab.transpose(0, 2, 1))
+            M = K.transpose(0, 2, 1, 3).reshape(6 * nb, 6 * nb)
+            M[np.arange(6 * nb), np.arange(6 * nb)] += soft
+            u = np.linalg.solve(M, f.ravel()).reshape(nb, 6)
+            d = np.einsum("kij,kj->ki", Ja, u[self.a]) - np.einsum("kij,kj->ki", Jb, u[self.b]) * (self.b >= 0)[:, None]
+            press = (d * self.n).sum(1)
+            new = self.fast | (press > 0)
+            X = -np.einsum("kij,kj->ki", C, d) * active[:, None]    # on a; b gets the opposite. Of this very step, so it is in balance
+            off = np.where(new != active, np.abs(press) * KN * self.w, 0)
+            wrong = off.sum()
+            if wrong <= 0.002 * max(np.abs(X).sum(), 1e-9):         # what still changes sides carries nothing
+                settled = True
+                break
+            active = new if turn < 15 else np.where(off > 0.3 * off.max(), new, active)      # it swings: only the worst change sides
+        return X, u, settled
+
+    def _sliding(self, X, kt, held, least):
+        """{pair: how much its friction is short of} for the joints held by friction alone."""
+        out = {}
+        for k, p in enumerate(self.pairs):
+            m = self.pair == k
+            if p["fast"] or k in held or p["b"] == "the ground" or not m.any() or kt[m][0] < 0.1 * KN:
+                continue
+            N = float(-(X[m] * self.n[m]).sum())
+            T = float(np.linalg.norm(X[m] - (X[m] * self.n[m]).sum(1)[:, None] * self.n[m], axis=1).sum())      # a twist counts too
+            has = MU * (N + self.clamped.get(k, 0.0))
+            if T > max(least, 1.0) and T > has:
+                out[k] = {"a": p["a"], "b": p["b"], "need_N": round(T), "has_N": round(has), "screwed": k in self.clamped}
+        return out
+
+    def _applied(self, load):
+        """[(part, points, forces)] of a load."""
+        hits = fnmatch.filter(self.names, load["on"])
+        if not hits:
+            raise ValueError(f"{load['name']}: no part {load['on']}")
+        P, W, who = [], [], []
+        for h in hits:
+            p, w = self.surface(h, load.get("at"), float(load.get("spread", 8)))
+            P.append(p), W.append(w), who.append(h)
+        w = np.concatenate(W) / sum(x.sum() for x in W)
+        p = np.concatenate(P)
+        v = np.zeros((len(p), 3))
+        if "N" in load:
+            v += w[:, None] * np.asarray(load["N"], float)
+        if "kg" in load:
+            v[:, 2] -= w * float(load["kg"]) * G
+        if "Nm" in load:
+            r, M = p - w @ p, np.asarray(load["Nm"], float) * 1000
+            e = np.cross(M, r) * w[:, None]
+            got = np.cross(r, e).sum(0) @ M
+            if got <= 0:
+                raise ValueError(f"{load['name']}: the torque needs a face, not one point (\"at\" a side, or a larger \"spread\")")
+            v += e * float(M @ M) / got
+        out, k = [], 0
+        for h, q in zip(who, P):
+            out.append((h, q, v[k:k + len(q)]))
+            k += len(q)
+        return out
+
+    def on(self, name, s):
+        """(points, forces) that act on a part."""
+        k = self.ix[name]
+        a, b = self.a == k, self.b == k
+        P = [self.p[a], self.p[b]] + [p for n, p, _ in s["applied"] if n == name]
+        F = [s["X"][a], -s["X"][b]] + [v for n, _, v in s["applied"] if n == name]
+        P, F = np.concatenate(P), np.concatenate(F)
+        m = np.abs(F).max(1) > 1e-6 if len(F) else np.zeros(0, bool)
+        return P[m], F[m]
+
+
+# ---------------------------------------------------------------- the check
+
+_W = {}
+
+
+def _init(step):
+    import cadquery  # noqa: F401 - loading the kernel is not the time of the first part
+    from . import fem, native  # noqa: F401
+    _W["by"] = {}
+    for i in core.load(step):
+        _W["by"].setdefault(i.owner, []).append(i.shape)
+
+
+def _part_job(job):
+    from . import fem
+    name, mech, P, F, body = job
+    s = _W["by"][name]
+    if len(s) > 1:
+        import cadquery as cq
+        s = [cq.Compound.makeCompound([cq.Shape.cast(x) for x in s]).wrapped]
+    return fem.free_body(s[0], mech, P, F, body)
+
+
+def _groups(step):
+    """{part: motion joint that moves it}."""
+    from . import motion
+    try:
+        with open(motion.motion_file(step), encoding="utf-8") as f:
+            js = json.load(f).get("joints") or []
+    except (OSError, ValueError):
+        return {}
+    return {str(p).split("#")[0]: j.get("name") for j in js if j.get("type") != "free" for p in j.get("parts") or []}
+
+
+def _screw_stress(q, P, F):
+    """(utilised stress, axial N, shear N) of the worst section of a screw under the forces along it."""
+    lo, hi = np.array(q["box"][:3]), np.array(q["box"][3:])
+    size, ax = hi - lo, q.get("axis")
+    ax = np.asarray(ax, float) if ax is not None else np.eye(3)[int(size.argmax())]
+    t = (P - (lo + hi) / 2) @ ax
+    worst = (0.0, 0.0, 0.0)
+    for c in np.unique(np.round(t, 1))[:-1]:
+        R = F[t <= c + 0.05].sum(0)
+        n = abs(float(R @ ax))
+        v = float(np.linalg.norm(R - (R @ ax) * ax))
+        worst = max(worst, (math.hypot(n, math.sqrt(3) * v), n, v))
+    return worst
+
+
+def check(step):
+    """{"loads": [{name, kind, margin, ok, parts: [{part, factor, ..}], free, slips}], "weakest", "not_judged"}; {"missing": how} without a file."""
+    spec = read(step)
+    if spec is None:
+        return {"ok": True, "missing": HOW}
+
+    def go():
+        from . import attach, guarded
+        c = dict(contacts(step))
+        c["model"] = core.load(step)
+        for i in c["model"]:
+            if c["parts"][i.owner]["screw"]:
+                x = attach._axis(i.shape)
+                c["parts"][i.owner]["axis"] = list(x[1]) if x else None
+        fr = Frame(c, spec, _groups(step))
+        fr.gravity = spec.get("gravity", True)
+        out, jobs, skipped = [], [], {}
+        over = spec.get("yield") or {}
+        for load in spec["loads"]:
+            s = fr.solve(load)
+            row = {"name": load["name"], "kind": load["kind"], "margin": float(load.get("margin", MARGIN[load["kind"]])), "often": load.get("often"),
+                   "free": s["free"], "slips": s["slips"], "parts": [], **({} if s["settled"] else {"unsettled": True})}
+            out.append(row)
+            if s["free"]:                                    # the forces mean nothing where a part flies away
+                continue
+            for n in fr.names:
+                q = c["parts"][n]
+                P, F = fr.on(n, s)
+                if not len(P) or np.abs(F).sum() < 1:
+                    continue
+                if q["screw"]:
+                    d = _screw(q)
+                    if not d:
+                        skipped[n] = "a screw of unknown thread"
+                        continue
+                    e, ax_n, sh = _screw_stress(q, P, F)
+                    if e > 0.5:
+                        fac = d["Rp"] * d["As"] / e * (0.4 if load.get("often") == "thousands" else 1)
+                        row["parts"].append({"part": n, "factor": round(fac, 2), "axial_N": round(ax_n), "shear_N": round(sh), "class": d["class"]})
+                    continue
+                if q["type"] in ("fastener", "bearing", "seal", "spring", "purchased", "electrical"):
+                    skipped[n] = f"{q['type']}: by its maker's data"
+                    continue
+                y = next((v for k, v in over.items() if fnmatch.fnmatchcase(n, k)), None)
+                mech, known = strength(q["material"], y)
+                if known is False:
+                    skipped[n] = f"no strength data for {q['material']} (\"yield\": {{\"{n}\": MPa}} in loads.json)"
+                    continue
+                cut = _often(load.get("often"), q["material"])
+                body = [0, 0, -float(fr.kg[fr.ix[n]]) * G] if fr.gravity else None
+                jobs.append((row, n, mech, cut, known, (n, mech, P, F, body)))
+        got = None
+        if len(jobs) > 4 and core.spawn_safe():            # starting the workers costs as much as four parts
+            n = min(len(jobs), max(1, (os.cpu_count() or 2) // 2))
+            try:
+                got = guarded.run(_part_job, [[j[5]] for j in jobs], n, _init, (step,))
+            except (RuntimeError, OSError):
+                got = None
+        if got is None:
+            _init(step)
+            got = [guarded.attempt(_part_job, j[5]) for j in jobs]
+        failed = False
+        for (row, n, mech, cut, known, _), r in zip(jobs, got):
+            if r.get("error") or r.get("not"):
+                skipped[n] = r.get("error") or r["not"]
+                failed |= bool(r.get("error"))
+                continue
+            allow = mech[2] * cut
+            row["parts"].append({"part": n, "factor": round(min(allow / max(r["peak"], 1e-6), 999), 2), "MPa": round(r["peak"], 1), "allow_MPa": round(allow, 1),
+                                 "at": core.r(r["at"], 1), "bend_mm": round(r["bend"], 3), "voxel": round(r["voxel"], 2),
+                                 **({"assumed": "S235"} if known is None else {}), **({"rough": True} if r["wall_voxels"] < 2 else {})})
+        for row in out:
+            row["parts"].sort(key=lambda p: p["factor"])
+            row["ok"] = not row["free"] and bool(row["parts"]) and row["parts"][0]["factor"] >= row["margin"] and not row["slips"]
+        rank = [(p["factor"] / r["margin"], r["name"], p) for r in out for p in r["parts"]]
+        w = min(rank, key=lambda x: x[0], default=None)
+        return {"ok": True, "loads": out, "weakest": {"load": w[1], "of_need": round(w[0], 2), **w[2]} if w else None, "not_judged": skipped,
+                "not_touching": [" + ".join(g) for g in fr.missing], "floor": fr.floor, **({"again": True} if failed else {})}
+    stamp = os.stat(file_of(step))
+    return core.cached(step, "loads", f"{stamp.st_mtime_ns}|{stamp.st_size}|{core.side_stamp(step, '.motion.json')}|{core.side_stamp(step, '.parts.json')}", go)
+
+
+def _often(often, material):
+    """What is left of the yield strength (rules of thumb, not a fatigue calculation)."""
+    plastic = any(p in (material or "").lower() for p in PLASTIC)
+    return {None: 1.0, "sustained": 0.4 if plastic else 1.0, "thousands": 0.3 if plastic else 0.5}[often]
+
+
+def text(r, limit=6):
+    """Lines for the report after an export."""
+    if r.get("missing"):
+        return ["loads: " + r["missing"]]
+    L = []
+    for x in r["loads"]:
+        head = f"loads: {x['kind']} \"{x['name']}\""
+        if x["free"]:
+            for s in x["slips"][:3]:
+                L.append(f"{head}: {s['a']} slides on {s['b']}, held by friction alone: {s['need_N']} N along the face, it holds {s['has_N']} N"
+                         + (" with the screws tightened" if s["screwed"] else " (nothing clamps them: a screw, pin, key or \"joined\")"))
+            L.append(f"{head}: NOTHING CARRIES IT, these parts are not held: {', '.join(x['free'][:6])}{' ...' if len(x['free']) > 6 else ''} (a weld or glue: "
+                     "\"joined\"; a joint that is held: \"locked\"; else a real gap in the design)")
+            continue
+        bad = [p for p in x["parts"] if p["factor"] < x["margin"]]
+        if bad:
+            L.append(f"{head}: TOO WEAK, {len(bad)} part(s) under the factor {x['margin']:g}: " + "; ".join(_one(p) for p in bad[:4]))
+        elif x["parts"]:
+            L.append(f"{head}: estimated pass, factor {x['parts'][0]['factor']:g} of {x['margin']:g} needed ({_one(x['parts'][0])})")
+        else:
+            L.append(f"{head}: not judged, no part of it has strength data")
+        if x.get("unsettled"):
+            L.append(f"{head}: the contacts did not settle (which faces press and which part): take its numbers as rough")
+    L.sort(key=lambda s: "estimated pass" in s)
+    if len(L) > limit:
+        L = L[:limit] + [f"loads: {len(L) - limit} more: cad4ai loads M"]
+    if r["not_touching"]:
+        L.append(f"loads: joined but not touching: {'; '.join(r['not_touching'][:4])}")
+    if r["not_judged"]:
+        kinds = {}
+        for n, why in r["not_judged"].items():
+            kinds.setdefault(why, []).append(n)
+        L.append("loads: not judged: " + "; ".join(f"{', '.join(v[:3])}{f' +{len(v) - 3}' if len(v) > 3 else ''} ({k})" for k, v in list(kinds.items())[:4]))
+    L.append("loads: left out: notches finer than the grid (up to 40 % more stress at a small radius), sudden blows beyond the force given, buckling, heat, welds, printed layers"
+             + ("; it stands on the floor, held by nothing (\"hold\" says otherwise)" if r["floor"] else ""))
+    return L
+
+
+def after(step):
+    """The lines after an export: the listed loads, or once that a design with screws or joints has none listed."""
+    if file_of(step):
+        return text(check(step))
+    from . import attach
+    model = core.load(step)
+    if attach._layout(step) == "catalog" or not (sum(i.type == "fastener" for i in model) >= 2 or _groups(step)):
+        return []
+    return ["loads: none listed, so nothing says whether it carries what its life brings: cad4ai loads M tells how to list them"]
+
+
+def _one(p):
+    if "MPa" in p:
+        return (f"{p['part']} {p['MPa']:g} MPa of {p['allow_MPa']:g} at {p['at']}, factor {p['factor']:g}" + (" (material not stated: S235)" if p.get("assumed") else "")
+                + (" (rough: thin wall)" if p.get("rough") else ""))
+    return f"{p['part']} {p['axial_N']} N pull, {p['shear_N']} N shear, class {p['class']}, factor {p['factor']:g}"

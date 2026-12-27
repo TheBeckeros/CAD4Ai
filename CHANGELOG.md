@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.44.0] - 2026-12-27
+
+Does it carry what its life brings?
+
+### Added
+- **`loads`**: the loads of a design (`<model>.loads.json`: the job, clumsy use, a jam, a fall) are followed through the whole assembly. Contacts
+  push but do not pull, friction gives way to the key or pin behind it, joints turn unless held. Every screw is judged by its stress area
+  and class, every other part by its own stress, against a margin set by what a failure would do. It names the weakest link, parts that
+  nothing holds under a load, and what it did not judge. Runs after every export of a model that lists its loads.
+- `fem.free_body`: the stress of one part in balance under given forces, with nothing fixed artificially; a tilted part is laid along the grid.
+- What was learned from Claude 3D Builds, and what comes next from it: `docs/design/2026-12-27-loads.md`.
+
+### Fixed
+- A material without strength data was silently counted as steel S235 ("al" was even found inside "minerální"); 42CrMo4 has its own.
+
 ## [3.43.0] - 2026-12-26
 
 One bad pair costs only itself.

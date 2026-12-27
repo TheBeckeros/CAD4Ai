@@ -253,6 +253,8 @@ def solve(step, part, fix, loads, material=None, elements=60000, gravity=False, 
            "safety_vs_yield_p99_5": core.r(fy / p995, 2) if p995 > 0 else None,
            "image": imgs, "points": pts_file, "seconds": round(time.time() - t0, 1),
            "note": "voxel FEM: compare variants, do not certify; vm_max at voxel steps is overestimated"}
+    if core.mech_known(mat) is None:
+        res["assumed"] = f"no strength data for '{mat}': counted as steel S235, its stress limit and stiffness are not this material's"
     return res
 
 
@@ -299,3 +301,163 @@ def _images(step, name, occ, el, vm, x0, h):
     fig.savefig(p, dpi=80)
     plt.close(fig)
     return p
+
+
+# ---------------------------------------------------------------- a part in balance under the forces of its neighbours
+
+def _straight(shape):
+    """The rotation (3x3) that lays the faces of a tilted part along the grid, or None: the steps of a slanted wall double its stress."""
+    V, T = core.mesh(shape)
+    if not len(T):
+        return None
+    n = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+    A = np.linalg.norm(n, axis=1)
+    n, A = n[A > 1e-9] / A[A > 1e-9, None], A[A > 1e-9]
+    first = n * np.where(n[np.arange(len(n)), np.abs(n).argmax(1)] < 0, -1, 1)[:, None]
+    key, inv = np.unique(np.round(first, 2), axis=0, return_inverse=True)
+    w = np.bincount(inv.ravel(), weights=A)
+    top = [first[inv.ravel() == k][0] for k in np.argsort(-w)[:12]]
+    frames = [np.eye(3), np.linalg.eigh(np.cov(V.T))[1].T]
+    for i, a in enumerate(top):
+        for b in top[i + 1:]:
+            if abs(a @ b) < 1e-3:
+                b = b - (a @ b) * a
+                b /= np.linalg.norm(b)
+                frames.append(np.array([b, np.cross(a, b), a]))
+    score = [float(A @ np.abs(n @ f.T).sum(1)) for f in frames]
+    k = int(np.argmin(score))
+    if score[k] > 0.99 * score[0]:
+        return None
+    f = frames[k]
+    return f if np.linalg.det(f) > 0 else f * np.array([[1], [1], [-1]])
+
+
+def free_body(shape, mech, P, F, body=None, elements=15000, tol=1e-5, maxiter=4000):
+    """Stress of one part held by nothing but its own forces: F [N] at the points P (contacts, loads), `body` = [N] spread over its
+    volume (weight). What is left of the balance is taken by its inertia, so no region has to be fixed. The stress is averaged at the
+    nodes: a wall three voxels thick shows the stress of its surface.
+    -> {"peak", "at", "bend", "elements", "voxel", "wall_voxels"}, or {"not": why}."""
+    from scipy import ndimage
+    E, nu, _ = mech
+    P, F = np.asarray(P, float).reshape(-1, 3), np.asarray(F, float).reshape(-1, 3)
+    turn = _straight(shape)
+    if turn is not None:
+        import cadquery as cq
+        from OCP.gp import gp_Trsf
+        from OCP.TopLoc import TopLoc_Location
+        t = gp_Trsf()
+        t.SetValues(*(float(v) for row in turn for v in (*row, 0)))
+        shape = cq.Shape.cast(shape).wrapped.Moved(TopLoc_Location(t))
+        P, F = P @ turn.T, F @ turn.T
+        body = None if body is None else turn @ np.asarray(body, float)
+    vol, area, _ = core.props(shape)
+    wall = 2 * vol / area                                       # of a plate: its thickness
+    h = max(min((vol / elements) ** (1 / 3), wall / 3), (vol / (4 * elements)) ** (1 / 3))
+    occ, x0, hv = voxelise(shape, h)
+    lab, n = ndimage.label(occ)
+    if n > 1:
+        size = np.bincount(lab.ravel())[1:]
+        if size.max() < 0.98 * size.sum():
+            return {"not": f"it falls apart into {n} pieces at a voxel of {h:.2g} mm (several solids, or walls thinner than that)"}
+        occ = lab == 1 + int(size.argmax())
+    el = np.argwhere(occ)
+    if len(el) < 30:
+        return {"not": "too thin for the solver"}
+    ny, nz = occ.shape[1:]
+    offs = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]])
+    c = el[:, None, :] + offs[None]
+    used, en = np.unique((c[..., 0] * (ny + 1) + c[..., 1]) * (nz + 1) + c[..., 2], return_inverse=True)
+    en, nn = en.reshape(-1, 8), len(used)
+    X = x0 + np.stack([used // ((ny + 1) * (nz + 1)), (used // (nz + 1)) % (ny + 1), used % (nz + 1)], 1) * hv
+    edof = (en[:, :, None] * 3 + np.arange(3)).reshape(-1, 24)
+    Ke, _, D = hex8(E, nu, hv)
+    ndof = 3 * nn
+    # every force is spread over the surface voxels as far as half way to its neighbours: points further apart than the grid would
+    # each make a peak of their own
+    from scipy.spatial import cKDTree
+    f = np.zeros((nn, 3))
+    if len(P):
+        pad = np.pad(occ, 1)
+        inner = np.logical_and.reduce([np.roll(pad, d, a)[1:-1, 1:-1, 1:-1] for a in range(3) for d in (1, -1)])
+        skin = np.nonzero(~inner[tuple(el.T)])[0]
+        tree = cKDTree(x0 + (el[skin] + 0.5) * hv)
+        gap = cKDTree(P).query(P, 2)[0][:, 1] if len(P) > 1 else np.zeros(1)
+        gap = np.where(np.isfinite(gap), gap, 0)
+        near, one = tree.query(P)
+        reach = near + np.maximum(0.9 * h, 0.75 * np.minimum(gap, 6 * np.median(gap) + h))
+        for q, ks in enumerate(tree.query_ball_point(P, reach)):
+            v = en[skin[ks or [one[q]]]]
+            np.add.at(f, v.ravel(), F[q] / v.size)
+    m = np.bincount(en.ravel(), minlength=nn) / 8.0
+    m /= m.sum()
+    if body is not None:
+        f += m[:, None] * np.asarray(body, float)
+    r = X - m @ X                                               # inertia relief: a + w x r on the masses
+    J = np.zeros((3, 3))
+    for i in range(3):
+        for j in range(3):
+            J[i, j] = (m * ((r ** 2).sum(1) * (i == j) - r[:, i] * r[:, j])).sum()
+    f -= m[:, None] * (f.sum(0) + np.cross(np.linalg.solve(J, np.cross(r, f).sum(0)), r))
+    L = float(np.abs(r).max())
+    R = np.zeros((ndof, 6))                                     # rigid motions, orthonormal: the solution has none of them
+    for a in range(3):
+        R[a::3, a] = 1
+        w = np.zeros(3)
+        w[a] = 1
+        R[:, 3 + a] = np.cross(w, r / L).ravel()
+    R = np.linalg.qr(R)[0]
+    b = f.ravel()
+    b = b - R @ (R.T @ b)
+    ed = edof.ravel()
+
+    def K(u):
+        return np.bincount(ed, weights=(u[edof] @ Ke).ravel(), minlength=ndof)
+    Mi = 1 / np.maximum(np.bincount(ed, weights=np.tile(np.diag(Ke), len(edof)), minlength=ndof), 1e-30)
+    u, q, nb = np.zeros(ndof), b.copy(), math.sqrt(b @ b)
+    if nb < 1e-9:
+        return {"peak": 0.0, "at": None, "bend": 0.0, "elements": len(el), "voxel": float(h), "wall_voxels": wall / h}
+    z = Mi * q
+    p, qz, done = z.copy(), q @ z, False
+    for it in range(1, maxiter + 1):
+        Kp = K(p)
+        al = qz / (p @ Kp)
+        u += al * p
+        q -= al * Kp
+        if it % 50 == 0:
+            q -= R @ (R.T @ q)
+        if math.sqrt(q @ q) < tol * nb:
+            done = True
+            break
+        z = Mi * q
+        new = q @ z
+        p, qz = z + new / qz * p, new
+    if not done or not np.isfinite(u).all():
+        return {"not": "the solver did not converge"}
+    u -= R @ (R.T @ u)
+    S = np.zeros((nn, 6))
+    ue, cnt = u[edof], np.bincount(en.ravel(), minlength=nn)
+    for i, corner in enumerate(offs * 2 - 1):
+        s = ue @ (D @ _b_at(corner, hv)).T
+        for a in range(6):
+            S[:, a] += np.bincount(en[:, i], weights=s[:, a], minlength=nn)
+    S /= cnt[:, None]
+    x, y, z, xy, yz, xz = S.T
+    vm = np.sqrt(0.5 * ((x - y) ** 2 + (y - z) ** 2 + (z - x) ** 2) + 3 * (xy ** 2 + yz ** 2 + xz ** 2))
+    top = int(vm.argmax())
+    U = u.reshape(-1, 3)
+    return {"peak": float(vm[top]), "at": (X[top] if turn is None else X[top] @ turn).tolist(), "bend": float(np.linalg.norm(U - U[int(np.argmin(np.linalg.norm(U, axis=1)))], axis=1).max()),
+            "elements": len(el), "voxel": float(h), "wall_voxels": float(wall / h)}
+
+
+def _b_at(xi, hv):
+    """The strain matrix of a brick at a place of its own (-1 .. 1)."""
+    nodes = np.array([[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], float)
+    B = np.zeros((6, 24))
+    for n, s in enumerate(nodes):
+        t = 1 + s * xi
+        dx, dy, dz = 0.125 * s * np.array([t[1] * t[2], t[0] * t[2], t[0] * t[1]]) * 2 / np.asarray(hv)
+        B[0, 3 * n], B[1, 3 * n + 1], B[2, 3 * n + 2] = dx, dy, dz
+        B[3, 3 * n], B[3, 3 * n + 1] = dy, dx
+        B[4, 3 * n + 1], B[4, 3 * n + 2] = dz, dy
+        B[5, 3 * n], B[5, 3 * n + 2] = dz, dx
+    return B

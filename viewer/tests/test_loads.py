@@ -1,0 +1,139 @@
+"""loads: the listed loads through contacts, screws and parts, against what a hand calculation gives. Run: python tests/test_loads.py"""
+import json
+import math
+import os
+import sys
+import tempfile
+
+os.environ["CAD4AI_HOME"] = tempfile.mkdtemp()
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import cadquery as cq  # noqa: E402
+import numpy as np  # noqa: E402
+from cadtools import core, fem, loads, native  # noqa: E402
+from cadtools.parts import cut, place  # noqa: E402
+
+cyl = lambda d, a, b: cq.Workplane("YZ", origin=(a, 0, 0)).circle(d / 2).extrude(b - a)  # noqa: E731
+
+
+def model(name, parts, info, spec, motion=None):
+    d, a = tempfile.mkdtemp(), cq.Assembly(name=name)
+    for n, w in parts.items():
+        a.add(w, name=n)
+    p = native.save(a, os.path.join(d, name + ".cad4ai"))
+    for ext, data in ((".parts.json", {"parts": info}), (".loads.json", spec), (".motion.json", motion and {"joints": motion})):
+        if data:
+            with open(os.path.join(d, name + ext), "w", encoding="utf-8") as f:
+                json.dump(data, f)
+    return p
+
+
+def near(got, want, tol, what):
+    assert abs(got - want) <= tol * abs(want), f"{what}: {got:.4g}, by hand {want:.4g}"
+
+
+def test_one_part():
+    steel = (210000, 0.3, 235)
+    # 1000 N in the middle of a 10 x 10 bar on supports 180 mm apart: M = F l / 4, W = 10^3 / 6
+    s = cq.Workplane().box(200, 10, 10)
+    P = [[x, y, -5] for x in (-90, 90) for y in (-3, 0, 3)] + [[x, y, 5] for y in (-3, 0, 3) for x in (-1, 1)]
+    F = [[0, 0, 500 / 3]] * 6 + [[0, 0, -1000 / 6]] * 6
+    near(fem.free_body(s.val().wrapped, steel, P, F)["peak"], 270, 0.07, "bar in bending")
+    # the same bar lying askew: the steps of the grid must not double it
+    loc = cq.Location((5, 6, 7), (1, 1, 0.3), 37)
+    tr = loc.wrapped.Transformation()
+    A = np.array([[tr.Value(r, c) for c in (1, 2, 3, 4)] for r in (1, 2, 3)])
+    P2, F2 = np.array(P) @ A[:, :3].T + A[:, 3], np.array(F) @ A[:, :3].T
+    r = fem.free_body(s.val().moved(loc).wrapped, steel, P2, F2)
+    near(r["peak"], 270, 0.07, "tilted bar")
+    assert np.abs(np.array(r["at"]) @ A[:, :3] - A[:, 3] @ A[:, :3])[0] < 12, r       # its place is told in the model, near the middle
+    two = cq.Workplane().box(10, 10, 10).union(cq.Workplane().box(10, 10, 10).translate((50, 0, 0)))
+    assert "pieces" in fem.free_body(two.val().wrapped, steel, P, F)["not"]
+
+
+def bracket():
+    block, arm, parts = cq.Workplane().box(60, 60, 40).translate((-30, 0, -20)), cq.Workplane().box(180, 40, 8).translate((30, 0, 4)), {}
+    for k, x in enumerate((-45, -15), 1):
+        arm = arm.cut(cq.Workplane().circle(4.5).extrude(8).translate((x, 0, 0)))
+        block = block.cut(cq.Workplane().circle(3.4).extrude(-25).translate((x, 0, 0)))
+        parts[f"SCR_{k}"] = place("ISO 4762 M8x25", at=(x, 0, 8))
+    return {"BLOCK": block, "ARM": arm, **parts}
+
+
+INFO = {"SCR_": {"type": "fastener", "standard": "ISO 4762 M8x25"}, "BLOCK": {"material": "S235"}, "ARM": {"material": "S235"}}
+
+
+def test_bracket():
+    spec = {"hold": ["BLOCK zmin"], "gravity": False, "loads": [{"name": "weight", "on": "ARM", "at": "xmax", "N": [0, 0, -500]},
+                                                                {"name": "tiny", "kind": "mishap", "on": "ARM", "at": "xmax", "N": [0, 0, -50]}]}
+    m = model("bracket", bracket(), INFO, spec)
+    r = loads.check(m)
+    p = {x["part"]: x for x in r["loads"][0]["parts"]}
+    # the arm tilts over the edge of the block: 500 N x 120 mm = pull of the screws x their distance from the edge
+    near(p["SCR_1"]["axial_N"] * 45 + p["SCR_2"]["axial_N"] * 15, 60000, 0.12, "moment held by the screws")
+    # at the hole nearest to the load: 60 Nm on the net section (40 - 9) x 8, more at the edge of the hole
+    net = 60000 / ((40 - 9) * 64 / 6)
+    assert net < p["ARM"]["MPa"] < 2 * net, p["ARM"]
+    assert not r["loads"][0]["ok"] and r["loads"][1]["ok"] and r["weakest"]["part"] == "ARM" and r["weakest"]["load"] == "weight"
+    t = loads.text(r)
+    assert "TOO WEAK" in t[0] and "ARM" in t[0] and any("estimated pass" in x for x in t) and "left out" in t[-1], t
+    near(p["ARM"]["MPa"] / {x["part"]: x for x in r["loads"][1]["parts"]}["ARM"]["MPa"], 10, 0.15, "a tenth of the load")
+    # without its screws nothing carries the arm; glued it does
+    two = {k: v for k, v in bracket().items() if k in ("BLOCK", "ARM")}
+    r = loads.check(model("loose", two, INFO, spec))
+    assert "ARM" in r["loads"][0]["free"] and "NOTHING CARRIES IT" in loads.text(r)[0]
+    r = loads.check(model("glued", two, INFO, {**spec, "joined": ["ARM + BLOCK"]}))
+    assert not r["loads"][0]["free"] and r["loads"][0]["parts"], r
+    r = loads.check(model("wood", two, {"ARM": {"material": "C24"}, "BLOCK": {"material": "S235"}}, {**spec, "joined": ["ARM + BLOCK"]}))
+    assert "C24" in r["not_judged"]["ARM"]                   # no strength data: said, never counted as steel
+    r = loads.check(model("wood2", two, {"ARM": {"material": "C24"}, "BLOCK": {"material": "S235"}}, {**spec, "joined": ["ARM + BLOCK"], "yield": {"ARM": 24}}))
+    assert "ARM" not in r["not_judged"] and r["weakest"]["part"] == "ARM"
+
+
+def test_key_takes_over():
+    """40 Nm between shaft and hub: friction gives way, the key carries it; without a key nothing does."""
+    code, at = "DIN 6885 A 8x7x40", dict(at=(0, 0, 14 - 4), up=(0, 0, 1))
+    shaft, hub = cyl(28, -60, 60), cyl(70, -25, 25).cut(cyl(28, -30, 30))
+    info = {"SHAFT": {"material": "C45"}, "HUB": {"material": "C45"}, "KEY": {"material": "C45"}}
+    spec = {"hold": ["SHAFT xmin"], "gravity": False, "loads": [{"name": "torque", "on": "HUB", "at": "xmax", "Nm": [40, 0, 0]}]}
+    keyed = {"SHAFT": cut(shaft, code, "shaft", **at), "HUB": cut(hub, code, "hub", **at), "KEY": place(code, **at)}
+    r = loads.check(model("keyed", keyed, info, spec))
+    x = r["loads"][0]
+    assert not x["free"] and {p["part"] for p in x["parts"]} >= {"KEY", "SHAFT"}, (x, loads.text(r))
+    r = loads.check(model("bare", {"SHAFT": shaft, "HUB": hub}, info, spec))
+    x = r["loads"][0]
+    assert "HUB" in x["free"] and x["slips"][0]["has_N"] < x["slips"][0]["need_N"], x
+
+
+def test_joint_turns():
+    """A lever on a pin turns under a force unless its joint is held."""
+    pin, lever = cyl(10, -20, 20), cq.Workplane().box(10, 100, 20).translate((0, 40, 0)).cut(cyl(10, -10, 10))
+    base = cq.Workplane().box(10, 40, 40).translate((-15, 0, 0)).cut(cyl(10, -30, 0)).union(cq.Workplane().box(10, 40, 40).translate((15, 0, 0)).cut(cyl(10, 0, 30)))
+    joint = [{"name": "LEVER", "type": "revolute", "parts": ["LEVER"], "origin": [0, 0, 0], "axis": [1, 0, 0], "min": -30, "max": 30}]
+    load = {"name": "pull", "on": "LEVER", "at": "ymax", "N": [0, 0, -100]}
+    spec = {"hold": ["BASE zmin"], "joined": ["PIN + BASE"], "loads": [load, {**load, "name": "held", "locked": ["LEVER"]}]}
+    r = loads.check(model("lever", {"PIN": pin, "LEVER": lever, "BASE": base}, {n: {"material": "S235"} for n in ("PIN", "LEVER", "BASE")}, spec, joint))
+    assert r["loads"][0]["free"] == ["LEVER"] and not r["loads"][1]["free"], [x["free"] for x in r["loads"]]
+
+
+def test_file():
+    m = model("none", bracket(), INFO, None)
+    assert "no loads listed" in loads.check(m)["missing"] and "none listed" in loads.after(m)[0]
+    for bad in ({"loads": []}, {"loads": [{"on": "ARM"}]}, {"loads": [{"on": "ARM", "kg": 1, "force": 3}]}, {"loads": [{"on": "ARM", "kg": 1, "kind": "OFTEN"}]},
+                {"loads": [{"on": "NOBODY", "kg": 1}]}, {"hold": ["NOBODY"], "loads": [{"on": "ARM", "kg": 1}]},
+                {"loads": [{"on": "ARM", "kg": 1, "at": [900, 0, 0]}]}):
+        try:
+            loads.check(model("bad", bracket(), INFO, bad))
+        except ValueError:
+            continue
+        raise AssertionError(f"accepted: {bad}")
+    near(loads._screw({"standard": "ISO 4762 M8x25 10.9"})["As"], 36.6, 0.01, "stress area of M8")
+    assert loads._screw({"standard": "ISO 4762 M8x25 10.9"})["Rp"] == 900 and "assumed" in loads._screw({"standard": "ISO 4762 M8x25"})["class"]
+    assert core.mech_known("minerální vata") is None and core.mech_known("hliník 6082") == "al" and core.mech_of("neznámý")[2] == 235
+    assert math.isclose(loads._often("thousands", "S235"), 0.5) and loads._often("sustained", "PETG") < 1
+
+
+if __name__ == "__main__":
+    for name, fn in list(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            fn()
+            print("ok", name)

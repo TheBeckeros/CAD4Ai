@@ -150,6 +150,7 @@ STEEL_DEFAULT = 7.85
 MECH = {
     "steel": (210000, 0.30, 235), "s355": (210000, 0.30, 355), "c45": (210000, 0.30, 430),
     "stainless": (195000, 0.30, 210), "al": (69000, 0.33, 240), "7075": (71700, 0.33, 500),
+    "42crmo4": (210000, 0.30, 650),     # +QT, 40 to 100 mm (EN 10083-3 by two suppliers' tables; 750 below 40 mm)
     "brass": (100000, 0.34, 200), "titan": (114000, 0.34, 830), "pla": (3500, 0.36, 50),
     "petg": (2100, 0.38, 45), "abs": (2200, 0.35, 40), "pa12": (1700, 0.4, 45), "pom": (2900, 0.37, 60),
     "pc": (2400, 0.37, 60), "asa": (2000, 0.35, 45), "pa6": (3000, 0.38, 80), "pa66": (3100, 0.38, 85),
@@ -176,15 +177,23 @@ def density_of(material):
     return density_info(material)[0]
 
 
-def mech_of(material):
+MECH_ALIAS = {"s235": "steel", "ocel": "steel", "11 3": "steel", "nerez": "stainless", "1.4301": "stainless",
+              "hlin": "al", "6061": "al", "6082": "al", "en aw": "al", "aw-": "al", "alumin": "al", "5083": "al",
+              "6060": "al", "6063": "al", "mosaz": "brass", "ti": "titan"}
+
+
+def mech_known(material):
+    """The key of the strength table for a material, None when it has none (names of 3 letters or less at the start of a word only)."""
+    import re
     m = (material or "steel").lower()
-    alias = {"s235": "steel", "ocel": "steel", "11 3": "steel", "nerez": "stainless", "1.4301": "stainless",
-             "hlin": "al", "6061": "al", "6082": "al", "en aw": "al", "aw-": "al", "alumin": "al", "5083": "al",
-             "6060": "al", "6063": "al", "mosaz": "brass", "ti": "titan"}
-    for k in sorted(list(MECH) + list(alias), key=len, reverse=True):
-        if k in m:
-            return MECH[alias.get(k, k)]
-    return MECH["steel"]
+    for k in sorted(list(MECH) + list(MECH_ALIAS), key=len, reverse=True):
+        if (re.search(r"(?<![a-z0-9ěščřžýáíéúůťďň])" + re.escape(k), m) if len(k) <= 3 else k in m):
+            return MECH_ALIAS.get(k, k)
+    return None
+
+
+def mech_of(material):
+    return MECH[mech_known(material) or "steel"]
 
 
 # ---------------------------------------------------------------- output

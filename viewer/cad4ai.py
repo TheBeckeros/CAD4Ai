@@ -623,6 +623,13 @@ def cmd_assembly(a):
     core.emit(assemble.assembly(a.step, a.base, a.write, a.limit))
 
 
+def cmd_loads(a):
+    """What its life brings (<model>.loads.json), followed through every contact, screw and part."""
+    from cadtools import loads
+    r = loads.check(a.step)
+    core.emit({**r, "text": loads.text(r, 99)} if a.full or r.get("missing") else {"ok": True, "text": loads.text(r, 99), "weakest": r["weakest"]})
+
+
 def cmd_stand(a):
     """Does it stand, and what tips it over (cadtools/stand.py)."""
     from cadtools import stand
@@ -1052,6 +1059,8 @@ def main(argv=None):
     s.add_argument("--write", action="store_true", help="<model>.explode.json for the viewer: play the disassembly, exploded view")
     s.add_argument("--limit", type=int, default=60, help="steps in the answer")
     add("reach", cmd_reach, "step")
+    s = add("loads", cmd_loads, "step")
+    s.add_argument("--full", action="store_true", help="every part under every load")
     s = add("stand", cmd_stand, "step")
     s.add_argument("--load", action="append", metavar="PART=KG", help="a weight on top of a part (a drawer that is full, a person on a seat); repeat")
     s = add("unfold", cmd_unfold, "step", "part")

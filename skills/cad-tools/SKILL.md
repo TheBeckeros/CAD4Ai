@@ -46,6 +46,8 @@ apply_colors(assy); assy.export("bracket.cad4ai")
   only on request (`cad4ai export M --format step`). Motion files, exploded views and drawings only on request.
 - **`<name>.parts.json`** beside it, only what cannot be guessed: `{"parts": {"PLATE": {"material": "S235", "subassembly":
   "Frame"}}}`; missing entries are filled in after each export. `"custom_reason": "..."` silences the standard-part check.
+- **`<name>.loads.json`** for anything that bears force: write its loads before you settle the parts and follow each through every
+  part and joint; after an export the weakest one is reported against its margin (format: `cad4ai loads M`).
 - **`expect()`** states what the user asked for and is checked on the saved model: `.size() .holes(4, d=5.5, pitch=(80, 40))
   .mass(max=300) .count(4) .inside(zmax=120)`, `expect("A", "B").clearance(min=0)`, `expect.no_collisions()`; a name ending
   with `_` is a prefix.
