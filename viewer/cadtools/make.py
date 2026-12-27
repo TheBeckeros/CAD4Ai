@@ -12,7 +12,7 @@ import numpy as np
 
 from . import core
 
-FILAMENT = re.compile(r"\b(pla|petg|abs|asa|tpu|pa ?12|resin)\b", re.I)
+FILAMENT = re.compile(r"(?<!pc/)(?<!pc-)\b(pla|petg|abs|asa|tpu|pa ?12|resin)\b", re.I)
 WOOD = re.compile(r"wood|dřev|drev|mdf|osb|překli|plywood|dub|buk|smrk|c24|dtd", re.I)
 WORDS = (("print", r"print|tisk|fdm|sls|mjf"), ("bend", r"bend|bent|brake|ohýb|ohyb|sheet"), ("laser", r"laser|water ?jet|plasma|vypal|vodní"),
          ("turn", r"turn|lathe|soustruž"), ("mill", r"mill|cnc|machin|fréz|obráb"), ("other", r"cast|odli|weld|svař|mou?ld|forge|kov(?:an|á)|saw|řez|carv|glue|lep|sew|router|3d scan"))

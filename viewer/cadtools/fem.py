@@ -418,18 +418,16 @@ def free_body(shape, mech, P, F, body=None, elements=15000, tol=1e-5, maxiter=40
     R = np.linalg.qr(R)[0]
     b = f.ravel()
     b = b - R @ (R.T @ b)
-    ed = edof.ravel()
-
-    def K(u):
-        return np.bincount(ed, weights=((u[edof] @ Ke) * share[:, None]).ravel(), minlength=ndof)
-    Mi = 1 / np.maximum(np.bincount(ed, weights=(share[:, None] * np.diag(Ke)).ravel(), minlength=ndof), 1e-30)
+    from scipy import sparse
+    A = sparse.coo_matrix(((share[:, None, None] * Ke[None]).ravel(), (np.repeat(edof, 24, 1).ravel(), np.tile(edof, (1, 24)).ravel())), (ndof, ndof)).tocsr()
+    easy = _two_level(A, X, hv)
     u, q, nb = np.zeros(ndof), b.copy(), math.sqrt(b @ b)
     if nb < 1e-9:
-        return {"peak": 0.0, "at": None, "bend": 0.0, "elements": len(el), "voxel": float(h), "wall_voxels": wall / h}
-    z = Mi * q
+        return {"peak": 0.0, "at": None, "bend": 0.0, "energy": 0.0, "elements": len(el), "voxel": float(h), "wall_voxels": wall / h}
+    z = easy(q)
     p, qz, done = z.copy(), q @ z, False
     for it in range(1, maxiter + 1):
-        Kp = K(p)
+        Kp = A @ p
         al = qz / (p @ Kp)
         u += al * p
         q -= al * Kp
@@ -438,12 +436,13 @@ def free_body(shape, mech, P, F, body=None, elements=15000, tol=1e-5, maxiter=40
         if math.sqrt(q @ q) < tol * nb:
             done = True
             break
-        z = Mi * q
+        z = easy(q)
         new = q @ z
         p, qz = z + new / qz * p, new
     if not done or not np.isfinite(u).all():
         return {"not": "the solver did not converge"}
     u -= R @ (R.T @ u)
+    energy = 0.5 * float(u @ b)                                 # [N mm] what it takes up like a spring
     S = np.zeros((nn, 6))
     ue, cnt = u[edof], np.bincount(en.ravel(), minlength=nn)
     for i, corner in enumerate(offs * 2 - 1):
@@ -462,7 +461,34 @@ def free_body(shape, mech, P, F, body=None, elements=15000, tol=1e-5, maxiter=40
     top = int(vm.argmax())
     U = u.reshape(-1, 3)
     return {"peak": float(vm[top]), "at": (X[top] if turn is None else X[top] @ turn).tolist(), "bend": float(np.linalg.norm(U - U[int(np.argmin(np.linalg.norm(U, axis=1)))], axis=1).max()),
-            "elements": len(el), "voxel": float(h), "wall_voxels": float(wall / h), "buckles": lean, **({"between_layers": between} if printed else {})}
+            "elements": len(el), "voxel": float(h), "wall_voxels": float(wall / h), "buckles": lean, "energy": energy, **({"between_layers": between} if printed else {})}
+
+
+def _two_level(A, X, hv, block=5):
+    """A preconditioner for thin parts: blocks of voxels moving as rigid bodies carry the bending of the whole shell (a small exact solve),
+    the diagonal does the rest. Diagonal alone needs thousands of steps for a wall three voxels thick."""
+    from scipy import sparse
+    from scipy.sparse.linalg import splu
+    cell = np.floor((X - X.min(0)) / (block * hv) + 1e-9).astype(np.int64)
+    n = cell.max(0) + 1
+    ids, a = np.unique((cell[:, 0] * n[1] + cell[:, 1]) * n[2] + cell[:, 2], return_inverse=True)
+    m, cnt = len(ids), np.bincount(a)
+    mid = np.stack([np.bincount(a, weights=X[:, k]) / cnt for k in range(3)], 1)
+    r = (X - mid[a]) / (block * hv.max())
+    N = np.arange(len(X))
+    rows, cols, vals = [], [], []
+    for k in range(3):
+        rows.append(3 * N + k), cols.append(6 * a + k), vals.append(np.ones(len(X)))
+    for k, (i, j) in enumerate(((1, 2), (2, 0), (0, 1))):       # w x r for a turn about axis k
+        rows += [3 * N + j, 3 * N + i]
+        cols += [6 * a + 3 + k] * 2
+        vals += [r[:, i], -r[:, j]]
+    B = sparse.coo_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), (3 * len(X), 6 * m)).tocsr()
+    C = (B.T @ A @ B).tocsc()
+    dg = C.diagonal()
+    C = C + sparse.diags(1e-7 * dg + 1e-9 * dg.max())           # the whole part may move freely, and a block of one line may turn
+    lu, D = splu(C.tocsc()), 1 / np.maximum(A.diagonal(), 1e-30)
+    return lambda q: D * q + B @ lu.solve(B.T @ q)
 
 
 def _column(occ, x0, hv, P, F, E):

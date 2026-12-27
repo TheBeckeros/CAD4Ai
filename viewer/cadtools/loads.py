@@ -9,6 +9,8 @@ joined  parts welded, glued or pressed together ("A* + B*"); threads and interfe
 kind    INJURY (breaking hurts somebody: margin 3), USE (2, also hard or clumsy use), MISHAP (1.2, a rare accident); "margin" says another
 at      a side of the part ("zmax"), or a point of the model; "spread" mm round it (8)
 N       [x, y, z] in newtons; "kg" = a weight; "Nm" = a torque vector. The realistic peak, no safety factor in it.
+drop_m  instead of a force: it falls from this height [m] and lands on that place, on a hard floor. The force follows from the energy of
+        the fall and how much the parts give; a softer floor is kinder, so it is an upper estimate
 locked  motion joints that are held during this load; "often": "sustained" | "thousands"
 yield   {"PART*": MPa} for a material without strength data
 A printed part is judged with its walls, infill and layers: parts.json "print": {"walls": 3, "infill": 40, "up": [0, 0, 1]}, else 2 walls and 15 %.
@@ -27,10 +29,12 @@ import numpy as np
 from . import core
 
 G = 9.81
+UNIT = 1000.0                 # [N] of a fall before its real force is known
 GAP = 0.21                    # [mm] two faces this close carry a load (a running fit closes); a screw's clearance hole does not
 KN = 1e4                      # [N/mm per mm2] stiffness of a contact: only its share among the contacts matters
 MU = 0.12                     # steel on steel, slightly oiled
 MARGIN = {"INJURY": 3.0, "USE": 2.0, "MISHAP": 1.2}
+SOFT = re.compile(r"tpe|tpu|rubber|pryž|guma|epdm|silic|silik|nbr|foam|pěna|korek|cork|felt|plsť", re.I)      # gives way: carries little beside a stiff part
 PLASTIC = ("pla", "petg", "abs", "asa", "pa6", "pa12", "pa66", "nylon", "pom", "pc", "pe", "pp", "pmma", "tpu", "pvc", "ptfe")
 SIDES = {f"{a}{e}": (k, e == "max") for k, a in enumerate("xyz") for e in ("min", "max")}
 HOW = ('no loads listed. Before the parts are settled, write <model>.loads.json: 5 to 9 loads of its real life at their real peak (the job at full '
@@ -55,11 +59,13 @@ def read(step):
         raise ValueError(f"{os.path.basename(f)}: a list \"loads\" is missing")
     for k, x in enumerate(d["loads"], 1):
         x.setdefault("name", f"load {k}")
-        bad = sorted(set(x) - {"name", "kind", "on", "at", "spread", "N", "kg", "Nm", "locked", "often", "margin", "why"})
+        bad = sorted(set(x) - {"name", "kind", "on", "at", "spread", "N", "kg", "Nm", "locked", "often", "margin", "why", "drop_m"})
         if bad:
             raise ValueError(f"{x['name']}: unknown key {', '.join(bad)}")
-        if not x.get("on") or not any(q in x for q in ("N", "kg", "Nm")):
-            raise ValueError(f"{x['name']}: \"on\" (a part) and one of \"N\", \"kg\", \"Nm\" are needed")
+        if not x.get("on") or not any(q in x for q in ("N", "kg", "Nm", "drop_m")):
+            raise ValueError(f"{x['name']}: \"on\" (a part) and one of \"N\", \"kg\", \"Nm\", \"drop_m\" are needed")
+        if "drop_m" in x and (not 0 < float(x["drop_m"]) <= 20 or not x.get("at")):
+            raise ValueError(f"{x['name']}: \"drop_m\" is a height in metres, and \"at\" says on which side or corner it lands")
         x["kind"] = str(x.get("kind", "USE")).upper()
         if x["kind"] not in MARGIN:
             raise ValueError(f"{x['name']}: kind is USE, INJURY or MISHAP")
@@ -280,6 +286,10 @@ class Frame:
         self.a, self.b, self.p = np.array(A, int), np.array(B, int), np.array(P, float).reshape(-1, 3)
         self.n, self.w = np.array(N, float).reshape(-1, 3), np.array(W, float)
         self.pair, self.fast = np.array(R, int), np.array(K, bool)
+        self.stiff = np.ones(len(self.pairs))
+        for k, p in enumerate(self.pairs):
+            if any(x in c["parts"] and SOFT.search(c["parts"][x]["material"] or "") for x in (p["a"], p["b"])):
+                self.stiff[k] = 2e-3
         self.clamped = self._clamped()
 
     @staticmethod
@@ -397,17 +407,25 @@ class Frame:
         Ja, Jb = arms(self.a), arms(self.b)
         nn = self.n[:, :, None] * self.n[:, None, :]
         P = self._applied(load)
+        drop, a, b = "drop_m" in load, self.a, self.b
+        if drop:                                              # in the air: nothing holds it, its own mass presses on the place that lands
+            here = b >= 0
+        else:
+            here = np.ones(len(b), bool)
         f = np.zeros((nb, 6))
         for name, p, v in P:
             k = self.ix[name]
             f[k, :3] += v.sum(0)
             f[k, 3:] += np.cross(p - self.com[k], v).sum(0) / L
-        f[:, 2] -= self.kg * G if self.gravity else 0
+        if drop:
+            f += self._inertia(f)
+        else:
+            f[:, 2] -= self.kg * G if self.gravity else 0
         soft = 0.05                                           # [N/mm] to the world: carries nothing unless nothing else does
         total = max(np.abs(np.concatenate([f[:, :3], f[:, 3:]])).max(), 1e-6)
         slid, free = {}, []
         for _ in range(6):
-            C = (KN * nn + kt[:, None, None] * (np.eye(3) - nn)) * self.w[:, None, None]
+            C = (KN * nn + kt[:, None, None] * (np.eye(3) - nn)) * (self.w * here * self.stiff[self.pair])[:, None, None]
             X, u, settled = self._balance(C, Ja, Jb, f, soft)
             free = [self.names[k] for k in np.nonzero(np.abs(soft * u).max(1) > 0.02 * total)[0]]
             new = {} if free else self._sliding(X, kt, held, 0.02 * total)
@@ -418,6 +436,23 @@ class Frame:
                 slid[k] = q
         slips = list(slid.values()) if free else []           # nothing took it over
         return {"X": X, "free": free, "slips": slips, "applied": P, "settled": settled}
+
+    def _inertia(self, f):
+        """What the masses do against the forces f when nothing holds the design: together they are in balance."""
+        L, m = self.L, self.kg
+        c = m @ self.com / m.sum()
+        r = self.com - c
+        F = f[:, :3].sum(0)
+        M = (f[:, 3:] * L + np.cross(r, f[:, :3])).sum(0)
+        box = np.array([self.c["parts"][n]["box"] for n in self.names], float)
+        e = box[:, 3:] - box[:, :3]
+        own = np.array([np.diag(k / 12 * ((x @ x) - x * x)) for k, x in zip(m, e)])     # each part's own inertia, as its box
+        J = own.sum(0) + sum(k * ((x @ x) * np.eye(3) - np.outer(x, x)) for k, x in zip(m, r))
+        al = np.linalg.solve(J, M)
+        out = np.zeros_like(f)
+        out[:, :3] = -m[:, None] * (F / m.sum() + np.cross(al, r))
+        out[:, 3:] = -np.einsum("kij,j->ki", own, al) / L
+        return out
 
     def _balance(self, C, Ja, Jb, f, soft):
         """(forces on a at every point, motion of the bodies, settled) with the contacts that press."""
@@ -475,6 +510,9 @@ class Frame:
         w = np.concatenate(W) / sum(x.sum() for x in W)
         p = np.concatenate(P)
         v = np.zeros((len(p), 3))
+        if "drop_m" in load:                                  # a unit blow from the floor towards the centre of mass; its size comes later
+            d = self.kg @ self.com / self.kg.sum() - w @ p
+            v += w[:, None] * (UNIT * d / np.linalg.norm(d))
         if "N" in load:
             v += w[:, None] * np.asarray(load["N"], float)
         if "kg" in load:
@@ -577,6 +615,9 @@ def check(step):
             out.append(row)
             if s["free"]:                                    # the forces mean nothing where a part flies away
                 continue
+            drop = "drop_m" in load
+            if drop:
+                row["drop"] = {"kg": float(fr.kg.sum()), "m": float(load["drop_m"]), "energy": 0.0}
             for n in fr.names:
                 q = c["parts"][n]
                 P, F = fr.on(n, s)
@@ -595,13 +636,16 @@ def check(step):
                 if q["type"] in ("fastener", "bearing", "seal", "spring", "purchased", "electrical"):
                     skipped[n] = f"{q['type']}: by its maker's data"
                     continue
+                if SOFT.search(q["material"] or ""):
+                    skipped[n] = "rubber or foam: it gives, it does not yield"
+                    continue
                 y = next((v for k, v in over.items() if fnmatch.fnmatchcase(n, k)), None)
                 mech, known = strength(q["material"], y)
                 if known is False:
                     skipped[n] = f"no strength data for {q['material']} (\"yield\": {{\"{n}\": MPa}} in loads.json)"
                     continue
                 cut = _often(load.get("often"), q["material"])
-                body = [0, 0, -float(fr.kg[fr.ix[n]]) * G] if fr.gravity else None
+                body = None if drop else [0, 0, -float(fr.kg[fr.ix[n]]) * G] if fr.gravity else None       # in a fall free_body adds the inertia itself
                 pr = printing(q["info"], q["material"])
                 if pr:
                     row.setdefault("printed", {})[n] = pr["text"] + ("" if pr["said"] else " assumed")
@@ -617,12 +661,25 @@ def check(step):
             _init(step)
             got = [guarded.attempt(_part_job, j[5]) for j in jobs]
         failed = False
+        for (row, *_), r in zip(jobs, got):
+            if "drop" in row:
+                row["drop"]["energy"] += r.get("energy") or 0.0
+        for row in out:
+            d = row.get("drop")
+            if d and d["energy"] > 0:                         # m g h = energy at the unit force x (force / unit)2
+                d["times"] = math.sqrt(d["kg"] * G * d["m"] * 1000 / d["energy"])
+                d["N"] = round(d["times"] * UNIT)
+                for p in row["parts"]:                        # the screws, judged before
+                    p.update(factor=round(p["factor"] / d["times"], 2), axial_N=round(p["axial_N"] * d["times"]), shear_N=round(p["shear_N"] * d["times"]))
         for (row, n, mech, cut, known, _), r in zip(jobs, got):
             if r.get("error") or r.get("not"):
                 skipped[n] = r.get("error") or r["not"]
                 failed |= bool(r.get("error"))
                 continue
             allow = mech[2] * cut
+            if "drop" in row:
+                k = row["drop"].get("times", 1.0)
+                r = {**r, "peak": r["peak"] * k, "bend": r["bend"] * k, "buckles": r["buckles"] / k if r.get("buckles") else None}
             fac, lean = allow / max(r["peak"], 1e-6), r.get("buckles")
             row["parts"].append({"part": n, "factor": round(min(fac, lean or fac, 999), 2), **({"buckles": round(lean, 2)} if lean and lean < fac else {}), "MPa": round(r["peak"], 1), "allow_MPa": round(allow, 1),
                                  "at": core.r(r["at"], 1), "bend_mm": round(r["bend"], 3), "voxel": round(r["voxel"], 2),
@@ -651,7 +708,7 @@ def text(r, limit=6):
         return ["loads: " + r["missing"]]
     L = []
     for x in r["loads"]:
-        head = f"loads: {x['kind']} \"{x['name']}\""
+        head = f"loads: {x['kind']} \"{x['name']}\"" + (f" ({x['drop']['kg']:.2g} kg from {x['drop']['m']:g} m: about {x['drop']['N']} N)" if (x.get("drop") or {}).get("N") else "")
         if x["free"]:
             for s in x["slips"][:3]:
                 L.append(f"{head}: {s['a']} slides on {s['b']}, held by friction alone: {s['need_N']} N along the face, it holds {s['has_N']} N"

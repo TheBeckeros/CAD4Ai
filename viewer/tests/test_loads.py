@@ -131,6 +131,35 @@ def test_printed():
     assert loads.printing({}, "S235") is None and loads.printing({"process": "SLS print"}, "PA12") is None
 
 
+def test_fall():
+    """A steel bar falls on its end: the force of a spring that takes up m g h; twice the height is 1.41 times the force."""
+    bar = cq.Workplane().box(20, 20, 300)
+    rows = [{"name": f"{h} m", "on": "BAR", "at": "zmin", "drop_m": h} for h in (0.5, 1.0)]
+    r = loads.check(model("bar", {"BAR": bar}, {"BAR": {"material": "S235"}}, {"loads": rows}))
+    a, b = (x["drop"]["N"] for x in r["loads"])
+    near(b / a, math.sqrt(2), 0.01, "twice the height")
+    m, c = 0.02 * 0.02 * 0.3 * 7850, 300 / (3 * 210000 * 400)          # struck at one end and stopped by its own mass: c = l / 3EA
+    near(a, math.sqrt(2 * m * 9.81 * 500 / c), 0.1, "force of the fall")
+    assert "from 0.5 m" in " ".join(loads.text(r))
+    # a case of two halves glued together, landing on its lower one: the upper mass goes through the joint, nothing flies away
+    two = {"LOW": cq.Workplane().box(60, 60, 20), "TOP": cq.Workplane().box(60, 60, 20).translate((0, 0, 20))}
+    spec = {"joined": ["LOW + TOP"], "loads": [{"name": "corner", "on": "LOW", "at": [30, 30, -10], "drop_m": 1, "kind": "MISHAP"}]}
+    x = loads.check(model("two", two, {n: {"material": "PETG", "process": "SLS print"} for n in two}, spec))["loads"][0]
+    assert not x["free"] and {p["part"] for p in x["parts"]} == {"LOW", "TOP"} and x["drop"]["N"] > 100, x
+
+
+def test_rubber():
+    """A rubber pad beside a steel post under one plate: the post carries, the pad is not judged as if it were steel."""
+    parts = {"BASE": cq.Workplane().box(100, 40, 10), "POST": cq.Workplane().box(10, 40, 20).translate((-30, 0, 15)), "PAD": cq.Workplane().box(10, 40, 20).translate((30, 0, 15)),
+             "PLATE": cq.Workplane().box(100, 40, 10).translate((0, 0, 30))}
+    info = {**{n: {"material": "S235"} for n in ("BASE", "POST", "PLATE")}, "PAD": {"material": "NBR"}}
+    m = model("pad", parts, info, {"hold": ["BASE zmin"], "joined": ["BASE + POST", "POST + PLATE"], "loads": [{"name": "press", "on": "PLATE", "at": [-30, 0, 35], "spread": 15, "N": [0, 0, -1000]}]})
+    r = loads.check(m)
+    assert "rubber" in r["not_judged"]["PAD"] and not r["loads"][0]["free"]
+    near({p["part"]: p for p in r["loads"][0]["parts"]}["POST"]["MPa"], 1000 / 400, 0.5, "all of it through the post")
+    assert loads.printing({}, "PC/ABS") is None and loads.printing({}, "ABS")["shell"] > 0          # a moulded blend is no print
+
+
 def test_joint_turns():
     """A lever on a pin turns under a force unless its joint is held."""
     pin, lever = cyl(10, -20, 20), cq.Workplane().box(10, 100, 20).translate((0, 40, 0)).cut(cyl(10, -10, 10))

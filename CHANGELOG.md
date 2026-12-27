@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.47.0] - 2026-12-27
+
+It falls.
+
+### Added
+- **A fall as a load**: `"drop_m": 0.8` with the side or corner it lands on. The force follows from the energy of the fall and how much the parts
+  give, the stress in every part and screw from that force.
+
+### Changed
+- `loads` solves thin shells nine times faster (48.8 s to 5.5 s for a 150 mm case with 2 mm walls); larger ones got no answer at all before.
+
+### Fixed
+- Rubber and foam were as stiff as steel in `loads` and took the load of the parts beside them.
+- A moulded PC/ABS part was taken for a filament print.
+
 ## [3.46.0] - 2026-12-27
 
 As it is really made.
