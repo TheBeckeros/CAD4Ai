@@ -87,6 +87,30 @@ def _drop(f):
         pass
 
 
+_own = None
+
+
+def _draw_own(items, cams, size, flat=False):
+    """`draw` by cadtools/_raster.py; None where numba is missing."""
+    global _own
+    try:
+        from .. import _raster
+    except ImportError:
+        _own = False
+        return None
+    _own = True
+    items = [(np.asarray(p, float), np.asarray(t), c) for p, t, c in items if len(t)]
+    tri = np.concatenate([p[t] for p, t, _ in items]) if items else np.zeros((0, 3, 3))
+    count = [len(t) for _, t, _ in items]
+    rgb = np.repeat(np.array([c for _, _, c in items], float).reshape(-1, 3), count, 0)
+    group = np.repeat(np.arange(len(items)), count)
+    out = []
+    for cam in cams:
+        d, u = _unit(cam["dir"]), _unit(cam["up"])
+        out.append(_raster.picture(tri, rgb, group, np.cross(u, d), u, d, np.asarray(cam["center"], float), cam["half_h"], size, flat))
+    return out
+
+
 def _draw_plain(items, cams, size, flat=False):
     """`draw` without a graphics driver: matplotlib paints the triangles from the back to the front (slow on a big
     model, no edges)."""
@@ -122,6 +146,10 @@ def _draw_plain(items, cams, size, flat=False):
 def draw(items, cams, size, flat=False):
     """One picture (numpy HxWx3) per camera of `items` [(points Nx3, triangles Mx3, rgb)]. `flat`: the exact colours on
     black, no light and no edges (an ID picture)."""
+    if _own is None or _own:                                   # our own depth buffer: right, quick, and no graphics driver to go down with
+        got = _draw_own(items, cams, size, flat)
+        if got is not None:
+            return got
     if not can_vtk():
         return _draw_plain(items, cams, size, flat)
     import vtk

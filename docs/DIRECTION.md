@@ -1,6 +1,6 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.50.0 -->
+<!-- reviewed: 3.51.0 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
@@ -53,7 +53,7 @@ Every doubt is decided by four principles:
 | 3.45 | It can be made, it does not bite | the process belongs to the part: what stops it, set-ups, operations, printed fits; gaps that a motion closes on a finger (ideas from Claude 3D Builds) |
 | 3.46 | As it is really made | work steps with a picture of every set-up; prints judged with walls, infill and layers; snap fits for three printers |
 | 3.47 | It falls | the force of a fall from its energy and how much the design gives; thin shells solved 9x faster; a page with the stress on the part that gives first (3.48); a first list of loads drafted from the model (3.49) |
-| 3.50 | One guide | everything to build a design by in one file, put together from bom, work, assembly and loads |
+| 3.50 | One guide | everything to build a design by in one file, put together from bom, work, assembly and loads; pictures without a graphics driver (3.51) |
 
 **The pattern (use it to predict):** every stage built a capability, then found it was not USED - the tables in 0 of
 102 models, the review loop never run, 17 of 49 commands untouched for 90 days, lessons left in scratch folders. The

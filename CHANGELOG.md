@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.51.0] - 2026-12-27
+
+Pictures that cannot go down.
+
+### Changed
+- **`views`, `scan`, `work`, `guide` and `loads --out` draw with a renderer of their own** (a compiled depth buffer): no graphics driver is needed any
+  more, with outlines, 0.2 s for 96 000 triangles. The old way round a missing driver took 2.7 s and could show a part behind another one in front.
+
+### Fixed
+- The test of the picture scan had been skipped without a word wherever the driver failed; it runs everywhere now.
+
 ## [3.50.0] - 2026-12-27
 
 One guide to build it by.
