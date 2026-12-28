@@ -6,7 +6,7 @@
 | `models/frezka/`, `models/legpress/` | big models: speed (`frezka/bench.py`, `cycle/`) and what the checks say about a real design |
 | `models/dum/` | container house (~2000 parts): the script and its libraries, a big real model |
 | `change_speed/` | from a change of a script to the picture; frames of the viewer with a section (the house, real graphics card) |
-| `trials/` | eight designs made with the tools, every check run on them, with what they have to be told and how long it takes |
+| `trials/` | nine designs made with the tools, every check run on them, with what they have to be told and how long it takes |
 | `retrace/` | how many foreign parts come back as a script that gives the same solid, and how many of its sizes can be changed |
 | `effect/` | does a version change how Claude works: rates per 1000 tool calls from the transcripts on this PC |
 | `cycle/`, `motion_speed/`, `sc_chains/` | measuring scripts with their README: edit cycle, motion search, SolidCraft energy chains |

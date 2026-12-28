@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.67.3] - 2026-12-28
+
+### Changed
+- The first collision check of a middle-sized model is a third faster (115 parts: 17.9 to 11.6 s): as many worker processes as the work pays for, not one
+  for every core.
+
 ## [3.67.2] - 2026-12-28
 
 ### Added

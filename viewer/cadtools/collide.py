@@ -389,7 +389,9 @@ def check(step, limit=0.5, names=None, parallel=True):
         got = None
         if parallel and (len(todo) > 8 or slow or risky) and core.spawn_safe():
             single = slow or risky
-            n = max(1, min(len(todo) if single else len(todo) // 4, (os.cpu_count() or 2) - 1, 6 if len(todo) <= 24 else 99))
+            # a worker costs some seconds to start (the kernel, the model) and they slow each other down: 262 pairs took 11.6 s with 5 of them,
+            # 14.7 with 3 and 17.9 with 15; a pair is about 0.08 s
+            n = max(1, min(len(todo) if single else min(len(todo) // 4, 3 + len(todo) // 120), (os.cpu_count() or 2) - 1, 6 if len(todo) <= 24 else 99))
             # pairs of one part stay together (a worker reads fewer shapes), in pieces small enough to share the slow ones out
             size = 1 if single else max(4, len(todo) // (4 * n) + 1)
             chunks = [todo[i:i + size] for i in range(0, len(todo), size)]
