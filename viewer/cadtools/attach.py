@@ -116,7 +116,7 @@ def attach(step):
         g = {o: group.get(o, "FIXED") for o in owners}
         flex = {o for o in owners if FLEX.search(o) or (info.get(o) or {}).get("type") in ("cable", "hose")} | chain
 
-        guides = _guides(step)
+        guides, pivots = _guides(step), _pivots(step)
         sol = {}
         for i in core.load(step):
             sol.setdefault(i.owner, []).append(i)
@@ -136,7 +136,9 @@ def attach(step):
             touches: hinge leaves, frame stops, rails. Generic, no names; a fastener across the groups still counts.
             Only this direction: a FIXED part riding on a moving one stays a fault (misgroup)."""
             if "fastener" in ((info.get(a) or {}).get("type"), (info.get(b) or {}).get("type")):
-                return False
+                x, y = (a, b) if g[a] in moving else (b, a)     # but the pin a joint turns on lies on its axis: that is the interface
+                pin = x if (info.get(x) or {}).get("type") == "fastener" else y
+                return {g[a], g[b]} & set(pivots) != set() and any(_on_pivot(sol[pin][0], pivots[n]) for n in (g[a], g[b]) if n in pivots)
             return any(g[x] in moving and g[y] == "FIXED" for x, y in ((a, b), (b, a)))
 
         moving = _ranged(step)
@@ -161,7 +163,35 @@ def attach(step):
         return {"ok": True, "parts": len(owners), "motion": bool(group), "floating": floating, "misgroup": misgroup,
                 "cross": {k: {"n": len(v), "pairs": v[:6]} for k, v in cross.items()}, "gaps": _gaps(step, floating),
                 **({"unclear": unclear, "again": True} if unknown else {})}
-    return core.cached(step, "attach", "v4", go)
+    return core.cached(step, "attach", "v5", go)
+
+
+def _pivots(step):
+    """{joint name: (point, unit axis)} of the joints that turn."""
+    try:
+        with open(core.side_base(step) + ".motion.json", encoding="utf-8") as fh:
+            js = json.load(fh).get("joints", [])
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for j in js:
+        if j.get("type") == "revolute" and j.get("axis") and j.get("origin"):
+            n = math.sqrt(sum(x * x for x in j["axis"])) or 1.0
+            out[j["name"]] = (j["origin"], [x / n for x in j["axis"]])
+    return out
+
+
+def _on_pivot(inst, pivot):
+    """Does the part lie on the axis (a hinge pin, a shoulder screw)?"""
+    ax = _axis(inst.shape)
+    if not ax:
+        return False
+    (p, d), (o, z) = ax, pivot
+    if abs(abs(sum(a * b for a, b in zip(d, z))) - 1) > 1e-3:
+        return False
+    w = [a - b for a, b in zip(p, o)]
+    t = sum(a * b for a, b in zip(w, z))
+    return math.dist(w, [t * c for c in z]) < 0.3
 
 
 def _ranged(step):
@@ -234,6 +264,7 @@ def _axis(shape):
     return (best[1], best[2]) if best else None
 
 
+COTTER = re.compile(r"ISO ?1234|DIN ?94(?!\d)|cotter|split.?pin|z[áa]vla[čc]k", re.I)
 LOCKWASHER = re.compile(r"DIN ?5406|(?:^|_)MB\d|tab.?washer|DIN ?93(?!\d)|DIN ?463|DIN ?432", re.I)
 LOCKNUT = re.compile(r"DIN ?981|(?:^|_)KM\d", re.I)
 STUD = re.compile(r"DIN 9(?:38|39|40|76)|DIN 835|stud|THREADED.?ROD|závitov", re.I)
@@ -410,6 +441,8 @@ def access(step):
                     continue
             if SETSCREW.search(label(o)):
                 kind = "special"   # a set screw on a shaft flat: the axial pull test cannot judge it (retain does)
+            elif any(COTTER.search(label(h[0])) for h in hits):
+                kind = "special"   # its split pin is bent straight and pulled out first
             elif any(LOCKWASHER.search(label(h[0])) for h in hits) or LOCKNUT.search(label(o)):
                 kind = "special"   # lock nut behind a tab washer / in a keyway: bend the tab, then unscrew
             stuck.append({"part": o, "kind": kind, "hits": [{"part": h[0], "after_mm": h[1]} for h in hits]})
@@ -417,7 +450,7 @@ def access(step):
                             "order": sum(s["kind"] == "order" for s in stuck),
                             "special": sum(s["kind"] == "special" for s in stuck), "stuck": stuck,
                             "recomputed": len(todo)}, mark)
-    return core.cached(step, "access", "v6", go)
+    return core.cached(step, "access", "v7", go)
 
 
 ACC_PARTS_V = 1

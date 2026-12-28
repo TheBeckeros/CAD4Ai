@@ -400,3 +400,68 @@ def _torsion(d, D, n, loads, legs, material, cycles, over, inside, outer, length
         s.why.append(f"D/d = {s.w:.3g}: coils are wound between 4 and 16")
     s.why += _room(D, d, None, inside, outer)
     return s
+
+
+class Balance:
+    """What balance() found: .spring, .hook (height of its fixed end above the pivot), .arm (its end on the arm from the pivot), .left [Nmm] that friction
+    has to hold, .rows [(angle, weight, spring, what is left)]."""
+
+    def __init__(self, **k):
+        self.__dict__.update(k)
+
+    def text(self):
+        s = self.spring
+        lo, hi = min(r[4] for r in self.rows), max(r[4] for r in self.rows)
+        return (f"{s.text()}\n  balance: hooked {self.hook:g} mm above the pivot and {self.arm:g} mm out on the arm it is {lo:.0f} .. {hi:.0f} mm long; "
+                f"at most {self.left / 1000:.3g} of {self.weight / 1000:.3g} Nm is left for the friction of the joint (give it about {1.5 * self.left / 1000:.2g} Nm)")
+
+
+def balance(weight, angles, hook, arm, outer=14.0, material="SM", across=0.0, cycles=1.0):
+    """A pull spring that carries an arm or a lid in every position, as in a desk lamp. weight: the moment of the arm about its pivot when it is level
+    [Nmm] (`cad4ai effort` says it); angles: (lowest, highest) of the arm above level [deg]; hook: how high above the pivot the fixed end may be, arm: how
+    far out on the arm the other (each one number or (from, to) [mm]); across: the arm's hook beside its axis [mm]. The nearer the spring comes to one
+    that would be of no length when free, the better it balances: a high hook, a long spring, much preload."""
+    import numpy as np
+    th = np.radians(np.linspace(angles[0], angles[1], 15))
+    M = weight * np.cos(th)
+    span = lambda v, n: [float(v)] if np.isscalar(v) else np.linspace(v[0], v[1], n).tolist()  # noqa: E731
+    G, best = STEEL[material][2], None
+    rows = []
+    for d in WIRE:
+        for w in (5, 6, 7, 8, 9.5, 11, 13):
+            if d * w + d <= outer:
+                n = np.arange(8, 121, 2.0)
+                rows.append(np.c_[np.full(len(n), d), np.full(len(n), round(d * w, 2)), n])
+    if not rows:
+        raise ValueError(f"no wire makes a spring under d{outer:g}")
+    q = np.concatenate(rows)
+    d, D, n = q.T
+    R = G * d ** 4 / (8 * D ** 3 * n)
+    LH = 1.85 * D / 2 - d
+    L0 = (n + 1) * d * 1.01 + 2 * LH
+    Rm = np.array([strength(x, material) for x in d])
+    F0 = (np.minimum(.135 - .00625 * D / d, .1) * Rm) * math.pi * d ** 3 / (8 * D)          # the preload that can be wound, a little under its limit
+    K = (4 * (D / d) ** 2 - D / d - 1) / (4 * D / d * (D / d - 1))
+    Fn = np.minimum(.45 * Rm * math.pi * d ** 3 / (8 * D), .75 * Rm / (16 * D / (math.pi * d ** 3) * K + 4 / (math.pi * d * d)))
+    for h in span(hook, 9):
+        for a in span(arm, 9):
+            x, z = a * np.cos(th) - across * np.sin(th), a * np.sin(th) + across * np.cos(th)
+            L = np.hypot(x, h - z)
+            lever = h * x / L                                   # of the pull about the pivot
+            if L.min() < 1:
+                continue
+            for part in (1.0, .6, .3):                          # as much preload as it takes, or less
+                F = part * F0[:, None] + R[:, None] * (L[None] - L0[:, None])
+                left = np.abs(F * lever[None] - M[None]).max(1)
+                ok = (L0 <= L.min()) & (F.max(1) <= .97 * Fn)
+                if not ok.any():
+                    continue
+                score = np.where(ok, left + .002 * abs(weight) * d, np.inf)      # of two as good the lighter
+                k = int(score.argmin())
+                if best is None or score[k] < best[0]:
+                    best = (float(score[k]), h, a, k, part, L, F[k] * lever, float(left[k]))
+    if best is None:
+        raise ValueError("no pull spring fits between these hooks: a higher hook, one further out on the arm, or more room round it (outer)")
+    _, h, a, k, part, L, T, left = best
+    s = _extension(float(d[k]), float(D[k]), float(n[k]), float(part * F0[k]), [], [float(L.min()), float(L.max())], material, cycles, outer)
+    return Balance(spring=s, hook=round(h, 2), arm=round(a, 2), left=left, weight=weight, rows=[(round(math.degrees(t), 1), float(m), float(x), float(x - m), float(y)) for t, m, x, y in zip(th, M, T, L)])

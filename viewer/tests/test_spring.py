@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 os.environ["CAD4AI_HOME"] = tempfile.mkdtemp()
 os.environ["CAD4AI_LIVE"] = "0"
@@ -36,6 +37,12 @@ def formulas():
     assert e.ok and near(e.force(32), 3, .02) and near(e.force(42), 9, .02) and e.De <= 8, e.text()
     t = spring.torsion(M1=60, M2=160, angle=80, over=6)
     assert t.ok and near(t.R, 100 / 80, .01) and t.Di_loaded > 6.3, t.text()
+    # a desk lamp: an arm of 0.8 Nm carried from 5 to 75 degrees, less than a sixth of it left for friction
+    b = spring.balance(815, (5, 75), hook=92.5, arm=(45, 130), outer=11)
+    assert b.spring.ok and b.left < 815 / 6 and b.spring.De <= 11 and min(r[4] for r in b.rows) >= b.spring.L0 and "left for the friction" in b.text(), b.text()
+    for deg, weight, pull, left, L in b.rows[::7]:
+        x, z = b.arm * math.cos(math.radians(deg)), b.arm * math.sin(math.radians(deg))
+        assert near(L, math.hypot(x, b.hook - z), 1e-6) and near(pull, b.spring.force(L) * b.hook * x / L, .01) and near(weight, 815 * math.cos(math.radians(deg)), 1e-6)
     # what is wrong with a given one is said
     said = lambda **k: " | ".join(spring.compression(**k).why)  # noqa: E731
     assert "sets" in said(d=1, D=10, n=6, L0=60, F2=70) and "touch" in said(d=1, D=5, n=20, L0=30, L2=22.5)
@@ -110,7 +117,9 @@ def travel(m, s, t):
     spec = {"joined": [], "loads": [{"name": "rest", "kind": "USE", "on": "HOUSING", "at": "zmax", "N": [0, 0, -1], "locked": ["FLAP"]}]}
     with open(m[:-7] + ".loads.json", "w", encoding="utf-8") as f:
         json.dump(spec, f)
+    t0 = time.time()                                         # a point against a coiled wire took the kernel seconds: minutes for one model
     fr = loads.frame(m, loads.read(m))
+    assert time.time() - t0 < 25, time.time() - t0
     assert "SPRING_C" not in fr.names and set(fr.springs) == {"SPRING_C", "SPRING_T"}
     got = {q[0]: q[2].sum(0)[2] for q in fr._pushed() if abs(q[2].sum(0)[2]) > 1}
     assert near(got["PLUNGER"], s.force(32), .01) and near(got["HOUSING"], -s.force(32), .01), got

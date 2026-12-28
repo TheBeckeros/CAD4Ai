@@ -26,6 +26,8 @@ METAL = re.compile(r"s235|s355|dc0|ocel|steel|nerez|stainless|1\.4\d{3}|alu|hlin
 METAL_NAME = re.compile(r"plech|sheet|blech|metal", re.I)
 
 
+BAND = re.compile(r"belt|[řr]emen", re.I)
+NO_BAND = re.compile(r"clip|guard|cover|kryt|tension|nap[ií]n|pulley|[řr]emenic|wheel|kladk|roller|v[aá]l|clamp|buckle|p[řr]ezk|frame|holder|dr[zž][aá]k|screw|motor|housing|deck", re.I)
 COIL = re.compile(r"spring|pru[zž]in", re.I)
 NO_COIL = re.compile(r"pin(?![a-z])|kol[ií]k|washer|podlo[zž]|plunger|seat|cup|guide|rod|holder|retain|clip|(?<!sp)ring|leaf|blade|flat|disc|tal[ií][rř]|list|housing|box|cap|tube|pouzdr|dr[zž][aá]k|vod[ií]t", re.I)
 
@@ -535,6 +537,11 @@ def check(step):
                                 "text": f"{owner}: a spring that is only drawn: nobody knows its force. from cadtools import spring; spring.compression(F1=, L1=, F2=, L2=, over=, "
                                         "inside=) | extension | torsion finds the wire and the turns, .place(at, to, ends=(\"A\", \"B\")) draws it and it moves with the parts"})
                 continue
+            if BAND.search(owner) and not NO_BAND.search(owner) and "belt" not in seen and not any(info.get(k) for k in ("belt", "standard", "custom_reason")):
+                seen.add("belt")
+                out.append({"part": owner, "kind": "belt", "standard": "belt",
+                            "text": f"{owner}: a belt that is only drawn: its length may not be a whole number of teeth, or one can not buy it. from cadtools import belt; belt.timing(\"5M\", "
+                                    "[(\"PULLEY_1\", at, teeth), ..], width=15) | vee | flat: the axle distance that fits, belt and pulleys drawn, the wheels turn together"})
             lib = _is_library(owner, {k: v for k, v in info.items() if k != "custom_reason"})
             if not lib:   # features by the tables: also on a part that is custom for a reason
                 for s in sols:
@@ -572,7 +579,7 @@ def check(step):
     import hashlib
     import json
     pj = hashlib.sha1(json.dumps(core.parts_info(step), sort_keys=True, default=str).encode()).hexdigest()[:12]
-    return core.cached(step, "standard", f"v4|{pj}", go)  # a custom_reason added in parts.json counts at once
+    return core.cached(step, "standard", f"v5|{pj}", go)  # a custom_reason added in parts.json counts at once
 
 
 def text(r, limit=6):

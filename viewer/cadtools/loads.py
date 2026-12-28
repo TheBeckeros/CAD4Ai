@@ -151,6 +151,14 @@ def _samples(shape, box, target=300, least=0.35):
     return P, N, W
 
 
+def _free_form(shape):
+    """Has it surfaces that are neither flat, round nor a torus?"""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_SurfaceType as G
+    plain = (G.GeomAbs_Plane, G.GeomAbs_Cylinder, G.GeomAbs_Cone, G.GeomAbs_Sphere, G.GeomAbs_Torus)
+    return any(BRepAdaptor_Surface(f).GetType() not in plain for f in core.faces(shape))
+
+
 def _touch(a, b, ba, bb, gap=GAP):
     """Points of a's surface with b right in front of them."""
     from OCP.BRepClass3d import BRepClass3d_SolidClassifier
@@ -160,7 +168,15 @@ def _touch(a, b, ba, bb, gap=GAP):
     P, N, W = _samples(a, box)
     if not len(P):
         return P, N, W
-    c, hit = BRepClass3d_SolidClassifier(b), np.zeros(len(P), bool)
+    hit = np.zeros(len(P), bool)
+    if _free_form(b):                                         # the kernel takes seconds for one point against a coiled wire: its triangles say it
+        from . import dfm
+        V, T = core.mesh(b)
+        rays, d = dfm._Rays(np.asarray(V, float)[np.asarray(T)]), np.array([.5377, .1834, .8231])
+        for k, q in enumerate(P + gap * N):
+            hit[k] = len(rays.hits(q, d)) % 2 == 1
+        return P[hit], N[hit], W[hit]
+    c = BRepClass3d_SolidClassifier(b)
     for k, q in enumerate(P + gap * N):
         c.Perform(gp_Pnt(*q.tolist()), 1e-6)
         hit[k] = c.State() == TopAbs_IN
@@ -169,35 +185,44 @@ def _touch(a, b, ba, bb, gap=GAP):
 
 def contacts(step):
     """{"parts": {owner: {box, com, kg, solids, type, material, standard}}, "pairs": [{a, b, p, n, w, fast}]} of the model, n pointing from a into b."""
-    from . import collide
+    from . import collide, guarded
 
-    def go():
-        model = [i for i in core.load(step)]
-        info, parts = core.parts_info(step), {}
-        for i in model:
+    def go():                                                 # where they touch does not depend on what parts.json says of them
+        parts = {}
+        for i in core.load(step):
             bb, (vol, _, com) = core.bbox(i.shape), core.props(i.shape)
-            d = {**(i.info or {}), **core._info_for(info, i.owner)}
-            q = parts.setdefault(i.owner, {"box": list(bb), "vol": 0.0, "com": [0, 0, 0], "solids": 0, "type": i.type, "material": d.get("material") or "",
-                                           "standard": str(d.get("standard") or ""), "screw": collide._is_screw(i), "info": {k: d[k] for k in ("process", "print", "spring") if k in d}, "flexible": bool(i.flexible)})
+            q = parts.setdefault(i.owner, {"box": list(bb), "vol": 0.0, "com": [0, 0, 0], "solids": 0})
             q["box"] = [min(x, y) for x, y in zip(q["box"][:3], bb[:3])] + [max(x, y) for x, y in zip(q["box"][3:], bb[3:])]
             q["com"] = [(c * q["vol"] + e * vol) / max(q["vol"] + vol, 1e-9) for c, e in zip(q["com"], com)]
             q["vol"] += vol
             q["solids"] += 1
         res = collide.check(step, GAP + 0.05)
-        rows = []
+        rows, kept = [], guarded.Kept("touch", core.module_version(__name__), 12000)
         for a, b, r in collide.known_pairs(step, GAP + 0.05):
             if a.owner == b.owner or r.get("dist", 1) > GAP or a.flexible or b.flexible:
                 continue
-            p, n, w = _touch(a.shape, b.shape, core.bbox(a.shape), core.bbox(b.shape))
-            if len(p) < 3:                                    # an edge of a on a face of b: from the other side
-                p, n, w = _touch(b.shape, a.shape, core.bbox(b.shape), core.bbox(a.shape))
-                n = -n
-            if len(p):
+            key = f"{a.fp}|{b.fp}" if a.fp and b.fp else None      # two shapes where they stand: a pair that did not change is not measured again
+            at = kept.get(key) if key else None
+            if at is None:
+                p, n, w = _touch(a.shape, b.shape, core.bbox(a.shape), core.bbox(b.shape))
+                if len(p) < 3:                                # an edge of a on a face of b: from the other side
+                    p, n, w = _touch(b.shape, a.shape, core.bbox(b.shape), core.bbox(a.shape))
+                    n = -n
+                at = {"p": np.round(p, 4).tolist(), "n": np.round(n, 5).tolist(), "w": np.round(w, 5).tolist()}
+                if key:
+                    kept.put(key, at)
+            if at["p"]:
                 thread = r.get("overlap_mm3", 0) > 1e-3       # a thread or a press fit holds in every direction
-                rows.append({"a": a.owner, "b": b.owner, "p": np.round(p, 4).tolist(), "n": np.round(n, 5).tolist(),
-                             "w": np.round(w, 5).tolist(), "fast": bool(thread)})
+                rows.append({"a": a.owner, "b": b.owner, **at, "fast": bool(thread)})
         return {"ok": True, "parts": parts, "pairs": rows, **({"unverified": res["unverified"], "again": True} if res.get("unverified_n") else {})}
-    return core.cached(step, "loads_contacts", core.side_stamp(step, ".parts.json"), go)
+    r = core.cached(step, "loads_contacts", "2", go)
+    info, parts = core.parts_info(step), {}
+    for i in core.load(step):
+        if i.owner not in parts and i.owner in r["parts"]:
+            d = {**(i.info or {}), **core._info_for(info, i.owner)}
+            parts[i.owner] = {**r["parts"][i.owner], "type": i.type, "material": d.get("material") or "", "standard": str(d.get("standard") or ""), "screw": collide._is_screw(i),
+                              "info": {k: d[k] for k in ("process", "print", "spring") if k in d}, "flexible": bool(i.flexible)}
+    return {**r, "parts": parts}
 
 
 def _leaning(step):
@@ -622,7 +647,6 @@ class Frame:
             r[:, 2, 3], r[:, 2, 4] = d[:, 1], -d[:, 0]
             return r
         Ja, Jb = arms(self.a), arms(self.b)
-        nn = self.n[:, :, None] * self.n[:, None, :]
         P = self._applied(load)
         drop, a, b = "drop_m" in load, self.a, self.b
         if drop:                                              # in the air: nothing holds it, its own mass presses on the place that lands
@@ -642,8 +666,8 @@ class Frame:
         total = max(np.abs(np.concatenate([f[:, :3], f[:, 3:]])).max(), 1e-6)
         slid, free = {}, []
         for _ in range(6):
-            hard = (self.w * here * self.stiff[self.pair])[:, None, None]
-            X, u, settled = self._balance(KN * nn * hard, kt[:, None, None] * (np.eye(3) - nn) * hard, np.isin(self.pair, list(held)), Ja, Jb, f, soft)
+            hard = self.w * here * self.stiff[self.pair]
+            X, u, settled = self._balance(KN * hard, kt * hard, np.isin(self.pair, list(held)), Ja, Jb, f, soft)
             free = [self.names[k] for k in np.nonzero(np.abs(soft * u).max(1) > 0.02 * total)[0]]
             new = {} if free else self._sliding(X, kt, held, 0.02 * total)
             if not new:
@@ -671,34 +695,45 @@ class Frame:
         out[:, 3:] = -np.einsum("kij,j->ki", own, al) / L
         return out
 
-    def _balance(self, Cn, Ct, held, Ja, Jb, f, soft):
-        """(forces on a at every point, motion of the bodies, settled) with the contacts that press. Cn, Ct: stiffness across and along the
-        face; a locked joint (held) carries along the face whether its sides press or not."""
+    def _balance(self, cn, ct, held, Ja, Jb, f, soft):
+        """(forces on a at every point, motion of the bodies, settled) with the contacts that press. cn, ct [N/mm]: stiffness across and along the
+        face at every point; a locked joint (held) carries along the face whether its sides press or not."""
         nb = len(self.names)
+        # one block of 12 x 12 for each pair: its points share two bodies, and a pair whose points did not change keeps its block
+        order = np.argsort(self.pair, kind="stable")
+        cuts = np.nonzero(np.diff(self.pair[order]))[0] + 1
+        groups = []
+        for at in np.split(order, cuts):
+            if len(at):
+                a, b = int(self.a[at[0]]), int(self.b[at[0]])
+                J = np.concatenate([Ja[at], -Jb[at]], 2) if b >= 0 else Ja[at]           # (points, 3, 12 or 6)
+                groups.append((at, np.r_[6 * a:6 * a + 6, 6 * b:6 * b + 6] if b >= 0 else np.arange(6 * a, 6 * a + 6), J.reshape(-1, J.shape[2]), np.einsum("kij,ki->kj", J, self.n[at])))
+        kept = [None] * len(groups)
         # share: how much of a contact point is at work. It follows what presses, in full steps at first, then in part: points that open and
         # shut in turn (a heel on the edge of its seat) would never settle otherwise
-        share, settled = np.ones(len(self.w)), False
+        share, settled, was = np.ones(len(self.w)), False, None
+        ground = (self.b >= 0)[:, None]
         for turn in range(120):
-            K = np.zeros((nb, nb, 6, 6))
             real = np.where(share > 1e-3, share, 0)
-            C = Cn * real[:, None, None] + Ct * np.where(held, 1.0, real)[:, None, None]
-            t = np.nonzero((real > 0) | held)[0]
-            CJa, CJb = np.einsum("kij,kjl->kil", C[t], Ja[t]), np.einsum("kij,kjl->kil", C[t], Jb[t])
-            a, b = self.a[t], self.b[t]
-            np.add.at(K, (a, a), np.einsum("kji,kjl->kil", Ja[t], CJa))
-            on = b >= 0
-            np.add.at(K, (b[on], b[on]), np.einsum("kji,kjl->kil", Jb[t][on], CJb[on]))
-            ab = np.einsum("kji,kjl->kil", Ja[t][on], CJb[on])
-            np.add.at(K, (a[on], b[on]), -ab)
-            np.add.at(K, (b[on], a[on]), -ab.transpose(0, 2, 1))
-            M = K.transpose(0, 2, 1, 3).reshape(6 * nb, 6 * nb)
+            along = ct * np.where(held, 1.0, real)
+            M = np.zeros((6 * nb, 6 * nb))
+            for g, (at, ix, J, jn) in enumerate(groups):
+                if kept[g] is None or not np.array_equal(real[at], was[at]):
+                    t = along[at]
+                    B = (jn * (cn[at] * real[at] - t)[:, None]).T @ jn
+                    if t.any():
+                        B += (J * np.repeat(t, 3)[:, None]).T @ J
+                    kept[g] = B
+                M[np.ix_(ix, ix)] += kept[g]
+            was = real
             M[np.arange(6 * nb), np.arange(6 * nb)] += soft
             u = np.linalg.solve(M, f.ravel()).reshape(nb, 6)
-            d = np.einsum("kij,kj->ki", Ja, u[self.a]) - np.einsum("kij,kj->ki", Jb, u[self.b]) * (self.b >= 0)[:, None]
+            d = (Ja @ u[self.a][:, :, None])[:, :, 0] - (Jb @ u[self.b][:, :, None])[:, :, 0] * ground
             press = (d * self.n).sum(1)
             want = (self.fast | (press > 0)).astype(float)
-            X = -np.einsum("kij,kj->ki", C, d)                      # on a; b gets the opposite. Of this very step, so it is in balance
-            all_ = np.einsum("kij,kj->ki", Cn + np.where(held, 0.0, 1.0)[:, None, None] * Ct, d)
+            across, slide = press[:, None] * self.n, d - press[:, None] * self.n
+            X = -((cn * real)[:, None] * across + along[:, None] * slide)      # on a; b gets the opposite. Of this very step, so it is in balance
+            all_ = cn[:, None] * across + np.where(held, 0.0, ct)[:, None] * slide
             wrong = np.abs(all_).sum(1) @ np.abs(want - real)       # pulls that no contact gives, pushes left out
             if wrong <= 0.01 * max(np.abs(X).sum(), 1e-9):
                 settled = True

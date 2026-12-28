@@ -83,4 +83,21 @@ at = attach.attach(model("bore", {"CYL": cyl, "PISTON": cx(20, -10, 10)}, {}, sl
 assert not at["cross"] and not at["misgroup"], at
 at = attach.attach(model("plate", {"PLATE": box(10, 15, -30, 30, -30, 30), "PISTON": cx(20, -10, 10)}, {}, slide))
 assert at["cross"] or at["misgroup"], at
+
+# a hinge on a pin with a head, washer and split pin (pin_joint): the pin is the interface of the joint, and it comes out once the split pin is out
+from cadtools.parts import pin_joint  # noqa: E402
+j = pin_joint(6, grip=20, at=(-10, 0, 0), up=(-1, 0, 0), play=0.1)
+fork = j.cut(box(-10, 10, -10, 10, -40, 10).cut(box(-5, 5, -30, 30, -20, 30)))
+arm = j.cut(box(-4.9, 4.9, -8, 8, -8, 60))
+parts, info = {"FORK": fork, "ARM": arm}, {}
+for role, (code, w) in j.parts.items():
+    parts[role], info[role] = w, {"standard": code, "type": "fastener"}
+turn = [{"name": "ARM", "type": "revolute", "parts": ["ARM"], "origin": [0, 0, 0], "axis": [1, 0, 0], "min": -20, "max": 20}]
+p = model("split", parts, info, turn)
+at, acc = attach.attach(p), attach.access(p)
+assert not at["cross"] and not at["misgroup"], at
+assert acc["design"] == 0, acc
+turn[0]["origin"] = [0, 0, 30]                               # the same pin beside the axis does hold the arm
+at = attach.attach(model("beside", parts, info, turn))
+assert at["cross"], at
 print("OK")

@@ -16,9 +16,10 @@ CAD4Ai ORIENTATION - the CAD tools on this PC. How to design is your judgement; 
   circlips, seals, bearings, gears, profiles, linear guides, ball screws, motors, energy chains), `cadtools.shaft` (a shaft from
   the list of what sits on it), `cadtools.strojtab.light`
   (engineering tables: grooves, keyseats, undercuts, bearing seats, threads, pulleys), `cadtools.sheet` (bent sheet metal
-  with its flat blank), `cadtools.form` and `cadtools.subd` (soft and organic product shapes), `cadtools.prim`, `.routing`, `.layout`, `.echain`.
+  with its flat blank), `cadtools.spring`, `.belt`, `.wood` (found for a force, a ratio, a board; drawn and moving), `cadtools.form` and `cadtools.subd` (soft and organic product shapes), `cadtools.prim`, `.routing`, `.layout`, `.echain`.
 - MEASURE: `python "<CLI>" <command>` answers in short JSON; `query M "bbox P" "dist A B" "holes P" "at x,y,z"` takes many
   questions in one call. Never read files inside a .cad4ai folder as text (`summary` instead).
+  Will it work: `loads M` (carries, welds, bearings), `effort M` (force to move it), `gap M "A zmax" "B zmin"` (tolerances), `guide M` (how to build it).
 - AUTOMATIC: a failing script gets a diagnosis; an export gets validity, diff, expect(), collisions, what holds each part,
   screw access and motion reported back. Zero collisions does not prove that it works, and a check can be wrong too.
 - PLACES: what the user selects in the viewer comes with their message ("this" = that). You point back or ask with

@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.63.0] - 2026-12-28
+
+### Added
+- `spring.balance(weight, angles, hook, arm)`: a pull spring and its two hooks that carry an arm or a lid in every position, with what is left for friction.
+
+### Changed
+- `loads` solves its contacts four to five times faster with the same result, keeps the contact of every pair of parts that did not change, and does not
+  measure anything again when only parts.json changed: the checks after an export of a conveyor of 115 parts went from 85 to 15 s.
+- A session starts with the names of the new tools: springs, belts, wood, `loads`, `effort`, `gap`, `guide`.
+- A belt that is only drawn is asked about after the export, as a spring is.
+
+### Fixed
+- Any strength or tolerance check of a model with a coiled spring took minutes: points are now judged against its triangles.
+- A hinge pin kept by a split pin was reported as "can NEVER come out", and as a contact between moving groups that is no interface.
+
 ## [3.62.0] - 2026-12-28
 
 ### Added

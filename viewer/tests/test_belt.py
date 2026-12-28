@@ -13,7 +13,7 @@ os.environ["CAD4AI_LIVE"] = "0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import cadquery as cq  # noqa: E402
-from cadtools import belt, bom, collide, core, hazard, motion, native  # noqa: E402
+from cadtools import belt, bom, collide, core, hazard, motion, native, standard  # noqa: E402
 
 WHEELS = [("SMALL", (0, 0, 0), 20), ("BIG", (120, 0, 0), 50), ("IDLER", (55, 0, 34), 22, "back")]
 
@@ -64,6 +64,12 @@ def drive():
     n = hazard.check(m)                                       # open to the side: it draws a finger in; it is no wall its own wheels close on
     assert [q["belt"] for q in n["nips"]] == ["BELT"] and set(n["nips"][0]["wheels"]) == set(b.names) and not [t for t in n["traps"] if "BELT" in (t["by"], t["part"])], n
     assert any("draws a finger in" in x for x in hazard.text(n))
+    c = cq.Assembly(name="d")                                # one that is only drawn is asked about, its guard and its pulley are not
+    for k, n in enumerate(("DRAWN_BELT", "BELT_GUARD", "BELT_PULLEY")):
+        c.add(cq.Workplane(origin=(100 * k, 0, 0)).circle(30 + k).circle(28).extrude(10), name=n)
+    drawn = lambda q: [x["part"] for x in standard.check(q)["findings"] if x["kind"] == "belt"]  # noqa: E731
+    x = drawn(native.save(c, os.path.join(d, "d.cad4ai"))), drawn(m)
+    assert x == (["DRAWN_BELT"], []), x
     line = bom.bom(m)["buy"]
     assert [x["code"] for x in line] == [b.code] and b.code.startswith("Timing belt 5M 420x15"), line
     vee = belt.vee("SPZ", [("A", (0, 0, 0), 71), ("B", (250, 0, 0), 140)])
