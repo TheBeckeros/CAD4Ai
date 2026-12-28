@@ -244,8 +244,9 @@ def gear_pair(m, z1, z2, b, bore1=0.0, bore2=0.0, beta=0.0, at=(0, 0, 0)):
     c1 = f"GEAR m{m:g} z{z1} b{b:g}" + (f" d{bore1:g}" if bore1 else "") + (f" beta{beta:g}" if beta else "")
     c2 = f"GEAR m{m:g} z{z2} b{b:g}" + (f" d{bore2:g}" if bore2 else "") + (f" beta{-beta:g}" if beta else "")
     g1 = part(c1).translate(at)
-    # gear 1 has a tooth on +X; gear 2 must present a gap towards -X: half a pitch turn if z2 is even
-    rot = 180.0 / z2 if z2 % 2 == 0 else 0.0
-    rot += 180.0
+    # gear 1 has a tooth on +X; gear 2 must present a gap towards -X: its tooth 0 half a pitch beside it, for any number of teeth
+    rot = 180.0 + 180.0 / z2
     g2 = part(c2).rotate((0, 0, 0), (0, 0, 1), rot).translate((at[0] + a, at[1], at[2]))
+    for w, c in ((g1, c1), (g2, c2)):                         # what they are goes with them into parts.json
+        w._cad4ai_std = {"standard": c}
     return {"gear1": g1, "gear2": g2, "a": round(a, 4), "codes": [c1, c2]}

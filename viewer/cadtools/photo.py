@@ -16,13 +16,15 @@ import numpy as np
 
 from . import core
 
-VERSION = 2
+VERSION = 3
 VIEWS = {"hero": (-38, 20), "front": (-90, 6), "back": (90, 6), "left": (180, 6), "right": (0, 6), "top": (-90, 80), "low": (-50, 4)}
 #           roughness, metallic, transmission, coat
 FINISH = {"matte": (.62, 0, 0, 0), "satin": (.38, 0, 0, .1), "gloss": (.16, 0, 0, .6), "metal": (.32, 1, 0, 0), "brushed": (.42, 1, 0, 0),
           "chrome": (.05, 1, 0, 0), "rubber": (.85, 0, 0, 0), "glass": (.03, 0, 1, 0), "wood": (.5, 0, 0, .15)}
 BY_MATERIAL = [(r"glass|sklo|pmma|plexi", "glass", None), (r"nbr|epdm|rubber|pryž|guma|silik|tpu", "rubber", (.03, .03, .032)),
-               (r"wood|dřev|buk|dub|smrk|překliž", "wood", (.42, .24, .11)), (r"brass|mosaz", "metal", (.78, .57, .24)),
+               (r"lamino|\bltd\b", "satin", (.80, .80, .78)), (r"\bmdf|\bhdf", "matte", (.40, .27, .16)), (r"\bdtd|dřevotř|chipboard|particle", "matte", (.52, .39, .24)),
+               (r"překliž|preklizk|plywood|multiplex|\bosb", "wood", (.66, .47, .27)), (r"smrk|borov|spruce|pine|\bc24|\bkvh|\bbsh", "wood", (.66, .44, .22)),
+               (r"dub\b|oak", "wood", (.38, .23, .11)), (r"buk\b|beech", "wood", (.56, .33, .19)), (r"wood|dřev", "wood", (.46, .27, .13)), (r"brass|mosaz", "metal", (.78, .57, .24)),
                (r"copper|měď|bronz", "metal", (.80, .42, .26)), (r"alu|60[68]\d|7075|en aw", "brushed", (.80, .81, .83)),
                (r"s\d{3}|c\d{2}\b|steel|ocel|1\.\d{4}|16mn|42crmo|100cr|\b8\.8", "metal", (.56, .57, .59)),
                (r"abs|pla\b|petg|pc\b|pp\b|pa\d|asa|pom|plast", "satin", None)]
@@ -92,6 +94,27 @@ LOOKS = {
              "lights": [[-60, 32, 5, [1.6, 1.6], 420, [1, .84, .66]], [80, 30, 5, [4, 4], 90, [.75, .86, 1]], [165, 45, 5, [3, 1], 160]]}}
 
 
+def _board(P, F):
+    """(middle, the way its grain runs, the way through its thickness) of a wooden part: along its longest side, by its own flat faces."""
+    T = P[F]
+    n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    a = np.linalg.norm(n, axis=1)
+    ways = []
+    for k in np.argsort(-a)[:4000]:                              # the largest faces first
+        if a[k] <= 0 or len(ways) == 3:
+            break
+        d = n[k] / a[k]
+        if all(abs(d @ w) < .02 for w in ways):
+            ways.append(d)
+    if len(ways) == 2:
+        ways.append(np.cross(*ways))
+    ways = ways if len(ways) == 3 else list(np.eye(3))
+    s = sorted(ways, key=lambda d: float(np.ptp(P @ d)))
+    u = s[2]
+    w = s[0] - (s[0] @ u) * u
+    return (P.min(0) + P.max(0)) / 2, u, w / np.linalg.norm(w)
+
+
 def photo(step, view="hero", look="studio", size=1000, samples=256, finish=(), focus=None, out=None, bevel=0.35, noise=0.075):
     try:
         from . import trace      # sets the folder of the compiled code BEFORE numba is loaded: do not import numba here
@@ -123,6 +146,7 @@ def photo(step, view="hero", look="studio", size=1000, samples=256, finish=(), f
         BRepBndLib.AddOptimal_s(i.shape, b, False, False)
     x = b.Get()
     diag = float(np.linalg.norm(np.subtract(x[3:], x[:3])))
+    woods = {}
     parts, mats, P_, N_, F_, tm, tp, pts, n0 = [], [], [], [], [], [], [], [], 0
     for n, i in enumerate(ins):
         P, N, F = _mesh(i.shape, diag / 6000)
@@ -132,7 +156,11 @@ def photo(step, view="hero", look="studio", size=1000, samples=256, finish=(), f
         w = next((v for k, v in sorted(want.items(), key=lambda q: -len(q[0])) if i.owner.startswith(k)), inf.get("finish"))
         kind, rgb = _finish(w, i.material, col.get(i.name) or col.get(i.owner), inf.get("type") in ("fastener", "bearing"))
         rough, metal, trans, coat = FINISH[kind]
-        row = [*map(float, rgb[:3]), rough, metal, trans, coat, 1.0 if kind == "wood" else 0.0]
+        row = [*map(float, rgb[:3]), rough, metal, trans, coat, 0.0]
+        if kind == "wood":
+            row[7] = 2.0 if re.search(r"překliž|preklizk|plywood|multiplex", i.material or "", re.I) else 1.0
+            woods[len(mats)] = (row, _board(P, F))
+            row = [*row, n]                                      # every board its own
         if row not in mats:
             mats.append(row)
         P_.append(P)
@@ -141,6 +169,8 @@ def photo(step, view="hero", look="studio", size=1000, samples=256, finish=(), f
         n0 += len(P)
         tm.append(np.full(len(F), mats.index(row)))
         tp.append(np.full(len(F), n))
+        if kind == "wood":
+            row.pop()
         pts.append(P[:: max(1, len(P) // 400)])
         parts.append(i.name)
     k = 2.0 / diag                                              # the scene is about 2 units big, its foot at the origin
@@ -149,7 +179,10 @@ def photo(step, view="hero", look="studio", size=1000, samples=256, finish=(), f
     L, a = LOOKS[look], math.radians(az)
     height = (x[5] - x[2]) * k
     fp, fn, ff = _backdrop(a)
-    mats.append([*L["floor"], .55, 0, 0, 0, 0])
+    for j, (_, (o, u, w)) in woods.items():                     # where its grain runs, in the scene
+        mats[j] = [*mats[j][:8], *((o - c0) * k), *u, *w, 1 / k, 1.7 * j + 1]
+    mats = [m + [0.0] * (19 - len(m)) for m in mats]
+    mats.append([*L["floor"], .55] + [0] * 15)
     F = np.vstack([np.vstack(F_), ff + len(P)])
     N = np.vstack([np.vstack(N_), fn])
     tm = np.concatenate([*tm, np.full(len(ff), len(mats) - 1)])

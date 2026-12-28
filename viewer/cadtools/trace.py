@@ -323,9 +323,24 @@ def _render(W, H, spp, cam, box, ref, V, N, tm, tp, mats, glass, lights, sky, fl
                     dim += 3
                     for k in range(3):
                         rgb[k] = m[k]
-                    if m[7] > 0:      # wood: soft rings along the longest way of the part
-                        g = 9 * math.sqrt((py * 3 + .13 * math.sin(3 * px)) ** 2 + (pz * 3 + .1 * math.sin(4 * px + 1)) ** 2) + .8 * math.sin(2.3 * px)
-                        f = .62 + .38 * (g % 1.0) + .1 * math.sin(60 * py + 3 * math.sin(9 * px))
+                    if m[7] > 0:      # wood, in the part's own way [mm]: la along it, lb across, lc through its thickness; every part from another log
+                        qx, qy, qz, big = (px - m[8]) * m[17], (py - m[9]) * m[17], (pz - m[10]) * m[17], m[18]
+                        la = qx * m[11] + qy * m[12] + qz * m[13]
+                        lc = qx * m[14] + qy * m[15] + qz * m[16]
+                        ux, uy, uz = m[12] * m[16] - m[13] * m[15], m[13] * m[14] - m[11] * m[16], m[11] * m[15] - m[12] * m[14]
+                        lb = qx * ux + qy * uy + qz * uz
+                        fib = .025 * math.sin(2.1 * lb + 4 * math.sin(.021 * la + big)) + .02 * math.sin(5.3 * lb + 1.7 * lc + 3 * math.sin(.013 * la))
+                        if m[7] > 1.5 and abs(nx * m[14] + ny * m[15] + nz * m[16]) < .5:      # the edge of plywood: its veneers
+                            g = (lc / 1.4) % 2.0
+                            f = .98 if g < 1 else .7
+                        elif m[7] > 1.5:                                                       # its face: a veneer peeled off a log, broad waves
+                            g = lb / 26 + 1.1 * math.sin(la / 210 + big) + .55 * math.sin(lb / 43 + la / 390 + 2 * big) + .15 * math.sin(la / 47)
+                            f = .97 - .13 * (g % 1.0) ** 2
+                        else:                                                                  # sawn: rings round a pith beside the board, a little askew
+                            wb, wc = lb - 23 * math.sin(big), lc + 55 + 25 * math.sin(3 * big) + .035 * la + 3 * math.sin(la / 130 + big)
+                            g = math.sqrt(wb * wb + wc * wc) / 4.6 + .35 * math.sin(la / 90 + 2 * big) + .2 * math.sin(lb / 11 + la / 60)
+                            f = 1.02 - .38 * (g % 1.0) ** 3
+                        f += fib
                         for k in range(3):
                             rgb[k] *= f
                     if m[5] > 0:      # glass: mirror or refract
@@ -522,7 +537,7 @@ def agx(rgb):
     x = np.clip((x + 12.47393) / (4.026069 + 12.47393), 0, 1)
     y = 15.5 * x ** 6 - 40.14 * x ** 5 + 31.96 * x ** 4 - 6.868 * x ** 3 + .4298 * x ** 2 + .1191 * x - .00232
     l = (y @ [.2126, .7152, .0722])[..., None]
-    y = np.maximum(y, 0) ** 1.18
+    y, l = np.maximum(y, 0) ** 1.18, np.maximum(l, 0)
     y = l ** 1.18 + 1.18 * (y - l ** 1.18)
     B = np.array([[1.19687900512017, -.0980208811401368, -.0990297440797205], [-.0528968517574562, 1.15190312990417, -.0989611768448433],
                   [-.0529716355144438, -.0980434501171241, 1.15107367264116]])
@@ -535,11 +550,12 @@ def warm():
     F = np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
     cam = np.array([3, 3, 3, -.7, .7, 0, -.4, -.4, .8, -.58, -.58, -.58, .2, .15], float)
     lamp = np.array([[0, 0, 5, 1, 0, 0, 0, 1, 0, 0, 0, -1, 1, 1, 5, 5, 5]], float)
-    render(P, P, F, np.zeros(4, int), np.zeros(4, int), np.array([[.5, .5, .5, .5, 0, 0, 0, 0]], float), cam, lamp, np.ones(3), (16, 12), 16)
+    render(P, P, F, np.zeros(4, int), np.zeros(4, int), np.array([[.5, .5, .5, .5] + [0] * 15], float), cam, lamp, np.ones(3), (16, 12), 16)
 
 
 def render(P, N, F, tri_mat, tri_part, mats, cam, lights, sky, size, samples, bevel=0.0, floor_mat=-1, exposure=0.0, noise=0.08, seconds=40):
-    """P, N: points and normals, F: triangles, mats: rows [r, g, b, rough, metal, glass, coat, wood], cam: _camera(), lights: _light() rows.
+    """P, N: points and normals, F: triangles, mats: rows [r, g, b, rough, metal, glass, coat, wood (2 = plywood), 3 its origin, 3 its long way, 3 through its thickness, mm per unit, a number of
+    its own], cam: _camera(), lights: _light() rows.
     Goes on in rounds until the mean noise is below `noise`, `samples` are reached or the time is up. -> (8-bit image, info)"""
     import time
     t0 = time.time()

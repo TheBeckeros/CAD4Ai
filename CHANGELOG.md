@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.61.0] - 2026-12-28
+
+### Added
+- **Bearings, keys and gears are judged in the load path**: `loads` says what every bearing carries across and along its axis, its static safety and, with
+  `"rpm"` (and `"hours"`), its life by ISO 281; the pressure of a parallel key on its hub; the root and flanks of the teeth of library gears in mesh.
+  Teeth push along the line of action, so shafts and bearings get the textbook forces.
+- **Library gears in mesh turn together by themselves** (`cadtools/geartrain.py`): the ratio and sense are found from where they stand, trains too.
+- Photographs: every wooden part has its own grain along its longest side, plywood shows its veneers on the edge; spruce, oak, beech, MDF and laminated
+  board have their colours.
+
+### Fixed
+- `gear_pair` turned a second gear with an odd number of teeth tooth against tooth.
+
 ## [3.60.0] - 2026-12-28
 
 Found by designing a plywood cabinet with the tools.

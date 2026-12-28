@@ -288,6 +288,34 @@ def test_file():
     assert math.isclose(loads._often("thousands", "S235"), 0.5) and loads._often("sustained", "PETG") < 1
 
 
+def test_bearings_and_keys():
+    """A shaft in two ball bearings pulled off the middle: the lever says what each carries, ISO 281 its life; a key presses on its hub."""
+    from cadtools.shaft import shaft
+    s = shaft([("bearing", "6204"), ("d", 26, 100), ("bearing", "6204"), ("hub", 17, 30)])
+    assert len(s.stations) == 4
+    zb = [q for q in s.stations if "bearing" in q[2]]
+    hub = next(q for q in s.stations if "hub" in q[2])
+    c = [(q[0] + q[1]) / 2 for q in zb]
+    ring = lambda q: cq.Workplane(origin=(0, 0, q[0])).rect(80, 80).extrude(q[1] - q[0]).cut(cq.Workplane(origin=(0, 0, q[0] - 1)).circle(23.5).extrude(60))  # noqa: E731
+    wheel = cq.Workplane(origin=(0, 0, hub[0])).circle(30).circle(8.5).extrude(hub[1] - hub[0])
+    parts = {"SHAFT": s.body, "H1": ring(zb[0]), "H2": ring(zb[1]), "WHEEL": s.hubs[0].cut_hub(wheel)}
+    info = {n: {"material": "S235"} for n in parts} | {"SHAFT": {"material": "C45"}}
+    for n, (code, w) in s.parts.items():
+        parts[n] = w
+        info[n] = {"standard": code, "type": "bearing" if "BEAR" in n else "purchased"}
+    pull = {"name": "belt", "on": "WHEEL", "at": "xmax", "N": [-1000, 0, 0], "locked": ["all"], "rpm": 1000, "hours": 5000}
+    turn = {"name": "torque", "on": "WHEEL", "at": "zmax", "Nm": [0, 0, 20], "locked": ["all"]}
+    r = loads.check(model("bearings", parts, info, {"hold": ["H1 ymin", "H2 ymin"], "joined": ["SHAFT + WHEEL press"], "loads": [pull, turn]}))
+    p = {x["part"]: x for x in r["loads"][0]["parts"] if x.get("bearing")}
+    at = (hub[0] + hub[1]) / 2
+    near(p["BEARING_2"]["radial_N"], 1000 * (at - c[0]) / (c[1] - c[0]), .1, "the bearing beside the wheel")
+    near(p["BEARING_1"]["radial_N"], 1000 * (at - c[1]) / (c[1] - c[0]), .15, "the far one")
+    b = p["BEARING_2"]
+    near(b["life_h"], (b["C"] / b["radial_N"]) ** 3 * 1e6 / 60000, .02, "ISO 281")
+    assert b["factor"] < b["C0"] / b["radial_N"] and "h of life of 5000 wanted" in loads._one(b), b
+    assert not any(x.get("bearing") and "life_h" in x for x in r["loads"][1]["parts"])        # no speed said, no life made up
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):

@@ -130,6 +130,20 @@ def specs(step):
             sp.setdefault("axis", axis)
             if wheel != first and first in groups:
                 sp.setdefault("drive", {"part": first, "ratio": ratio})
+    turning = {o: v for o, v in groups.items() if v[1]["type"] == "rotate"}
+    if len(turning) > 1 and any(str((v or {}).get("standard") or "").upper().startswith("GEAR") for v in info.values()):
+        from . import geartrain
+        every = sorted({i.owner for i in core.load(step)})
+        with_ = {o: [o] + [p for p in every for w in [v[1].get("with") or []] if p != o and _hit(p, [w] if isinstance(w, str) else list(w))] for o, v in turning.items()}
+        try:
+            mesh, axes = geartrain.drives(step, with_)        # library gears in mesh turn together, with nothing said about it
+        except Exception:  # noqa: BLE001 - then each turns by itself
+            mesh, axes = {}, {}
+        for o, ax in axes.items():
+            groups[o][1].setdefault("axis", ax)
+        for o, (by, ratio) in mesh.items():
+            if not groups[o][1].get("drive"):
+                groups[o][1]["drive"] = {"part": by, "ratio": ratio}
     # a part another moving part carries ("with") moves with it, even when its name inherits the motion key
     # by prefix (key "DOOR" also matches "DOOR_LEAF")
     carried = set()

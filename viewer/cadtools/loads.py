@@ -11,6 +11,7 @@ at      a side of the part ("zmax"), or a point of the model; "spread" mm round 
 N       [x, y, z] in newtons; "kg" = a weight; "Nm" = a torque vector. The realistic peak, no safety factor in it.
 drop_m  instead of a force: it falls from this height [m] and lands on that place, on a hard floor. The force follows from the energy of
         the fall and how much the parts give; a softer floor is kinder, so it is an upper estimate
+rpm, hours   how fast the shafts turn under this load, and how long they should: the life of the ball bearings (ISO 281)
 locked  motion joints that are held during this load; "often": "sustained" | "thousands"
 yield   {"PART*": MPa} for a material without strength data
 A printed part is judged with its walls, infill and layers: parts.json "print": {"walls": 3, "infill": 40, "up": [0, 0, 1]}, else 2 walls and 15 %.
@@ -61,7 +62,7 @@ def read(step):
         raise ValueError(f"{os.path.basename(f)}: a list \"loads\" is missing")
     for k, x in enumerate(d["loads"], 1):
         x.setdefault("name", f"load {k}")
-        bad = sorted(set(x) - {"name", "kind", "on", "at", "spread", "N", "kg", "Nm", "locked", "often", "margin", "why", "drop_m", "guess"})
+        bad = sorted(set(x) - {"name", "kind", "on", "at", "spread", "N", "kg", "Nm", "locked", "often", "margin", "why", "drop_m", "guess", "rpm", "hours"})
         if bad:
             raise ValueError(f"{x['name']}: unknown key {', '.join(bad)}")
         if not x.get("on") or not any(q in x for q in ("N", "kg", "Nm", "drop_m")):
@@ -345,6 +346,87 @@ def _pin_stress(q, d, P, F):
         s = math.hypot(M / (math.pi * d ** 3 / 32), math.sqrt(3) * V / (math.pi * d * d / 4))
         if s > worst[0]:
             worst = (s, float(V), float(M), mid + c * ax)
+    return worst
+
+
+KEYS = re.compile(r"DIN ?6885|ISO ?77[34]|[ČC]SN ?02 ?25", re.I)
+# ISO 281, deep groove ball bearings, usual clearance: Fa / C0 -> (e, Y), X = 0.56
+AXIAL = ((0.014, 0.19, 2.30), (0.028, 0.22, 1.99), (0.056, 0.26, 1.71), (0.084, 0.28, 1.55), (0.11, 0.30, 1.45), (0.17, 0.34, 1.31), (0.28, 0.38, 1.15), (0.42, 0.42, 1.04), (0.56, 0.44, 1.00))
+
+
+def _bearing(q, P, F, load, margin):
+    """What a rolling bearing carries: {radial N, axial N, and for a ball bearing of the tables its static safety and its life}."""
+    lo, hi = np.array(q["box"][:3]), np.array(q["box"][3:])
+    k = int(np.argmin(hi - lo)) if min(hi - lo) < .9 * np.median(hi - lo) else int(np.argmax(hi - lo))      # its width is the smallest size
+    mid, ax = (lo + hi) / 2, np.eye(3)[k]
+    r = np.linalg.norm((P - mid) - np.outer((P - mid) @ ax, ax), axis=1)
+    D = float(np.delete(hi - lo, k).mean())
+    from .strojtab import light as st
+    try:
+        b = st.bearing(re.split(r"[-\s](?:2?RS|2?Z|2?RSR|C[234])", q["standard"].strip(), maxsplit=1, flags=re.I)[0])
+    except (LookupError, ValueError):
+        b = None
+    inner = r < ((b["d"] + b["D"]) / 4 if b else .35 * D)
+    G = F[inner].sum(0) if inner.any() else np.zeros(3)      # through the inner ring, the outer one gives it back
+    Fa = abs(float(G @ ax))
+    Fr = float(np.linalg.norm(G - (G @ ax) * ax))
+    out = {"radial_N": round(Fr), "axial_N": round(Fa)}
+    if not b or not b.get("C"):
+        return out
+    P0 = max(Fr, .6 * Fr + .5 * Fa, 1e-6)
+    out.update(C=b["C"], C0=b["C0"], factor=round(min(999.0, b["C0"] / P0), 2))
+    if load.get("rpm"):
+        x = Fa / b["C0"]
+        e, Y = np.interp(x, [a[0] for a in AXIAL], [a[1] for a in AXIAL]), np.interp(x, [a[0] for a in AXIAL], [a[2] for a in AXIAL])
+        P_ = max(Fr if Fa <= e * Fr else .56 * Fr + Y * Fa, 1e-3)
+        out["life_h"] = round(min(1e7, (b["C"] / P_) ** 3 * 1e6 / (60 * float(load["rpm"]))))
+        if load.get("hours"):                                # the life counts like a strength: a bearing at its limit has just the margin
+            out["factor"] = round(min(out["factor"], margin * (out["life_h"] / float(load["hours"])) ** (1 / 3)), 2)
+            out["wants_h"] = float(load["hours"])
+    return out
+
+
+def _teeth(fr, s, step, load, drop):
+    """The teeth of library gears in mesh under this load: the weaker root, and the flanks when they run for long."""
+    out = []
+    if drop or not any(q["standard"].upper().startswith("GEAR") for q in fr.c["parts"].values()):
+        return out
+    from . import geartrain
+    pairs, g = geartrain.meshes(step)
+    for a, b in pairs:
+        F = sum((s["X"][fr.pair == k].sum(0) for k, p in enumerate(fr.pairs) if {p["a"], p["b"]} == {a, b}), np.zeros(3))
+        F = float(np.linalg.norm(F)) * math.cos(math.radians(20))
+        if F < 1:
+            continue
+        m = [strength(fr.c["parts"][n]["material"]) for n in (a, b)]
+        if any(k is False for _, k in m):
+            continue
+        t = geartrain.teeth(g[a], g[b], F, [x[0][0] for x in m])
+        fac = [x[0][2] * _often(load.get("often"), fr.c["parts"][n]["material"]) / r for n, x, r in zip((a, b), m, t["root"])]
+        k = int(np.argmin(fac))
+        row = {"part": (a, b)[k], "with": (a, b)[1 - k], "tooth": round(t["root"][k], 1), "Ft_N": round(t["Ft"]), "flank_MPa": round(t["flank"]), "factor": round(min(999.0, fac[k]), 2)}
+        if load.get("often") == "thousands" and min(x[0][0] for x in m) > 1e5:       # pitting of steel flanks: about 1.25 of the yield strength, not hardened
+            lim = 1.25 * min(x[0][2] for x in m)
+            row.update(flank_allows=round(lim), factor=round(min(row["factor"], (lim / t["flank"]) ** 2), 2))
+        out.append(row)
+    return out
+
+
+def _key_flanks(fr, n, s):
+    """(pressure on the worse flank, the softer material's yield, that part) of a parallel key."""
+    worst = None
+    for k, p in enumerate(fr.pairs):
+        if n not in (p["a"], p["b"]) or p["b"] == "the ground":
+            continue
+        other, on = p["b"] if p["a"] == n else p["a"], fr.pair == k
+        F = np.linalg.norm(s["X"][on], axis=1)
+        used = F > .05 * max(F.max(), 1e-9)
+        y, known = strength(fr.c["parts"][other]["material"])
+        if known is False or F.sum() < 1:
+            continue
+        press = float(np.linalg.norm(s["X"][on].sum(0)) / max(fr.w[on][used].sum(), 1e-6))
+        if worst is None or y[2] / max(press, 1e-9) < worst[1] / max(worst[0], 1e-9):
+            worst = (press, y[2], other)
     return worst
 
 
@@ -764,6 +846,11 @@ def frame(step, spec, play=False):
     c["model"] = core.load(step)
     if play:
         c["pairs"] = c["pairs"] + _leaning(step)
+    if any(q["standard"].upper().startswith("GEAR") for q in c["parts"].values()):
+        from . import geartrain
+        mesh, g = geartrain.meshes(step)                      # teeth push along the line of action, wherever the triangles happen to touch
+        c["pairs"] = [r for r in c["pairs"] if (r["a"], r["b"]) not in mesh and (r["b"], r["a"]) not in mesh] + [
+            {"a": a, "b": b, "fast": False, **geartrain.contact(g[a], g[b])} for a, b in mesh]
     for i in c["model"]:
         q = c["parts"][i.owner]
         if q["screw"] or PIN.search(q["standard"]) or WOOD_SCREW.search(q["standard"]):
@@ -791,7 +878,7 @@ def check(step):
         c = fr.c
         out, jobs, skipped, alone, seams = [], [], {}, {}, {}
         over = spec.get("yield") or {}
-        first, loose = fr, None
+        first, loose, heavy = fr, None, {}
         for load in spec["loads"]:
             fr, leans = first, []
             s = fr.solve(load)
@@ -816,6 +903,7 @@ def check(step):
             drop = "drop_m" in load
             if drop:
                 row["drop"] = {"kg": float(fr.kg.sum()), "m": float(load["drop_m"]), "energy": 0.0}
+            row["parts"] += _teeth(fr, s, step, load, drop)
             for n in fr.names:
                 q = c["parts"][n]
                 P, F = fr.on(n, s)
@@ -847,6 +935,22 @@ def check(step):
                         allow = pin[1] * _often(load.get("often"), "steel")
                         row["parts"].append({"part": n, "factor": round(min(allow / e, 999), 2), "MPa": round(e, 1), "allow_MPa": round(allow, 1), "at": core.r(at.tolist(), 1),
                                              "axial_N": 0, "shear_N": round(V), "bend_Nmm": round(M), "pin": pin[0], "steel": pin[2], "bend_mm": 0.0, "voxel": 0.0})
+                    continue
+                if q["type"] == "bearing" and q["solids"] and "drop_m" not in load:
+                    w = _bearing(q, P, F, load, row["margin"])
+                    if "factor" in w:
+                        row["parts"].append({"part": n, "bearing": q["standard"], **w})
+                    elif w["radial_N"] + w["axial_N"] > 5:
+                        w0 = heavy.get(n)
+                        if not w0 or w["radial_N"] + w["axial_N"] > w0["radial_N"] + w0["axial_N"]:
+                            heavy[n] = w
+                        skipped[n] = f"bearing: carries {heavy[n]['radial_N']} N across and {heavy[n]['axial_N']} N along its axis, compare with its maker's C and C0"
+                    continue
+                if KEYS.search(q["standard"]) and "drop_m" not in load:
+                    w = _key_flanks(fr, n, s)
+                    if w and w[0] > .1:
+                        cut = _often(load.get("often"), "steel")
+                        row["parts"].append({"part": n, "factor": round(min(999.0, w[1] * cut / w[0]), 2), "key": True, "press_MPa": round(w[0], 1), "allow": round(w[1] * cut, 1), "in": w[2]})
                     continue
                 if q["type"] in ("fastener", "bearing", "seal", "spring", "purchased", "electrical"):
                     skipped[n] = f"{q['type']}: by its maker's data"
@@ -896,7 +1000,7 @@ def check(step):
             if d and d["energy"] > 0:                         # m g h = energy at the unit force x (force / unit)2
                 d["times"] = math.sqrt(d["kg"] * G * d["m"] * 1000 / d["energy"])
                 d["N"] = round(d["times"] * UNIT)
-                for p in row["parts"]:                        # the screws, judged before
+                for p in [p for p in row["parts"] if "axial_N" in p]:      # the screws, judged before
                     p.update(factor=round(p["factor"] / d["times"], 2), axial_N=round(p["axial_N"] * d["times"]), shear_N=round(p["shear_N"] * d["times"]))
         for k, (kg, row) in alone.items():
             e = got[k].get("energy") or 0.0
@@ -1121,6 +1225,12 @@ def _cure(p, need):
         return f": about {k ** (1 / 3):.2g}x the thickness, or a shorter free length"
     if p.get("pin"):
         return f": a pin about {k ** (1 / 3):.2g}x as thick, or the plates closer together (what bends it is the distance between them)"
+    if p.get("tooth"):
+        return ": wider, a larger module, or hardened"
+    if p.get("bearing"):
+        return ": the next larger series, or bearings further apart (st.bearing_for finds one)"
+    if p.get("key"):
+        return f": a key about {k:.2g}x as long, a harder hub, or a second one"
     if p.get("wood"):
         return ": more screws, longer ones, or a glued dowel or batten that takes the load"
     if "MPa" not in p:
@@ -1143,6 +1253,13 @@ def _one(p):
                 + (f" ({p['print']}{', torn between the layers' if p.get('layers') else ''})" if p.get("print") else "")
                 + (f" (it gives a little there; what it stretches takes up the blow, {p['dents']:g}x counted)" if p.get("dents") else "")
                 + (" (rough: thin wall)" if p.get("rough") else ""))
+    if p.get("tooth"):
+        return (f"{p['part']} teeth against {p['with']}: {p['Ft_N']} N, {p['tooth']:g} MPa at the root, {p['flank_MPa']} MPa on the flanks"
+                + (f" (unhardened steel pits above about {p['flank_allows']})" if p.get("flank_allows") else "") + f", factor {p['factor']:g}")
+    if p.get("bearing"):
+        return (f"{p['part']} {p['bearing']} {p['radial_N']} N across, {p['axial_N']} N along (C0 {p['C0']:g} N)" + (f", {p['life_h']} h of life" + (f" of {p['wants_h']:g} wanted" if p.get("wants_h") else "") if "life_h" in p else "") + f", factor {p['factor']:g}")
+    if p.get("key"):
+        return f"{p['part']} presses {p['press_MPa']:g} MPa on {p['in']} (gives at {p['allow']:g}), factor {p['factor']:g}"
     if p.get("wood"):
         return f"{p['part']} {p['axial_N']} N pull, {p['shear_N']} N across it, {p['class']}, factor {p['factor']:g}"
     return f"{p['part']} {p['axial_N']} N pull, {p['shear_N']} N shear, class {p['class']}, factor {p['factor']:g}"
@@ -1226,6 +1343,12 @@ WORDS = {"en": {"title": "does it carry its loads", "note": "An estimate by calc
 def _what(p, t):
     if p.get("seam"):
         return f"{p['N_mm']:g} N/mm, a{p['a']:g}" if "a" in p else f"{p['need_MPa']:g} / {p['MPa_glue']:g} MPa"
+    if p.get("tooth"):
+        return f"{p['tooth']:g} MPa, {p['flank_MPa']} MPa"
+    if p.get("bearing"):
+        return f"{p['radial_N']} N / {p['axial_N']} N" + (f", {p['life_h']} h" if "life_h" in p else "")
+    if p.get("key"):
+        return f"{p['press_MPa']:g} MPa"
     return f"{p['MPa']} MPa" if "MPa" in p else t["pull"].format(p["axial_N"])
 
 
