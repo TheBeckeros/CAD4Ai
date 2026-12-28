@@ -322,12 +322,23 @@ def shape_of(shape, up=None):
     return out
 
 
+def boards(can, shape, material):
+    """The same with the way of a joiner: a flat piece of wood or board is sawn to size, then drilled; no laser, no "cut from sheet"."""
+    if not WOOD.search(material or "") or not can.get("laser") or can.get("saw"):
+        return can
+    t, box = can["laser"]["t"], sorted((b - a for a, b in zip(core.bbox(shape)[:3], core.bbox(shape)[3:])), reverse=True)
+    pl = _Part(shape).plate()
+    if not pl:
+        return can
+    return {**{k: v for k, v in can.items() if k != "laser"}, "saw": {"ok": True, "why": [], "stock": f"{t:g} mm board", "length": round(box[0], 1), "wide": round(box[1], 1), "plain": False, "axis": core.r(pl[0].tolist(), 4)}}
+
+
 def choose(can, material):
     """The process a workshop would take first."""
     m = material or ""
     if FILAMENT.search(m):
         return "print"
-    if can.get("saw") and not WOOD.search(m):
+    if can.get("saw"):
         return "saw"
     if can.get("turn", {}).get("ok") and can["turn"]["share"] > 0.6:
         return "turn"
@@ -351,7 +362,7 @@ def operations(inst, can, how, marks=None):
     if how == "turn":
         out.append(f"bar d{can['turn']['bar'][0]:g} x {can['turn']['bar'][1]:g}: turn, two chuckings" + (", then mill what is not round" if can["turn"]["then_mill"] else ""))
     elif how == "saw":
-        out.append(f"saw {can['saw']['length']:g} mm of {can['saw']['stock']}" + ("" if can["saw"]["plain"] else ", then its ends, holes and notches"))
+        out.append(f"saw {can['saw']['length']:g} x {can['saw']['wide']:g} mm from {can['saw']['stock']}, then holes, grooves and edges" if "wide" in can["saw"] else f"saw {can['saw']['length']:g} mm of {can['saw']['stock']}" + ("" if can["saw"]["plain"] else ", then its ends, holes and notches"))
     elif how == "laser":
         out.append(f"cut the outline and the holes from {can['laser']['t']:g} mm sheet")
     elif how == "bend":
@@ -476,6 +487,7 @@ def check(step, parts=None):
                 seen[key] = {"part": name, "way": how_, "n": 1, "material": d.get("material"), "process": said, "said": bool(said), "ok": None, "why": [f"not judged: {e if type(e) is ValueError else type(e).__name__}"[:120]], "do": []}
                 rows.append(seen[key])
                 continue
+            can = boards(can, i.shape, d.get("material"))
             how = said or choose(can, d.get("material"))
             q = can.get(how) if how in ("turn", "laser", "bend", "mill", "print", "saw") else None
             missing = {"turn": "it is not round about one axis", "laser": "it is not a flat plate of one thickness", "bend": "it is not one skin of constant thickness that unfolds", "saw": "it is no piece of a bought section"}

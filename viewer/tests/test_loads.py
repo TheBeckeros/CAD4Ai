@@ -95,10 +95,12 @@ def test_bracket():
     assert "ARM" in r["loads"][0]["free"] and "NOTHING CARRIES IT" in loads.text(r)[0]
     r = loads.check(model("glued", two, INFO, {**spec, "joined": ["ARM + BLOCK"]}))
     assert not r["loads"][0]["free"] and r["loads"][0]["parts"], r
+    r = loads.check(model("odd", two, {"ARM": {"material": "Inconel 718"}, "BLOCK": {"material": "S235"}}, {**spec, "joined": ["ARM + BLOCK"]}))
+    assert "Inconel" in r["not_judged"]["ARM"]               # no strength data: said, never counted as steel
     r = loads.check(model("wood", two, {"ARM": {"material": "C24"}, "BLOCK": {"material": "S235"}}, {**spec, "joined": ["ARM + BLOCK"]}))
-    assert "C24" in r["not_judged"]["ARM"]                   # no strength data: said, never counted as steel
-    r = loads.check(model("wood2", two, {"ARM": {"material": "C24"}, "BLOCK": {"material": "S235"}}, {**spec, "joined": ["ARM + BLOCK"], "yield": {"ARM": 24}}))
-    assert "ARM" not in r["not_judged"] and r["weakest"]["part"] == "ARM"
+    assert "ARM" not in r["not_judged"] and r["weakest"]["part"] == "ARM" and r["weakest"]["allow_MPa"] == 24 and "along its grain" in "\n".join(loads.text(r))
+    r = loads.check(model("wood2", two, {"ARM": {"material": "C24"}, "BLOCK": {"material": "S235"}}, {**spec, "joined": ["ARM + BLOCK"], "yield": {"ARM": 12}}))
+    assert r["weakest"]["part"] == "ARM" and r["weakest"]["allow_MPa"] == 12
 
 
 def test_key_takes_over():

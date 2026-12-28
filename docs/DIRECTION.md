@@ -1,6 +1,6 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.59.0 -->
+<!-- reviewed: 3.60.0 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
@@ -60,6 +60,7 @@ Every doubt is decided by four principles:
 | 3.57 | It pushes back | springs found for a force and a room, squeezed by the motion and counted in the loads; mirrored parts are not "2x" |
 | 3.58 | What joins and what drives | welds and glue sized from the load; belts with whole teeth, their pulleys and the ratio in the motion |
 | 3.59 | From the shop floor | sections are sawn, keyways broached, weldments go in as one body and the part that shuts the others in is named; found by designing a conveyor |
+| 3.60 | Wood | boards sawn from whole sheets with a picture, screws, confirmats and dowels in one call, strength of wood; found by designing a cabinet |
 
 **The pattern (use it to predict):** every stage built a capability, then found it was not USED - the tables in 0 of
 102 models, the review loop never run, 17 of 49 commands untouched for 90 days, lessons left in scratch folders. The

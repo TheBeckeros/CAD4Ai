@@ -140,6 +140,8 @@ DENSITY = {
     "papír": 0.8, "paper": 0.8, "mdf": 0.75, "hdf": 0.9, "dtd": 0.65, "dřevotříska": 0.65, "particle board": 0.65,
     "překližka": 0.6, "plywood": 0.6, "osb": 0.62, "sklo": 2.5, "glass": 2.5, "beton": 2.4, "concrete": 2.4,
     "železobeton": 2.5, "pórobeton": 0.5, "porobeton": 0.5, "ytong": 0.5, "aerated concrete": 0.5, "kamenivo": 1.8, "štěrk": 1.8,
+    "smrk": 0.45, "spruce": 0.45, "c24": 0.45, "borovic": 0.52, "pine": 0.52, "kvh": 0.45, "bsh": 0.45, "buk": 0.72, "beech": 0.72, "d35": 0.72, "dub": 0.7, "oak": 0.7,
+    "d30": 0.7, "lamino": 0.68, "ltd": 0.68, "chipboard": 0.65, "multiplex": 0.68, "preklizk": 0.6, "překližk": 0.6,
     "gravel": 1.8, "dlažba": 2.2, "cihla": 1.8, "brick": 1.8, "eps": 0.02, "polystyren": 0.02, "xps": 0.035,
     "minerální vata": 0.1, "mineral wool": 0.1, "rock wool": 0.1, "čedičová vata": 0.1, "pur pěna": 0.04,
     "sádrokarton": 0.8, "plasterboard": 0.8, "drywall": 0.8, "pvc": 1.4, "epdm": 1.2, "silikon": 1.15,
@@ -177,7 +179,13 @@ def density_of(material):
     return density_info(material)[0]
 
 
-MECH_ALIAS = {"s235": "steel", "ocel": "steel", "11 3": "steel", "nerez": "stainless", "1.4301": "stainless",
+# Wood, bending along the grain (EN 338: C24, D30, D35), boards across their weaker way (EN 300 OSB/3, EN 312 P2, EN 622-5, a plain plywood): characteristic
+# values, typed from general knowledge. Across the grain solid wood splits at about a tenth: loads.py says so.
+MECH.update({"c24": (11000, 0.3, 24), "d30": (11000, 0.3, 30), "d35": (12000, 0.3, 35), "plywood": (6500, 0.3, 30), "mdf": (2200, 0.3, 20), "dtd": (1600, 0.3, 11), "osb": (1400, 0.3, 10)})
+WOOD = ("c24", "d30", "d35", "plywood", "mdf", "dtd", "osb")
+MECH_ALIAS = {"překližk": "plywood", "preklizk": "plywood", "multiplex": "plywood", "hdf": "mdf", "dřevotřísk": "dtd", "drevotrisk": "dtd", "lamino": "dtd", "ltd": "dtd", "chipboard": "dtd",
+              "particle": "dtd", "smrk": "c24", "borovic": "c24", "spruce": "c24", "pine": "c24", "bsh": "c24", "kvh": "c24", "dub": "d30", "oak": "d30", "buk": "d35", "beech": "d35",
+              "s235": "steel", "ocel": "steel", "11 3": "steel", "nerez": "stainless", "1.4301": "stainless",
               "hlin": "al", "6061": "al", "6082": "al", "en aw": "al", "aw-": "al", "alumin": "al", "5083": "al",
               "6060": "al", "6063": "al", "mosaz": "brass", "ti": "titan"}
 

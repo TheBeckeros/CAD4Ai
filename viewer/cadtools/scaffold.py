@@ -130,8 +130,12 @@ def fill_parts_json(step, only_with_script=True):
             # an existing entry for a prefix (e.g. "Bolt" for Bolt_3) covers it
             over = [k for k in parts if nm.startswith(k)]
             # ... but the entry of another part is no prefix for a library part: SEAL covered SEAL_2, which then had no standard
-            if over and not (lib and all(k in names and "motion" not in parts[k] for k in over)):
+            # (and a screw placed at SHELF_1 is no shelf: it took the shelf's plywood); an entry that says a type or a standard covers all it names
+            if over and not (lib and all("motion" not in parts[k] and (k in names or not (parts[k].get("type") or parts[k].get("standard"))) for k in over)):
                 continue
+            sub = next((parts[k]["subassembly"] for k in over if parts[k].get("subassembly")), None)
+            if sub:
+                d = {**d, "subassembly": sub}
             parts[nm] = d
             added.append(nm)
         else:

@@ -23,10 +23,10 @@ KERF = 3.0        # [mm] one saw cut
 T = {   # headings of the files
     "en": {"buy": "Buy", "cut": "Cut from bars", "make": "Make", "open": "Still to decide", "n": "Pieces", "code": "Designation", "parts": "Parts",
            "mat": "Material", "len": "Length [mm]", "size": "Size [mm]", "kg": "Mass [kg]", "sec": "Section", "bar": "Bar", "rest": "Rest [mm]",
-           "where": "Used in", "how": "How", "total": "Total", "bars": "bars", "sets": "sets", "kind": "Kind", "steps": "Order of assembly", "mirror": "mirrored"},
+           "where": "Used in", "how": "How", "total": "Total", "bars": "bars", "sets": "sets", "kind": "Kind", "steps": "Order of assembly", "mirror": "mirrored", "boards": "Saw from boards", "used": "used", "wide": "Width [mm]"},
     "cs": {"buy": "Nakoupit", "cut": "Nařezat z tyčí", "make": "Vyrobit", "open": "Zbývá rozhodnout", "n": "Kusů", "code": "Označení", "parts": "Díly",
            "mat": "Materiál", "len": "Délka [mm]", "size": "Rozměr [mm]", "kg": "Hmotnost [kg]", "sec": "Profil", "bar": "Tyč", "rest": "Zbytek [mm]",
-           "where": "Kde", "how": "Jak", "total": "Celkem", "bars": "tyčí", "sets": "sad", "kind": "Druh", "steps": "Postup montáže", "mirror": "zrcadlově"},
+           "where": "Kde", "how": "Jak", "total": "Celkem", "bars": "tyčí", "sets": "sad", "kind": "Druh", "steps": "Postup montáže", "mirror": "zrcadlově", "boards": "Nařezat z desek", "used": "využito", "wide": "Šířka [mm]"},
 }
 
 
@@ -193,12 +193,13 @@ def _places(ps):
 
 
 def bom(step, bar=BAR, kerf=KERF, sets=1, lang="en"):
+    from . import wood
     pieces, chain, ask = _pieces(step), _chains(step), []
     owner, inside = _owners(pieces), {}
 
     def doubt(key, *a):
         ask.append(ASK[key][lang == "cs"].format(*a))
-    buy, bars, make, chains, sawn = {}, {}, {}, {}, _sawn(step, pieces)
+    buy, bars, boards, make, chains, sawn = {}, {}, {}, {}, {}, _sawn(step, pieces)
     try:
         from . import same
         alike_ = same.twins(step)                              # parts drawn apart that are the same part, and mirror images
@@ -229,6 +230,8 @@ def bom(step, bar=BAR, kerf=KERF, sets=1, lang="en"):
             # one designation in several sizes (rails, screws cut to length): each size is a line of its own
             size = tuple(round(x) for x in p["box"]) if code and kind != "fastener" else None
             buy.setdefault(("code", code, size) if code else ("shape", p["shape"], None), []).append(p)
+        elif kind == "custom" and (whole := wood.kind_of(i.get("material"))) and p["vol"] > .4 * math.prod(p["box"]) and p["box"][2] <= 60 and p["box"][1] > 1.4 * p["box"][2]:
+            boards.setdefault((whole, str(i.get("material")), round(p["box"][2], 1)), []).append(p)
         elif p["shape"] in sawn and not i.get("process"):
             q = sawn[p["shape"]]
             bars.setdefault(q["name"], []).append((round(q["length"], 1), p, p["vol"] / q["length"] * core.density_info(i.get("material"))[0] / 1000))
@@ -283,6 +286,24 @@ def bom(step, bar=BAR, kerf=KERF, sets=1, lang="en"):
         if not mats:
             doubt("nomat", sec)
 
+    out["boards"] = []
+    for (whole, mat, thick), ps in sorted(boards.items()):
+        sheet, cuts = wood.SHEET[whole], []
+        for p in ps:                                           # plywood and glued boards keep their grain along the piece; "grain": false lets it turn
+            turn = whole not in ("plywood", "board") if p["info"].get("grain") is None else not p["info"]["grain"]
+            cuts += [(p["name"], round(p["box"][0], 1), round(p["box"][1], 1), turn)] * sets
+        row = {"material": mat, "t": thick, "sheet": list(sheet), "kg": round(sum(p["vol"] for p in ps) * sets * core.density_info(mat)[0] / 1e6, 1)}
+        sizes = {}
+        for n, a, b, _ in cuts:
+            sizes.setdefault((a, b), []).append(n)
+        row["pieces"] = [{"len": a, "w": b, "n": len(v), "name": _stem(sorted(set(v))), "all": sorted(set(v))} for (a, b), v in sorted(sizes.items(), reverse=True)]
+        try:
+            plan = wood.saw_plan(cuts, sheet)
+            row.update(sheets=len(plan["sheets"]), used_pct=plan["used_pct"], plan=plan["sheets"])
+        except ValueError as e:
+            row.update(sheets=None, plan=[])
+            ask.append(f"{mat} {thick:g} mm: {e}")
+        out["boards"].append(row)
     for (_, mat, _), ps in make.items():
         rho, known = core.density_info(mat)
         i, name = ps[0]["info"], _stem(sorted(p["name"] for p in ps))
@@ -351,6 +372,9 @@ def rows(r, lang="en"):
         out.append((f"{t['cut']}: {c['section']}", note, [t["n"], t["len"], t["parts"]], [[p["n"], _num(p["len"]), p["name"]] for p in c["pieces"]]))
         out.append(("", "", [t["bar"], t["len"], t["rest"]], [[i + 1, " + ".join(_num(x) for x in b["cuts"]), _num(b["rest"])] for i, b in enumerate(c["plan"])]))
     pair = lambda x: x["name"] + (f" ({len(x['all']) - len(x['mirror'])}× {x['all'][0]}, {len(x['mirror'])}× {t['mirror']}: {', '.join(x['mirror'][:4])}{' …' if len(x['mirror']) > 4 else ''})" if x.get("mirror") else "")  # noqa: E731
+    for b in r.get("boards") or []:
+        out.append((f"{t['boards']}: {b['material']} {b['t']:g} mm", (f"{b['sheets']}× {b['sheet'][0]:g} × {b['sheet'][1]:g} mm, {b['used_pct']:g} % {t['used']}, " if b["sheets"] else "") + f"{b['kg']:g} kg",
+                    [t["n"], t["len"], t["wide"], t["parts"]], [[p["n"], _num(p["len"]), _num(p["w"]), p["name"]] for p in b["pieces"]]))
     out.append((t["make"], "", [t["n"], t["parts"], t["mat"], t["size"], t["kg"], t["how"], t["where"]],
                 [[x["n"], pair(x), x["material"] or "?", " × ".join(_num(v) for v in x["size"]), _num(x["kg_each"]),
                   (x["how"] or "") + (f" t{x['blank']['t']:g}, {x['blank']['flat'][0]:g} × {x['blank']['flat'][1]:g}, {x['blank']['bends']}×" if x.get("blank") else ""),
@@ -391,7 +415,15 @@ def to_html(r, lang="en"):
     for title, note, head, body in rows(r, lang):
         out.append((f"<h2>{e(title)}</h2>" if title else "") + (f"<p>{e(note)}</p>" if note else "") + "<table><tr>" + "".join(f"<th>{e(h)}</th>" for h in head) + "<th></th></tr>"
                    + "".join("<tr>" + "".join(f"<td>{e(v)}</td>" for v in b) + "<td class=c></td></tr>" for b in body) + "</table>")
+    out.append(pictures(r))
     return "\n".join(out) + "</html>"
+
+
+def pictures(r):
+    """The sawing plans of the boards as pictures (SVG)."""
+    from . import wood
+    return "".join(f"<div style='break-inside:avoid;margin:10px 0'><p>{html.escape(str(b['material']))} {b['t']:g} mm, {k + 1}/{len(b['plan'])}</p>{s}</div>"
+                   for b in r.get("boards") or [] if b["plan"] for k, s in enumerate(wood.svg({"sheets": b["plan"]}, b["sheet"])))
 
 
 def write(r, csv_file=None, html_file=None, lang="en"):

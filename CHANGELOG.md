@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.60.0] - 2026-12-28
+
+Found by designing a plywood cabinet with the tools.
+
+### Added
+- **Wood** (`cadtools/wood.py`, library families `WOODSCREW`, `CONFIRMAT`, `DOWEL`): a joint in one call with the holes in both parts, the screw chosen
+  for the boards; warnings when it holds too little or comes out. `loads` knows wood, plywood, MDF, chipboard and OSB (also for a load that stays for
+  years) and judges whether a wood screw pulls out or its hole gives way.
+- **Sawing plan for boards**: `bom`, the guide and the Build window lay parts of plywood, MDF, chipboard and OSB on whole sheets with guillotine cuts, saw
+  kerf and grain, one picture per sheet.
+- `reach` judges cross, star and slotted heads (screwdriver, stubby one).
+
+### Fixed
+- A screw named after the part it holds (`SHELF_1_L0_...`) took over the material of `"SHELF_"` in parts.json and had no designation of its own.
+- Spruce, oak, beech and laminated chipboard weighed as much as steel.
+- `make` cut wooden boards with a laser "from sheet"; they are sawn.
+
 ## [3.59.0] - 2026-12-28
 
 Found by designing a belt conveyor with the tools.

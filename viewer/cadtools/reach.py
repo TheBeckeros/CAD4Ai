@@ -118,6 +118,10 @@ def _drive(code):
         return "hex", *std.ISO4017[m][:2]
     if s in ("ISO 4032", "ISO 4035", "ISO 7040", "ISO 10511", "ISO 8673", "ISO 8675") and m in std.ISO4032:
         return "nut", std.ISO4032[m][0], None
+    if s == "CONFIRMAT":
+        return "socket", 4.0, None
+    if s in ("WOODSCREW", "ISO 7045", "ISO 7046", "ISO 14580", "ISO 14581", "ISO 14583", "ISO 7049", "ISO 7050", "ISO 1207", "ISO 1580", "ISO 2009", "ISO 2010"):
+        return "driver", max(3.0, .55 * float(d["d"]) if d.get("d") else 4.0), None      # a bit: cross, star or slot
     return None
 
 
@@ -156,6 +160,11 @@ def _tools(kind, s, k, o, z, near):
         grip = _rod(o + z * (long_ + 25), o + z * (long_ + 105), 14)
         if ask("hex driver with a handle", r, long_ + 10, 0.01, r, 0, extra=[grip]):
             return "hex driver with a handle", {}
+        return None, why
+    if kind == "driver":
+        for name, a, b, r in (("screwdriver", 90, 195, 15), ("stubby screwdriver", 28, 85, 16)):
+            if ask(name, s, a, 0.01, s, 0, extra=[_rod(o + z * (a + r), o + z * b, r)]):
+                return name, {}
         return None, why
     R, x, y = .7 * s + 1.2, *_frame(z)
     ring = [(x * math.cos(a) + y * math.sin(a)) * (R - 1) for a in np.linspace(0, 2 * math.pi, 24, endpoint=False)]
@@ -263,7 +272,7 @@ def check(step):
                 names = [scene[4][p] for p in sorted({p for _, by in tries for p in by}, key=lambda p: -sum(by.get(p, 0) for _, by in tries))]
             blocked.append({"part": i.owner, "by": names[:4], "kind": "later" if free else "design", "show": seen_by})
         return {"ok": True, "checked": n, "ways": ways, "blocked": blocked, "other": other}
-    return core.cached(step, "reach", "v3", go)
+    return core.cached(step, "reach", "v4", go)
 
 
 # a large adult hand without a glove [mm], rounded; not a table of a standard

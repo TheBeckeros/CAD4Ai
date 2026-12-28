@@ -13,12 +13,12 @@ import numpy as np
 
 from . import core, make
 
-T = {"en": {"saw": "Saw off {}: {} mm", "stock": "Stock", "raw": "raw block, {} mm", "setup": "Set-up {}", "up": "{} up", "vise": "in a vise on the two faces {} mm apart", "rawvise": "raw block in the vise, grip the lower {} mm",
+T = {"en": {"saw": "Saw off {}: {} mm", "board": "board {} mm", "stock": "Stock", "raw": "raw block, {} mm", "setup": "Set-up {}", "up": "{} up", "vise": "in a vise on the two faces {} mm apart", "rawvise": "raw block in the vise, grip the lower {} mm",
             "vee": "lying in V-blocks (or a dividing head)", "bore": "{}x bore d{}{}", "table": "clamped on the table (no parallel faces for a vise)", "cut": "cut the orange faces ({} mm2)", "hole": "{}x hole d{}{}", "thr": " through", "deep": " {} deep", "tap": ", tap {}",
             "turn1": "First chucking", "turn2": "Second chucking", "bar": "bar d{} x {}", "chuck": "in the chuck, {} out", "turned": "turn the orange faces", "bed": "On the bed", "print": "{}, support {} mm2",
             "sheet": "Sheet {} mm", "flat": "cut the outline and the holes in one go", "bend": "Bends", "bends": "{} bend(s), blank by `cad4ai unfold`", "after": "Finish", "burr": "deburr all edges, check the sizes of the drawing",
             "no": "it cannot be made like this as drawn: {}", "legend": "orange: made in this step, grey: done, pale: still to come"},
-     "cs": {"saw": "Uříznout {}: {} mm", "stock": "Polotovar", "raw": "hranol {} mm", "setup": "Upnutí {}", "up": "nahoře {}", "vise": "ve svěráku za dvě plochy {} mm od sebe", "rawvise": "hranol ve svěráku, držet za spodních {} mm",
+     "cs": {"saw": "Uříznout {}: {} mm", "board": "deska {} mm", "stock": "Polotovar", "raw": "hranol {} mm", "setup": "Upnutí {}", "up": "nahoře {}", "vise": "ve svěráku za dvě plochy {} mm od sebe", "rawvise": "hranol ve svěráku, držet za spodních {} mm",
             "vee": "v prizmatech (nebo v dělicím přístroji)", "bore": "{}x vyvrtat na d{}{}", "table": "upínkami na stole (nemá rovnoběžné plochy pro svěrák)", "cut": "obrobit oranžové plochy ({} mm2)", "hole": "{}x díra d{}{}", "thr": " skrz", "deep": " hloubka {}", "tap": ", závit {}",
             "turn1": "První upnutí", "turn2": "Druhé upnutí", "bar": "tyč d{} x {}", "chuck": "ve sklíčidle, ven míří {}", "turned": "soustružit oranžové plochy", "bed": "Na podložce", "print": "{}, podpory {} mm2",
             "sheet": "Plech {} mm", "flat": "vypálit obrys i díry najednou", "bend": "Ohyby", "bends": "{} ohyb(ů), rozvin: `cad4ai unfold`", "after": "Dokončení", "burr": "odjehlit hrany, zkontrolovat rozměry podle výkresu",
@@ -103,6 +103,7 @@ def plan(step, part, lang="en"):
     info = {**(inst.info or {}), **core._info_for(core.parts_info(step), inst.owner)}
     up = (info.get("print") or {}).get("up") if isinstance(info.get("print"), dict) else None
     can = make.shape_of(inst.shape, up)
+    can = make.boards(can, inst.shape, info.get("material"))
     how = make.process_of(info) or make.choose(can, info.get("material"))
     out = {"ok": True, "part": inst.owner, "material": info.get("material"), "process": how, "steps": [], "legend": t["legend"], "why": []}
     if how not in can or not can[how]["ok"]:
@@ -182,9 +183,12 @@ def plan(step, part, lang="en"):
             mills(can["mill"]["from"], False)
     elif how == "saw":
         q = can["saw"]
-        out["stock"] = f"{q['stock']}, {q['length']:g} mm"
+        size = f"{q['length']:g}" + (f" x {q['wide']:g}" if "wide" in q else "")
+        if "wide" in q:
+            q = {**q, "stock": t["board"].format(q["stock"].split()[0])}
+        out["stock"] = f"{q['stock']}, {size} mm"
         ends = {x for x in f.ids if abs(np.average(f.n[f.fid == x] @ np.array(q["axis"], float), weights=f.area[f.fid == x])) > .5}
-        add(t["saw"].format(q["stock"], f"{q['length']:g}"), "", q["why"], np.array(q["axis"], float), ends)
+        add(t["saw"].format(q["stock"], size), "", q["why"], np.array(q["axis"], float), ends)
         done = set(f.ids) if q["plain"] else ends
         if not q["plain"]:
             mills(can["mill"]["from"], False)

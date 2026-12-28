@@ -116,6 +116,8 @@ def build(step, lang="en", pictures=60):
                 + "".join("<tr>" + "".join(f"<td>{e(v)}</td>" for v in r) + "</tr>" for r in body) + "</table>"
         (rest if title == bom.T[lang]["open"] else L).append(table)
     L += [x.replace(f"<h2>{e(bom.T[lang]['open'])}</h2>", f"<h2>{t['open']}</h2>") for x in rest]
+    if b.get("boards"):
+        L.append(bom.pictures(b))
     # every made part
     rows, planned = make.check(step)["parts"], 0
     if rows:

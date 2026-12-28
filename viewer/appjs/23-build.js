@@ -86,6 +86,14 @@ async function renderBuildWin() {
     const bars = c.plan.map((b, i) => `<div class="cbar" title="rest ${fmtn(b.rest, 1)} mm"><span>${i + 1}</span><div>${b.cuts.map(x => `<i style="flex:${x}">${fmtn(x, 1).replace(/\.0$/, '')}</i>`).join('')}<em style="flex:${Math.max(b.rest, 0)}"></em></div></div>`).join('');
     html += card(`Cut ${esc(c.section)} <span class="muted">· ${c.bars} × ${c.bar} mm, ${c.m} m${c.kg ? `, ${c.kg} kg` : ''}, ${c.waste_pct} % left over</span>`, table(['Pieces', 'Length', 'Parts', ''], c.pieces.map(p => [p.n, `${p.len} mm`, esc(p.name), show(p.name)])) + bars);
   }
+  for (const b of r.boards ?? []) {      // sawn from whole boards: a picture of every board
+    const plan = b.plan.map(s => `<svg viewBox="0 0 ${b.sheet[0]} ${b.sheet[1]}" style="width:100%;max-width:640px;display:block;margin:8px 0;background:#e9dcc3">${s.map(([n, x, y, w, h]) => {
+      const f = Math.max(26, Math.min(70, (h > 1.4 * w ? w : h) / 3, 1.7 * Math.max(w, h) / Math.max(n.length, 9))), at = `translate(${x + w / 2} ${b.sheet[1] - y - h / 2})${h > 1.4 * w ? ' rotate(-90)' : ''}`;
+      return `<rect x="${x}" y="${b.sheet[1] - y - h}" width="${w}" height="${h}" fill="#fff" stroke="#333" stroke-width="4"/><g transform="${at}" text-anchor="middle" font-size="${f}" fill="#222"><text>${esc(n)}</text><text y="${f}" fill="#777">${w} × ${h}</text></g>`;
+    }).join('')}</svg>`).join('');
+    html += card(`Saw from boards: ${esc(b.material)} ${b.t} mm <span class="muted">· ${b.sheets ?? '?'} × ${b.sheet.join(' × ')} mm, ${b.used_pct ?? '?'} % used, ${b.kg} kg</span>`,
+      table(['Pieces', 'Length', 'Width', 'Parts', ''], b.pieces.map(p => [p.n, `${p.len} mm`, `${p.w} mm`, esc(p.name), show(p.name)])) + plan);
+  }
   const draw = (n, as) => '/api/drawing?' + new URLSearchParams({ ...(n ? { part: n } : {}), as, lang: buildOpt.lang });
   if (r.make.length) html += card('Make', `<div class="row"><a class="btn" target="_blank" href="${draw('', 'html')}">Drawings of all made parts</a><span class="muted">about 2 s a part</span></div>` + table(['Pieces', 'Part', 'Material', 'Size [mm]', 'kg each', 'How', ''], r.make.map(x => [x.n, `<b>${esc(x.name)}</b><div class="muted">${where(x.where)}</div>`, x.material ? esc(x.material) : '<span class="badge warn">?</span>', size(x.size), x.kg_each,
     esc(x.how || '') + (x.blank ? `<div class="muted">t ${x.blank.t}, blank ${x.blank.flat.map(v => fmtn(v, 1)).join(' × ')}, ${x.blank.bends} bends</div>` : ''),

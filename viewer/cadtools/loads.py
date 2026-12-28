@@ -265,6 +265,41 @@ def _class(code):
     return 640.0, "8.8 assumed"
 
 
+WOOD_SCREW = re.compile(r"(?:WOODSCREW|CONFIRMAT) (\d+(?:\.\d+)?)x(\d+)")
+# pull out of the grain or face per mm2 of thread (d x length), and pressure of the hole's edge [MPa], characteristic and cautious
+PULL = {"c24": (11, 20), "d30": (16, 30), "d35": (18, 34), "plywood": (12, 30), "mdf": (7, 25), "dtd": (5, 18), "osb": (7, 18)}
+
+
+def _wood_screw(fr, n, s, pairs):
+    """(factor, axial N, shear N, words) of a screw in wood or board: does it pull out, does the hole give way. None when its wood is not known."""
+    q = fr.c["parts"][n]
+    d, L = (float(x) for x in WOOD_SCREW.search(q["standard"]).groups())
+    ax = np.asarray(q["axis"], float) if q.get("axis") else np.eye(3)[int(np.subtract(q["box"][3:], q["box"][:3]).argmax())]
+    rows = []
+    for k in pairs:                                           # what it goes through, in the order along it
+        p, on = fr.pairs[k], fr.pair == k
+        other = p["b"] if p["a"] == n else p["a"]
+        if other in fr.ix:
+            t = fr.p[on] @ ax
+            rows.append((float(t.min()), float(t.max()), other, s["X"][on].sum(0) * (1 if p["a"] == n else -1)))
+    if len(rows) < 2:
+        return None
+    rows.sort(key=lambda r: abs(q.get("head", 1e9) - (r[0] + r[1]) / 2), reverse=True)
+    t0, t1, wood, F = rows[0]                                 # the one its tip sits in
+    m = core.mech_known(fr.c["parts"][wood]["material"])
+    if m not in PULL:
+        return None
+    deep = t1 - t0
+    thin = min(deep, max(1.0, L - deep))                      # the board under the head touches only the head: the rest of the length is its thickness
+    N = abs(float(F @ ax))
+    V = float(np.linalg.norm(F - (F @ ax) * ax))
+    f, h = PULL[m]
+    out = f * d * max(1.0, deep - d)
+    side = min(h * d * thin * .4, 1.15 * math.sqrt(2 * .15 * 600 * d ** 2.6 * h * d))      # the thin board gives way, or the screw bends in it
+    e = math.hypot(N / out, V / side)
+    return (min(999.0, 1 / e) if e > 0 else 999.0), N, V, f"{deep:.0f} mm in {fr.c['parts'][wood]['material']}"
+
+
 def _screw(q):
     """{d, As, Rp, preload, class} of a library screw, None when its thread is not known."""
     from . import collide, std
@@ -730,9 +765,15 @@ def frame(step, spec, play=False):
     if play:
         c["pairs"] = c["pairs"] + _leaning(step)
     for i in c["model"]:
-        if c["parts"][i.owner]["screw"] or PIN.search(c["parts"][i.owner]["standard"]):
+        q = c["parts"][i.owner]
+        if q["screw"] or PIN.search(q["standard"]) or WOOD_SCREW.search(q["standard"]):
             x = attach._axis(i.shape)
-            c["parts"][i.owner]["axis"] = list(x[1]) if x else None
+            q["axis"] = list(x[1]) if x else None
+            if x and WOOD_SCREW.search(q["standard"]):        # its head is the wide end
+                V = core.mesh(i.shape)[0]
+                t = V @ np.array(x[1])
+                off = np.linalg.norm(np.cross(V - np.array(x[0]), x[1]), axis=1)
+                q["head"] = float(t.max() if off[t > t.max() - 1].max() > off[t < t.min() + 1].max() else t.min())
     fr = Frame(c, spec, _groups(step))
     fr.gravity = spec.get("gravity", True)
     return fr
@@ -779,6 +820,14 @@ def check(step):
                 q = c["parts"][n]
                 P, F = fr.on(n, s)
                 if not len(P) or np.abs(F).sum() < 1:
+                    continue
+                if WOOD_SCREW.search(q["standard"]):
+                    w = _wood_screw(fr, n, s, [k for k, p in enumerate(fr.pairs) if n in (p["a"], p["b"])])
+                    if w:
+                        cut = _often(load.get("often"), "c24")
+                        row["parts"].append({"part": n, "factor": round(w[0] * cut, 2), "axial_N": round(w[1]), "shear_N": round(w[2]), "class": w[3], "wood": True})
+                    else:
+                        skipped[n] = "a screw in a wood it has no numbers for"
                     continue
                 if q["screw"]:
                     d = _screw(q)
@@ -868,7 +917,7 @@ def check(step):
             row["parts"].append({"part": n, "factor": round(min(fac, lean or fac, 999), 2), **({"buckles": round(lean, 2)} if lean and lean < fac else {}), "MPa": round(r["peak"], 1), "allow_MPa": round(allow, 1),
                                  "at": core.r(r["at"], 1), "bend_mm": round(r["bend"], 3), "voxel": round(r["voxel"], 2),
                                  **({"dents": round(tough, 2)} if tough > 1 and r["peak"] > allow else {}),
-                                 **({"assumed": "S235"} if known is None else {}), **({"layers": True} if r.get("between_layers") else {}),
+                                 **({"assumed": "S235"} if known is None else {}), **({"grain": True} if core.mech_known(c["parts"][n]["material"] or "steel") in ("c24", "d30", "d35") else {}), **({"layers": True} if r.get("between_layers") else {}),
                                  **({"alone": round(r["times"], 4)} if r.get("times") else {}),
                                  **({"print": row["printed"][n]} if n in row.get("printed", {}) else {}), **({"rough": True} if r["wall_voxels"] < 2 else {})})
         for row in out:
@@ -902,6 +951,9 @@ def toughness(material, layers=False):
 
 def _often(often, material):
     """What is left of the yield strength (rules of thumb, not a fatigue calculation)."""
+    if core.mech_known(material or "steel") in core.WOOD:     # wood creeps and tires: a load that stays for years
+        solid = core.mech_known(material) in ("c24", "d30", "d35", "plywood")
+        return {None: 1.0, "sustained": 0.6 if solid else 0.4, "thousands": 0.5 if solid else 0.4}[often]
     plastic = any(p in (material or "").lower() for p in PLASTIC)
     return {None: 1.0, "sustained": 0.4 if plastic else 1.0, "thousands": 0.3 if plastic else 0.5}[often]
 
@@ -955,6 +1007,9 @@ def text(r, limit=6):
         for n, why in r["not_judged"].items():
             kinds.setdefault(why, []).append(n)
         L.append("loads: not judged: " + "; ".join(f"{', '.join(v[:3])}{f' +{len(v) - 3}' if len(v) > 3 else ''} ({k})" for k, v in list(kinds.items())[:4]))
+    grain = sorted({p["part"] for x in r["loads"] for p in x["parts"] if p.get("grain")})
+    if grain:
+        L.append(f"loads: solid wood is counted along its grain; across it, it splits at about a tenth of that: {', '.join(grain[:4])}{' ...' if len(grain) > 4 else ''} (grain along the part?)")
     L.append("loads: left out: notches finer than the grid (up to 40 % more stress at a small radius), sudden blows beyond the force given, buckling of thin walls, heat"
              + ("; it stands on the floor, held by nothing (\"hold\" says otherwise)" if r["floor"] else "")
              + ("; a fall is an upper estimate: a rigid floor, nothing slips or comes apart" if any("drop" in x for x in r["loads"]) else ""))
@@ -1066,6 +1121,8 @@ def _cure(p, need):
         return f": about {k ** (1 / 3):.2g}x the thickness, or a shorter free length"
     if p.get("pin"):
         return f": a pin about {k ** (1 / 3):.2g}x as thick, or the plates closer together (what bends it is the distance between them)"
+    if p.get("wood"):
+        return ": more screws, longer ones, or a glued dowel or batten that takes the load"
     if "MPa" not in p:
         return f": a screw about {math.sqrt(k):.2g}x as thick, more of them, or further apart"
     if k > 9:
@@ -1086,6 +1143,8 @@ def _one(p):
                 + (f" ({p['print']}{', torn between the layers' if p.get('layers') else ''})" if p.get("print") else "")
                 + (f" (it gives a little there; what it stretches takes up the blow, {p['dents']:g}x counted)" if p.get("dents") else "")
                 + (" (rough: thin wall)" if p.get("rough") else ""))
+    if p.get("wood"):
+        return f"{p['part']} {p['axial_N']} N pull, {p['shear_N']} N across it, {p['class']}, factor {p['factor']:g}"
     return f"{p['part']} {p['axial_N']} N pull, {p['shear_N']} N shear, class {p['class']}, factor {p['factor']:g}"
 
 
