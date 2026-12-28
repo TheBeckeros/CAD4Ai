@@ -453,7 +453,7 @@ def balance(weight, angles, hook, arm, outer=14.0, material="SM", across=0.0, cy
             for part in (1.0, .6, .3):                          # as much preload as it takes, or less
                 F = part * F0[:, None] + R[:, None] * (L[None] - L0[:, None])
                 left = np.abs(F * lever[None] - M[None]).max(1)
-                ok = (L0 <= L.min()) & (F.max(1) <= .97 * Fn)
+                ok = (L0 <= L.min()) & (F.max(1) <= .9 * Fn)
                 if not ok.any():
                     continue
                 score = np.where(ok, left + .002 * abs(weight) * d, np.inf)      # of two as good the lighter

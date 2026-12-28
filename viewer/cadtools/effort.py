@@ -148,6 +148,8 @@ def check(step, steps=73):
                 way = np.gradient(np.array([at[k][of[hit[0]]][:3, :3] @ p + at[k][of[hit[0]]][:3, 3] for k in range(steps)]), grid * rad, axis=0)
                 w = -(way @ N)
                 k = int(np.abs(w).argmax())
+                if abs(w[k]) < (1 if rad == 1 else 100) * .02 * float(np.linalg.norm(N)):      # it only turns under the load, or slides across it
+                    continue
                 row["loads"].append({"name": x["name"], "needs": round(float(w[k]) / (1000 if rad != 1 else 1), 3), "at": round(float(grid[k]), 1),
                                      "home": round(float(np.interp(home, grid, w)) / (1000 if rad != 1 else 1), 3),
                                      **({"hand_N": round(float((np.abs(w) / far).max()), 1), "hand_home_N": round(float(np.interp(home, grid, np.abs(w) / far)), 1)} if hold else {})})

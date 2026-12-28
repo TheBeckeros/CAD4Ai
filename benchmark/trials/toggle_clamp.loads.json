@@ -1,0 +1,5 @@
+{"hold": ["BASE_L zmin", "BASE_R zmin"], "joined": ["ARM_L + ARM_R", "BASE_L + BASE_R", "CLIP_0 + ARM_L", "CLIP_1 + ARM_L"], "loads": [
+ {"name": "clamps at 900 N", "kind": "USE", "on": "SPINDLE_M8x60", "at": "zmin", "N": [0, 0, 900], "often": "thousands"},
+ {"name": "clamps off-centre", "kind": "USE", "on": "SPINDLE_M8x60", "at": "zmin", "N": [0, 200, 900]},
+ {"name": "handle pushed hard sideways", "kind": "MISHAP", "on": "HANDLE", "at": "zmax", "N": [0, 150, 0]}
+]}

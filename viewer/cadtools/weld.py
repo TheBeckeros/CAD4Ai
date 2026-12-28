@@ -19,7 +19,7 @@ from . import core
 
 HOW = re.compile(r"\s+(weld|glue|press)(?:ed|d)?(?:\s+a?\s*([\d.]+))?\s*(?:mm|MPa)?\s*$", re.I)
 # shear a fillet's throat takes when it breaks [MPa]: fu / (sqrt(3) beta_w); aluminium: the softened zone
-THROAT = {"steel": 260.0, "s355": 310.0, "stainless": 300.0, "al": 90.0, "42crmo4": None, "c45": None, "7075": None}
+THROAT = {"steel": 260.0, "s355": 310.0, "stainless": 300.0, "al": 90.0, "42crmo4": None, "c45": None, "7075": None, "gjl": None, "gjs": None}
 OFTEN = 0.3                                    # what is left after many thousand loads: the root of a fillet is a notch
 NEAR = 0.3                                     # [mm] a gap a weld still closes
 

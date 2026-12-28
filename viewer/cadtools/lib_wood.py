@@ -65,13 +65,13 @@ register(Family("WOODSCREW", "Vrut do dřeva a dřevotřísky, zápustná hlava"
                 build=lambda d: F.body_color(_screw(d), (.85, .72, .38)), rows=[[k, *v] for k, v in WOODSCREW.items()], columns=["d", "dk", "core", "pilot soft", "pilot hard"],
                 example="WOODSCREW 4x40", aliases="vrut do dřeva dřevotřískový univerzální šroub do dřeva překližka chipboard wood screw countersunk torx", source=SRC, anchors=top,
                 note="Stock lengths: cadtools.lib_wood.LENGTHS. The joint in one call: cadtools.wood.screw().",
-                tools={"clearance": _sink, "tapped": _pilot(lambda d: d["row"][2])}))
+                tools={"clearance": _sink, "tap": _pilot(lambda d: d["row"][2])}))
 register(Family("CONFIRMAT", "Konfirmát (nábytkový šroub do hrany desky)", "Dřevo/Vruty", words=["CONFIRMAT", "KONFIRMAT"], regex=DL, parse=_parse(CONFIRMAT, "CONFIRMAT"),
                 build=lambda d: F.body_color(_confirmat(d), (.75, .76, .78)), rows=[[k, *v[:4], " ".join(map(str, v[4]))] for k, v in CONFIRMAT.items()],
                 columns=["d", "dk", "neck", "neck length", "pilot", "L"], example="CONFIRMAT 7x50", aliases="konfirmát nábytkový šroub korpus skříň lamino confirmat cabinet screw", source=SRC, anchors=top,
                 tools={"clearance": lambda d: F.ring(d["row"][1] / 2 + .1, 0, d["L"], -d["L"]).union(F.ring(d["row"][0] / 2 + .1, 0, 1.0, -1.0)).union(
                     cq.Workplane("XY").add(cq.Solid.makeCone(d["row"][0] / 2 + .1, d["row"][1] / 2 + .1, (d["row"][0] - d["row"][1]) / 2, cq.Vector(0, 0, -1), cq.Vector(0, 0, -1)))),
-                    "tapped": _pilot(lambda d: d["row"][3])}))
+                    "tap": _pilot(lambda d: d["row"][3])}))
 register(Family("DOWEL", "Kolík dřevěný (bukový, rýhovaný)", "Dřevo/Kolíky", words=["DOWEL", "KOLIK_DREVO"], regex=DL, parse=_parse(DOWEL, "DOWEL"),
                 build=lambda d: F.body_color(_dowel(d), (.8, .65, .45)), rows=[[k, " ".join(map(str, v))] for k, v in DOWEL.items()], columns=["d", "L"], example="DOWEL 8x35",
                 aliases="kolík dřevěný bukový lepený spoj desek dowel wooden", source=SRC, anchors=lambda d: {"bottom": (0, 0, 0), "top": (0, 0, d["L"]), "axis": "+Z"},

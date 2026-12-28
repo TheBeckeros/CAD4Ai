@@ -54,6 +54,25 @@ def _points(T, n):
     return T[k, 0] + (T[k, 1] - T[k, 0]) * u[:, None] + (T[k, 2] - T[k, 0]) * v[:, None], c[k] / a[k, None], k
 
 
+def _round(P, j):
+    """Which points of a turning part have others at their radius and height all round the axis?"""
+    z = np.array(j["axis"], float)
+    z /= np.linalg.norm(z)
+    w = P - np.array(j.get("origin") or [0, 0, 0], float)
+    h = w @ z
+    r = w - h[:, None] * z
+    x = np.cross(z, np.eye(3)[int(np.argmin(np.abs(z)))])
+    x /= np.linalg.norm(x)
+    rad = np.linalg.norm(r, axis=1)
+    a = np.floor((np.arctan2(r @ np.cross(z, x), r @ x) + np.pi) / (np.pi / 5)).astype(int) % 10
+    s = max(4.0, .12 * float(rad.max()))
+    out = np.zeros(len(P), bool)
+    for k in range(len(P)):
+        near = (np.abs(rad - rad[k]) < s) & (np.abs(h - h[k]) < 2 * s)
+        out[k] = len(np.unique(a[near])) >= 9
+    return out
+
+
 def _reachable(rays, p, d, thick):
     """Does something `thick` get to p from outside, across the closing direction d?"""
     x = np.cross(d, np.eye(3)[int(np.argmin(np.abs(d)))])
@@ -100,6 +119,11 @@ def check(step, points=700):
             if not len(M) or not len(R):
                 continue
             P, N, K = _points(M, points)
+            if j["type"] == "revolute":                        # what is as round as a wheel sweeps no gap shut: only what sticks out of it does
+                out_ = ~_round(P, j)
+                if out_.sum() < 10:
+                    continue
+                P, N, K = P[out_], N[out_], K[out_]
             poses = [stand._matrix(j, v - home) for v in np.linspace(lo, hi, STEPS)]
             at = np.array([P @ T[:3, :3].T + T[:3, 3] for T in poses])
             nor = np.array([N @ T[:3, :3].T for T in poses])

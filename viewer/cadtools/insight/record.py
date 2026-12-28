@@ -90,6 +90,8 @@ def install():
                     timeline.part(o)
             if name and getattr(obj, "_cad4ai_std", None):
                 _STD[name] = obj._cad4ai_std
+            elif name and obj is not None:                     # a part of its own under a name that a library part had in an earlier model of this script
+                _STD.pop(name, None)
         except Exception:  # noqa: BLE001 - never break a model script
             pass
         return r

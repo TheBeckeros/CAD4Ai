@@ -1,6 +1,6 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.64.0 -->
+<!-- reviewed: 3.65.0 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
@@ -65,6 +65,11 @@ Every doubt is decided by four principles:
 | 3.62 | What a senior asks | how hard is it to move and does it stay; does the gap survive the tolerances; a shaft pinched between its bearings is said unasked |
 | 3.63 | Faster and balanced | the strength check 5x faster and only for what changed; a spring that carries an arm in every position; a session hears of the new tools at its start |
 | 3.64 | As it will look | the viewer shows every part in its material and finish while it moves |
+| 3.65 | Read as the workshop would | eight trial designs (`benchmark/trials`), every line of the checks read: six kinds of false alarms gone |
+
+**Design something with the tools and read all they say** (the night of 2026-12-28): each trial from another trade (clamp, conveyor, cabinet, lamp, gearbox)
+found three to eight faults or gaps within half an hour, more than the tests or a list of ideas. It is the best first step of a session with a free hand:
+a trade not in `benchmark/trials` yet, one design, every line of every check read as the person who has to build it.
 
 **The pattern (use it to predict):** every stage built a capability, then found it was not USED - the tables in 0 of
 102 models, the review loop never run, 17 of 49 commands untouched for 90 days, lessons left in scratch folders. The

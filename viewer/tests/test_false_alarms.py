@@ -100,4 +100,22 @@ assert acc["design"] == 0, acc
 turn[0]["origin"] = [0, 0, 30]                               # the same pin beside the axis does hold the arm
 at = attach.attach(model("beside", parts, info, turn))
 assert at["cross"], at
+
+# a washer between a plate and its nut comes off after the nut, also a nut of two solids (a nylon ring)
+from cadtools.parts import place  # noqa: E402
+w = {"PLATE": box(-20, 20, -20, 20, -10, 0).cut(cq.Workplane().circle(3.3).extrude(-10)), "S_M6x30": place("ISO 4017 M6x30", (0, 0, 0), (0, 0, 1)),
+     "WASHER": place("ISO 7089 M6", (0, 0, -10), (0, 0, -1)), "NUT_M6": place("ISO 7040 M6", (0, 0, -11.6), (0, 0, -1))}
+acc = attach.access(model("washer", w, {"S_M6x30": {"type": "fastener", "standard": "ISO 4017 M6x30"}, "WASHER": {"type": "fastener", "standard": "ISO 7089 M6"},
+                                        "NUT_M6": {"type": "fastener", "standard": "ISO 7040 M6"}}))
+assert acc["design"] == 0, acc
+# library gears in mesh are a moving interface; a shaft with a cone is no dowel pin, nor is a d14 shaft a bad 12 mm one
+from cadtools import standard  # noqa: E402
+from cadtools.lib_gears import gear_pair  # noqa: E402
+g = gear_pair(2, 18, 45, 10, 8, 8)
+j = [{"name": n, "type": "revolute", "parts": [n], "origin": [x, 0, 0], "axis": [0, 0, 1], "min": 0, "max": 90} for n, x in (("G1", 0), ("G2", g["a"]))]
+at = attach.attach(model("gears", {"G1": g["gear1"], "G2": g["gear2"]}, {"G1": {"standard": "GEAR m2 z18 b10 d8"}, "G2": {"standard": "GEAR m2 z45 b10 d8"}}, j))
+assert not at["cross"] and not at["misgroup"], at
+shade = cq.Workplane().circle(5).extrude(30).union(cq.Workplane("XZ").polyline([(0, -70), (60, -70), (14, 0), (0, 0)]).close().revolve(360, (0, 0, 0), (0, 1, 0)))
+r = standard.check(model("pins", {"SHADE": shade, "SHAFT": cq.Workplane(origin=(200, 0, 0)).circle(7).extrude(70), "PIN": cq.Workplane(origin=(300, 0, 0)).circle(3).extrude(30)}, {}))
+assert [x["part"] for x in r["findings"]] == ["PIN"], r["findings"]
 print("OK")

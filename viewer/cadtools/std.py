@@ -271,6 +271,8 @@ def tool(code, kind, **kw):
     if not fam:
         raise ValueError(f"unknown part code: {code}")
     if kind not in fam.tools:
+        kind = {"tapped": "tap", "thread": "tap", "pilot": "tap", "through": "clearance", "hole": "clearance", "counterbore": "cbore", "countersink": "csk"}.get(kind, kind)
+    if kind not in fam.tools:
         raise ValueError(f"{fam.id}: no tool '{kind}' (have {', '.join(sorted(fam.tools)) or 'none'})")
     return fam.tools[kind](d)
 

@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.65.0] - 2026-12-28
+
+### Added
+- `benchmark/trials/`: eight designs made with the tools as a designer would, run through every check with what they have to be told; reading all of it at
+  once found more faults of the checks than the tests did.
+
+### Fixed
+- False alarms after an export: a washer under a nut of two solids "can never come out"; the pins, spacers and washers of a linkage and the teeth of gears in
+  mesh as contacts "that are no moving interface"; a toothed wheel closing on whatever stands beside it; a lamp shade as a dowel pin, a d14 shaft as a
+  bad 12 mm pin.
+- A keyseat on a stepped shaft was compared with the table for another step's diameter.
+- Cast iron (EN-GJL, EN-GJS, litina) had no strength; `cut(.., "tapped")` and other usual words for a hole's kind are understood.
+- A part drawn under a name that a library part had in an earlier model of the same script took over its designation.
+
 ## [3.64.0] - 2026-12-28
 
 ### Added

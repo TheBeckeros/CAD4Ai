@@ -29,7 +29,7 @@ class Joint:
         """The hole in a part: "clearance" (the board under the head), "pilot" (what the thread holds in), "hole" (dowel, either part)."""
         from .parts import cut
         dowel = "from" in self.info
-        kind = "hole" if dowel else {None: "clearance", "pilot": "tapped"}.get(kind, kind)
+        kind = "hole" if dowel else {None: "clearance", "pilot": "tap"}.get(kind, kind)
         if dowel:                                              # half a millimetre of room for glue at either end
             from .parts import drill
             a, u, L = self.info["from"], self.up, self.info["L"]

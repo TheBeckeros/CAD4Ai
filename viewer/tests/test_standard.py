@@ -18,6 +18,10 @@ bad = []
 d = tempfile.mkdtemp(prefix="std-")
 a = cq.Assembly()
 a.add(cq.Workplane().circle(7.5).circle(4.25).extrude(1.2), name="SPACER_1")                      # 8.5 x 15 x 1.2
+from cadtools.shaft import shaft as _shaft  # noqa: E402
+two = _shaft([("hub", 15, 34), ("d", 20, 3), ("hub", 25, 30), ("d", 32, 20)])      # two keyseats on two steps, each right for its own diameter
+from cadtools import standard as _st  # noqa: E402
+assert sorted(k[:2] for k in _st._keyseats(two.body.val().wrapped)) == [(15, 5), (25, 8)] and not _st._keyseat_findings("S", two.body.val().wrapped), _st._keyseats(two.body.val().wrapped)
 a.add(cq.Workplane().circle(3).extrude(30).translate((40, 0, 0)), name="ROD_X")                 # d6 x 30 pin
 a.add(cq.Workplane().polygon(6, 13 / 0.8660254).circle(3.4).extrude(6.5).translate((80, 0, 0)), name="HEXPART")
 a.add(cq.Workplane().box(100, 60, 3.7).translate((0, 100, 0)), name="DESKA")                    # 3.7: no ČSN sheet

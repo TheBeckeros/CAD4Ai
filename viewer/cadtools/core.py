@@ -182,8 +182,9 @@ def density_of(material):
 # Wood, bending along the grain (EN 338: C24, D30, D35), boards across their weaker way (EN 300 OSB/3, EN 312 P2, EN 622-5, a plain plywood): characteristic
 # values, typed from general knowledge. Across the grain solid wood splits at about a tenth: loads.py says so.
 MECH.update({"c24": (11000, 0.3, 24), "d30": (11000, 0.3, 30), "d35": (12000, 0.3, 35), "plywood": (6500, 0.3, 30), "mdf": (2200, 0.3, 20), "dtd": (1600, 0.3, 11), "osb": (1400, 0.3, 10)})
+MECH.update({"gjl": (110000, 0.26, 165), "gjs": (169000, 0.275, 250)})      # grey and ductile cast iron, EN 1561 / 1563: the 0.1 / 0.2 % limit in tension
 WOOD = ("c24", "d30", "d35", "plywood", "mdf", "dtd", "osb")
-MECH_ALIAS = {"překližk": "plywood", "preklizk": "plywood", "multiplex": "plywood", "hdf": "mdf", "dřevotřísk": "dtd", "drevotrisk": "dtd", "lamino": "dtd", "ltd": "dtd", "chipboard": "dtd",
+MECH_ALIAS = {"litina": "gjl", "cast iron": "gjl", "gg25": "gjl", "gg 25": "gjl", "gg20": "gjl", "ggg": "gjs", "tvárná": "gjs", "překližk": "plywood", "preklizk": "plywood", "multiplex": "plywood", "hdf": "mdf", "dřevotřísk": "dtd", "drevotrisk": "dtd", "lamino": "dtd", "ltd": "dtd", "chipboard": "dtd",
               "particle": "dtd", "smrk": "c24", "borovic": "c24", "spruce": "c24", "pine": "c24", "bsh": "c24", "kvh": "c24", "dub": "d30", "oak": "d30", "buk": "d35", "beech": "d35",
               "s235": "steel", "ocel": "steel", "11 3": "steel", "nerez": "stainless", "1.4301": "stainless",
               "hlin": "al", "6061": "al", "6082": "al", "en aw": "al", "aw-": "al", "alumin": "al", "5083": "al",

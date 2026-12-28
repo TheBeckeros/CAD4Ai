@@ -120,8 +120,19 @@ def attach(step):
         sol = {}
         for i in core.load(step):
             sol.setdefault(i.owner, []).append(i)
+        lines = _pivot_lines(sol, info, pivots)               # the pins links turn on, and the gears that mesh: they are the joints
+        try:
+            from .geartrain import meshes
+            mesh = {frozenset(p) for p in meshes(step)[0]} if any(str((v or {}).get("standard") or "").upper().startswith("GEAR") for v in info.values()) else set()
+        except Exception:  # noqa: BLE001 - then a mesh is reported as before
+            mesh = set()
+
+        def on_line(o):
+            return len(sol[o]) == 1 and any(_on_pivot(sol[o][0], ln) for ln in lines)
 
         def moving_if(a, b):
+            if frozenset((a, b)) in mesh or (lines and (on_line(a) or on_line(b))):
+                return True
             for x, y in ((a, b), (b, a)):
                 if g[x] in guides and g[x] != g[y] and _guided(sol[x], sol[y], guides[g[x]], info.get(x), info.get(y)):
                     return True
@@ -163,7 +174,7 @@ def attach(step):
         return {"ok": True, "parts": len(owners), "motion": bool(group), "floating": floating, "misgroup": misgroup,
                 "cross": {k: {"n": len(v), "pairs": v[:6]} for k, v in cross.items()}, "gaps": _gaps(step, floating),
                 **({"unclear": unclear, "again": True} if unknown else {})}
-    return core.cached(step, "attach", "v5", go)
+    return core.cached(step, "attach", "v6", go)
 
 
 def _pivots(step):
@@ -177,7 +188,20 @@ def _pivots(step):
     for j in js:
         if j.get("type") == "revolute" and j.get("axis") and j.get("origin"):
             n = math.sqrt(sum(x * x for x in j["axis"])) or 1.0
-            out[j["name"]] = (j["origin"], [x / n for x in j["axis"]])
+            out[j["name"]] = (j["origin"], [x / n for x in j["axis"]], *(["linkage"] if {"table", "crank"} & set(j.get("drive") or {}) else []))
+    return out
+
+
+def _pivot_lines(sol, info, pivots):
+    """[(point, unit axis)] of the pins (clevis pins, dowels, shoulder screws) that stand along the axis of a joint that turns: a linkage turns on them."""
+    out = []
+    if any(len(p) > 2 for p in pivots.values()):              # only a linkage has pivots that are no joint's own axis
+        for o, s in sol.items():
+            if len(s) != 1 or not PIVOT_PIN.search(str({**(s[0].info or {}), **(info.get(o) or {})}.get("standard") or "")):
+                continue
+            ax = _axis(s[0].shape)
+            if ax and any(abs(abs(sum(a * b for a, b in zip(ax[1], z))) - 1) < 1e-3 for _, z, *_ in pivots.values()):
+                out.append((list(ax[0]), list(ax[1])))
     return out
 
 
@@ -186,7 +210,7 @@ def _on_pivot(inst, pivot):
     ax = _axis(inst.shape)
     if not ax:
         return False
-    (p, d), (o, z) = ax, pivot
+    (p, d), (o, z) = ax, pivot[:2]
     if abs(abs(sum(a * b for a, b in zip(d, z))) - 1) > 1e-3:
         return False
     w = [a - b for a, b in zip(p, o)]
@@ -264,7 +288,9 @@ def _axis(shape):
     return (best[1], best[2]) if best else None
 
 
+WASHERS = re.compile(r"washer|podlo[zž]k|(?:ISO|DIN)[ _]?(?:7089|7090|7091|7092|7093|125|127|433|440|9021|6796|6902)(?!\d)", re.I)
 COTTER = re.compile(r"ISO ?1234|DIN ?94(?!\d)|cotter|split.?pin|z[áa]vla[čc]k", re.I)
+PIVOT_PIN = re.compile(r"ISO ?234[01]|DIN ?144[34]|ISO ?2338|DIN ?7\b|ISO ?873[45]|ISO ?7379|ISO ?8733|ISO ?874\d", re.I)
 LOCKWASHER = re.compile(r"DIN ?5406|(?:^|_)MB\d|tab.?washer|DIN ?93(?!\d)|DIN ?463|DIN ?432", re.I)
 LOCKNUT = re.compile(r"DIN ?981|(?:^|_)KM\d", re.I)
 STUD = re.compile(r"DIN 9(?:38|39|40|76)|DIN 835|stud|THREADED.?ROD|závitov", re.I)
@@ -424,7 +450,7 @@ def access(step):
         for x, y, _, _ in contacts(step):
             touch.setdefault(x, set()).add(y)
             touch.setdefault(y, set()).add(x)
-        stuck = []
+        stuck, pulled = [], {o for o in by if ((info.get(o) or {}).get("type") or by[o][0].type) == "fastener" and not WASHERS.search(label(o))}
         _A["step"] = None    # the warm process keeps _A between models and versions
         for o, hits in sorted(res):
             if not hits:
@@ -441,6 +467,8 @@ def access(step):
                     continue
             if SETSCREW.search(label(o)):
                 kind = "special"   # a set screw on a shaft flat: the axial pull test cannot judge it (retain does)
+            elif WASHERS.search(label(o)) and any(h[0] in pulled for h in hits):
+                kind = "special"   # it comes off after its nut or its screw, as every washer does
             elif any(COTTER.search(label(h[0])) for h in hits):
                 kind = "special"   # its split pin is bent straight and pulled out first
             elif any(LOCKWASHER.search(label(h[0])) for h in hits) or LOCKNUT.search(label(o)):
@@ -450,7 +478,7 @@ def access(step):
                             "order": sum(s["kind"] == "order" for s in stuck),
                             "special": sum(s["kind"] == "special" for s in stuck), "stuck": stuck,
                             "recomputed": len(todo)}, mark)
-    return core.cached(step, "access", "v7", go)
+    return core.cached(step, "access", "v8", go)
 
 
 ACC_PARTS_V = 1

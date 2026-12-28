@@ -108,7 +108,8 @@ def _classify(shape):
                 return "ring", {"D": D, "d": d, "h": L}
             return None   # a thick ring / bushing: no table here yet
         # a pin has flat faces only at its ends (a shaft with a keyseat or a flat is no pin)
-        if not concave and L >= 1.5 * D and D <= 50 and all(abs(abs(np.dot(n, ax)) - 1) < 1e-3 for n in planes):
+        if not concave and L >= 1.5 * D and D <= 50 and all(abs(abs(np.dot(n, ax)) - 1) < 1e-3 for n in planes) \
+                and abs(core.props(shape)[0] - math.pi * D * D / 4 * L) < .1 * math.pi * D * D / 4 * L:      # and nothing but that cylinder: no cone, no head
             return "pin", {"d": D, "L": L}
         return None
     # hex: six side planes round one axis (+ two caps), maybe one bore
@@ -148,7 +149,7 @@ def _finding(name, kind, z):
             return None
         d = min(PIN_D, key=lambda x: abs(x - z["d"]))
         L = min(PIN_L, key=lambda x: abs(x - z["L"]))
-        if abs(d - z["d"]) > NEAR * d:
+        if abs(d - z["d"]) > max(.05, min(.04 * d, .3)):       # a d14 is a shaft somebody chose, no bad 12 mm pin
             return None
         code = f"ISO 2338 {d:g}m6x{L:g}"
         same = abs(d - z["d"]) < 0.02 and abs(L - z["L"]) < 0.05
@@ -258,6 +259,21 @@ def _planes(shape):
     return out
 
 
+def _middles(shape):
+    """[(normal, middle)] of the flat faces."""
+    from OCP.BRepGProp import BRepGProp
+    from OCP.GProp import GProp_GProps
+    from . import drawing
+    out = []
+    for kind, _, n, _, _, f in drawing._surfaces(shape):
+        if kind == "plane" and n is not None:
+            g = GProp_GProps()
+            BRepGProp.SurfaceProperties_s(f, g)
+            c = g.CentreOfMass()
+            out.append((np.array(n, float), np.array([c.X(), c.Y(), c.Z()])))
+    return out
+
+
 def _keyseats(shape):
     """Keyseats in a shaft: two opposite side walls parallel to the axis, symmetric about it, and a bottom plane
     between them. -> [(d, b, t)] with t measured from the shaft surface (as the table gives it)."""
@@ -268,20 +284,26 @@ def _keyseats(shape):
     main = max(convex, key=lambda f: f["area"])
     ax = np.array(main["dir"], float)
     ax /= np.linalg.norm(ax)
-    o, R = np.array(main["foot"], float), main["r"]
-    if _span(shape, ax) < 3 * R:   # a shaft is long; a piston or a hub with pockets is not
+    o = np.array(main["foot"], float)
+    if _span(shape, ax) < 3 * main["r"]:   # a shaft is long; a piston or a hub with pockets is not
         return []
-    par = [(n, p) for n, p in _planes(shape) if abs(np.dot(n, ax)) < 1e-4]
+    par = [(n, p) for n, p in _middles(shape) if abs(np.dot(n, ax)) < 1e-4]
+    steps = [(f["r"], *sorted(float(np.dot(np.array(f["foot"], float) + np.array(f["dir"], float) * t - o, ax)) for t in (f["t0"], f["t1"]))) for f in convex
+             if abs(abs(np.dot(np.array(f["dir"], float), ax)) - 1) < 1e-4 and np.linalg.norm(np.cross(np.array(f["foot"], float) - o, ax)) < .05]
     out = []
     for i, (n1, p1) in enumerate(par):
+        at = float(np.dot(p1 - o, ax))
+        R = max((r for r, a, b in steps if a - .1 <= at <= b + .1), default=main["r"])      # the step this keyseat is in, not the largest one
         for n2, p2 in par[i + 1:]:
+            if abs(float(np.dot(p2 - p1, ax))) > .5:
+                continue
             if abs(np.dot(n1, n2)) < 0.9999:   # parallel walls (a plane's normal is not the face's orientation)
                 continue
             b = abs(float(np.dot(n1, p2 - p1)))
             if not 0.5 < b < R or abs(float(np.dot(n1, o - (p1 + p2) / 2))) > 0.05:
                 continue
             for n3, p3 in par:
-                if abs(np.dot(n3, n1)) < 1e-4:
+                if abs(np.dot(n3, n1)) < 1e-4 and abs(float(np.dot(p3 - p1, ax))) < .5:
                     rb = abs(float(np.dot(n3, o - p3)))
                     if 0.2 < R - rb < 0.6 * R:
                         out.append((round(2 * R, 3), round(b, 3), round(R - rb, 3)))
@@ -579,7 +601,7 @@ def check(step):
     import hashlib
     import json
     pj = hashlib.sha1(json.dumps(core.parts_info(step), sort_keys=True, default=str).encode()).hexdigest()[:12]
-    return core.cached(step, "standard", f"v5|{pj}", go)  # a custom_reason added in parts.json counts at once
+    return core.cached(step, "standard", f"v7|{pj}", go)  # a custom_reason added in parts.json counts at once
 
 
 def text(r, limit=6):

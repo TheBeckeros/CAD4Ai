@@ -1,0 +1,1 @@
+{"loads":[{"name":"press the plunger","kind":"USE","on":"PLUNGER","at":"zmax","N":[0,0,-8],"locked":["LEVER"]},{"name":"rest","kind":"USE","on":"BASE","at":"zmax","N":[0,0,-1],"locked":["LEVER"]}],"joined":["BASE + HOUSING","BASE + POST","BASE + FOOT","POST + PIVOT"]}

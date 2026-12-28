@@ -101,6 +101,29 @@ def test_crank():
         assert not caught or on[0]["driven"] and on[0]["closes"] < 12, on
 
 
+def test_a_wheel_is_no_jaw():
+    """A toothed wheel turning beside a post sweeps no gap shut; a peg that sticks out of it does."""
+    import math
+    wheel = cq.Workplane().circle(40).extrude(15)
+    for k in range(20):
+        a = 2 * math.pi * k / 20
+        wheel = wheel.cut(cq.Workplane(origin=(41 * math.cos(a), 41 * math.sin(a), 0)).circle(3).extrude(15))
+    post = cq.Workplane().box(20, 200, 60).translate((75, 0, 10))
+    joint = [{"name": "W", "type": "revolute", "parts": ["WHEEL"], "origin": [0, 0, 0], "axis": [0, 0, 1], "min": -180, "max": 180}]
+    peg = wheel.union(cq.Workplane().box(60, 14, 15).translate((30, 0, 7)))
+    got = []
+    for w in (wheel, peg):
+        d = tempfile.mkdtemp()
+        a = cq.Assembly(name="w")
+        a.add(w, name="WHEEL")
+        a.add(post, name="POST")
+        m = native.save(a, os.path.join(d, "w.cad4ai"))
+        with open(os.path.join(d, "w.motion.json"), "w", encoding="utf-8") as f:
+            json.dump({"joints": joint}, f)
+        got.append(len(hazard.check(m)["traps"]))
+    assert got[0] == 0 and got[1] > 0, got
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):
