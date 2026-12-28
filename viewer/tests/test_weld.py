@@ -55,6 +55,12 @@ def main():
     assert not row["ok"] and "glue BASE + POST: factor 0.13" in said, said
     many = [{"part": f"A + B{k}", "seam": "joined", "need_a": .4 + k / 10, "need_MPa": 1, "length": 10, "face_mm2": 5} for k in range(5)]
     assert weld.needs(many)[0].count("a3 all round is enough for 5 joints") == 1 and "a0.8: A + B4" in weld.needs(many)[0], weld.needs(many)      # not five lines
+    bad = weld.needs([{"part": f"SHAFT + D{k}", "seam": "weld", "need_MPa": 1, "length": 10, "face_mm2": 5, "cannot": "C45 cracks"} for k in range(4)])
+    assert bad == ["loads: weld SHAFT + D0; SHAFT + D1; SHAFT + D2; 1 more: C45 cracks"], bad                            # one reason, one line
+    rows = [{"name": n, "kind": "USE", "margin": 2.0, "often": None, "free": [], "slips": [], "ok": True, "parts": [{"part": "P", "factor": f, "MPa": 1.0, "allow_MPa": 2.0, "at": [0, 0, 0]}]}
+            for n, f in (("a", 9.0), ("b", 3.0), ("c", 5.0))]
+    said = loads.text({"loads": rows, "not_touching": [], "not_judged": {}, "floor": False})
+    assert sum("estimated pass" in x for x in said) == 1 and '"b"' in said[0] and "2 more pass" in said[1] and "a, c" in said[1], said
     # one straight seam that a moment twists about itself: finite numbers, the rest in balance
     P = np.c_[np.linspace(0, 100, 30), np.zeros(30), np.zeros(30)]
     q = weld.spread(P, np.full(30, 100 / 30), np.array([0, 0, 900.0]), np.zeros(3), P[0])

@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.67.1] - 2026-12-28
+
+### Changed
+- The report after an export says each thing once: loads that pass in one line with the nearest one in full, one line for joints that cannot be welded for
+  the same reason; belts, springs and lengths of bought sections are no longer offered as new library families.
+
 ## [3.67.0] - 2026-12-28
 
 ### Added

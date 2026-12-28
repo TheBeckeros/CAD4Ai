@@ -58,6 +58,15 @@ def _save(d):
     os.replace(tmp, FILE)
 
 
+def _sawn(shape):
+    """A length of a bought section: the shop has it on the shelf, no family is wanted."""
+    from . import stock
+    try:
+        return stock.section(shape) is not None
+    except Exception:  # noqa: BLE001 - then it is looked at like any other part
+        return False
+
+
 def _known(inst):
     """Covered by the built-in library or a user family already?"""
     from . import std
@@ -120,7 +129,7 @@ def scan(step, model=None):
     key_model = model_id(reg, step, model)
     shapes = {}
     for i in model:
-        if i.type in ("fastener", "bearing", "seal") or i.flexible or _known(i):
+        if i.type in ("fastener", "bearing", "seal", "spring") or i.flexible or _known(i) or (i.info or {}).get("belt") or _sawn(i.shape):
             continue
         sig, dims, vol = _shape_sig(i)
         shapes.setdefault(sig, {"names": [], "dims": dims, "vol": vol})["names"].append(i.name)

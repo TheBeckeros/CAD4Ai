@@ -1126,6 +1126,12 @@ def text(r, limit=6):
         if x.get("unsettled"):
             L.append(f"{head}: the contacts did not settle (which faces press and which part): take its numbers as rough")
     L.sort(key=lambda s: "estimated pass" in s)
+    fine = [s for s in L if "estimated pass" in s]
+    if len(fine) > 2 and limit < 100:                         # those that pass: the nearest one in full, the others by name
+        ok = [x for x in r["loads"] if x["parts"] and not x["free"] and x["parts"][0]["factor"] >= x["margin"]]
+        first = min(ok, key=lambda x: x["parts"][0]["factor"] / x["margin"])
+        k = next(i for i, s in enumerate(fine) if f'"{first["name"]}"' in s)
+        L = [s for s in L if s not in fine] + [fine[k], f"loads: {len(fine) - 1} more pass with more to spare: " + ", ".join(x["name"] for x in ok if x is not first)[:160]]
     if len(L) > limit:
         L = L[:limit] + [f"loads: {len(L) - limit} more: cad4ai loads M"]
     if r.get("guessed"):
