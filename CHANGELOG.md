@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.67.0] - 2026-12-28
+
+### Added
+- **Gas springs** (`cadtools/gas.py`): for a lid's moment the size, force and stroke, and the places of both studs in the ranges they may have, so that the
+  hand does as little as it can: shut it stays shut, open it stays open. Tube and rod are drawn, telescope with the motion in the viewer, count in `effort`
+  and `loads`, are one line in the parts list, and `motion` warns when the lid goes further than they reach.
+
 ## [3.66.0] - 2026-12-28
 
 Found by designing a box for controls from sheet.

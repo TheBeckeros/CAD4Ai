@@ -221,7 +221,7 @@ def contacts(step):
         if i.owner not in parts and i.owner in r["parts"]:
             d = {**(i.info or {}), **core._info_for(info, i.owner)}
             parts[i.owner] = {**r["parts"][i.owner], "type": i.type, "material": d.get("material") or "", "standard": str(d.get("standard") or ""), "screw": collide._is_screw(i),
-                              "info": {k: d[k] for k in ("process", "print", "spring") if k in d}, "flexible": bool(i.flexible)}
+                              "info": {k: d[k] for k in ("process", "print", "spring", "spring_rod") if k in d}, "flexible": bool(i.flexible)}
     return {**r, "parts": parts}
 
 
@@ -463,7 +463,7 @@ class Frame:
     def __init__(self, c, spec, groups):
         self.c, self.spec, self.groups = c, spec, groups
         self.springs = self._springs()                        # no bodies that carry: a force on each of their two parts
-        self.names = [n for n, q in c["parts"].items() if not q["flexible"] and n not in self.springs]
+        self.names = [n for n, q in c["parts"].items() if not q["flexible"] and n not in self.springs and not q["info"].get("spring_rod")]
         self.ix = {n: k for k, n in enumerate(self.names)}
         q = [c["parts"][n] for n in self.names]
         self.com = np.array([x["com"] for x in q], float)
@@ -530,7 +530,7 @@ class Frame:
                     if got > 0:
                         out.append((part, p, e * s["M1"] / got))
                     continue
-                F = max(0.0, s["R"] * (s["L0"] - L)) if s["kind"] == "compression" else -(s["F0"] + s["R"] * (L - s["L0"]) if L > s["L0"] else 0.0)
+                F = s["F0"] + s["R"] * max(0.0, s["L0"] - L) if s["kind"] == "gas" else max(0.0, s["R"] * (s["L0"] - L)) if s["kind"] == "compression" else -(s["F0"] + s["R"] * (L - s["L0"]) if L > s["L0"] else 0.0)
                 out.append((part, p, np.tile(way * F * z / len(p), (len(p), 1))))
         return out
 

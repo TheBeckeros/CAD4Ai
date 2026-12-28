@@ -1,6 +1,6 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.66.0 -->
+<!-- reviewed: 3.67.0 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
@@ -67,6 +67,7 @@ Every doubt is decided by four principles:
 | 3.64 | As it will look | the viewer shows every part in its material and finish while it moves |
 | 3.65 | Read as the workshop would | eight trial designs (`benchmark/trials`), every line of the checks read: six kinds of false alarms gone |
 | 3.66 | Boxes from sheet | walls on every side, lips, vents, a cover; strength of the soft sheets and profiles people really buy |
+| 3.67 | A lid that stays up | gas springs found with the places of their studs, telescoping in the motion, felt by the hand and the hinge |
 
 **Design something with the tools and read all they say** (the night of 2026-12-28): each trial from another trade (clamp, conveyor, cabinet, lamp, gearbox)
 found three to eight faults or gaps within half an hour, more than the tests or a list of ideas. It is the best first step of a session with a free hand:
@@ -117,6 +118,7 @@ cuts of a script guessed and begun in another process (0 of 5 right, and its fac
 | F10 | What Claude 3D Builds does better (`docs/design/2026-12-27-loads.md`): done: loads (3.44), how each part is made, pinch gaps (3.45), work steps, printed strength, snap fits (3.46). Next: a scene with real physics once it is shown which faults it finds | P3, P2 | decisions made before the shape beat checks after it | designs with loads.json; faults found by `loads` |
 | F11 | Meaning the same place (3.54). Before: 3 notes in all recorded sessions, none about a model, while 95 of 1465 short messages came with a picture: a note was a form to fill in, and pins were off. Next, if it is used: options as live models side by side, a drawing as the limit of a change | P1, P6 | people point and write one sentence; they do not fill in forms | `benchmark/effect/places.py`: messages with a selection, Claude's questions answered by a click |
 | F12 | Foreign parts (3.55). Standard parts of a foreign assembly are placed from the library. Next: parts milled from many sides (piston 17 % off); bent sheet as `cadtools.sheet` | P1, P2 | most changes a person wants are on parts that came without a script | `benchmark/retrace/measure.py`; `retrace` in the transcripts |
+| F13 | Machine elements and trades (3.57 to 3.66): springs, belts, gears, bearings, keys, welds, wood, folded sheet are found, drawn and judged. Next: thin sheet parts as shells (the voxel solver of `loads` says "falls apart" of a 1.5 mm box), roller chains round their sprockets, hinges, weld symbols in the drawing, a guard against the draught of a fan or heat | P2, P3 | a design fails at its joints and bought parts, not in its solids | `benchmark/trials/run.py`; `spring`, `belt`, `wood`, `tray`, `effort`, `gap` in the transcripts |
 | F3 | Command surface: merge / hide the unused (waits for the person's yes) | P1, P5 | fewer, clearer commands get used more | commands used / commands offered |
 | F4 | Standard first, wider. Done in 3.36: empty screw holes, bearing seats, plain bushes, own families found. Done in 3.37: a shaft seal the wrong way round, a shaft loose in its housing. Done in 3.38: 68 families against a second source, lengths nobody sells, property class in the bill. Next: whether `shaft` is used in the next machine; a library part covered only by a prefix entry in parts.json (`"Y_"`) still gets no standard of its own | P2 | most custom parts are standard ones in disguise | `standard:` findings per model (solution memory) |
 | F5 | A real project with the new tools: the container house V1 repair | all | real work finds what benchmarks do not | frictions logged, faults the person still finds |

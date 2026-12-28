@@ -1086,7 +1086,7 @@ def build(step, only=None):
     plan = [(s, sp, m, c, w, riders_of(k)) for k, (s, sp, m, c, w) in enumerate(plan)]
     all_moving = {i.name for s, _, _, c, _, _ in plan for i in s + c} | taken
 
-    give = {*_springs(insts), *(i.owner for i in insts if (i.info or {}).get("belt"))}      # a spring gives way, a belt runs with its wheels: they stop nothing
+    give = {*_springs(insts), *(i.owner for i in insts if (i.info or {}).get("belt") or (i.info or {}).get("spring_rod"))}      # a spring gives way, a belt runs with its wheels: they stop nothing
     joints, notes = linked, linked_notes
     for o in _DROPPED.get(step, []):
         notes.append(f"WARNING {o}: has its own 'motion' but another part's 'with' carries it, so it gets no joint; "
@@ -1406,7 +1406,7 @@ def _carry_inferred(geo, insts, joints, notes):
     moving = [i for i in insts if i.name in owner_joint]
     # a part with parts.json "role": "anchor" holds the design (a main bearing in a case that is not modelled): it is
     # never carried, else nothing may stand still and SolidCraft has nothing to join the first joint to
-    springs = {*_springs(insts), *(i.owner for i in insts if (i.info or {}).get("belt"))}      # squeezed between two parts, or round them: carried by neither
+    springs = {*_springs(insts), *(i.owner for i in insts if (i.info or {}).get("belt") or (i.info or {}).get("spring_rod"))}      # squeezed between two parts, or round them: carried by neither
     fixed = [i for i in insts if i.name not in owner_joint and not i.flexible and i.owner not in springs
              and (i.info or {}).get("role") != "anchor"]
     # only a part whose (held) box reaches into a moving part's box can lie inside it: the rest is not measured
@@ -1545,11 +1545,13 @@ def spring_travel(step, joints):
             notes.append(f"{name}: nothing moves its ends")
             continue
         _, jn, rows = best
-        push = {"compression": lambda L: max(0.0, s["R"] * (s["L0"] - L)), "extension": lambda L: s["F0"] + s["R"] * (L - s["L0"]) if L > s["L0"] else 0.0,
+        push = {"gas": lambda L: s["F0"] + s["R"] * (s["L0"] - L) if L <= s["L0"] + .01 else 0.0, "compression": lambda L: max(0.0, s["R"] * (s["L0"] - L)), "extension": lambda L: s["F0"] + s["R"] * (L - s["L0"]) if L > s["L0"] else 0.0,
                 "torsion": lambda t: s["M1"] + s["R"] * t}[s["kind"]]
         lo, hi = min(rows, key=lambda r: r[1]), max(rows, key=lambda r: r[1])
         u, f = ("deg", "Nmm") if s["kind"] == "torsion" else ("mm", "N")
         notes.append(f"{name}: over {jn} {rows[0][0]:g} .. {rows[-1][0]:g} it goes {lo[1]:.4g} .. {hi[1]:.4g} {u}, {push(lo[1]):.3g} .. {push(hi[1]):.3g} {f}")
+        if s["kind"] == "gas" and (lo[1] < s["Ln"] - .3 or hi[1] > s["L0"] + .3):
+            notes.append(f"WARNING {name}: the studs go from {lo[1]:.4g} to {hi[1]:.4g} mm, the gas spring from {s['Ln']:g} to {s['L0']:g}: it stops the motion or tears out")
         if s["kind"] == "compression" and lo[1] < s["Ln"] - .01:
             notes.append(f"WARNING {name}: pressed to {lo[1]:.4g} mm at {jn} = {lo[0]:.4g}, its turns touch below {s['Ln']:g} (solid at {s['Lc']:g}): a stop before that, or a spring with fewer turns")
         if s["kind"] == "compression" and hi[1] > s["L0"] + .01:

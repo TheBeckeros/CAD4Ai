@@ -47,8 +47,14 @@ function applySprings() {
       const q = new THREE.Quaternion().setFromUnitVectors(f.z, way.divideScalar(len));
       m.makeTranslation(a.x, a.y, a.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).multiply(new THREE.Matrix4().makeTranslation(-f.o.x, -f.o.y, -f.o.z));
     }
+    if (s.kind === 'gas') {                                    // tube and rod keep their shape: each stays with its own end, both on the line between them
+      const e = new THREE.Vector3(...s.to), g = m.clone();
+      const at = e.clone().applyMatrix4(B).sub(e.clone().applyMatrix4(m));
+      g.premultiply(new THREE.Matrix4().makeTranslation(at.x, at.y, at.z));
+      for (const p of partsByName().get(s.rod) ?? []) p.pose.matrix.copy(g);
+    }
     for (const p of wires) {
-      springBend(s, f, p, grow, turn);
+      if (s.kind !== 'gas') springBend(s, f, p, grow, turn);
       p.pose.matrix.copy(m);
     }
   }

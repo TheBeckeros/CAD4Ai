@@ -33,8 +33,9 @@ def _energy(s, A, B, turn):
         w = s["M1"] / s["R"] + t                               # [deg] it is wound
         return .5 * s["R"] * w * w * math.pi / 180 if w > 0 else 0.0, t
     L = float(np.linalg.norm((B @ b - A @ a)[:3]))
-    if s["kind"] == "compression":
-        return .5 * s["R"] * max(0.0, s["L0"] - L) ** 2, turn
+    if s["kind"] in ("compression", "gas"):
+        x = max(0.0, s["L0"] - L)
+        return s.get("F0", 0.0) * x + .5 * s["R"] * x * x, turn
     x = max(0.0, L - s["L0"])
     return s["F0"] * x + .5 * s["R"] * x * x, turn
 

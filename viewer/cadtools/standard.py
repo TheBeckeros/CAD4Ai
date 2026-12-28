@@ -551,7 +551,7 @@ def check(step):
             info = sols[0].info or {}
             if info.get("read") == "shape":      # shaped like a standard part, not taken from the library: that is what this check is for
                 info = {k: v for k, v in info.items() if k not in ("type", "standard", "read")}
-            if COIL.search(owner) and not NO_COIL.search(owner) and not any(info.get(k) for k in ("spring", "standard", "custom_reason")):
+            if COIL.search(owner) and not NO_COIL.search(owner) and not any(info.get(k) for k in ("spring", "spring_rod", "standard", "custom_reason")):
                 stem = re.sub(r"[_ ~#]*\d*$", "", owner)
                 if stem not in seen:
                     seen.add(stem)
