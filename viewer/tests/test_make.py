@@ -90,6 +90,35 @@ def test_model():
     assert make.after(m) == [] and make.check(m)["unsaid"] == 1                     # nothing said: a proposal in the command, no fault after an export
 
 
+def test_sawn_and_broached():
+    """A length of tube is sawn, not milled out of a block; a keyway in a bore is broached; a sheet in a thickness nobody rolls is said."""
+    from cadtools import bom, stock
+    tube = lambda L=220: cq.Workplane().rect(30, 30).rect(26, 26).extrude(L)  # noqa: E731
+    drilled = tube().cut(C(6.6, 60).rotate((0, 0, 0), (0, 1, 0), 90).translate((0, 0, 60)))
+    slanted = tube(300).cut(B(100, 100, 100, (0, 0, 0)).rotate((0, 0, 0), (0, 1, 0), 45).translate((0, 0, 330)))
+    cases = {"SHS": (tube(), "hollow section 30x30x2", True), "DRILLED": (drilled, "hollow section 30x30x2", False), "SLANTED": (slanted, "hollow section 30x30x2", False),
+             "ROUND": (cq.Workplane().circle(30).circle(27).extrude(200).rotate((0, 0, 0), (1, 2, .3), 40), "tube 60x3", True),
+             "ANGLE": (cq.Workplane().polyline([(0, 0), (40, 0), (40, 4), (4, 4), (4, 40), (0, 40)]).close().extrude(200), "angle 40x40x4", True)}
+    for n, (w, name, plain) in cases.items():
+        s = stock.section(w.val().wrapped)
+        assert s and s["name"] == name and s["plain"] == plain and not s["why"], (n, s)
+    odd = stock.section(cq.Workplane().rect(31, 31).rect(26.4, 26.4).extrude(200).val().wrapped)
+    assert "30x30x" in odd["why"][0], odd
+    for w in (B(30, 20, 80), cq.Workplane().circle(12).circle(8).extrude(20), cq.Workplane().polyline([(0, 0), (40, 0), (40, 40), (36, 40), (36, 4), (4, 4), (4, 40), (0, 40)]).close().extrude(200)):
+        assert stock.section(w.val().wrapped) is None                              # a block, a bush, a channel that is no hollow section
+    hub = C(50, 20).cut(C(17, 60)).cut(B(5, 10, 60, (0, 5.8, 0)))
+    m = model({"SHS": tube(), "SHS_2": tube().translate((60, 0, 0)), "DRILLED": drilled.translate((120, 0, 0)), "HUB": hub.translate((0, 200, 0)), "RIB": B(160, 20, 11.8, (0, 300, 0))},
+              {n: {"material": "S235"} for n in ("SHS", "DRILLED", "HUB", "RIB")})
+    p = {x["part"]: x for x in make.check(m)["parts"]}
+    assert p["SHS"]["process"] == "saw" and p["SHS"]["n"] == 2 and p["SHS"]["do"][0] == "saw 220 mm of hollow section 30x30x2", p["SHS"]
+    assert p["DRILLED"]["process"] == "saw" and "holes" in p["DRILLED"]["do"][0], p["DRILLED"]
+    assert p["HUB"]["ok"] and any("keyway" in x for x in p["HUB"]["do"]), p["HUB"]
+    assert any("no sheet is 11.8" in x and "12" in x for x in p["RIB"]["why"]), p["RIB"]
+    b = bom.bom(m)
+    assert [(c["section"], [(q["len"], q["n"]) for q in c["pieces"]]) for c in b["cut"]] == [("hollow section 30x30x2", [(220.0, 2)])], b["cut"]
+    assert "DRILLED" in [x["name"] for x in b["make"]] and abs(b["cut"][0]["kg"] - .8) < .05, b["make"]
+
+
 def test_printed_fit():
     joint = [{"name": "KNOB", "type": "revolute", "parts": ["KNOB"], "origin": [0, 0, 0], "axis": [0, 0, 1], "min": 0, "max": 90}]
     for gap, jams in ((0.1, True), (0.2, False)):

@@ -53,6 +53,8 @@ def main():
     assert "do not weld together" in run(["POST + BASE weld 4"], base="AlMgSi1")[1]
     row, said = run(["POST + BASE glue 5"])
     assert not row["ok"] and "glue BASE + POST: factor 0.13" in said, said
+    many = [{"part": f"A + B{k}", "seam": "joined", "need_a": .4 + k / 10, "need_MPa": 1, "length": 10, "face_mm2": 5} for k in range(5)]
+    assert weld.needs(many)[0].count("a3 all round is enough for 5 joints") == 1 and "a0.8: A + B4" in weld.needs(many)[0], weld.needs(many)      # not five lines
     # one straight seam that a moment twists about itself: finite numbers, the rest in balance
     P = np.c_[np.linspace(0, 100, 30), np.zeros(30), np.zeros(30)]
     q = weld.spread(P, np.full(30, 100 / 30), np.array([0, 0, 900.0]), np.zeros(3), P[0])

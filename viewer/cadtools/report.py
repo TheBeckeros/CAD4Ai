@@ -59,6 +59,9 @@ def assembled(step):
     if not r["locked"]:
         return []
     names = ", ".join(r["locked"][:6]) + (" …" if len(r["locked"]) > 6 else "")
+    if r.get("because"):                                      # one part shuts the others in
+        welded = next((w for w in r.get("weldments") or [] if r["because"][0] in w), None)
+        names = f"{', '.join(r['because'])} shut(s) in the others" + (f" ({r['because'][0]} is welded to {', '.join(x for x in welded if x != r['because'][0][:99])[:80]})" if welded else "")
     return [f"assembly: {len(r['locked'])} part(s) cannot be put in or taken out as modelled: {names} (base {r['base']}; straight moves only: "
             "a part that is tilted in, or bends, is reported too). Look: cad4ai assembly M"]
 

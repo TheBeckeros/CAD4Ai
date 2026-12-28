@@ -5,7 +5,8 @@ then closes it below the gap that ISO 13854 leaves for that part of the body. Wh
 or parts.json as "force_N" (or "driven": true for a motor); a lid that a person closes by hand still pinches, only softly.
 A joint is moved alone, so a part that moves by another joint is no obstacle; a crank, its rod and its slider move together. A linkage of another
 kind is named as not judged.
-Not seen here: shearing between edges that pass each other closely, belts and gears drawing in, heat, sharp edges.
+A belt (cadtools.belt) draws a finger in where it runs onto its pulleys: said once for a belt whose run is open to the side.
+Not seen here: shearing between edges that pass each other closely, gears drawing in, heat, sharp edges.
 """
 import json
 
@@ -82,6 +83,9 @@ def check(step, points=700):
             if follow and _linkage(traps, j, follow, model, info, points):
                 linked -= {str(x.get("name")) for x in (j, *follow)}
                 done |= {str(x.get("name")) for x in (j, *follow)}
+        belts = {n: d["belt"] for n, d in info.items() if isinstance((d or {}).get("belt"), dict)}
+        round_ = {i.owner for i in model if i.owner in belts}
+        model = [i for i in model if i.owner not in round_]    # it runs with its wheels: no wall they close on
         for j in joints:
             if str(j.get("name")) in linked | done:
                 continue
@@ -125,8 +129,33 @@ def check(step, points=700):
             if any(b["joint"] == t["joint"] and b["by"] == t["by"] and rank[b["what"]] > rank[t["what"]] and b["closes"] <= t["closes"] + 5 for b in best.values()):
                 del best[(t["joint"], t["by"], t["what"])]
         out = sorted(best.values(), key=lambda t: (not t["driven"], -rank[t["what"]], t["closes"]))
-        return {"ok": True, "joints": len(joints), "traps": out, "not_judged": sorted(linked)}
+        return {"ok": True, "joints": len(joints), "traps": out, "not_judged": sorted(linked), "nips": _nips(step, belts, joints)}
     return core.cached(step, "hazard", f"{points}|{core.side_stamp(step, '.motion.json')}|{core.side_stamp(step, '.parts.json')}", go)
+
+
+def _nips(step, belts, joints):
+    """[{belt, wheels, at, open}] of belts a hand gets to where they run onto a wheel: nothing covers the place from most sides."""
+    from . import belt, dfm
+    moving, out = {str(p).split("#")[0] for j in joints for p in j["parts"]}, []
+    for n, b in belts.items():
+        if not set(b["wheels"]) & moving:
+            continue
+        T, _ = _soup([i for i in core.load(step) if i.owner != n and i.owner not in b["wheels"] and not i.flexible])
+        o, u, a = (np.array(b[k], float) for k in ("o", "u", "axis"))
+        v = np.cross(a, u)
+        segs, L = belt.path([(*c, r) for c, r in zip(b["c"], b["r"])])
+        rays, bad = dfm._Rays(T) if len(T) else None, []
+        for w, g in zip(b["wheels"], segs[::2]):
+            for s in (g[1] - 6, g[1] + abs(g[4] * g[6]) + 6):      # a little before the belt meets the wheel, on either side of it
+                x, y = belt.point(segs, L, s, -4 if g[4] > 0 else 4)
+                p = o + x * u + y * v
+                ways = [np.cos(q) * c * u + np.sin(q) * c * v + h * a for q in np.arange(12) * np.pi / 6 for h, c in ((.3, .954), (-.3, .954), (.8, .6), (-.8, .6), (.99, .14), (-.99, .14))]
+                free = float(np.mean([not rays.hits(p, d) for d in ways])) if rays else 1.0
+                if free > .15:
+                    bad.append((free, w, core.r(p.tolist(), 1)))
+        if bad:
+            out.append({"belt": n, "wheels": sorted({w for _, w, _ in bad}), "at": max(bad)[2], "open": round(max(bad)[0], 2)})
+    return out
 
 
 def _closing(traps, j, gap, hit, at, way, order, mover, still, world, info):
@@ -237,6 +266,8 @@ def text(r, limit=6):
     for t in r["traps"][:limit]:
         L.append(f"hazard: {t['part']} (joint {t['joint']}) closes on {t['by']} from {t['opens']} to {t['closes']:g} mm at {t['at']}: a {t['what']} fits in and is "
                  f"{'crushed' if t['driven'] else 'pinched'}; leave {t['needs']:g} mm, or keep it below {dict((b[0], b[1]) for b in BODY)[t['what']]:g}, cover it, or limit the force")
+    for n in r.get("nips") or []:
+        L.append(f"hazard: {n['belt']} draws a finger in where it runs onto {', '.join(n['wheels'][:4])} (at {n['at']}): a guard over it, or a drive too weak to hurt")
     if len(r["traps"]) > limit:
         L.append(f"hazard: {len(r['traps']) - limit} more: cad4ai hazard M")
     if r.get("not_judged"):

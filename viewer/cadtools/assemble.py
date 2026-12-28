@@ -28,10 +28,11 @@ def _units(step):
     model, info = core.load(step), core.parts_info(step) or {}
     chain = bom._chains(step)
     own = bom._owners(bom._pieces(step))
-    out = {}
+    out, welded = {}, _welded(step)
     for i in model:
         o = i.owner
         key = f"chain {chain[o][0]}" if o in chain else own.get(o, o)
+        key = welded.get(key, key)
         u = out.setdefault(key, {"key": key, "names": [], "info": scaffold.known(key, {**(i.info or {}), **(core._info_for(info, key) or {})}), "tri": [], "shapes": [], "solids": []})
         if o not in u["names"]:
             u["names"].append(o)
@@ -47,10 +48,37 @@ def _units(step):
         u["fast"] = u["info"].get("type") == "fastener" or bool(re.search(r"\b(ISO|DIN)[ _]?\d{3,5}\b", u["label"])) and u["info"].get("type") != "custom"
         u["clip"], u["bends"] = bool(CIRCLIP.search(u["label"]) or RING.search(u["label"])), bool(BENDS.search(u["label"])) or u["info"].get("type") == "seal" or bool(SOFT.search(str(u["info"].get("material") or "")))
         u["washer"] = bool(WASHER.search(u["label"])) and u["fast"]
+        u["welded"] = u["key"] in set(welded.values())
         u["limp"] = bool(LIMP.search(u["label"]))
         u["tab"] = bool(attach.LOCKWASHER.search(u["label"]))      # its tab is bent up and out of the shaft's groove
         u["nut"] = bool(re.search(r"nut|matic|ISO ?403[2-5]|ISO ?70[34]\d|DIN ?93[46]|DIN ?98[1-5]", u["label"], re.I)) and u["fast"]
     return us
+
+
+def _welded(step):
+    """{part: the largest part of the weldment it belongs to}, from what loads.json calls a weld: one body once it goes into the assembly."""
+    from . import loads, weld
+    try:
+        spec = loads.read(step) or {}
+        said = [n for n, how, _ in map(weld.parse, spec.get("joined", [])) if how == "weld"]
+        if not said:
+            return {}
+        import fnmatch
+        c, top = loads.contacts(step), {}
+        meet = lambda a, b: any(fnmatch.fnmatchcase(a, x) and fnmatch.fnmatchcase(b, y) for g in said for x in g for y in g if x != y or a != b)  # noqa: E731
+
+        def of(n):
+            while top.get(n, n) != n:
+                n = top[n]
+            return n
+        size = lambda n: float(np.prod(np.subtract(c["parts"][n]["box"][3:], c["parts"][n]["box"][:3]) + 1))  # noqa: E731
+        for p in c["pairs"]:
+            if meet(p["a"], p["b"]) or meet(p["b"], p["a"]):
+                a, b = sorted((of(p["a"]), of(p["b"])), key=size)
+                top[a] = b
+        return {n: of(n) for n in c["parts"] if of(n) != n}
+    except Exception:  # noqa: BLE001 - then every part is put in by itself
+        return {}
 
 
 def _directions(us):
@@ -127,7 +155,7 @@ def _graph(us, dirs):
     return stop, share, ext, out
 
 
-def _holds(us, stop, share, m):
+def _holds(us, stop, share, m, ext):
     """hold[a, b]: a cannot leave before b (its screw, its nut, a clip in its groove). Changes the stops that a tool or a bend undoes."""
     n = len(us)
     hold = np.zeros((n, n), bool)
@@ -188,7 +216,7 @@ def _holds(us, stop, share, m):
         for b in np.nonzero(fast & (stop[side][:, w, :] < 2.5).all(0))[0]:
             if b == w or us[b]["axis"] != k or us[b]["nut"] or us[b]["washer"]:
                 continue
-            if any(stop[d, w, b] == np.inf and (fast | (stop[d, w] == np.inf)).all() for d in (k, m + k)):
+            if any(stop[d, w, b] == np.inf and (fast | (stop[d, w] > ext[k, b])).all() for d in (k, m + k)):
                 hold[b, w], hold[w, b] = True, False
     return hold
 
@@ -202,9 +230,10 @@ def order(step, base=None):
     dirs = _directions(us)
     m = len(dirs)
     stop, share, ext, out = _graph(us, dirs)
-    hold = _holds(us, stop, share, m)
+    hold = _holds(us, stop, share, m, ext)
     size = np.array([np.prod(np.ptp(u["tri"].reshape(-1, 3), axis=0) + 1) for u in us])
-    root = int(np.argmax(size)) if base is None else next((i for i, u in enumerate(us) if u["key"] == base or base in u["names"]), None)
+    keep = np.array([.01 if u["limp"] or u["bends"] or u["info"].get("type") in bom.BOUGHT else 1.0 for u in us])      # not on the belt, nor on a motor
+    root = int(np.argmax(size * keep)) if base is None else next((i for i, u in enumerate(us) if u["key"] == base or base in u["names"]), None)
     if root is None:
         raise ValueError(f"no part {base!r}")
     vec = np.array(dirs + [-d for d in dirs])
@@ -270,7 +299,28 @@ def order(step, base=None):
     for d in range(2 * m):
         np.fill_diagonal(stop[d], np.inf)
     taken = solve(left, root)
-    locked = [us[i]["key"] for i in np.nonzero(left)[0] if i != root]
+    stuck = [int(i) for i in np.nonzero(left)[0] if i != root]
+    locked, why = [us[i]["key"] for i in stuck], []
+    if len(stuck) > 1:                                        # which of them shut the others in: take one out and see how many come free
+        rest = left.copy()
+        for _ in range(4):
+            on = [i for i in stuck if rest[i]]
+            if not on:
+                break
+            best = None
+            for i in sorted((i for i in on if not us[i]["fast"]), key=lambda i: -size[i])[:8]:
+                now = rest.copy()
+                now[i] = False
+                solve(now, root)
+                k = int(now.sum())
+                if best is None or k < best[0]:
+                    best = (k, i, now)
+            if best is None or int(rest.sum()) - best[0] < 2:
+                break
+            why.append(us[best[1]]["key"])
+            rest = best[2]
+        if rest.sum() > 1:                                    # not explained by a few of them
+            why = why if len(why) and rest.sum() < .3 * left.sum() else []
     steps, bench, one = [], [], []
 
     def lay(taken, level):
@@ -288,7 +338,7 @@ def order(step, base=None):
                 lay(own, level + 1)
             steps.append({"parts": [us[i] for i in group], "dir": (-vec[d]).tolist(), "level": level})
     lay(taken, 0)
-    return {"ok": True, "units": n, "base": us[root]["key"], "steps": _merge(steps), "locked": locked, "sub_assemblies": bench, "no_order": one, "base_box": np.r_[us[root]["tri"].min((0, 1)), us[root]["tri"].max((0, 1))].tolist(),
+    return {"ok": True, "units": n, "base": us[root]["key"], "steps": _merge(steps), "locked": locked, "because": why, "sub_assemblies": bench, "no_order": one, "weldments": [u["names"] for u in us if u["welded"]], "base_box": np.r_[us[root]["tri"].min((0, 1)), us[root]["tri"].max((0, 1))].tolist(),
             "size": round(float(np.linalg.norm(np.ptp(np.concatenate([[u["tri"].min((0, 1)), u["tri"].max((0, 1))] for u in us]), axis=0))), 1)}
 
 
@@ -373,7 +423,7 @@ def explode(r):
 
 def full(step, base=None):
     """The whole order with every name and place (assembly() shortens it for reading)."""
-    return core.cached(step, "assembly", f"v8|{base}", lambda: (warm(), _plain(order(step, base)))[1])
+    return core.cached(step, "assembly", f"v9|{base}|{core.side_stamp(step, '.loads.json')}", lambda: (warm(), _plain(order(step, base)))[1])
 
 
 def assembly(step, base=None, write=False, limit=60):

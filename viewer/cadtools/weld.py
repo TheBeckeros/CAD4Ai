@@ -174,6 +174,11 @@ def needs(rows):
             if (p.get("need_a", 0), p["need_MPa"]) > (w.get("need_a", 0), w["need_MPa"]):
                 worst[p["part"]] = p
     L = [f"loads: weld {p['part']}: {p['cannot']}" for p in worst.values() if p.get("cannot")]
+    fine = [p for p in worst.values() if p.get("need_a", 99) <= 3 and not p.get("cannot") and p["seam"] != "glue"]
+    if len(fine) > 3:                                          # said once for all of them
+        top = max(fine, key=lambda p: p["need_a"])
+        L.append(f"loads: a weld a3 all round is enough for {len(fine)} joints without a size (the most is a{_up(top['need_a']):g}: {top['part']})")
+        worst = {k: p for k, p in worst.items() if p not in fine}
     say = []
     for p in sorted((p for p in worst.values() if not p.get("cannot")), key=lambda p: -p.get("need_a", 0)):
         a = f"a{_up(p['need_a']):g} all round ({p['length']} mm)" if "need_a" in p else ""

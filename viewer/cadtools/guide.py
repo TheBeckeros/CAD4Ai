@@ -14,12 +14,12 @@ import numpy as np
 from . import core
 
 T = {"en": {"title": "Building guide", "parts": "Making the parts", "asm": "Putting it together", "open": "Decide before you start", "start": "Start with {}", "bench": "on the bench, before it goes in",
-            "add": "Add {}", "way": "moves {}", "nm": "tighten to {:g} Nm (class {})", "key": "hex key {:g}", "wrench": "spanner {:g}", "seams": "Welds and glue", "seamhead": ("Parts", "How", "Throat", "Length [mm]"), "weld": "fillet weld all round", "glue": "glue", "n": "{}x like this", "mirror": "{}x MIRRORED: {}", "locked": "Cannot be put in as modelled: {}",
+            "add": "Add {}", "way": "moves {}", "nm": "tighten to {:g} Nm (class {})", "key": "hex key {:g}", "wrench": "spanner {:g}", "before": "Welded together first: {}", "seams": "Welds and glue", "seamhead": ("Parts", "How", "Throat", "Length [mm]"), "weld": "fillet weld all round", "glue": "glue", "n": "{}x like this", "mirror": "{}x MIRRORED: {}", "locked": "Cannot be put in as modelled: {}",
             "noplan": "{}: by the drawing (`cad4ai drawing`)", "legend": "orange goes on in this step, grey is there already", "note": "Worked out from the model, tried by nobody. Check the first piece of everything."},
      "cs": {"title": "Návod na výrobu", "parts": "Výroba dílů", "asm": "Složení", "open": "Rozhodnout před začátkem", "start": "Začít dílem {}", "bench": "na stole, než přijde do celku",
-            "add": "Přidat {}", "way": "směr {}", "nm": "utáhnout na {:g} Nm (třída {})", "key": "imbus {:g}", "wrench": "klíč {:g}", "seams": "Svary a lepení", "seamhead": ("Díly", "Jak", "Účinná výška", "Délka [mm]"), "weld": "koutový svar dokola", "glue": "lepit", "n": "{}x takhle", "mirror": "{}x ZRCADLOVĚ: {}", "locked": "Podle modelu nejde složit: {}",
+            "add": "Přidat {}", "way": "směr {}", "nm": "utáhnout na {:g} Nm (třída {})", "key": "imbus {:g}", "wrench": "klíč {:g}", "before": "Nejdřív svařit dohromady: {}", "seams": "Svary a lepení", "seamhead": ("Díly", "Jak", "Účinná výška", "Délka [mm]"), "weld": "koutový svar dokola", "glue": "lepit", "n": "{}x takhle", "mirror": "{}x ZRCADLOVĚ: {}", "locked": "Podle modelu nejde složit: {}",
             "noplan": "{}: podle výkresu (`cad4ai drawing`)", "legend": "oranžová přijde v tomto kroku, šedá už tam je", "note": "Vypočteno z modelu, nikdo to ještě nevyrobil. První kus od všeho zkontrolujte."}}
-HOW = {"en": {}, "cs": {"turn": "soustružení", "mill": "frézování", "laser": "řezání z plechu", "bend": "ohýbaný plech", "print": "3D tisk"}}
+HOW = {"en": {}, "cs": {"saw": "řezání profilu", "turn": "soustružení", "mill": "frézování", "laser": "řezání z plechu", "bend": "ohýbaný plech", "print": "3D tisk"}}
 NEW, OLD = (240, 140, 40), (165, 171, 181)
 CSS = ("body{font:14px/1.5 'Segoe UI',system-ui,sans-serif;margin:24px auto;max-width:980px;padding:0 16px;color:#1b1e24;background:#fff}h1{font-size:23px;margin:0}"
        "h2{font-size:18px;margin:30px 0 6px;border-bottom:2px solid #1b1e24}h3{font-size:15px;margin:16px 0 4px}p{margin:2px 0;color:#5a6170}table{border-collapse:collapse;width:100%;margin:4px 0 10px}"
@@ -149,7 +149,7 @@ def build(step, lang="en", pictures=60):
     # the assembly
     a = assemble.full(step)
     if a["steps"]:
-        L.append(f"<h2>{t['asm']}</h2><p>{t['legend']}</p><div class=g>")
+        L.append(f"<h2>{t['asm']}</h2><p>{t['legend']}</p>" + "".join(f"<p>{e(t['before'].format(', '.join(w)))}</p>" for w in a.get("weldments") or []) + "<div class=g>")
         owner = {}
         for i in core.load(step):
             owner.setdefault(i.owner, []).append(i.name)
@@ -172,7 +172,7 @@ def build(step, lang="en", pictures=60):
             L.append(f"<div>{_img(png) if png else ''}<b><b class=i>{k}</b> {e(say)}</b><p>{e(', '.join(told))}</p></div>")
         L.append("</div>")
         if a["locked"]:
-            L.append(f"<p><b>{e(t['locked'].format(', '.join(a['locked'][:10])))}</b></p>")
+            L.append(f"<p><b>{e(t['locked'].format(', '.join((a.get('because') or a['locked'])[:10])))}</b></p>")
     return "\n".join(L) + "</html>", {"buy": len(b["buy"]), "made": len(rows), "steps": len(a["steps"]) + 1, "locked": a["locked"], "open": b["open"]}
 
 

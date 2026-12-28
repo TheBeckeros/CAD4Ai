@@ -142,6 +142,34 @@ def _section(code):
     return (d["profile"], float(d.get("L") or 0), d.get("kgm")) if d.get("profile") else None
 
 
+def _sawn(step, pieces):
+    """{shape: section} of made parts that are a plain length of a bought section (stock.py): cut from bars, nothing else is done to them."""
+    def hollow(p):
+        a, b, c = p["box"]
+        return a > 1.2 * b and c > 0 and p["vol"] < .62 * a * b * c
+    first = {}
+    for p in pieces:
+        i = p["info"]
+        if not (i.get("standard") or i.get("item") or i.get("process") or i.get("type") in BOUGHT) and hollow(p):
+            first.setdefault(p["shape"], p["name"])
+    if not first:
+        return {}
+
+    def go():
+        from . import stock
+        by, out = {n: h for h, n in first.items()}, {}
+        for i in core.load(step):
+            if i.owner in by:
+                try:
+                    r = stock.section(i.shape)
+                except Exception:  # noqa: BLE001 - then it is a made part like any other
+                    r = None
+                if r and r["plain"]:
+                    out[by[i.owner]] = r
+        return {"sections": out}
+    return core.cached(step, "stock", ",".join(sorted(first.values())), go)["sections"]
+
+
 def cut_plan(lengths, bar=BAR, kerf=KERF):
     """Bars and what is cut from each: longest first into the fullest bar that still takes it. -> [{cuts, rest}]"""
     bars = []
@@ -170,7 +198,7 @@ def bom(step, bar=BAR, kerf=KERF, sets=1, lang="en"):
 
     def doubt(key, *a):
         ask.append(ASK[key][lang == "cs"].format(*a))
-    buy, bars, make, chains = {}, {}, {}, {}
+    buy, bars, make, chains, sawn = {}, {}, {}, {}, _sawn(step, pieces)
     try:
         from . import same
         alike_ = same.twins(step)                              # parts drawn apart that are the same part, and mirror images
@@ -201,6 +229,9 @@ def bom(step, bar=BAR, kerf=KERF, sets=1, lang="en"):
             # one designation in several sizes (rails, screws cut to length): each size is a line of its own
             size = tuple(round(x) for x in p["box"]) if code and kind != "fastener" else None
             buy.setdefault(("code", code, size) if code else ("shape", p["shape"], None), []).append(p)
+        elif p["shape"] in sawn and not i.get("process"):
+            q = sawn[p["shape"]]
+            bars.setdefault(q["name"], []).append((round(q["length"], 1), p, p["vol"] / q["length"] * core.density_info(i.get("material"))[0] / 1000))
         else:
             p["mirror"] = alike_.get(p["name"], ["", ""])[1] == "mirror"
             make.setdefault((alike_.get(p["name"], [p["shape"]])[0], i.get("material") or "", str(i.get("process") or "")), []).append(p)

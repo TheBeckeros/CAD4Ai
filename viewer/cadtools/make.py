@@ -14,7 +14,7 @@ from . import core
 
 FILAMENT = re.compile(r"(?<!pc/)(?<!pc-)\b(pla|petg|abs|asa|tpu|pa ?12|resin)\b", re.I)
 WOOD = re.compile(r"wood|dřev|drev|mdf|osb|překli|plywood|dub|buk|smrk|c24|dtd", re.I)
-WORDS = (("print", r"print|tisk|fdm|sls|mjf"), ("bend", r"bend|bent|brake|ohýb|ohyb|sheet"), ("laser", r"laser|water ?jet|plasma|vypal|vodní"),
+WORDS = (("print", r"print|tisk|fdm|sls|mjf"), ("bend", r"bend|bent|brake|ohýb|ohyb|sheet"), ("laser", r"laser|water ?jet|plasma|vypal|vodní"), ("saw", r"\bsaw|nařez|řezat na|pila"),
          ("turn", r"turn|lathe|soustruž"), ("mill", r"mill|cnc|machin|fréz|obráb"), ("other", r"cast|odli|weld|svař|mou?ld|forge|kov(?:an|á)|saw|řez|carv|glue|lep|sew|router|3d scan"))
 BED = 250.0            # [mm] the bed of a common printer
 SLIDE, PUSH = 0.2, 0.1       # [mm] a side between two printed parts: slides / jams (measured fits in Anthropic's 3D Builds guide "fits")
@@ -126,7 +126,29 @@ class _Part:
         from . import dfm
         size = 0.08 * float(np.linalg.norm(np.ptp(self.tri.reshape(-1, 3), axis=0)))
         blocked = dfm._places(self.p[never], self.each[never], size, 3) if lost > 0.004 * self.total else []
-        return {"setups": setups, "blocked": blocked, "sharp": self._sharp(), "narrow": self._narrow()}
+        sharp, broach = self._sharp(), []
+        if sharp:
+            sharp, broach = self._keyways(sharp)
+        return {"setups": setups, "blocked": blocked, "sharp": sharp, "narrow": self._narrow(), "broach": broach}
+
+    def _keyways(self, sharp):
+        """(corners that stay a fault, the keyways the others belong to): a slot open into a bore and along its whole length is broached."""
+        from .digest import _cyl_features
+        bores = [c for c in _cyl_features(self.shape) if c["concave"] and c["ang"] > 1.2 * math.pi]
+        stay, by = [], {}
+        for s in sharp:
+            p = np.array(s["at"], float)
+            hit = None
+            for k, c in enumerate(bores):
+                d, w = np.array(c["dir"]), p - np.array(c["foot"])
+                off = float(np.linalg.norm(w - (w @ d) * d))
+                if abs(np.array(s["dir"]) @ d) > .9999 and c["r"] < off < 1.6 * c["r"] and s["len"] > .9 * (c["t1"] - c["t0"]) and (self.free(p + .1 * (np.array(s["in"])), d) or self.free(p + .1 * np.array(s["in"]), -d)):
+                    hit = k
+            if hit is None:
+                stay.append(s)
+            else:
+                by.setdefault(hit, []).append(s)
+        return stay, [{"d": round(2 * bores[k]["r"], 2), "at": v[0]["at"]} for k, v in by.items()]
 
     def _grooves(self, P):
         """Which of these points a groove cutter or a boring tool gets at: it goes in along a hole and works sideways, or round the outside."""
@@ -182,7 +204,8 @@ class _Part:
                 continue
             at = p + 0.05 * (ns[0] + ns[1])
             if not any(self.free(at, d) for d in ns) and not self._tee(at, ns):
-                out.append({"at": core.r(p.tolist(), 1), "len": round(long, 1)})
+                t = c.Line().Direction()
+                out.append({"at": core.r(p.tolist(), 3), "len": round(long, 1), "dir": [t.X(), t.Y(), t.Z()], "in": (ns[0] + ns[1]).tolist()})
         return out
 
     def _tee(self, at, ns):
@@ -250,6 +273,13 @@ def shape_of(shape, up=None):
         out["turn"] = {"ok": not shut, "why": list(shut), "bar": [round(D, 1), round(L, 1)], "then_mill": rest > 0.01, "share": round(t[1], 3)}
         if L > 12 * D:
             out["turn"]["why"].append(f"slender ({L / D:.0f} diameters long): it needs a steady rest")
+    from . import stock
+    try:
+        bar = None if v else stock.section(shape)
+    except Exception:  # noqa: BLE001 - then it is judged as a block
+        bar = None
+    if bar:                                                   # a piece of bought section: sawn, whatever is drilled into it afterwards
+        out["saw"] = {"ok": True, "why": bar["why"], "stock": bar["name"], "length": bar["length"], "plain": bar["plain"], "axis": bar["axis"]}
     pl = p.plate()
     if pl:
         from .digest import _cyl_features
@@ -268,11 +298,13 @@ def shape_of(shape, up=None):
         except (unfold.NoBlank, ValueError, KeyError, RuntimeError):
             pass
     m = p.mill()
+    if m["broach"]:
+        out["broach"] = m["broach"]
     why = list(shut)
     if m["blocked"]:
         why.append(f"no straight tool reaches {round(sum(b['area'] for b in m['blocked']))} mm2 at {', '.join(str(b['at']) for b in m['blocked'])}")
     if m["sharp"]:
-        why.append(f"{len(m['sharp'])} sharp inside corner(s) a round cutter cannot leave, at {m['sharp'][0]['at']}: a radius or a relief there")
+        why.append(f"{len(m['sharp'])} sharp inside corner(s) a round cutter cannot leave, at {core.r(m['sharp'][0]['at'], 1)}: a radius or a relief there")
     hard = bool(shut or m["blocked"] or any(x["len"] >= 5 for x in m["sharp"]))       # a notch of a few mm is a job for a file
     for x in m["narrow"][:2]:
         why.append(f"inside radius {x['r']:g} over {x['deep']:g} mm depth at {x['at']}: a cutter {x['deep'] / (2 * x['r']):.0f} diameters long")
@@ -295,6 +327,8 @@ def choose(can, material):
     m = material or ""
     if FILAMENT.search(m):
         return "print"
+    if can.get("saw") and not WOOD.search(m):
+        return "saw"
     if can.get("turn", {}).get("ok") and can["turn"]["share"] > 0.6:
         return "turn"
     for k in ("laser", "bend"):
@@ -316,6 +350,8 @@ def operations(inst, can, how, marks=None):
     out = []
     if how == "turn":
         out.append(f"bar d{can['turn']['bar'][0]:g} x {can['turn']['bar'][1]:g}: turn, two chuckings" + (", then mill what is not round" if can["turn"]["then_mill"] else ""))
+    elif how == "saw":
+        out.append(f"saw {can['saw']['length']:g} mm of {can['saw']['stock']}" + ("" if can["saw"]["plain"] else ", then its ends, holes and notches"))
     elif how == "laser":
         out.append(f"cut the outline and the holes from {can['laser']['t']:g} mm sheet")
     elif how == "bend":
@@ -345,6 +381,8 @@ def operations(inst, can, how, marks=None):
             continue
         out.append(f"{len(hs)}x {'drill d' + format(d, 'g') + ' and tap ' + tap if tap else 'hole d' + format(d, 'g')}{' through' if thr else f' {L:g} deep'}"
                    + (f" ({L / d:.0f} diameters deep: peck, or a longer drill from both sides)" if deep else ""))
+    if can.get("broach") and how in ("turn", "mill"):
+        out.append(f"{len(can['broach'])}x keyway in the bore: broach it, or a slotting tool")
     return out[:9]
 
 
@@ -439,15 +477,23 @@ def check(step, parts=None):
                 rows.append(seen[key])
                 continue
             how = said or choose(can, d.get("material"))
-            q = can.get(how) if how in ("turn", "laser", "bend", "mill", "print") else None
-            missing = {"turn": "it is not round about one axis", "laser": "it is not a flat plate of one thickness", "bend": "it is not one skin of constant thickness that unfolds"}
+            q = can.get(how) if how in ("turn", "laser", "bend", "mill", "print", "saw") else None
+            missing = {"turn": "it is not round about one axis", "laser": "it is not a flat plate of one thickness", "bend": "it is not one skin of constant thickness that unfolds", "saw": "it is no piece of a bought section"}
             if how in missing and q is None:
                 q = {"ok": False, "why": [missing[how]]}
+            if how in ("laser", "bend") and q and q.get("t") and core.mech_known(d.get("material") or "steel") in ("steel", "s355", "stainless"):
+                from .strojtab import light as st
+                try:
+                    near = st.sheet(q["t"] - .02)
+                    if abs(near - q["t"]) > .05:
+                        q = {**q, "why": q["why"] + [f"no sheet is {q['t']:g} mm thick: the next is {near:g}"]}
+                except (LookupError, ValueError):
+                    pass
             marks = [r[1] for r in (shapes.get(fp.split("|")[0], {}).get("threads") or {}).values()]
             row = {"part": name, "n": 1, "material": d.get("material"), "process": how, "said": bool(said), "ok": q["ok"] if q else (None if said else False),
                    "why": q["why"] if q else ([] if said else can["mill"]["why"] + ["cast, print or build it from several pieces"]),
                    "do": operations(i, can, how, marks) if q and q["ok"] else [],
-                   "other": [k for k in ("turn", "laser", "bend", "mill", "print") if k != how and can.get(k, {}).get("ok") and not (k == "print" and WOOD.search(str(d.get("material") or "")))]}
+                   "other": [k for k in ("saw", "turn", "laser", "bend", "mill", "print") if k != how and can.get(k, {}).get("ok") and not (k == "print" and WOOD.search(str(d.get("material") or "")))]}
             row["way"] = how_
             seen[key] = row
             rows.append(row)

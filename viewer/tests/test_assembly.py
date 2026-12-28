@@ -93,6 +93,22 @@ def main():
                        "NUT": {"type": "fastener", "standard": "ISO 4032 M8"}}))
     assert [s["names"][0] for s in r["steps"]] == ["BOLT", "WASHER", "NUT"] and not r["locked"], r["steps"]
 
+    # what is welded goes in as one body, the belt is not what everything is built on, and one name says why the rest is shut in: a roller welded to
+    # its shaft does not go between two plates that are welded to each other
+    plate = lambda x: cq.Workplane("YZ", origin=(x, 0, 0)).rect(80, 80).extrude(5).cut(cq.Workplane("YZ", origin=(x - 1, 0, 0)).circle(8.1).extrude(9))  # noqa: E731
+    shaft = cq.Workplane("YZ", origin=(-70, 0, 0)).circle(8).extrude(140)
+    roll = cq.Workplane("YZ", origin=(-40, 0, 0)).circle(20).circle(8).extrude(80)
+    tie = box(110, 10, 10, (0, 0, 34))
+    band = cq.Workplane("YZ", origin=(-200, 0, 0)).circle(60).circle(58).extrude(400)
+    parts = [("PLATE_L", plate(-60)), ("PLATE_R", plate(55)), ("TIE", tie), ("SHAFT", shaft), ("ROLL", roll), ("BELT", band)]
+    info = {n: {"material": "S235"} for n, _ in parts}
+    m2 = model("welded", parts, info)
+    assert A.order(m2)["base"] != "BELT"
+    with open(m2[:-7] + ".loads.json", "w", encoding="utf-8") as f:
+        json.dump({"joined": ["PLATE_* + TIE weld 3", "SHAFT + ROLL weld 3"], "loads": [{"name": "a", "on": "TIE", "at": "zmax", "kg": 1}]}, f)
+    r = A.full(m2)
+    assert sorted(map(sorted, r["weldments"])) == [["PLATE_L", "PLATE_R", "TIE"], ["ROLL", "SHAFT"]] and len(r["locked"]) == 1 and r["locked"][0] in ("ROLL", "SHAFT"), r
+
     # a screw whose head sits under a wall cannot be driven in: said aloud
     tray = box(60, 40, 20).cut(box(50, 40, 12, (0, 0, 0)))                                       # a floor and a roof
     tray = tray.cut(cyl(5.5, 10, -10))

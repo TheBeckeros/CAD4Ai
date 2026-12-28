@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.59.0] - 2026-12-28
+
+Found by designing a belt conveyor with the tools.
+
+### Added
+- **Sawn stock** (`cadtools/stock.py`): a made part that is a length of hollow section, tube or angle is sawn, not "milled out of a block"; plain lengths go
+  to the cut list with their bars. A size nobody rolls, and a sheet in an odd thickness, are said with the nearest one.
+- `make` knows a keyway in a bore (broached) instead of calling its corners impossible.
+- **Weldments in the assembly**: what `loads.json` calls a weld goes in as one body, the guide says what to weld first. When something is shut in, the part
+  that causes it is named (a roller welded to its shaft between two plates that are welded together) instead of 55 locked parts.
+- `hazard` says where an open belt draws a finger in.
+
+### Fixed
+- The order of assembly started from the largest part even when that was a belt or a motor; washers inside a narrow frame still came before their bolts.
+- A belt's own wheels were reported as walls that pinch.
+- `loads` says once that a3 is enough for all small welds, not five lines of it.
+
 ## [3.58.0] - 2026-12-28
 
 ### Added

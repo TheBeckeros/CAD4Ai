@@ -13,7 +13,7 @@ os.environ["CAD4AI_LIVE"] = "0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import cadquery as cq  # noqa: E402
-from cadtools import belt, bom, collide, core, motion, native  # noqa: E402
+from cadtools import belt, bom, collide, core, hazard, motion, native  # noqa: E402
 
 WHEELS = [("SMALL", (0, 0, 0), 20), ("BIG", (120, 0, 0), 50), ("IDLER", (55, 0, 34), 22, "back")]
 
@@ -61,6 +61,9 @@ def drive():
     J = {q["name"]: q for q in j["joints"]}
     assert "drive" not in J["SMALL"] and J["BIG"]["drive"] == {"joint": "SMALL", "ratio": .4} and J["IDLER"]["drive"]["ratio"] < -1, J
     assert [q["part"] for q in j["belts"]] == ["BELT"]
+    n = hazard.check(m)                                       # open to the side: it draws a finger in; it is no wall its own wheels close on
+    assert [q["belt"] for q in n["nips"]] == ["BELT"] and set(n["nips"][0]["wheels"]) == set(b.names) and not [t for t in n["traps"] if "BELT" in (t["by"], t["part"])], n
+    assert any("draws a finger in" in x for x in hazard.text(n))
     line = bom.bom(m)["buy"]
     assert [x["code"] for x in line] == [b.code] and b.code.startswith("Timing belt 5M 420x15"), line
     vee = belt.vee("SPZ", [("A", (0, 0, 0), 71), ("B", (250, 0, 0), 140)])
