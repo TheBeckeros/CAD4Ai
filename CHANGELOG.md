@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.62.0] - 2026-12-28
+
+### Added
+- **`effort M`**: how hard every mechanism is to move, from the energy in its weights and springs: the most it takes, the force at the handle, where it
+  falls by itself and where it stays, and what each load of `loads.json` on a moving part asks of the drive. Linkages, cranks, gears and belts included.
+- **`gap M "PART side" "PART side"`**: the tolerance chain between two faces, found through the parts that touch, with the worst case, the likely one and
+  the size that matters most. Tolerances by the drawing, the process, the standard part, or said in parts.json.
+- After an export: a shaft whose shoulders push both bearings against their housings with no play is said, with how much it is pinched at the worst.
+
 ## [3.61.0] - 2026-12-28
 
 ### Added

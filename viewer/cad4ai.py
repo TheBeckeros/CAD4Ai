@@ -674,6 +674,20 @@ def cmd_stand(a):
     core.emit({**r, "text": stand.text(r)})
 
 
+def cmd_gap(a):
+    """Does a gap survive the tolerances: the chain of sizes between two faces (cadtools/tolerance.py)."""
+    from cadtools import tolerance
+    core.emit(tolerance.check(a.step, *a.faces))
+
+
+def cmd_effort(a):
+    """How hard is it to move, what does it do when let go (cadtools/effort.py)."""
+    from cadtools import effort, motion
+    motion.ensure(a.step)
+    r = effort.check(a.step)
+    core.emit({**(r if a.full else {"ok": True}), "text": effort.text(r) or ["effort: nothing moves (parts.json \"motion\")"]})
+
+
 def cmd_reach(a):
     """Can a real tool get at every screw and nut and turn it (cadtools/reach.py)."""
     from cadtools import reach
@@ -1165,6 +1179,10 @@ def main(argv=None):
     s.add_argument("--full", action="store_true", help="every part under every load")
     s.add_argument("--out", nargs="?", const="", help="an HTML page with a picture of the weakest part under each load")
     s.add_argument("--lang", choices=("en", "cs"), default="en")
+    s = add("gap", cmd_gap, "step")
+    s.add_argument("faces", nargs=2, help='two faces: "COVER zmin" "BEARING zmax", or "PART z=12.5"')
+    s = add("effort", cmd_effort, "step")
+    s.add_argument("--full", action="store_true")
     s = add("stand", cmd_stand, "step")
     s.add_argument("--load", action="append", metavar="PART=KG", help="a weight on top of a part (a drawer that is full, a person on a seat); repeat")
     s = add("unfold", cmd_unfold, "step", "part")
