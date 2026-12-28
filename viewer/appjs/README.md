@@ -36,6 +36,7 @@ Order matters only for top-level statements; functions are called later from eve
 | 27-gallery | the design variants side by side in one canvas, turned together; one message with the choice and what was said about each |
 | 28-springs | springs between two moving parts: the wire follows them turn by turn (`motion.json` "springs", from `cadtools/spring.py`; the height of a turn is computed as there) |
 | 29-belts | toothed belts running round their wheels (`motion.json` "belts", from `cadtools/belt.py`; the path is computed as there) |
+| 30-real | the look "Real" (Display menu): colour and gloss of each part's material, a studio to reflect, wood with its grain |
 | 25-section | the cut face (fill, hatching, its depth), the arrow that drags the plane, parts left whole, saved cuts; the planes themselves are in 06-parts, `CLIP` in 01-core holds those that cut now |
 | 24-panels | width of the left and right panel, dragged at the edge towards the view, kept in the browser |
 

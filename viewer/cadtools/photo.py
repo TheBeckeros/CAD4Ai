@@ -46,6 +46,21 @@ def _finish(words, material, rgb, purchased):
     return kind or "satin", tuple(col or rgb or (.55, .57, .6))
 
 
+def looks(step):
+    """{part as the viewer names it: {"rgb": linear, "rough", "metal", "glass", "wood": 0 | 1 | 2 = plywood}}: the materials of a photograph without taking it."""
+    from . import native, scaffold
+    info, out = core.parts_info(step), {}
+    c = native.colors(step)
+    for name in c["names"]:
+        d = scaffold.known(name, core._info_for(info, name)) or {}
+        m = d.get("material") or ""
+        kind, rgb = _finish(d.get("finish"), m, c["colors"].get(name), d.get("type") in ("fastener", "bearing"))
+        rough, metal, trans, _ = FINISH[kind]
+        out[name] = {"rgb": [round(float(x), 4) for x in rgb[:3]], "rough": rough, "metal": metal, "glass": trans,
+                     "wood": 0 if kind != "wood" else 2 if re.search(r"překliž|preklizk|plywood|multiplex", m, re.I) else 1}
+    return out
+
+
 def _mesh(shape, defl):
     """Triangles with the normals of the exact surface: (points, normals, faces)."""
     from OCP.BRep import BRep_Tool

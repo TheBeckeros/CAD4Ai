@@ -8,6 +8,7 @@ API:
   GET  /api/params                  parameters from the script header
   GET  /api/motion                  joints and animations from <model>.motion.json
   GET  /api/explode                 disassembly steps from <model>.explode.json
+  GET  /api/looks                   colour, roughness, metal, wood of every part by its material and finish (cadtools/photo.py)
   GET  /api/parts                   part attributes (type, group, subassembly) from <model>.parts.json
   POST /api/params {values}         writes values, runs the script, returns its output
   POST /api/params/preview {values} runs a copy with these values; the files stay, the viewer shows the result
@@ -453,6 +454,10 @@ class Handler(BaseHTTPRequestHandler):
                                 out[key] = None
                             break
                 return self._send(200, out)
+            if url.path == "/api/looks":  # the colour and gloss of every part's material (the look "Real")
+                from cadtools import photo
+                cur = current()
+                return self._send(200, {"looks": photo.looks(cur["step"]) if cur.get("step") else {}})
             if url.path in ("/api/motion", "/api/explode", "/api/parts"):
                 key = url.path.rsplit("/", 1)[1]
                 cur = current()

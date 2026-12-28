@@ -151,7 +151,7 @@ function buildPart(src, i, count) {
     xray: new THREE.MeshMatcapMaterial({ color, matcap: MATCAP.xray, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
   };
   if (src.threads) setThreads(geo, an, src.threads, Object.values(mats));
-  const mat = mats[display.look];
+  const mat = mats[display.look] ?? mats.shaded;      // "real" gets its material in applyPartLook (30-real)
   const mesh = new THREE.Mesh(geo, mat);
   mesh.raycast = partRaycast;
   mesh.castShadow = mesh.receiveShadow = !an.open;   // a one-sided sheet shadowing itself gave dark blotches (acne)
@@ -359,7 +359,7 @@ async function loadModel(info, keepCamera) {
   $('src').textContent = (info.live ? (info.live.over != null ? `REBUILDING, ${info.live.over} part${info.live.over === 1 ? '' : 's'} changed so far, not saved · ` : `LIVE, ${info.live.n} parts, not saved · `) : info.preview ? 'PREVIEW, not saved · ' : '') + source;
   $('loading').classList.remove('on');
   if (!DASH) renderParts();   // loadPartsMeta draws them as well, in a moment
-  renderSelection(); restoreSelection(heldSel); noteChanges(info); loadParams(); loadVersions(); loadNotes(true); loadMotion(); loadVariants(); loadExplode(); loadMarkers(); loadPartsMeta();
+  renderSelection(); restoreSelection(heldSel); noteChanges(info); loadParams(); loadVersions(); loadNotes(true); loadMotion(); loadVariants(); loadExplode(); loadMarkers(); loadPartsMeta(); loadLooks(true);
   if (ghost.id) loadGhost(ghost.id);
   renderSavedViews(); restoreMeas(); restorePaint();
   if (!DASH) renderCuts();
@@ -471,7 +471,7 @@ async function checkLatestOnce() {
       }
     } else if (cur && info.path === cur.path && (info.motionMtimeMs !== cur.motionMtimeMs || info.explodeMtimeMs !== cur.explodeMtimeMs || info.partsMtimeMs !== cur.partsMtimeMs)) {
       const m = info.motionMtimeMs !== cur.motionMtimeMs, x = info.explodeMtimeMs !== cur.explodeMtimeMs, pm = info.partsMtimeMs !== cur.partsMtimeMs;
-      model.info = info; if (m) loadMotion(); if (x) loadExplode(); if (pm) loadPartsMeta();
+      model.info = info; if (m) loadMotion(); if (x) loadExplode(); if (pm) { loadPartsMeta(); loadLooks(true); }
     }
     if (model.info?.path === info.path) try { showSaid(info.live ? null : said); } catch (e) { console.error(e); }
   } catch (e) { /* server is restarting */ }

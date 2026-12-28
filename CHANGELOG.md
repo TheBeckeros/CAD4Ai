@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.64.0] - 2026-12-28
+
+### Added
+- The viewer's look **Real** (Display menu): every part in the colour and gloss of its material and `"finish"`, reflecting a studio, wood with its own grain
+  and plywood with its veneers, live while the mechanism moves.
+
 ## [3.63.0] - 2026-12-28
 
 ### Added

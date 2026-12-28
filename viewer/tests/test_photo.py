@@ -76,5 +76,24 @@ def main():
     return 0
 
 
+def test_looks():
+    """The same materials for the viewer's look Real: kinds of wood told apart, a finish wins over the material, bought parts are metal."""
+    import json
+    import cadquery as cq
+    from cadtools import native, photo
+    a = cq.Assembly()
+    for k, n in enumerate(("BOARD", "PLY", "SHADE", "FOOT", "SCREW")):
+        a.add(cq.Workplane().box(10, 10, 10).translate((20 * k, 0, 0)), name=n)
+    d = tempfile.mkdtemp()
+    m = native.save(a, os.path.join(d, "l.cad4ai"))
+    with open(os.path.join(d, "l.parts.json"), "w", encoding="utf-8") as f:
+        json.dump({"parts": {"BOARD": {"material": "dub"}, "PLY": {"material": "překližka"}, "SHADE": {"material": "S235", "finish": "gloss #c8442b"}, "FOOT": {"material": "sklo"},
+                             "SCREW": {"type": "fastener", "standard": "ISO 4762 M5x10"}}}, f)
+    r = photo.looks(m)
+    assert [r[n]["wood"] for n in ("BOARD", "PLY", "SHADE")] == [1, 2, 0] and r["SHADE"]["metal"] == 0 and r["SHADE"]["rgb"][0] > 5 * r["SHADE"]["rgb"][2], r
+    assert r["FOOT"]["glass"] and r["SCREW"]["metal"] == 1, r
+
+
 if __name__ == "__main__":
+    test_looks()
     sys.exit(main())

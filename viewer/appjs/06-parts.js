@@ -230,13 +230,13 @@ function resetVertexColors(p) {
 function applyPartLook(p) {
   if (DASH) return;
   invalidate();
-  p.mat = anaState.kind === 'zebra' && p.mats.zebra ? p.mats.zebra : p.mats[display.look]; p.mesh.material = p.mat;
+  p.mat = anaState.kind === 'zebra' && p.mats.zebra ? p.mats.zebra : display.look === 'real' ? realMat(p) : p.mats[display.look]; p.mesh.material = p.mat;
   // part colour or paint changed: rebuild the vertex colours (a part colour replaces the STEP face colours, paint stays on top)
   if (!anaState.kind && !ghost.geo && p.vSig !== paintSig(p)) resetVertexColors(p);
   // a colour map paints vertex colours, so the base colour goes white while it is shown; so do STEP face colours and paint
-  p.mat.color.copy(anaState.kind || p.vtint ? WHITE : p.color);
+  p.mat.color.copy(anaState.kind || p.vtint ? WHITE : p.mat === p.mats.real && ownColor(p) ? p.mat.userData.rgb : p.color);
   if (p.alert) p.mat.color.lerp(ALERT, 0.75);
-  const xr = display.look === 'xray', op = partAlpha(p);
+  const xr = display.look === 'xray', op = partAlpha(p) * (p.mat === p.mats.real && p.mat.userData.glass ? .35 : 1);
   const clear = xr || op < 1;
   if (p.mat.transparent !== clear) p.mat.needsUpdate = true;   // only this changes the shader; the rest are uniforms
   p.mat.transparent = clear; p.mat.opacity = xr ? 0.65 * op : op; p.mat.depthWrite = !xr && op >= 1;

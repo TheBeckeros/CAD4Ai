@@ -547,7 +547,7 @@ function applyDisplay() {
   try { localStorage.setItem('cadp.display', JSON.stringify({ ...display, axes: undefined, v: 2 }));  /* axes always start hidden */ } catch { /* per-viewer convenience only */ }
 }
 for (const [id, k] of DISP) $(id).onchange = e => { display[k] = e.target.checked; applyDisplay(); };
-document.querySelectorAll('#lookSeg button').forEach(b => b.onclick = () => { display.look = b.dataset.l; applyDisplay(); });
+document.querySelectorAll('#lookSeg button').forEach(b => b.onclick = () => { display.look = b.dataset.l; applyDisplay(); loadLooks(); });
 $('bUndo').onclick = undoStroke;
 $('bClear').onclick = () => { clearStrokes(); clearSelection(); };
 $('bNote').onclick = () => openNote();

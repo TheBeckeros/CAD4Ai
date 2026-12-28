@@ -132,6 +132,13 @@ inject.append(r"""
     out.tiles = GAL.tiles.map(t => [t.letter, t.v.label, t.s?.tris > 0]); out.title = $('galTitle').textContent;
     GAL.words[GAL.tiles[0].v.path] = 'the holes'; GAL.tiles[1].el.querySelector('.gp').click();
     await sendGallery(); out.closed = !GAL.on;
+    display.look = 'real'; applyDisplay(); await loadLooks();                      // every part in its material; one of them wood, so that its shader is built too
+    out.looks = [Object.keys(REAL.looks).length, model.parts.length];
+    const q = model.parts[0]; q.mats.real.dispose(); delete q.mats.real; REAL.looks[q.name] = { rgb: [.6, .4, .2], rough: .5, metal: 0, glass: 0, wood: 2 };
+    applyPartLook(q); renderer.render(scene, camera);
+    out.real = model.parts.every(p => p.mat === p.mats.real && p.mat.envMap); out.broken = renderer.info.programs.filter(p => p.diagnostics && !p.diagnostics.runnable).length;
+    out.wood = renderer.info.programs.some(p => p.cacheKey.includes('wood'));
+    display.look = 'shaded'; applyDisplay(); out.back = model.parts.every(p => p.mat === p.mats.shaded);
   } catch (e) { out.error = String(e.stack || e); }
   const d = document.createElement('pre'); d.id = 'talktest'; d.textContent = JSON.stringify(out); document.body.append(d);
 })();
@@ -155,5 +162,7 @@ both = [x["comment"] for x in said if x["comment"].startswith("About the design 
 assert len(both) == 1 and "I take B = wide" in both[0] and "- A = base: the holes" in both[0], both
 assert not any(x.get("kind") == "variant" for x in said), "one message, not two"
 print("gallery of variants: ok")
+assert r["looks"][0] >= r["looks"][1] > 0 and r["real"] and r["wood"] and not r["broken"] and r["back"], r
+print("look Real: ok")
 srv.shutdown()
 print("OK")
