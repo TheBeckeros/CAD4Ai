@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.67.2] - 2026-12-28
+
+### Added
+- A board as long as the whole sheet (floors, sheathing) is planned with the factory edges instead of being "larger than a board".
+- `setup/slim_cache.py`: a local marketplace copies the generated models of `benchmark/` and the worktrees into every installed version (600 MB for a plugin of
+  9 MB); this lists them per version and takes them out of the versions named with `--do`.
+
 ## [3.67.1] - 2026-12-28
 
 ### Changed

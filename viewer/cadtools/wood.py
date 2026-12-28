@@ -129,6 +129,9 @@ def _pack(pieces, sheet, kerf, trim, order, split):
 def saw_plan(pieces, sheet, kerf=KERF, trim=TRIM):
     """pieces = [(name, length along the grain, width, may it be turned)] -> the best of several ways to saw them:
     {"sheets": [[(name, x, y, w, h, turned)]], "used_pct"}"""
+    fits = lambda p, a, b: p[1] <= a and p[2] <= b or p[3] and p[2] <= a and p[1] <= b  # noqa: E731
+    if trim and any(not fits(p, sheet[0] - 2 * trim, sheet[1] - 2 * trim) and fits(p, *sheet) for p in pieces):
+        trim = 0.0                                             # a piece as long as the board itself (a floor, a sheathing): its factory edges are used
     best = None
     for order in (lambda p: (p[1] * p[2], p[1]), lambda p: (max(p[1], p[2]), p[1] * p[2]), lambda p: (min(p[1], p[2]), max(p[1], p[2])), lambda p: (p[1] + p[2],), lambda p: (p[2], p[1]), lambda p: (p[1], p[2])):
         for split in (lambda r, u: r > u, lambda r, u: r <= u, lambda r, u: True, lambda r, u: False):

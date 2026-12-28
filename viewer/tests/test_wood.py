@@ -39,6 +39,8 @@ def sawing():
             for m, a, b, c, d, _ in s[i + 1:]:                     # a saw cut between every two
                 assert x + w + 4 <= a + .01 or a + c + 4 <= x + .01 or y + h + 4 <= b + .01 or b + d + 4 <= y + .01, (n, m)
     assert sorted(q[0] for s in p["sheets"] for q in s) == sorted(q[0] for q in ps)
+    p = wood.saw_plan([("FLOOR", 2500, 1171, False), ("SMALL", 300, 70, False)], (2500, 1250))      # as long as the board: its own edges are used
+    assert len(p["sheets"]) == 1 and p["sheets"][0][0][:3] == ("FLOOR", 0, 0), p
     try:
         wood.saw_plan([("LONG", 2600, 100, False)], (2500, 1250))
         raise SystemExit("a piece longer than the board")
