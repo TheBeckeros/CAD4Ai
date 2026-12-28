@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.58.0] - 2026-12-28
+
+### Added
+- **Belt drives** (`cadtools/belt.py`): toothed (T5, T10, 2GT, 3M, 5M, 8M, XL, L, H), narrow V- and flat belts round any number of wheels, idlers on the back
+  too: a whole number of teeth or a length one can buy, the axle distance that follows, teeth in the belt, the pull on the shafts. Belt and pulleys are
+  drawn tooth in groove, the wheels turn together with the right ratio and sense, and the belt runs in the viewer.
+- **Welds and glue are judged** (`cadtools/weld.py`): `loads.json` `"joined": ["POST + BASE weld 4", "LID + BOX glue 5"]`. The seam is found on the shapes,
+  the force and moment through the joint are spread along it, and `loads` says the factor, or the throat or glue strength it needs when no size is
+  given. Steels that crack beside a weld and pairs that do not weld together are said. The building guide lists the welds with their lengths.
+
 ## [3.57.0] - 2026-12-28
 
 ### Added

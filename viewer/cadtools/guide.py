@@ -14,10 +14,10 @@ import numpy as np
 from . import core
 
 T = {"en": {"title": "Building guide", "parts": "Making the parts", "asm": "Putting it together", "open": "Decide before you start", "start": "Start with {}", "bench": "on the bench, before it goes in",
-            "add": "Add {}", "way": "moves {}", "nm": "tighten to {:g} Nm (class {})", "key": "hex key {:g}", "wrench": "spanner {:g}", "n": "{}x like this", "mirror": "{}x MIRRORED: {}", "locked": "Cannot be put in as modelled: {}",
+            "add": "Add {}", "way": "moves {}", "nm": "tighten to {:g} Nm (class {})", "key": "hex key {:g}", "wrench": "spanner {:g}", "seams": "Welds and glue", "seamhead": ("Parts", "How", "Throat", "Length [mm]"), "weld": "fillet weld all round", "glue": "glue", "n": "{}x like this", "mirror": "{}x MIRRORED: {}", "locked": "Cannot be put in as modelled: {}",
             "noplan": "{}: by the drawing (`cad4ai drawing`)", "legend": "orange goes on in this step, grey is there already", "note": "Worked out from the model, tried by nobody. Check the first piece of everything."},
      "cs": {"title": "Návod na výrobu", "parts": "Výroba dílů", "asm": "Složení", "open": "Rozhodnout před začátkem", "start": "Začít dílem {}", "bench": "na stole, než přijde do celku",
-            "add": "Přidat {}", "way": "směr {}", "nm": "utáhnout na {:g} Nm (třída {})", "key": "imbus {:g}", "wrench": "klíč {:g}", "n": "{}x takhle", "mirror": "{}x ZRCADLOVĚ: {}", "locked": "Podle modelu nejde složit: {}",
+            "add": "Přidat {}", "way": "směr {}", "nm": "utáhnout na {:g} Nm (třída {})", "key": "imbus {:g}", "wrench": "klíč {:g}", "seams": "Svary a lepení", "seamhead": ("Díly", "Jak", "Účinná výška", "Délka [mm]"), "weld": "koutový svar dokola", "glue": "lepit", "n": "{}x takhle", "mirror": "{}x ZRCADLOVĚ: {}", "locked": "Podle modelu nejde složit: {}",
             "noplan": "{}: podle výkresu (`cad4ai drawing`)", "legend": "oranžová přijde v tomto kroku, šedá už tam je", "note": "Vypočteno z modelu, nikdo to ještě nevyrobil. První kus od všeho zkontrolujte."}}
 HOW = {"en": {}, "cs": {"turn": "soustružení", "mill": "frézování", "laser": "řezání z plechu", "bend": "ohýbaný plech", "print": "3D tisk"}}
 NEW, OLD = (240, 140, 40), (165, 171, 181)
@@ -100,7 +100,7 @@ def _tight(info, t):
 
 
 def build(step, lang="en", pictures=60):
-    from . import assemble, bom, make, work
+    from . import assemble, bom, make, weld, work
     t, e = T[lang], lambda v: html.escape(str(v))
     name = os.path.basename(core.side_base(step))
     b, scene, info = bom.bom(step, lang=lang), _Scene(step), core.parts_info(step)
@@ -139,6 +139,13 @@ def build(step, lang="en", pictures=60):
                 continue
             L.append("<div>" + _img(s["png"]) + f"<b>{e(s['title'])}</b><p>{e(s['hold'])}</p><ul>" + "".join(f"<li>{e(x)}</li>" for x in s["do"]) + "</ul></div>")
         L.append("</div>" + "".join(f"<p>{e(s['title'])}: {e('; '.join(s['do']))}</p>" for s in r["steps"] if not s["png"]))
+    try:
+        joints = weld.table(step)
+    except (ValueError, OSError):                              # a loads.json that does not fit this model
+        joints = []
+    if joints:
+        L.append(f"<h2>{t['seams']}</h2><table><tr>" + "".join(f"<th>{h}</th>" for h in t["seamhead"]) + "</tr>" + "".join(
+            f"<tr><td>{e(n)}</td><td>{t[how]}</td><td>{f'a{a:g}' if a else '?' if how == 'weld' else ''}</td><td>{mm or ''}</td></tr>" for n, how, a, mm in joints) + "</table>")
     # the assembly
     a = assemble.full(step)
     if a["steps"]:

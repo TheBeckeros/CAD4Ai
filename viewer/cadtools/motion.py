@@ -123,6 +123,13 @@ def specs(step):
         if kind:
             g = groups.setdefault(i.owner, [[], dict(m, type=kind), _key_for(info, i.owner)])
             g[0].append(i)
+    from .belt import drives
+    for wheel, (first, ratio, axis) in drives(info).items():       # the wheels of a belt turn together (parts.json "belt", from cadtools.belt)
+        if wheel in groups and groups[wheel][1]["type"] == "rotate":
+            sp = groups[wheel][1]
+            sp.setdefault("axis", axis)
+            if wheel != first and first in groups:
+                sp.setdefault("drive", {"part": first, "ratio": ratio})
     # a part another moving part carries ("with") moves with it, even when its name inherits the motion key
     # by prefix (key "DOOR" also matches "DOOR_LEAF")
     carried = set()
@@ -1065,7 +1072,7 @@ def build(step, only=None):
     plan = [(s, sp, m, c, w, riders_of(k)) for k, (s, sp, m, c, w) in enumerate(plan)]
     all_moving = {i.name for s, _, _, c, _, _ in plan for i in s + c} | taken
 
-    give = _springs(insts)                     # a spring gives way: it stops nothing
+    give = {*_springs(insts), *(i.owner for i in insts if (i.info or {}).get("belt"))}      # a spring gives way, a belt runs with its wheels: they stop nothing
     joints, notes = linked, linked_notes
     for o in _DROPPED.get(step, []):
         notes.append(f"WARNING {o}: has its own 'motion' but another part's 'with' carries it, so it gets no joint; "
@@ -1385,7 +1392,7 @@ def _carry_inferred(geo, insts, joints, notes):
     moving = [i for i in insts if i.name in owner_joint]
     # a part with parts.json "role": "anchor" holds the design (a main bearing in a case that is not modelled): it is
     # never carried, else nothing may stand still and SolidCraft has nothing to join the first joint to
-    springs = _springs(insts)                  # squeezed between two parts: carried by neither
+    springs = {*_springs(insts), *(i.owner for i in insts if (i.info or {}).get("belt"))}      # squeezed between two parts, or round them: carried by neither
     fixed = [i for i in insts if i.name not in owner_joint and not i.flexible and i.owner not in springs
              and (i.info or {}).get("role") != "anchor"]
     # only a part whose (held) box reaches into a moving part's box can lie inside it: the rest is not measured
@@ -1551,6 +1558,11 @@ def generate(step, force=False):
                     return {"ok": False, "skipped": "hand-written motion.json exists (use --force)"}
         except (OSError, ValueError):
             pass
+    try:                                       # springs and belts say how they move: what the script placed has to be in parts.json first
+        from .scaffold import fill_parts_json
+        fill_parts_json(step)
+    except Exception:  # noqa: BLE001 - then the model moves without them
+        pass
     joints, notes = build(step)
     odd = {_key_for(core.parts_info(step), i.owner): t for i in core.load(step) for m in [(i.info or {}).get("motion")] if m
            for t in [str(m if isinstance(m, str) else m.get("type", ""))] if t.lower() not in KINDS}
@@ -1579,6 +1591,9 @@ def generate(step, force=False):
     notes += said
     if springs:
         data["springs"] = springs
+    belts = [{**d["belt"], "part": n} for n, d in core.parts_info(step).items() if isinstance((d or {}).get("belt"), dict)]
+    if belts:
+        data["belts"] = belts
     from . import fsutil
     text = json.dumps(data, indent=1)
     try:

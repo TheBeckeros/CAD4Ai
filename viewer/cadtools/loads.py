@@ -5,7 +5,7 @@
     {"name": "a child hangs on it", "kind": "INJURY", "on": "HOOK", "at": [0, -60, 20], "kg": 35},
     {"name": "key torque", "on": "SHAFT", "at": "xmax", "Nm": [40, 0, 0], "locked": ["CRANK"], "often": "thousands"}]}
 hold    what the world holds ("PART xmin|xmax|ymin|ymax|zmin|zmax", "PART" whole); without it the model stands on the floor (+Z up)
-joined  parts welded, glued or pressed together ("A* + B*"); threads and interference are found by themselves
+joined  parts welded, glued or pressed together ("A* + B*", "A + B weld 4", "A + B glue 5": weld.py); threads and interference are found by themselves
 kind    INJURY (breaking hurts somebody: margin 3), USE (2, also hard or clumsy use), MISHAP (1.2, a rare accident); "margin" says another
 at      a side of the part ("zmax"), or a point of the model; "spread" mm round it (8)
 N       [x, y, z] in newtons; "kg" = a weight; "Nm" = a torque vector. The realistic peak, no safety factor in it.
@@ -41,7 +41,7 @@ PLASTIC = ("pla", "petg", "abs", "asa", "pa6", "pa12", "pa66", "nylon", "pom", "
 SIDES = {f"{a}{e}": (k, e == "max") for k, a in enumerate("xyz") for e in ("min", "max")}
 HOW = ('no loads listed. Before the parts are settled, write <model>.loads.json: 5 to 9 loads of its real life at their real peak (the job at full '
        'effort, clumsy use, forced or jammed, leaned on, dropped), each with where it lands and what holds the design: {"hold": ["PLATE ymax"], '
-       '"joined": ["FRAME* + FOOT*"], "loads": [{"name": "..", "kind": "USE|INJURY|MISHAP", "on": "PART", "at": "zmax" or [x,y,z], '
+       '"joined": ["FRAME* + FOOT* weld 4"], "loads": [{"name": "..", "kind": "USE|INJURY|MISHAP", "on": "PART", "at": "zmax" or [x,y,z], '
        '"N": [0,0,-200] | "kg": 20 | "Nm": [0,0,5], "locked": ["JOINT"]}]}')
 
 
@@ -329,17 +329,23 @@ class Frame:
         box = np.array([x["box"] for x in q], float)
         self.L = float(np.linalg.norm(box[:, 3:].max(0) - box[:, :3].min(0))) / 2
         rows = [(self.ix[r["a"]], self.ix[r["b"]], r) for r in c["pairs"] if r["a"] in self.ix and r["b"] in self.ix]
-        glued = [tuple(s.strip() for s in j.split("+")) for j in spec.get("joined", [])]
+        from . import weld
+        said = [weld.parse(j) for j in spec.get("joined", [])]
+        glued = [tuple(g) for g, _, _ in said]
         for g in glued:
             if len(g) < 2 or any(not fnmatch.filter(self.names, x) for x in g):
                 raise ValueError(f"joined \"{' + '.join(g)}\": two parts of the model, \"A* + B*\"")
 
         def one(a, b):
-            return any(fnmatch.fnmatchcase(a, x) and fnmatch.fnmatchcase(b, y) for g in glued for x in g for y in g if x != y or a != b)
+            return next((k for k, g in enumerate(glued) if any(fnmatch.fnmatchcase(a, x) and fnmatch.fnmatchcase(b, y) for x in g for y in g if x != y or a != b)), None)
+        self.how = {}                                         # {index of a joined pair: (weld | glue | press | None, size)}
         self.pairs, A, B, P, N, W, R, K = [], [], [], [], [], [], [], []
         for a, b, r in rows:
             na, nb = self.names[a], self.names[b]
-            fast = r["fast"] or one(na, nb)
+            j = one(na, nb)
+            fast = r["fast"] or j is not None
+            if j is not None and not r["fast"] and "play" not in r and said[j][1] != "press":
+                self.how[len(self.pairs)] = said[j][1:]
             self.pairs.append({"a": na, "b": nb, "fast": fast, **({"play": r["play"]} if "play" in r else {}), "soft": "bearing" in (c["parts"][na]["type"], c["parts"][nb]["type"])})
             self._add(A, B, P, N, W, R, K, a, b, r["p"], r["n"], r["w"], len(self.pairs) - 1, fast)
         meet = lambda g, a, b: any(fnmatch.fnmatchcase(a, x) and fnmatch.fnmatchcase(b, y) for x in g for y in g if x != y or a != b)  # noqa: E731
@@ -739,10 +745,10 @@ def check(step):
         return {"ok": True, "missing": HOW}
 
     def go():
-        from . import guarded
+        from . import guarded, weld
         fr = frame(step, spec)
         c = fr.c
-        out, jobs, skipped, alone = [], [], {}, {}
+        out, jobs, skipped, alone, seams = [], [], {}, {}, {}
         over = spec.get("yield") or {}
         first, loose = fr, None
         for load in spec["loads"]:
@@ -762,6 +768,10 @@ def check(step):
                 row["whole"] = True
             if s["free"]:                                    # the forces mean nothing where a part flies away
                 continue
+            if fr.how:
+                if id(fr) not in seams:
+                    seams[id(fr)] = weld.Joints(fr)
+                row["_seams"] = seams[id(fr)].under(s, load)
             drop = "drop_m" in load
             if drop:
                 row["drop"] = {"kg": float(fr.kg.sum()), "m": float(load["drop_m"]), "energy": 0.0}
@@ -866,7 +876,9 @@ def check(step):
             if "drop" in row:                                 # a part that was solved twice: its worse case
                 seen = set()
                 row["parts"] = [p for p in row["parts"] if not (p["part"] in seen or seen.add(p["part"]))]
-            row["ok"] = not row["free"] and bool(row["parts"]) and row["parts"][0]["factor"] >= row["margin"] and not row["slips"]
+            row["seams"] = [weld.judge(j, (row.get("drop") or {}).get("times", 1.0), row["margin"]) for j in row.pop("_seams", [])]
+            row["parts"] = sorted(row["parts"] + [p for p in row["seams"] if "factor" in p], key=lambda p: p["factor"])
+            row["ok"] = not row["free"] and not any(p.get("cannot") for p in row["seams"]) and bool(row["parts"]) and row["parts"][0]["factor"] >= row["margin"] and not row["slips"]
         rank = [(p["factor"] / r["margin"], r["name"], p) for r in out for p in r["parts"]]
         w = min(rank, key=lambda x: x[0], default=None)
         return {"ok": True, "loads": out, "weakest": {"load": w[1], "of_need": round(w[0], 2), **w[2]} if w else None, "not_judged": skipped,
@@ -934,6 +946,8 @@ def text(r, limit=6):
                 nm.setdefault((q["tighten_Nm"], q["class"]), set()).add(q["part"])
     if nm:
         L.append("loads: the joints count on tightened screws: " + ", ".join(f"{len(v)}x {k[0]:g} Nm (class {k[1]})" for k, v in sorted(nm.items())))
+    from . import weld
+    L += weld.needs([p for x in r["loads"] for p in x.get("seams", [])])
     if r["not_touching"]:
         L.append(f"loads: joined but not touching: {'; '.join(r['not_touching'][:4])}")
     if r["not_judged"]:
@@ -941,7 +955,7 @@ def text(r, limit=6):
         for n, why in r["not_judged"].items():
             kinds.setdefault(why, []).append(n)
         L.append("loads: not judged: " + "; ".join(f"{', '.join(v[:3])}{f' +{len(v) - 3}' if len(v) > 3 else ''} ({k})" for k, v in list(kinds.items())[:4]))
-    L.append("loads: left out: notches finer than the grid (up to 40 % more stress at a small radius), sudden blows beyond the force given, buckling of thin walls, heat, welds"
+    L.append("loads: left out: notches finer than the grid (up to 40 % more stress at a small radius), sudden blows beyond the force given, buckling of thin walls, heat"
              + ("; it stands on the floor, held by nothing (\"hold\" says otherwise)" if r["floor"] else "")
              + ("; a fall is an upper estimate: a rigid floor, nothing slips or comes apart" if any("drop" in x for x in r["loads"]) else ""))
     return L
@@ -1046,6 +1060,8 @@ def after(step):
 def _cure(p, need):
     """How much more it takes there, by what bending and buckling grow with."""
     k = need / max(p["factor"], 0.02)
+    if p.get("seam"):
+        return ", or a longer seam further out"
     if p.get("buckles"):
         return f": about {k ** (1 / 3):.2g}x the thickness, or a shorter free length"
     if p.get("pin"):
@@ -1058,6 +1074,9 @@ def _cure(p, need):
 
 
 def _one(p):
+    if p.get("seam"):
+        from . import weld
+        return weld.one(p)
     if p.get("buckles"):
         return f"{p['part']} buckles as a column at {p['buckles']:g} times the load ({p['MPa']:g} MPa is not what decides)"
     if p.get("pin"):
@@ -1136,13 +1155,19 @@ def picture(fr, load, row, px=640):
 WORDS = {"en": {"title": "does it carry its loads", "note": "An estimate by calculation, not a proof. Colours: blue idle, red the allowed stress and beyond; the ring marks the weakest spot.",
                 "none": "nothing carries it", "not": "not judged", "ok": "estimated pass", "bad": "too weak", "need": "factor {:g} needed ({})", "fall": "falls with about {} N", "free": "not held: {}",
                 "factor": "factor {:g}", "pull": "{} N pull", "INJURY": "breaking would hurt somebody", "USE": "use, also hard use", "MISHAP": "a rare accident",
-                "judge": "Not judged: {}", "left": "Left out: stress at radii smaller than the grid (up to 40 % more), blows beyond the force given, buckling of thin walls, heat, welds.",
+                "judge": "Not judged: {}", "left": "Left out: stress at radii smaller than the grid (up to 40 % more), blows beyond the force given, buckling of thin walls, heat.",
                 "guess": "{} of the loads are guesses of the draft: put in the real ones.", "weak": "gives first at {} mm"},
          "cs": {"title": "unese to, co má", "note": "Odhad výpočtem, ne důkaz. Barvy: modrá odpočívá, červená je na dovoleném napětí a nad ním; kroužek značí nejslabší místo.",
                 "none": "nic to nedrží", "not": "neposouzeno", "ok": "odhadem vyhoví", "bad": "příliš slabé", "need": "potřebný součinitel {:g} ({})", "fall": "dopadne silou asi {} N", "free": "nedrží: {}",
                 "factor": "součinitel {:g}", "pull": "tah {} N", "INJURY": "prasknutí by někoho zranilo", "USE": "běžné i nešetrné použití", "MISHAP": "vzácná nehoda",
-                "judge": "Neposouzeno: {}", "left": "Nezahrnuto: napětí v zaobleních menších než mřížka (až o 40 % vyšší), rázy nad zadanou sílu, boulení tenkých stěn, teplo, svary.",
+                "judge": "Neposouzeno: {}", "left": "Nezahrnuto: napětí v zaobleních menších než mřížka (až o 40 % vyšší), rázy nad zadanou sílu, boulení tenkých stěn, teplo.",
                 "guess": "{} zatížení jsou jen odhady z návrhu: doplňte skutečná.", "weak": "povolí nejdřív v místě {} mm"}}
+
+
+def _what(p, t):
+    if p.get("seam"):
+        return f"{p['N_mm']:g} N/mm, a{p['a']:g}" if "a" in p else f"{p['need_MPa']:g} / {p['MPa_glue']:g} MPa"
+    return f"{p['MPa']} MPa" if "MPa" in p else t["pull"].format(p["axial_N"])
 
 
 def page(step, out=None, lang="en"):
@@ -1167,7 +1192,7 @@ def page(step, out=None, lang="en"):
                  + (f"<p>{t['fall'].format(row['drop']['N'])}</p>" if (row.get("drop") or {}).get("N") else "")
                  + (f"<p>{e(t['free'].format(', '.join(row['free'][:8])))}</p>" if row["free"] else "")
                  + (f"<p>{e(spot['part'])} {t['weak'].format(', '.join(f'{x:g}' for x in spot['at']))}</p>" if spot and png else "")
-                 + "<table>" + "".join(f"<tr><td>{e(p['part'])}</td><td>{t['factor'].format(p['factor'])}</td><td>{e(str(p['MPa']) + ' MPa' if 'MPa' in p else t['pull'].format(p['axial_N']))}</td></tr>"
+                 + "<table>" + "".join(f"<tr><td>{e(p['part'])}</td><td>{t['factor'].format(p['factor'])}</td><td>{e(_what(p, t))}</td></tr>"
                                        for p in row["parts"][:6]) + "</table></div></section>")
     if r.get("guessed"):
         L.append(f"<p><b>{t['guess'].format(r['guessed'])}</b></p>")
