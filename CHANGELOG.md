@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.66.0] - 2026-12-28
+
+Found by designing a box for controls from sheet.
+
+### Added
+- **Folded boxes** (`cadtools/tray.py`): a floor with walls on two to four sides, their edges folded in again, mitred corners, holes, windows and vents on any
+  wall, a cover that goes over it; real radii, the blank by DIN 6935 (the finished shape unfolds to the same one), what the brake cannot do is said.
+- Strength of DC01, DX51D, S275, S420, S460, AlMg3 (5754), 5083, 1050, 6060, 6063 and Hardox.
+
+### Fixed
+- "EN AW-5083" or "EN AW-6060" counted with the strength of a heat-treated 6082 (240 MPa instead of 125 and 150), "EN AW-7075" with less than its own.
+- A hexagon spacer was taken for a nut of a wrong height. Sheet materials are known by their usual names (AlMg3, nerez, DX51D).
+
 ## [3.65.0] - 2026-12-28
 
 ### Added

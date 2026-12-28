@@ -60,9 +60,16 @@ MATERIALS = {   # name -> family, DIN row (steel), min r / t rule of thumb when 
 }
 
 
+ALIAS = {"almg3": "AL5754", "enaw5754": "AL5754", "almg4.5mn": "AL5083", "enaw5083": "AL5083", "al99.5": "AL1050", "almgsi1": "AL6082-T6", "enaw6082": "AL6082-T6", "nerez": "1.4301",
+         "aisi304": "1.4301", "aisi316l": "1.4404", "ocel": "S235", "steel": "S235", "dx51d": "DC01", "dc04": "DC01"}
+
+
 def family(material):
     m = MATERIALS.get(material.upper().replace(" ", "").replace("ALMG", "AL"), None) if material else None
     if m is None:
+        name = ALIAS.get(str(material).lower().replace(" ", "").replace("-", ""))
+        if name:
+            return family(name)
         raise KeyError(f"sheet material {material!r} unknown; known: {', '.join(MATERIALS)}")
     return m
 

@@ -51,7 +51,8 @@ for the screw heads).
   part 1:1 with real radii, `p.flat_shape()` / `p.dxf(path)` = blank by DIN 6935, `p.info()` into parts.json. Never
   two boxes with a sharp corner. Rules and reasons: design-rules section 19; `[sheet]` lines in the output are rule
   violations to fix (min radius, min flange, hole next to a bend). `sheet.nest_check(inner, k, outer, k)` for a bent
-  part lying in the bend of another. The lint warns on bracket / hanger functions built from boxes joined at corners.
+  part lying in the bend of another. A folded box, cover or drawer (walls on 2 to 4 sides, lips):
+  `from cadtools import tray; b = tray.Tray(300, 200, 90, t=1.5, lip=15); b.hole("back", u, v, d); b.vents("left", ..)`, `b.shape()`, `tray.lid(b, 20)`. The lint warns on bracket / hanger functions built from boxes joined at corners.
 - `cad4ai joints M` (also inside `function` and the export hook): screw reach (tip engages nothing), single shear on a
   hinge pin, bolts crushing hollow sections - design-rules 18.
 - Engineering-table features (strojtab, Czech engineering tables / ČSN, ISO): never type a groove, seat or

@@ -16,6 +16,7 @@ TRIAL_SAY=1 python benchmark/trials/run.py lamp  # every line they say: read it,
 | lamp | no way to balance an arm; a coiled spring made a check hang for minutes; wood looked like one block |
 | gear_train | `gear_pair` tooth on tooth for an odd second gear; forces of the mesh taken from random contact points |
 | gearbox | a keyseat judged by the diameter of another step; no strength for cast iron; `cut(.., "tapped")` unknown. By hand: 2 x 15 Nm / 40 mm = 750 N on the tooth, `loads` says 744 |
+| enclosure | sheet metal had only strips, no folded boxes; no strength for DC01, AlMg3, 6060; a hexagon spacer taken for a nut |
 | sensor_case | the hook of its lid hits the USB socket: left in, `collide` has to say it |
 | plunger_and_lever | springs were posts that carry load |
 

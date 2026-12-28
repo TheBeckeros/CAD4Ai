@@ -493,7 +493,7 @@ def check(step, parts=None):
             missing = {"turn": "it is not round about one axis", "laser": "it is not a flat plate of one thickness", "bend": "it is not one skin of constant thickness that unfolds", "saw": "it is no piece of a bought section"}
             if how in missing and q is None:
                 q = {"ok": False, "why": [missing[how]]}
-            if how in ("laser", "bend") and q and q.get("t") and core.mech_known(d.get("material") or "steel") in ("steel", "s355", "stainless"):
+            if how in ("laser", "bend") and q and q.get("t") and core.mech_known(d.get("material") or "steel") in ("steel", "s275", "s355", "s420", "s460", "stainless", "dc01", "dc04", "dx51"):
                 from .strojtab import light as st
                 try:
                     near = st.sheet(q["t"] - .02)

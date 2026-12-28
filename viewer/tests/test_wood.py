@@ -25,7 +25,7 @@ def parts():
     assert wood.screw("WOODSCREW", (0, 0, 0), (0, 0, 1), through=18, into=18).code == "WOODSCREW 4x30"
     j = wood.screw("WOODSCREW 4x60", (0, 0, 0), (0, 0, 1), through=18, into=18)
     assert any("comes out" in w for w in j.warn), j.warn
-    for m, k, rho in (("smrk C24", "c24", .45), ("překližka bříza", "plywood", .6), ("lamino bílé", "dtd", .68), ("buk", "d35", .72), ("S235", "steel", 7.85)):
+    for m, k, rho in (("smrk C24", "c24", .45), ("překližka bříza", "plywood", .6), ("lamino bílé", "dtd", .68), ("buk", "d35", .72), ("S235", "steel", 7.85), ("EN AW-6060 T66", "6060", 2.7), ("AlMg3", "5754", 2.7), ("DC01", "dc01", 7.85), ("EN AW-7075", "7075", 2.81)):
         assert core.mech_known(m) == k and core.density_info(m) == (rho, True), (m, core.mech_known(m), core.density_info(m))
 
 

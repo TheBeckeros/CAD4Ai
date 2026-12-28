@@ -159,7 +159,7 @@ def _finding(name, kind, z):
     if kind == "hex":
         from . import std
         m, (s, mh) = min(std.ISO4032.items(), key=lambda kv: abs(kv[1][0] - z["s"]) + 0.3 * abs(kv[1][1] - z["m"]))
-        if abs(s - z["s"]) > NEAR * s:
+        if abs(s - z["s"]) > NEAR * s or z["m"] > 1.6 * mh:      # a long hexagon is a spacer or a bar, no nut
             return None
         code = f"ISO 4032 {m}"
         return code, (f"{name} is a hex s{z['s']:.3g} x {z['m']:.3g}: nearest {code} (s {s:g}, m {mh:g}) - a nut from "
@@ -601,7 +601,7 @@ def check(step):
     import hashlib
     import json
     pj = hashlib.sha1(json.dumps(core.parts_info(step), sort_keys=True, default=str).encode()).hexdigest()[:12]
-    return core.cached(step, "standard", f"v7|{pj}", go)  # a custom_reason added in parts.json counts at once
+    return core.cached(step, "standard", f"v8|{pj}", go)  # a custom_reason added in parts.json counts at once
 
 
 def text(r, limit=6):

@@ -19,7 +19,8 @@ from . import core
 
 HOW = re.compile(r"\s+(weld|glue|press)(?:ed|d)?(?:\s+a?\s*([\d.]+))?\s*(?:mm|MPa)?\s*$", re.I)
 # shear a fillet's throat takes when it breaks [MPa]: fu / (sqrt(3) beta_w); aluminium: the softened zone
-THROAT = {"steel": 260.0, "s355": 310.0, "stainless": 300.0, "al": 90.0, "42crmo4": None, "c45": None, "7075": None, "gjl": None, "gjs": None}
+THROAT = {"steel": 260.0, "s355": 310.0, "stainless": 300.0, "dc01": 190.0, "dc04": 190.0, "dx51": 190.0, "s275": 275.0, "s420": 330.0, "s460": 340.0, "al": 90.0, "5754": 80.0, "5083": 110.0, "1050": 35.0, "6060": 65.0,
+          "6063": 70.0, "hardox": None, "42crmo4": None, "c45": None, "7075": None, "gjl": None, "gjs": None}
 OFTEN = 0.3                                    # what is left after many thousand loads: the root of a fillet is a notch
 NEAR = 0.3                                     # [mm] a gap a weld still closes
 
@@ -39,7 +40,7 @@ def throat(a, b):
             return None, f"{m} is not welded"
         if THROAT[k] is None:
             return None, f"{m} cracks or softens beside a weld: screws, or a weldable steel (S235, S355)"
-    if len({"al" if k == "al" else "steel" for k in ks}) > 1:
+    if len({"al" if k in ("al", "5754", "5083", "1050", "6060", "6063") else "steel" for k in ks}) > 1:
         return None, f"{a} and {b} do not weld together"
     return min(THROAT[k] for k in ks), None
 

@@ -17,6 +17,7 @@ EXPECT = {
     "toggle_clamp": ["loads:"],
     "gear_train": ["teeth against"],
     "sensor_case": ["COLLISION LID | USB_C"],
+    "enclosure": ["estimated pass"],
     "gearbox": ["teeth against", "h of life"],
     "plunger_and_lever": ["SPRING_C: over PLUNGER -12 .. 0", "effort: PLUNGER"],
 }

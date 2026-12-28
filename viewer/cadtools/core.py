@@ -183,19 +183,22 @@ def density_of(material):
 # values, typed from general knowledge. Across the grain solid wood splits at about a tenth: loads.py says so.
 MECH.update({"c24": (11000, 0.3, 24), "d30": (11000, 0.3, 30), "d35": (12000, 0.3, 35), "plywood": (6500, 0.3, 30), "mdf": (2200, 0.3, 20), "dtd": (1600, 0.3, 11), "osb": (1400, 0.3, 10)})
 MECH.update({"gjl": (110000, 0.26, 165), "gjs": (169000, 0.275, 250)})      # grey and ductile cast iron, EN 1561 / 1563: the 0.1 / 0.2 % limit in tension
+# sheets and profiles that are softer than their families above (EN 10130, 10346, 485-2, 755-2: the lowest yield as usually delivered)
+MECH.update({"dc01": (210000, 0.3, 140), "dc04": (210000, 0.3, 140), "dx51": (210000, 0.3, 140), "s275": (210000, 0.3, 275), "s420": (210000, 0.3, 420), "s460": (210000, 0.3, 460),
+             "hardox": (210000, 0.3, 1000), "5754": (70000, 0.33, 130), "5083": (71000, 0.33, 125), "1050": (69000, 0.33, 75), "6060": (69500, 0.33, 150), "6063": (69500, 0.33, 160)})
 WOOD = ("c24", "d30", "d35", "plywood", "mdf", "dtd", "osb")
 MECH_ALIAS = {"litina": "gjl", "cast iron": "gjl", "gg25": "gjl", "gg 25": "gjl", "gg20": "gjl", "ggg": "gjs", "tvárná": "gjs", "překližk": "plywood", "preklizk": "plywood", "multiplex": "plywood", "hdf": "mdf", "dřevotřísk": "dtd", "drevotrisk": "dtd", "lamino": "dtd", "ltd": "dtd", "chipboard": "dtd",
               "particle": "dtd", "smrk": "c24", "borovic": "c24", "spruce": "c24", "pine": "c24", "bsh": "c24", "kvh": "c24", "dub": "d30", "oak": "d30", "buk": "d35", "beech": "d35",
               "s235": "steel", "ocel": "steel", "11 3": "steel", "nerez": "stainless", "1.4301": "stainless",
-              "hlin": "al", "6061": "al", "6082": "al", "en aw": "al", "aw-": "al", "alumin": "al", "5083": "al",
-              "6060": "al", "6063": "al", "mosaz": "brass", "ti": "titan"}
+              "hlin": "al", "6061": "al", "6082": "al", "en aw": "al", "aw-": "al", "alumin": "al", "almg3": "5754", "almg4.5": "5083", "al99": "1050", "almgsi0.5": "6060", "1.4404": "stainless", "aisi 3": "stainless", "aisi3": "stainless",
+              "mosaz": "brass", "ti": "titan"}
 
 
 def mech_known(material):
     """The key of the strength table for a material, None when it has none (names of 3 letters or less at the start of a word only)."""
     import re
     m = (material or "steel").lower()
-    for k in sorted(list(MECH) + list(MECH_ALIAS), key=len, reverse=True):
+    for k in sorted(list(MECH) + list(MECH_ALIAS), key=lambda k: (any(c.isdigit() for c in k), len(k)), reverse=True):      # "EN AW-6060": the number says more than "en aw"
         if (re.search(r"(?<![a-z0-9ěščřžýáíéúůťďň])" + re.escape(k), m) if len(k) <= 3 else k in m):
             return MECH_ALIAS.get(k, k)
     return None

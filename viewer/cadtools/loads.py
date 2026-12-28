@@ -1078,7 +1078,7 @@ def check(step):
 # A blow is energy, not a force: what yields takes up much more of it than what stays elastic. By the equal energy rule (Newmark) a part whose
 # material stretches m times its yield strain before it breaks survives sqrt(2 m - 1) times the elastic stress. Stretch of prints along their layers,
 # of metals as delivered and taken at most ten times the yield strain; across the layers a print breaks without warning.
-STRETCH = {"steel": 10, "s355": 10, "c45": 8, "42crmo4": 6, "stainless": 10, "al": 5, "7075": 4, "brass": 6, "titan": 5, "pla": 1.5, "petg": 2.5, "abs": 2, "asa": 2,
+STRETCH = {"dc01": 10, "dc04": 10, "dx51": 10, "s275": 10, "s420": 8, "s460": 8, "5754": 5, "5083": 5, "1050": 5, "6060": 5, "6063": 5, "gjs": 5, "hardox": 3, "steel": 10, "s355": 10, "c45": 8, "42crmo4": 6, "stainless": 10, "al": 5, "7075": 4, "brass": 6, "titan": 5, "pla": 1.5, "petg": 2.5, "abs": 2, "asa": 2,
            "pa12": 5, "pa6": 4, "pa66": 4, "pom": 4, "pc": 4}
 
 
