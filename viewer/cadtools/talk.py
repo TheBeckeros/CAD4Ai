@@ -154,10 +154,9 @@ def pointed(p, script=None):
         out.append(f"(+{len(feats) - 8} more selected)")
     for m in (p.get("measurements") or [])[:6]:
         out.append(f"dimension {m.get('index')}: {m.get('text')} ({' to '.join(str(r) for r in m.get('refs') or [])})")
-    for m in (p.get("markers") or [])[:8]:
-        out.append(f"marker {m.get('label')} on {m.get('part')} at {_pt((m.get('points') or [[0, 0, 0]])[0])}" + (f": {m['note']}" if m.get("note") else ""))
-    if p.get("strokes"):
-        out.append(f"{p['strokes']} pen strokes, not sent yet (a drawing comes with a note)")
+    for s in (p.get("strokes") or [])[:4]:
+        seen = ", ".join(f"{x['part']} {x['share']} % at {_pt(x['point'])}" for x in s.get("inside") or [])
+        out.append(("circled by hand, seen in the loop: " if s.get("closed") else "a line drawn by hand over: ") + (seen or f"nothing, beside the model near {_pt(s['center'])}"))
     if p.get("section"):
         out.append(f"cut open: {p['section']}")
     if p.get("hidden"):

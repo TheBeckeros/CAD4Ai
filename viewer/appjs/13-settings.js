@@ -16,8 +16,8 @@ const SETTINGS_UI = [
     t: { true: 'ok:Recommended. Saves 8–10k tokens per change, no quality loss.', false: 'bad:Costs 8–10k tokens more per change, quality the same or worse. No reason to turn off.' },
     x: 'Adds the script lines (file:from-to) where the marked parts are built, also in imported modules. Claude reads those few dozen lines instead of the whole script: on the panel (812 lines) that saves roughly <em>8–10 thousand tokens</em> per change.' },
   { k: 'note.screenshot', label: 'Screenshot in a note', bool: true,
-    t: { true: 'ok:Recommended. Claude sees what you mean.', false: 'warn:Saves ~1.5k tokens, quality −5 to −20 % for notes without a selection or markers.' },
-    x: 'The picture shows Claude what you mean (about <em>1.5 thousand tokens</em>). Turn it off if your notes always have a selection, measurements or markers that say precisely where.' },
+    t: { true: 'ok:Recommended. Claude sees what you mean.', false: 'warn:Saves ~1.5k tokens, quality −5 to −20 % for notes without a clicked or circled place.' },
+    x: 'The picture shows Claude what you mean (about <em>1.5 thousand tokens</em>). Turn it off if your notes always have a selection or measurements that say precisely where.' },
   { k: 'note.modelHint', label: 'Model suggestion', bool: true,
     t: { true: 'ok:Recommended. One line (~30 tokens), helps you pick a cheaper model.', false: 'warn:Saves ~30 tokens, you lose the hint. Quality unaffected.' },
     x: 'One line in the note with the cheapest Claude model and effort that should do the request on the first try (from the request text, the script size and the part count). A guide only: you switch the model yourself.' },
@@ -343,12 +343,12 @@ $('qSend').onclick = async () => {
   const payload = {
     kind: 'quick', model: model.info.path, name: model.info.name, step: model.info.step || null, comment,
     features: [{ index: 1, type: 'face', part, title: `Face #${h.faceId} of ${part}`, description: desc, point }],
-    strokes: [], measurements: [], markers: [], paint: [], anchor: point, anchorPart: part,
+    strokes: [], measurements: [], paint: [], anchor: point, anchorPart: part,
     parts: model.parts.map(p => p.name), nearParts: nearPartNames([h.world.toArray()]) || [part], source: model.source,
     image: appSettings['quick.screenshot'] ? composeShot().toDataURL('image/png') : '',
   };
   $('qSend').disabled = true;
-  try { await api('/api/annotate', payload); closeQuick(); toast('Sent to Claude ✔'); loadNotes(true); }
+  try { await api('/api/annotate', payload); closeQuick(); toast('Saved ✔ · it goes with your next message in the chat'); loadNotes(true); }
   catch (e) { toast('Sending failed: ' + e.message, true); }
   finally { $('qSend').disabled = false; }
 };

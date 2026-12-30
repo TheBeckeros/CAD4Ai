@@ -185,7 +185,7 @@ async function loadNotes(force) {
     notes = list;
     noteNews(list);
   } catch { return; }
-  renderNotes(); renderPins();
+  renderNotes(); renderPins(); renderWaiting();
 }
 function noteAnchor(n) {
   if (n.anchor) return n.anchor;
@@ -217,8 +217,9 @@ function clearNoteOverlay() { for (const o of noteOverlay) dropObj(o); noteOverl
 function showNoteOverlay(n) {
   clearNoteOverlay();
   for (const s of n.strokes || []) {
-    if (!s.points || s.points.length < 2) continue;
-    const g = new LineGeometry(); g.setPositions(s.points.flat());
+    const line = s.line || s.points;   // the line as it was drawn; older notes have only its points on the model
+    if (!line || line.length < 2) continue;
+    const g = new LineGeometry(); g.setPositions(line.flat());
     const l = new Line2(g, lineMat({ color: new THREE.Color(s.color || '#ff3b30'), linewidth: 3, depthTest: false, dashed: true, dashSize: model.radius * 0.02, gapSize: model.radius * 0.015 }));
     l.computeLineDistances(); l.renderOrder = 13; scene.add(l); noteOverlay.push(l);
   }
@@ -276,7 +277,7 @@ function renderNotes() {
   el.innerHTML = list.map(n => `<div class="item ${activePin === n.id ? 'sel' : ''}"><div class="row" style="margin:0"><b>#${n.number}</b>
     <span class="badge ${n.status}">${noteState(n)}</span><span class="grow"></span><span class="muted">${n.created ? fmtTime(n.created) : ''}</span></div>
     <div>${esc(n.comment)}</div>
-    <div class="d">${[n.markers?.length ? `${n.markers.length}× marker` : '', n.strokes?.length ? `${n.strokes.length}× drawing` : '', n.features?.length ? `${n.features.length}× feature` : '', n.measurements?.length ? `${n.measurements.length}× dimension` : '', n.section ? 'section' : ''].filter(Boolean).join(' · ')}</div>
+    <div class="d">${[n.markers?.length ? `${n.markers.length}× marker` : '', n.strokes?.length ? (n.strokes[0].inside?.length ? `circled: ${esc(n.strokes[0].inside.slice(0, 3).map(x => x.part).join(', '))}` : 'drawing') : '', n.features?.length ? `${n.features.length}× feature` : '', n.measurements?.length ? `${n.measurements.length}× dimension` : '', n.section ? 'section' : ''].filter(Boolean).join(' · ')}</div>
     ${threadHtml(n)}
     <div class="acts"><button data-id="${n.id}" data-a="show">Show</button>${n.status !== 'done' ? `<button data-id="${n.id}" data-a="done">✓ Done</button>` : `<button data-id="${n.id}" data-a="open">Reopen</button>`}
     ${n.status !== 'hidden' ? `<button data-id="${n.id}" data-a="hide">Hide</button>` : ''}</div></div>`).join('') || 'No notes match this filter.';
@@ -287,22 +288,21 @@ function renderNotes() {
   });
 }
 
-// "Delete all": notes go to inbox/_trash (kept, not erased); markers are dropped from the page (no trash).
+// "Delete all": notes go to inbox/_trash (kept, not erased).
 // Confirmed by a second click on the button: the browser pane suppresses confirm(), which then returns false silently.
 let clearArmed = null;
 $('noteClear').onclick = async () => {
   const btn = $('noteClear');
-  if (!notes.length && !markers.length) return toast('Nothing to delete.');
+  if (!notes.length) return toast('Nothing to delete.');
   if (!clearArmed) {
     btn.textContent = 'Click again to delete';
     clearArmed = setTimeout(() => { clearArmed = null; btn.textContent = 'Delete all'; }, 4000);
-    return toast(`Click "Delete all" again to delete ${notes.length} note(s) and ${markers.length} marker(s). Notes go to inbox/_trash; markers cannot be restored.`);
+    return toast(`Click "Delete all" again to delete ${notes.length} note(s). They go to inbox/_trash.`);
   }
   clearTimeout(clearArmed); clearArmed = null; btn.textContent = 'Delete all';
   try {
-    const r = notes.length ? await api('/api/annotations/clear', { model: model.info.path }) : { moved: 0 };
-    markers = []; markDraft = null; markSel = -1; markEdit = false; storeMarkers(); drawMarkers(); hint();
-    toast(`Moved ${r.moved} note(s) to inbox/_trash, markers removed.`);
+    const r = await api('/api/annotations/clear', { model: model.info.path });
+    toast(`Moved ${r.moved} note(s) to inbox/_trash.`);
     await loadNotes(true);
   } catch (e) { toast('Delete failed: ' + e.message, true); }
 };

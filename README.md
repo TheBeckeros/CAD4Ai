@@ -6,7 +6,7 @@
 Claude writes parametric CadQuery models; you inspect, measure, cut, tweak and annotate them in a real B-rep viewer
 next to the chat, and your notes go straight back to Claude with the exact geometry attached.
 
-[![Version](https://img.shields.io/badge/version-3.67.3-d97757)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-3.68.0-d97757)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-8a63d2)
 ![CadQuery](https://img.shields.io/badge/CadQuery-.cad4ai-4c8bf5)
@@ -80,7 +80,6 @@ The browser renders the meshes with three.js and preserves the B-rep face bounda
   colours of the parts, slices, parts left whole, several kept planes at once, saved cuts.
 - **Analysis overlays**: wall thickness, draft angle and 3D-printing overhang, coloured on the model.
 - **Paint** faces or whole parts. Notes then refer to "the purple face".
-- **Markers** with a description of the feature under each point.
 - **Colours** per face, per solid and per instance (stored in the model; a foreign STEP brings its own, read with OCCT XCAF).
 - **Model tabs** at the bottom, like Inventor. Each tab keeps its own camera, and edits go to that model.
 - **Dashboard beside SolidCraft**: the same page without the 3D view, in a narrow window next to SolidCraft, which draws
@@ -102,8 +101,10 @@ The browser renders the meshes with three.js and preserves the B-rep face bounda
 
 ### Talking to Claude about geometry
 
-<img src="docs/images/note-for-claude.png" alt="Note for Claude dialog" width="100%">
+<img src="docs/images/comment.jpg" alt="A place circled on the model with the comment beside it" width="100%">
 
+- **Comment** (C): click a place or draw a circle round it and write what should change right there. Claude gets the parts seen in
+  the circle; every pin says whether the comment still waits or Claude has it.
 - **Just write "make this bigger".** What you select in the viewer goes along with your next chat message: the hole or face in
   words, the script line, the parameter behind it, and whether you mean this one or all four alike.
 - **The bar under the model** names what you clicked, lets you type over its size or its parameter, and has one line for a wish.
@@ -111,8 +112,7 @@ The browser renders the meshes with three.js and preserves the B-rep face bounda
 - **After every change** the parts that changed light up; *Compare with before* shows new surface in green and removed in red.
 - **Variants side by side**: all designs in one picture, turned together; take one and say what to keep from the others.
 - **Pins are conversations**: Claude answers on the pin, you reply there. A note that still waits shows up in later chats too.
-- **Note for Claude** (`…` in the bar) packs what you selected, measured, sectioned, painted and marked into one message.
-  It includes a screenshot with numbered labels burnt in, so Claude sees what you see.
+- A comment packs what you selected, circled, measured, sectioned and painted into one message (`…` chooses). It includes a screenshot with numbered labels burnt in, so Claude sees what you see.
 - The **`cad-annotate` skill** maps every note back to the exact feature of the model and to the line of the
   script that creates it.
 - **Quick change** (right-click): one face, the parameters that drive it and one sentence.
@@ -291,7 +291,7 @@ or anywhere: `python viewer/server.py --port 8766 --data ~/.cad4ai-viewer --open
 
 1. Ask Claude for a part: *"Model a bearing block for a 6204 bearing on a 220 × 100 base plate, M6 screws."*
 2. Type `/CAD4Ai` to open the viewer. It reloads by itself after every export.
-3. Click a face, write *"make this 5 mm thicker"* in **Note for Claude** and send it.
+3. Press **Comment**, click a face or circle a place, write *"make this 5 mm thicker"*; it goes with your next chat message.
 4. Move a slider in **Params** to try sizes yourself, or open **Checks** to see collisions and `expect()` results.
 5. When the design is settled, ask for motion, an exploded view or a drawing.
 

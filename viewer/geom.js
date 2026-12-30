@@ -472,20 +472,3 @@ export function describeEdge(e) {
   return `curve, length ${fmtn(e.length)} mm`;
 }
 
-// ---------------------------------------------------------------- markers
-/** Marker letter for index i (0-based): A … Z, AA, AB, … */
-export function markerLabel(i) {
-  let s = '';
-  for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
-  return s;
-}
-/** Viewer markers {type, pts:[{part, local, normal}], note} -> rows of the batch payload (model coordinates, home pose, mm). */
-export function markerRows(markers) {
-  return markers.map((m, i) => ({
-    label: markerLabel(i), type: m.type, points: m.pts.map(p => p.local.map(r2)),
-    faceNormal: v3.norm(m.pts.reduce((a, p) => v3.add(a, p.normal || [0, 0, 0]), [0, 0, 0])).map(r2),
-    part: m.pts[0]?.part ?? null, note: m.note || '',
-    // the feature under each point, in words, when the viewer recorded it
-    ...(m.pts.some(p => p.feature) ? { features: m.pts.map(p => p.feature || null) } : {}),
-  }));
-}

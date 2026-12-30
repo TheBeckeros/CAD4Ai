@@ -11,8 +11,8 @@ description: Use when a message contains "3D annotation from CAD4Ai", "Reply on 
 
 | It looks like | What it is |
 |---|---|
-| "In the CAD4Ai viewer the user is pointing at this ..." beside a normal message | their selection, dimensions, markers and section right now. "This", "here", "it" mean it, unless the words clearly say otherwise. Left and right in their words are those of THEIR screen: the last line says which axis that is |
-| `Note N:` ... "3D annotation from CAD4Ai" | a note with a pin on the model: the request, then the lists below |
+| "In the CAD4Ai viewer the user is pointing at this ..." beside a normal message | their selection, what they circled, dimensions and section right now. "This", "here", "it" mean it, unless the words clearly say otherwise. Left and right in their words are those of THEIR screen: the last line says which axis that is |
+| "3D annotation from CAD4Ai", in the message or beside it ("The user wrote this comment in the CAD4Ai viewer") | a comment with a pin on the model: the request, then the lists below. It is part of what they ask now, also when their message only says "do it" |
 | "Reply on pin N", "Answer on the model: B = ..." | their answer to what you wrote on a pin or asked on the model |
 
 Each place comes as words ("hole Ø6.6, 8 long of PLATE"), a point, the source line that adds the part and the parameters that may
@@ -39,15 +39,14 @@ and what the user likes or dislikes about each ("the foot of A on the body of C"
 
 | Line | Meaning |
 |---|---|
-| `Screenshot:` | what the user saw, with the labels burnt in: marker letters, orange circles with the numbers of the selected features, blue dimensions. Look at it first when there is a drawing, or when the words and the lists do not fit together |
+| `Screenshot:` | what the user saw, with an orange line round what they circled, orange circles with the numbers of the selected features, blue dimensions. Look at it first when there is a drawing, or when the words and the lists do not fit together |
 | `Script:` / `Parameters:` / script map | where the change goes |
 | `Selected features` | exact features (type, size, clicked point) |
 | `Dimensions` | "Dimension 2 should be 30": change the model so that this measures 30 |
-| `Markers` | point, line A to B or area, each with its own note |
 | `Painted in the viewer` | faces in a colour; the request says what the colour means |
-| `Pen drawing` | strokes over the view; points on the model are exact, one drawn beside it lies on the plane through the view centre |
+| `Drawn on the model by hand` | a loop with the share each part has of what is seen in it: the first is usually meant, the small ones (screws, what lies behind) only if the words say so. Or a line over the model |
 
-1. A selected feature needs no search. For **strokes, markers and painted faces** find the exact face or edge:
+1. A selected feature needs no search. For **a loop, a line and painted faces**, when the part alone does not settle it, find the exact face or edge:
    ```
    python "<this skill's folder>/scripts/locate.py" --step M --annotation <Annotation data>        (or --points "x,y,z;x,y,z")
    ```

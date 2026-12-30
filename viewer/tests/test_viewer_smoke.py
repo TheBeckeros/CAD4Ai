@@ -124,6 +124,23 @@ inject.append(r"""
     $('tkScope').querySelector('[data-s=all]').click(); out.twins = TK.twins.length;
     out.sent = await sendNote('make them M4');
     await loadNotes(true); out.pins = pinGroup.children.length; out.note = notes.map(n => [n.number, n.features[0].scope, n.features[0].same]);
+    out.waits = [$('tkWait').style.display, noteState(notes[0])];
+    // the Comment tool: a click is a place, a line round something is all that is seen in it
+    setView('top', false); drawFrame();
+    const r = cvs.getBoundingClientRect(), send = (t, x, y, b = 1) => cvs.dispatchEvent(new PointerEvent(t, { clientX: r.left + x, clientY: r.top + y, button: t === 'pointermove' ? -1 : 0, buttons: b, pointerId: 1, bubbles: true }));
+    setTool('comment');
+    const mid = toScreen(new THREE.Vector3(0, 0, 18), { w: r.width, h: r.height }), side = toScreen(new THREE.Vector3(8, 0, 4.5), { w: r.width, h: r.height }), R = 0.8 * Math.abs(side.x - mid.x);
+    send('pointerdown', side.x, side.y); send('pointerup', side.x, side.y, 0);
+    out.click = [selection.length, $('tkSel').classList.contains('at'), document.activeElement === $('tkText'), !!region];
+    send('pointerdown', mid.x + R, mid.y);
+    for (let i = 1; i <= 40; i++) send('pointermove', mid.x + R * Math.cos(i / 40 * 6.2), mid.y + R * Math.sin(i / 40 * 6.2));
+    send('pointerup', mid.x + R, mid.y, 0);
+    out.loop = [region?.closed, region?.inside.map(x => model.parts[x.part].name).sort(), selection.length, controls.enabled, $('tkWhat').textContent];
+    const card = $('tkSel').getBoundingClientRect(), v = view.getBoundingClientRect();
+    out.card = card.left >= v.left && card.right <= v.right && card.top >= v.top && card.bottom <= v.bottom;
+    $('tkText').value = 'one piece'; await $('tkSend').onclick(); await loadNotes(true);
+    out.after2 = [!!region, notes.length, notes.at(-1).strokes[0].inside.length, notes.at(-1).comment];
+    setTool('select'); out.home = $('tkSel').parentNode.id;
     await fetch('/test/point'); await checkLatest();
     out.ask = $('tkSaid').textContent; out.labels = TK.saidObjs.filter(o => o.element?.classList.contains('ask')).length;
     await answerSaid('B'); out.after = [TK.said, TK.saidObjs.length];
@@ -153,6 +170,11 @@ assert r["kept"] == [["face", True, 4.5]], ("the top face of the thicker plate s
 assert "1 part changed" in r["changed"] and "PLATE" in r["changed"], ("the pin's mesh got finer, its shape did not change", r["changed"])
 assert r["rim"].startswith("rim of hole Ø3, 9 long") and "All 4 the same" in r["scope"] and r["twins"] == 3, r
 assert r["sent"] is True and r["pins"] == 1 and r["note"] == [[1, "all", 4]], r
+assert r["waits"] == ["", "waits for your message"], ("a comment no message carried must not look sent", r["waits"])
+assert r["click"] == [1, True, True, False], r["click"]
+assert r["loop"][:4] == [True, ["PIN_M6x10", "PLATE"], 0, True] and "circled:" in r["loop"][4] and r["card"], r
+assert r["after2"] == [False, 2, 2, "one piece"] and r["home"] == "talk", r
+print("comment tool: ok")
 assert "Which one?" in r["ask"] and r["labels"] == 2 and r["after"] == [None, 0], r
 said = [json.load(open(os.path.join(S.STATE["data"], "inbox", n), encoding="utf-8")) for n in os.listdir(os.path.join(S.STATE["data"], "inbox"))]
 assert any("B = PIN_M6x10" in x["comment"] for x in said), said

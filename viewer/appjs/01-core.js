@@ -112,9 +112,8 @@ new ResizeObserver(() => { resize(); if (!DASH) drawFrame(); }).observe(view);
 // ================================================================= state
 const model = { info: null, failed: null, parts: [], radius: 10, center: new THREE.Vector3(), bbox: null, source: '', exact: false };
 let tool = 'select';
-let penColor = '#ff3b30';
 const selection = [];       // {type, part, id, local:[x,y,z]}
-const strokes = [];         // {color, screen:[[x,y]] css px, hits:[{part, local, normal}], misses:[[x,y]] 0..1}
+let region = null;          // the place circled with the Comment tool, not sent yet: {closed, hits, inside: [{part, share, h}], line, obj, at, edge}
 const measurements = [];    // see addMeasurement
 let measPicks = [];
 let measSel = null;          // id of the selected dimension (label click or list click), Delete removes it

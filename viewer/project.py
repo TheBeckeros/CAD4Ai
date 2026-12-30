@@ -7,7 +7,7 @@
       history/            version manifests and scripts, with one shared copy of each B-rep shape
       notes/              notes sent to Claude (JSON + screenshots)
       viewer/             a copy of the CAD4Ai viewer with its libraries, runs without Claude and offline
-      viewer-state.json   dimensions, saved views, paint, markers, pinned parameters, hidden and
+      viewer-state.json   dimensions, saved views, paint, pinned parameters, hidden and
                           transparent parts, explode, joint positions, display and camera
       Open model.bat      starts the viewer on this model
       README.md           what is where and how to continue
@@ -564,7 +564,7 @@ CAD4Ai project saved {time.strftime('%Y-%m-%d %H:%M')}.
 | `library/` | custom part families and their inputs used by the model, if any |
 | `notes/` | notes sent to Claude from the viewer, with screenshots |
 | `viewer/` | the CAD4Ai viewer{' with its libraries (works offline)' if offline else ' (loads its libraries from the internet)'} |
-| `viewer-state.json` | what the viewer shows: dimensions, saved views, paint, markers, pinned parameters, hidden parts, explode, joint positions, display and camera; applied when the project opens after a save this browser has not seen (another PC) |
+| `viewer-state.json` | what the viewer shows: dimensions, saved views, paint, pinned parameters, hidden parts, explode, joint positions, display and camera; applied when the project opens after a save this browser has not seen (another PC) |
 | `Open model.bat` | starts the viewer on this model at http://127.0.0.1:{PORT}/ |
 
 ## Open it

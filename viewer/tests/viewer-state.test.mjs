@@ -97,7 +97,7 @@ assert.equal(disposed, 4);
 
 let notes = [{ id: '1', number: 1, status: 'open', statusNote: 'before' }], draws = 0;
 const told = [];
-const loadNotes = run({ api: async () => notes, renderNotes() { draws++; }, renderPins() {}, TK: { noteWords: null }, toast: t => told.push(t) },
+const loadNotes = run({ api: async () => notes, renderNotes() { draws++; }, renderPins() {}, renderWaiting() {}, TK: { noteWords: null }, toast: t => told.push(t) },
   'let notes; ' + slice('26-talk', 'function noteNews', 'async function replyNote') + slice('07-versions', 'async function loadNotes', 'function noteAnchor') + 'return loadNotes;');
 await loadNotes(true);
 await loadNotes(false);
@@ -105,6 +105,9 @@ notes = [{ ...notes[0], statusNote: 'after' }];
 await loadNotes(false);
 assert.equal(draws, 2);
 assert.deepEqual(told, ['Pin 1, Claude: after'], 'new words of Claude are said once, old ones not at all');
+notes = [{ ...notes[0], reached: 'claude' }];
+await loadNotes(false); await loadNotes(true);
+assert.deepEqual(told.slice(1), ['Claude has comment 1 ✔'], 'that a message carried it is said once');
 
 { // a link of a flat linkage follows its table between the rows and stops at the ends (cadtools/linkage.py)
   const { tableValue } = run({}, slice('11-motion', 'function tableValue', 'function jointValue') + 'return { tableValue };');

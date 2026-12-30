@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.68.0] - 2026-12-30
+
+### Added
+- **Comment** (C), one tool in place of Draw, Markers and the note dialog: click a place or draw a circle round it, write beside it, Enter. The circle becomes
+  a line in space, so the view stays free to turn, and Claude gets the parts seen inside it with their share ("Y_CHY_BRACKET 73 %, Y_CARRIAGE 22 %").
+- A circled place goes with the next chat message even before it is a comment, as a selection does.
+- Each comment says how far it got: waits for your message, in your message, Claude has it.
+
+### Fixed
+- Comments from the viewer never reached the chat although the page said "Sent to Claude": they depended on a timer that does not run in every session of the
+  desktop app. The next message now takes every waiting comment along by itself, and a timer that stopped or hangs is started again.
+
+### Removed
+- Draw (pen, its colours, the locked view) and Markers with their letters and `/api/annotate-batch`. Older notes made with them still show.
+
 ## [3.67.3] - 2026-12-28
 
 ### Changed

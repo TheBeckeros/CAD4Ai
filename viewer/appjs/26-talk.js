@@ -39,9 +39,9 @@ function talkBar() {
   const s = selection[0], one = selection.length === 1;
   for (const o of TK.twins) dropObj(o);
   TK.twins = [];
-  const more = [strokes.length && `${strokes.length} pen stroke${strokes.length > 1 ? 's' : ''}`, markers.length && `${markers.length} marker${markers.length > 1 ? 's' : ''}`,
-    measurements.length && `${measurements.length} dimension${measurements.length > 1 ? 's' : ''}`].filter(Boolean);
-  const on = !!model.info && (!!s || strokes.length > 0 || TK.open || !!paramPreview);
+  const more = [measurements.length && `${measurements.length} dimension${measurements.length > 1 ? 's' : ''}`].filter(Boolean);
+  if (region) more.unshift(regionWords());
+  const on = !!model.info && (!!s || !!region || TK.open || !!paramPreview);
   $('tkSel').style.display = on ? '' : 'none';
   if (on) {
     const what = s ? `<b>${esc(wordsOf(s))}</b>${model.parts.length > 1 ? ` <span class="muted">of ${esc(model.parts[s.part].name)}</span>` : ''}${one ? '' : ` <span class="muted">and ${selection.length - 1} more</span>`}`
@@ -54,8 +54,41 @@ function talkBar() {
     if (s?.scope === 'all') TK.twins = tw.slice(1, 200).map(t => highlight(t, C_SEL, true)).filter(Boolean);
   }
   talkChips();
-  $('talk').style.display = on || TK.said ? '' : 'none';
+  $('talk').style.display = on || TK.said || TK.waiting ? '' : 'none';
+  placeCard();
   invalidate();
+}
+/** The circled place in words: the part most of the loop shows, and how many more. */
+function regionWords() {
+  const names = region.inside.map(x => model.parts[x.part]?.name).filter(Boolean);
+  if (!names.length) return region.closed ? 'circled beside the model' : 'a line beside the model';
+  return `${region.closed ? 'circled' : 'line over'}: ${names.slice(0, 2).join(', ')}${names.length > 2 ? ` and ${names.length - 2} more part${names.length > 3 ? 's' : ''}` : ''}`;
+}
+/** With the Comment tool the card stands beside the place it is about; otherwise it is the bar under the model. */
+function placeCard() {
+  if (!TK || DASH) return;
+  const el = $('tkSel'), at = tool === 'comment';
+  if (el.classList.contains('at') !== at) {
+    el.classList.toggle('at', at); (at ? view : $('talk')).append(el);
+    if (!at) el.style.left = el.style.top = '';
+  }
+  if (!at || el.style.display === 'none') return;
+  const s = selection.at(-1), px = { w: view.clientWidth, h: view.clientHeight }, w = el.offsetWidth, h = el.offsetHeight;
+  const p = region ? region.edge : s ? (s.local && s.type !== 'part' ? toWorld(s.part, s.local) : pickSphere(s).center) : null;
+  const q = p && toScreen(p, px), seen = q && viewDepth(p) > 0;   // not q.z: at the far plane it is a hair over 1
+  let x = seen ? q.x + 20 : (px.w - w) / 2;
+  if (seen && x + w > px.w - 8) x = q.x - w - 20;
+  const y = seen ? q.y - 24 : px.h - h - 40, fit = (v, hi) => Math.round(Math.max(8, Math.min(hi, v)));
+  el.style.left = fit(x, px.w - w - 8) + 'px'; el.style.top = fit(y, px.h - h - 8) + 'px';
+}
+/** Comments no message has carried to Claude yet: say what is needed for it, instead of claiming they were sent. */
+function renderWaiting() {
+  if (DASH) return;
+  const n = notes.filter(x => x.status === 'open' && x.reached === '').length, el = $('tkWait');
+  TK.waiting = n;
+  el.style.display = n ? '' : 'none';
+  el.textContent = n ? `${n === 1 ? 'A comment waits' : `${n} comments wait`} for Claude. Write anything in the chat (“do it”) and ${n === 1 ? 'it goes' : 'they go'} along.` : '';
+  $('talk').style.display = n || TK.said || $('tkSel').style.display !== 'none' ? '' : 'none';
 }
 /** Sizes that can be typed over: a size goes to Claude as a wish, a parameter rebuilds the model right here. */
 function talkChips() {
@@ -118,13 +151,13 @@ function talkSize(i) {
 function talkFocus() { TK.open = true; talkBar(); $('tkText').focus(); }
 function talkClose() {
   TK.open = false; $('tkText').blur();
+  dropRegion();
   clearSelection();
-  if (strokes.length) clearStrokes();
   talkBar();
 }
 $('tkText').onkeydown = e => {
   e.stopPropagation();
-  if (e.key === 'Escape') { e.target.blur(); if (!e.target.value) { TK.open = false; talkBar(); } }
+  if (e.key === 'Escape') { if (tool === 'comment') return talkClose(); e.target.blur(); if (!e.target.value) { TK.open = false; talkBar(); } }
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('tkSend').click(); }
 };
 $('tkSend').onclick = async () => {
@@ -140,19 +173,19 @@ function pointingNow() {
   const hidden = model.parts.filter(p => !p.visible).map(p => p.name);
   const camDir = controls.target.clone().sub(camera.position).normalize();
   return {
-    page: TK.page, model: model.info.path, features: featureData(), measurements: measureData(), markers: markerRows(markers), strokes: strokes.length,
+    page: TK.page, model: model.info.path, features: featureData(), measurements: measureData(), strokes: strokeData().map(s => ({ closed: s.closed, inside: s.inside, center: s.center })),
     section: section.on ? $('secInfo').textContent : '', hidden: hidden.slice(0, 5), hiddenCount: hidden.length,
     camera: { viewDir: arr(camDir), up: arr(camera.up) },
   };
 }
 function pointingSig() {
-  const any = selection.length || measurements.length || markers.length || strokes.length || section.on || model.parts.some(p => !p.visible);
+  const any = selection.length || measurements.length || region || section.on || model.parts.some(p => !p.visible);
   if (!any) return '';
   const d = controls.target.clone().sub(camera.position).normalize();
   let hid = 0;
   for (const p of model.parts) if (!p.visible) hid += p.index + 1;
-  return [model.info.path, model.info.mtimeMs, selection.map(s => selKey(s) + (s.scope || '')).join(), measurements.map(m => m.id + m.text).join(), markers.map(m => m.note + m.pts.length).join(),
-    strokes.length, section.on && $('secInfo').textContent, hid, [d.x, d.y, d.z].map(c => c.toFixed(1)).join()].join('|');
+  return [model.info.path, model.info.mtimeMs, selection.map(s => selKey(s) + (s.scope || '')).join(), measurements.map(m => m.id + m.text).join(),
+    region ? arr(region.at).join() + region.line.length : '', section.on && $('secInfo').textContent, hid, [d.x, d.y, d.z].map(c => c.toFixed(1)).join()].join('|');
 }
 addEventListener('pointerdown', () => { TK.touched = true; }, true);
 addEventListener('keydown', () => { TK.touched = true; }, true);
@@ -345,19 +378,23 @@ async function answerSaid(label) {
 // ---------------------------------------------------------------- talk on a pin
 const noteWaits = n => ['open', 'doing', 'question'].includes(n.status);
 const noteRecent = n => (n.thread?.at(-1)?.time || n.created || 0) > Date.now() / 1000 - 86400;
-const noteState = n => ({ done: 'done', hidden: 'hidden', doing: 'working on it', question: 'Claude asks' })[n.status] || 'open';
+const noteState = n => ({ done: 'done', hidden: 'hidden', doing: 'working on it', question: 'Claude asks' })[n.status]
+  || ({ '': 'waits for your message', box: 'in your message, not sent', claude: 'Claude has it' })[n.reached] || 'open';
 function threadHtml(n) {
   const t = n.thread?.length ? n.thread : n.statusNote ? [{ who: 'claude', text: n.statusNote }] : [];
   return t.slice(-6).map(x => `<div class="say ${x.who === 'claude' ? 'cl' : 'me'}"><b>${x.who === 'claude' ? 'Claude' : 'You'}:</b> ${esc(x.text)}</div>`).join('');
 }
 /** Claude wrote on a pin: say so once, wherever the person looks. */
 function noteNews(list) {
-  const words = new Map(list.map(n => [n.id, n.statusNote || '']));
+  const words = new Map(list.map(n => [n.id, n.statusNote || ''])), got = new Map(list.map(n => [n.id, n.reached]));
+  const now = TK.reached ? list.filter(n => n.reached === 'claude' && TK.reached.has(n.id) && TK.reached.get(n.id) !== 'claude') : [];
+  TK.reached = got;
+  if (now.length) toast(`Claude has comment ${now.map(n => n.number).join(', ')} ✔`);
   if (TK.noteWords) for (const n of list) if (n.statusNote && TK.noteWords.get(n.id) !== n.statusNote) toast(`Pin ${n.number}, Claude: ${n.statusNote.slice(0, 140)}`);
   TK.noteWords = words;
 }
 async function replyNote(n, text) {
   if (!text.trim()) return false;
-  try { await api('/api/annotations/reply', { id: n.id, text: text.trim() }); toast('Sent to Claude ✔'); await loadNotes(true); return true; }
+  try { await api('/api/annotations/reply', { id: n.id, text: text.trim() }); toast('Saved ✔ · it goes with your next message in the chat'); await loadNotes(true); return true; }
   catch (e) { toast('Sending failed: ' + e.message, true); return false; }
 }

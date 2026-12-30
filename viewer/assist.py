@@ -98,13 +98,13 @@ def related_for(script, parts, values, params, settings):
 
 
 def _note_parts(body):
-    """Parts the note is about (selected features, strokes, markers, paint, the anchor)."""
+    """Parts the note is about (selected features, what was circled, paint, the anchor)."""
     out = []
-    for key in ("features", "strokes", "markers", "paint"):
+    for key in ("features", "strokes", "paint"):
         for x in body.get(key) or []:
-            p = x.get("part")
-            if isinstance(p, str) and p and p not in out:
-                out.append(p)
+            for p in [x.get("part")] + [i.get("part") for i in (x.get("inside") or [])[:4]]:
+                if isinstance(p, str) and p and p not in out:
+                    out.append(p)
     if isinstance(body.get("anchorPart"), str) and body["anchorPart"] not in out:
         out.insert(0, body["anchorPart"])
     return out

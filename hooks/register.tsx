@@ -535,6 +535,8 @@ type Stroke = {
   bboxMax: number[]
   avgNormal: number[]
   points: number[][]
+  closed?: boolean // a loop round something, not a line over it
+  inside?: { part: string; share: number; point: number[] }[] // what is seen in the loop, most of it first
 }
 type Feature = {
   index: number
@@ -549,7 +551,6 @@ type Feature = {
   scope?: string // 'one' | 'all': which of them the user means
 }
 type Measure = { index: number; text: string; refs: string[]; from: number[]; to: number[] }
-type Marker = { label: string; type: 'point' | 'line' | 'area'; points: number[][]; faceNormal: number[]; part?: string | null; note: string; features?: (string | null)[] }
 type Annotation = {
   id?: string
   pin?: number
@@ -562,7 +563,6 @@ type Annotation = {
   strokes?: Stroke[]
   features?: Feature[]
   measurements?: Measure[]
-  markers?: Marker[]
   section?: { info?: string; normal: number[]; offset: number } | null
   parts?: string[]
   camera?: { viewDir: number[] }
@@ -578,12 +578,6 @@ type Annotation = {
   scale?: number
 }
 
-const COLORS: Record<string, string> = {
-  '#ff3b30': 'red',
-  '#ffd60a': 'yellow',
-  '#32d2ff': 'blue',
-  '#ffffff': 'white',
-}
 const vec = (v: number[]): string => `[${v.join(', ')}]`
 const vec1 = (v: number[]): string => `[${v.map(x => Math.round(x * 10) / 10).join(', ')}]`
 
@@ -592,19 +586,6 @@ function sameWords(f: Feature): string {
   if (f.scope === 'all') return `; the user means ALL ${f.same} equal ones`
   if (f.scope === 'one') return `; the user means ONLY this one of ${f.same} equal ones`
   return `; one of ${f.same} equal ones (the user did not say whether all are meant)`
-}
-
-function markerLines(ms: Marker[]): string[] {
-  const out = ['Markers (model coordinates in mm, Z up):']
-  for (const m of ms) {
-    // the file is data: a short point list or a missing normal must not throw and hold up the inbox
-    const at = (m.points ?? []).map(vec).join(m.type === 'line' ? ' → ' : ' ')
-    out.push(`${m.label}) ${m.type}${m.part ? ` on part ${m.part}` : ''}: ${at}; face normal ${vec(m.faceNormal ?? [0, 0, 0])}`)
-    const feats = [...new Set((m.features ?? []).filter(Boolean))]
-    if (feats.length) out.push(`   on: ${feats.join(' | ')}`)
-    out.push(`   note: ${m.note || '(no note)'}`)
-  }
-  return out
 }
 
 function annotationPrompt(a: Annotation, dataPath?: string): string {
@@ -634,26 +615,10 @@ function annotationPrompt(a: Annotation, dataPath?: string): string {
       a.comment ? `Note from the user: ${a.comment}` : '',
       'Update your understanding; ask again with canvas.py briefing only if something essential is still open, otherwise send the result with canvas.py preview.',
     ].filter(Boolean).join('\n')
-  if (a.kind === 'batch') {
-    const ms = a.markers ?? []
-    const out = [
-      `Several places marked on the model, one note each (${ms.length} markers).`,
-      '',
-      `— 3D annotation from CAD4Ai, model ${a.name}`,
-      `Model: ${a.model}`,
-    ]
-    if (dataPath) out.push(`Annotation data: ${dataPath} (skill cad-annotate, kind batch: run locate.py --points per marker)`)
-    if (a.id) out.push(`Note ID: ${a.id} (mark it done when all markers are handled, see skill cad-annotate)`)
-    if (a.camera?.viewDir) out.push(`Camera view direction: ${vec(a.camera.viewDir)}`)
-    if (a.parts && a.parts.length > 1) out.push(`Assembly, parts: ${a.parts.join(', ')}`)
-    out.push(...markerLines(ms))
-    return out.join('\n')
-  }
-  const marks = a.markers ?? []
-  const lines = [a.comment || (marks.length ? 'Changes at the marked places, see the marker notes.' : ''), '', `— 3D annotation from CAD4Ai, model ${a.name}`, `Model: ${a.model}`]
+  const lines = [a.comment, '', `— 3D annotation from CAD4Ai, model ${a.name}`, `Model: ${a.model}`]
   // the screenshot shows what the user means; the lists below give the exact geometry for each label on it
   if (a.screenshot)
-    lines.push(`Screenshot: ${a.screenshot} (Read it first: the letters are markers, the numbers in orange circles selected features, the blue labels dimensions; they match the lists below)`)
+    lines.push(`Screenshot: ${a.screenshot} (Read it first: the orange line is what they circled, the numbers in orange circles selected features, the blue labels dimensions; they match the lists below)`)
   if (a.script) lines.push(`Script: ${a.script} (the parametric source: make the change here)`)
   if (a.params?.length) lines.push(`Parameters: ${a.params.join(', ')}`)
   // set by the viewer's settings: script map, why lists are short, a model suggestion
@@ -677,7 +642,6 @@ function annotationPrompt(a: Annotation, dataPath?: string): string {
     lines.push('Dimensions:')
     for (const m of measures) lines.push(`${m.index}) ${m.text} (${m.refs.join(' ↔ ')}; ${vec(m.from)} → ${vec(m.to)})`)
   }
-  if (marks.length) lines.push(...markerLines(marks))
   const paint = a.paint ?? []
   if (paint.length) {
     // the colours mark places: the user's request says what each colour means
@@ -687,27 +651,93 @@ function annotationPrompt(a: Annotation, dataPath?: string): string {
   }
   if (a.section) lines.push(`Section: ${a.section.info ?? ''} (normal ${vec(a.section.normal)}, offset ${a.section.offset} mm)`)
   if (strokes.length) {
-    lines.push('Pen drawing (model coordinates in mm, Z up):')
+    lines.push('Drawn on the model by hand (model coordinates in mm, Z up):')
     for (const s of strokes) {
-      lines.push(
-        `${s.index}) ${COLORS[s.color] ?? s.color} stroke${s.part ? ` on part ${s.part}` : ''}: center ${vec1(s.center)}, ` +
-          `face normal ≈ ${vec(s.avgNormal)}, ${s.pointCount} points` +
-          (s.onModel !== undefined && s.onModel < 1
-            ? `, drawn over the screen, ${Math.round(s.onModel * 100)} % on the model${s.onModel === 0 ? ' (points on the plane through the view centre, see the screenshot)' : ''}`
-            : ''),
-      )
+      const seen = s.inside ?? []
+      if (s.closed && seen.length)
+        lines.push(`${s.index}) circled; the parts seen in the loop: ${seen.map(x => `${x.part} ${x.share} % at ${vec1(x.point)}`).join(', ')}`)
+      else
+        lines.push(
+          `${s.index}) ${s.closed ? 'loop' : 'line'}${s.part ? ` on part ${s.part}` : ''}` +
+            (seen.length > 1 ? `, across ${seen.map(x => x.part).join(', ')}` : '') +
+            (s.onModel === 0 ? ', beside the model (see the screenshot)' : ''),
+        )
+      lines.push(`   center ${vec1(s.center)}, face normal ≈ ${vec(s.avgNormal)}`)
       // full points are in the annotation data for locate.py; a short outline is enough here
       const step = Math.max(1, Math.ceil(s.points.length / 8))
       lines.push(`   points: ${s.points.filter((_, i) => i % step === 0).map(vec1).join(' ')}`)
     }
   }
-  if (!strokes.length && !features.length && !measures.length && !marks.length && !paint.length) lines.push('No drawing or selection: the request applies to the whole model.')
+  if (!strokes.length && !features.length && !measures.length && !paint.length) lines.push('No drawing or selection: the request applies to the whole model.')
   return lines.join('\n')
 }
 
+// ---- how far a note got: the viewer shows it on the pin ('box' = in the message box, 'claude' = in a sent message)
+const receipts = new Map<string, 'box' | 'claude'>()
+async function receipt($: any, names: string[], state: 'box' | 'claude'): Promise<void> {
+  if (dataDir === undefined || names.length === 0) return
+  const file = joinPath(dataDir, 'delivered.json')
+  try {
+    if (receipts.size === 0) for (const [k, v] of Object.entries(JSON.parse(await $.fs.read(file)))) receipts.set(k, v === 'claude' ? 'claude' : 'box')
+  } catch {
+    // the first receipt of this chat
+  }
+  for (const n of names) receipts.set(n.replace(/\.json$/, ''), state)
+  await $.fs.write(file, JSON.stringify(Object.fromEntries(receipts))).catch((err: unknown) => note($, 'delivered.json', err))
+}
+
+// The notes no message carries yet. A prompt takes them along itself (prompt.submit below): the timer that puts them
+// into the message box can stop or hang, and then every note was lost without a word (2026-12-30).
+async function waitingNotes($: any, sent: string): Promise<{ names: string[]; inText: string[]; text: string } | undefined> {
+  if (dataDir === undefined) return
+  const inbox = joinPath(dataDir, 'inbox')
+  const files = (await $.fs.list(inbox).catch(() => []))
+    .filter((f: { name: string; kind: string }) => f.kind === 'file' && f.name.endsWith('.json'))
+    .map((f: { name: string }) => f.name)
+    .sort()
+  if (files.length === 0) return
+  const done = new Set<string>(((await $.store.get('done').catch(() => undefined)) as string[] | undefined) ?? [])
+  const names: string[] = []
+  const inText: string[] = []
+  const parts: string[] = []
+  for (const name of files) {
+    const id = joinPath(inbox, name)
+    if (sent.includes(name.replace(/\.json$/, ''))) {
+      inText.push(name) // the message box had it and the user sent it
+      continue
+    }
+    if (done.has(id) || inboxSent.has(id)) continue
+    try {
+      parts.push(annotationPrompt(JSON.parse(await $.fs.read(id)) as Annotation, id))
+      names.push(name)
+    } catch {
+      // half written or broken: checkInbox reports it, the next message tries again
+    }
+  }
+  const text = parts.length
+    ? `The user wrote ${parts.length === 1 ? 'this comment' : `these ${parts.length} comments`} in the CAD4Ai viewer for you; it is part of their request and goes with this message:\n\n` +
+      parts.map((p, i) => (parts.length > 1 ? `Note ${i + 1}: ${p}` : p)).join('\n\n')
+    : ''
+  return { names, inText, text }
+}
+
+let inboxTick = 0 // when the timer last ran
+let inboxSince = 0 // when the running check began
+let inboxTimer: { cancel: () => void } | undefined
+function watchInbox($: any): void {
+  inboxTimer?.cancel()
+  inboxTick = Date.now()
+  inboxTimer = $.clock.every(1500, () => {
+    inboxTick = Date.now()
+    void checkInbox($)
+  })
+}
+
 async function checkInbox($: any): Promise<void> {
-  if (inboxBusy || dataDir === undefined) return
+  if (dataDir === undefined || (inboxBusy && Date.now() - inboxSince < 20_000)) return // a check that hangs is given up
+  const mine = Date.now()
   inboxBusy = true
+  inboxSince = mine
   try {
     const inbox = joinPath(dataDir, 'inbox')
     const files = (await $.fs.list(inbox).catch(() => []))
@@ -741,10 +771,16 @@ async function checkInbox($: any): Promise<void> {
       const count = (box.text.match(/^— 3D annotation from CAD4Ai/gm) ?? []).length
       const head = isPlain ? '' : `Note ${count + 1}: `
       const sep = box.text.trim() === '' ? '' : '\n\n'
+      if (inboxSent.has(id)) continue // a message took it along meanwhile
       let filled = await $.prompt.fill({ text: sep + head + body, mode: 'append' })
       // The desktop app draws its own composer (no_composer): the draft cannot be filled, so send the note as a prompt.
+      // Not awaited: it settles only when the session is idle, and the notes after this one would wait for it.
       if (!filled.isFilled && filled.refusal === 'no_composer') {
-        await $.prompt.submit({ text: head + body })
+        inboxSent.add(id)
+        void Promise.resolve($.prompt.submit({ text: head + body })).catch((err: unknown) => {
+          inboxSent.delete(id)
+          note($, 'sending the note', err)
+        })
         filled = { ...filled, isFilled: true }
       }
       // unanswered: the text may have landed, so it is not appended again (exactly once beats a duplicate)
@@ -756,6 +792,7 @@ async function checkInbox($: any): Promise<void> {
       inboxSent.add(id)
       done.add(id)
       await $.store.set('done', [...done].slice(-500))
+      await receipt($, [name], filled.refusal === 'no_composer' ? 'claude' : 'box')
       $.ui.toast(
         filled.refusal === 'no_composer'
           ? `Note ${count + 1} sent to Claude.`
@@ -767,7 +804,7 @@ async function checkInbox($: any): Promise<void> {
   } catch (err) {
     note($, 'adding to message', err)
   } finally {
-    inboxBusy = false
+    if (inboxSince === mine) inboxBusy = false
   }
 }
 
@@ -832,7 +869,7 @@ export const register: Register = on => {
     } catch (err) {
       note($, 'server', err)
     }
-    $.clock.every(1500, () => void checkInbox($))
+    watchInbox($)
     return next(e)
   })
 
@@ -841,11 +878,32 @@ export const register: Register = on => {
     // a slash command or a notification is not the user's request: the opening waits for one
     const own = !e.command && !e.isMeta
     const opened = own ? await openedNote($) : undefined
+    const said = String((e as { text?: unknown }).text ?? '')
+    if (Date.now() - inboxTick > 10_000) watchInbox($) // the timer stopped: start it again
+    const waiting = own ? await waitingNotes($, said) : undefined
     // a note from the viewer already says where: the selection would only repeat it
-    const pointed = own && !/— 3D annotation from CAD4Ai|^Answer on the model |^Reply on pin /m.test(String((e as { text?: unknown }).text ?? '')) ? await pointedNow($) : undefined
-    if (!opened && !pointed) return next(e)
-    const res = await next({ ...e, context: [...(e.context ?? []), ...(opened ? [opened.text] : []), ...(pointed ? [pointed] : [])] })
-    if (opened && res.drop === undefined) announced = opened.id
+    const pointed = own && !waiting?.text && !/— 3D annotation from CAD4Ai|^Answer on the model |^Reply on pin /m.test(said) ? await pointedNow($) : undefined
+    const extra = [opened?.text, waiting?.text, pointed].filter((x): x is string => !!x)
+    if (!extra.length && !waiting?.inText.length) return next(e)
+    const ids = (waiting?.names ?? []).map(n => joinPath(joinPath(dataDir!, 'inbox'), n))
+    for (const id of ids) inboxSent.add(id) // the timer must not put them into the box as well
+    let res
+    try {
+      res = await next(extra.length ? { ...e, context: [...(e.context ?? []), ...extra] } : e)
+    } catch (err) {
+      for (const id of ids) inboxSent.delete(id)
+      throw err
+    }
+    if (res.drop !== undefined) {
+      for (const id of ids) inboxSent.delete(id)
+      return res
+    }
+    if (opened) announced = opened.id
+    if (ids.length) {
+      const done = ((await $.store.get('done').catch(() => undefined)) as string[] | undefined) ?? []
+      await Promise.resolve($.store.set('done', [...done, ...ids].slice(-500))).catch(() => undefined)
+    }
+    await receipt($, [...(waiting?.names ?? []), ...(waiting?.inText ?? [])], 'claude')
     return res
   })
 

@@ -234,8 +234,7 @@ function renderSelection() {
   const fSel = selection.find(s => s.type === 'face' && model.parts[s.part].an.faces[s.id].type === 'plane');
   $('selSection').disabled = !fSel;
   $('selFocus').disabled = !selection.length;
-  talkBar();
-  renderStrokeInfo();
+  talkBar(); hint();
 }
 function pickSphere(s) {
   const p = model.parts[s.part];
@@ -251,47 +250,71 @@ function pickSphere(s) {
 }
 function focusPick(s) { fitTo(pickSphere(s)); }
 
-// ================================================================ drawing
-// The pen draws over the screen (a 2D layer above the 3D view), so the view is locked while a
-// drawing exists. Each screen point that lands on the model also keeps its exact 3D hit for Claude.
-let active = null;
-const ink = document.createElement('canvas');
-// explicit size: a canvas is shown at its pixel size (w × devicePixelRatio) otherwise, which drifts from the cursor
-ink.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none';
-view.appendChild(ink);
-function drawInk() {
-  const w = view.clientWidth, h = view.clientHeight, d = devicePixelRatio;
-  if (ink.width !== Math.round(w * d) || ink.height !== Math.round(h * d)) { ink.width = Math.round(w * d); ink.height = Math.round(h * d); }
-  const c = ink.getContext('2d');
-  c.setTransform(d, 0, 0, d, 0, 0);
-  c.clearRect(0, 0, w, h);
-  c.lineWidth = 3; c.lineCap = c.lineJoin = 'round';
-  for (const s of strokes) {
-    c.strokeStyle = s.color;
-    c.beginPath();
-    s.screen.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
-    if (s.screen.length === 1) c.lineTo(s.screen[0][0] + 0.1, s.screen[0][1]);
-    c.stroke();
+// ================================================================ comment
+// One tool to show Claude a place: a click means "this", a line drawn round something means "all this", and the card to
+// write in stands right there (placeCard, 26-talk). When the hand lifts, the line becomes a line in space and the parts
+// seen inside it are found, so the view stays free to turn.
+const C_LOOP = 0xff7a45;
+let loopDraw = null;   // [[x, y]] css px while the hand draws
+const loopSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+loopSvg.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:none';
+loopSvg.innerHTML = '<path fill="rgba(255,122,69,.10)" stroke="#ff7a45" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+view.appendChild(loopSvg);
+function loopMove(ev) {
+  const px = eventPx(ev), last = loopDraw.at(-1);
+  if (last && Math.hypot(px.x - last[0], px.y - last[1]) < 3) return;
+  loopDraw.push([px.x, px.y]);
+  loopSvg.style.display = loopDraw.length > 2 ? '' : 'none';
+  loopSvg.firstChild.setAttribute('d', 'M' + loopDraw.map(p => p.map(c => c.toFixed(1)).join(' ')).join('L'));
+}
+function loopCancel() { loopDraw = null; loopSvg.style.display = 'none'; }
+function inLoop(pts, x, y) {
+  let hit = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) hit = !hit;
   }
+  return hit;
 }
-new ResizeObserver(drawInk).observe(view);
-function penPoint(s, ev) {
-  const px = eventPx(ev);
-  s.screen.push([px.x, px.y]);
-  const h = faceHit(ev);
-  if (h) s.hits.push({ part: h.part, local: h.local, normal: h.normal });
-  else s.misses.push([px.x / px.w, px.y / px.h]);
+/** The hand lifted: false when it was only a click. */
+function loopEnd() {
+  const pts = loopDraw;
+  loopCancel();
+  if (!pts || pts.length < 4) return false;
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), size = Math.hypot(x1 - x0, y1 - y0);
+  if (size < 12) return false;
+  const [a, b] = [pts[0], pts.at(-1)], closed = Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.4 * size && Math.min(x1 - x0, y1 - y0) > 0.12 * size;
+  const r = cvs0().getBoundingClientRect(), evAt = ([x, y]) => ({ clientX: x + r.left, clientY: y + r.top });
+  const thin = pts.filter((_, i) => i % Math.ceil(pts.length / 40) === 0);
+  const hits = thin.map(p => faceHit(evAt(p))).filter(Boolean);
+  // what is seen inside: a grid of rays, spread evenly so that a big model may stop early
+  const probes = [];
+  if (closed) { const n = 14; for (let i = 0; i < n * n; i++) { const p = [x0 + ((i % n) + .5) / n * (x1 - x0), y0 + (Math.floor(i / n) + .5) / n * (y1 - y0)]; if (inLoop(pts, ...p)) probes.push(p); } }
+  const seen = [], t0 = performance.now();
+  for (let k = 0; k < 5 && performance.now() - t0 < 400; k++) for (let i = k; i < probes.length; i += 5) { const h = faceHit(evAt(probes[i])); if (h) seen.push({ h, p: probes[i] }); }
+  const all = seen.length ? seen : hits.map(h => ({ h, p: null }));
+  const by = new Map();
+  for (const x of all) { if (!by.has(x.h.part)) by.set(x.h.part, []); by.get(x.h.part).push(x); }
+  const mid = [(x0 + x1) / 2, (y0 + y1) / 2], dist = q => (q ? Math.hypot(q[0] - mid[0], q[1] - mid[1]) : 0);
+  const inside = [...by].map(([part, l]) => ({ part, share: Math.round(100 * l.length / all.length), h: l.reduce((m, q) => (dist(q.p) < dist(m.p) ? q : m)).h }))
+    .sort((p, q) => q.share - p.share).slice(0, 8);
+  const depths = all.map(x => viewDepth(x.h.world)).sort((p, q) => p - q);
+  const depth = depths.length ? depths[depths.length >> 1] : viewDepth(controls.target);
+  const line = thin.map(p => rayPointAt(evAt(p), depth));
+  if (closed) line.push(line[0].clone());
+  dropRegion();
+  const g = new LineGeometry(); g.setPositions(line.flatMap(v => v.toArray()));
+  const obj = new Line2(g, lineMat({ color: C_LOOP, linewidth: 3, depthTest: false }));
+  obj.renderOrder = 13; scene.add(obj);
+  region = { closed, hits, inside, line, obj, at: inside[0]?.h.world.clone() ?? rayPointAt(evAt(mid), depth), edge: rayPointAt(evAt([x1, mid[1]]), depth) };
+  return true;
 }
-// a drawing is tied to the current view: the view moves freely until the first stroke starts
-function lockView() { controls.enabled = !strokes.length; }
-function clearStrokes(silent) {
-  strokes.length = 0;
-  drawInk(); lockView();
-  if (!silent) renderStrokeInfo();
-}
-function undoStroke() { strokes.pop(); drawInk(); lockView(); renderStrokeInfo(); }
-function renderStrokeInfo() {
-  talkBar();
-  $('strokeInfo').textContent = strokes.length ? `${strokes.length} pen ${strokes.length === 1 ? 'stroke' : 'strokes'}.` : 'No strokes.';
-  hint();
+function dropRegion() { if (!region) return; dropObj(region.obj); region = null; }
+function commentHere(ev, keep) {
+  if (!keep) dropRegion();
+  const pk = pickAt(ev, 'auto');
+  if (!pk) { if (!keep && !$('tkText').value.trim()) talkClose(); return; }
+  toggleSelect(pk, keep);
+  talkFocus();
 }

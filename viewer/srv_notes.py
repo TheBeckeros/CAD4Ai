@@ -1,7 +1,6 @@
 """Server: project notes and 3D annotations.
 
 Split out of server.py; server.py re-exports every name, so `server.X` still works."""
-import math
 import os
 import sys
 import threading
@@ -48,6 +47,10 @@ def annotations_for(model):
     mine = data_dir()
     out = [a for a in talk.notes(model, note_dirs()) if a["dir"] == os.path.abspath(mine) or a["status"] in ("open", "doing", "question")]
     status = read_json(os.path.join(mine, "status.json"), {})
+    got = read_json(os.path.join(mine, "delivered.json"), {})   # written by hooks/register.tsx: "box" | "claude"
+    for a in out:   # only this chat's notes go with this chat's messages
+        if a["dir"] == os.path.abspath(mine):
+            a["reached"] = got.get(a["id"], "")
     have = {a["id"] for a in out}
     for a in project_notes(model):
         if a["id"] in have:
@@ -129,42 +132,3 @@ def keep_pointing(body, script):
                 return now.get("text", "")
             write_json(path, {"page": page, "seq": seq, "id": stamp(), "model": body.get("model"), "text": text, "time": at})
     return text
-
-
-MARK_POINTS = {"point": (1, 1), "line": (2, 2), "area": (3, 200)}
-
-
-def _vec3(v):
-    v = [float(c) for c in v]
-    if len(v) != 3 or not all(math.isfinite(c) for c in v):
-        raise ValueError("a point needs 3 finite coordinates")
-    return v
-
-
-def annotate_batch(body):
-    """All viewer markers (point / line / area, a note each) as one inbox note with kind batch. A bad marker rejects all."""
-    markers = body.get("markers")
-    if not isinstance(markers, list) or not 0 < len(markers) <= 200:
-        raise ValueError("markers: 1 to 200 expected")
-    out = []
-    for m in markers:
-        typ = m.get("type") if isinstance(m, dict) else None
-        if typ not in MARK_POINTS:
-            raise ValueError("marker type must be point, line or area")
-        pts = [_vec3(p) for p in m.get("points") or []]
-        lo, hi = MARK_POINTS[typ]
-        if not lo <= len(pts) <= hi:
-            raise ValueError(f"a {typ} marker needs {lo}{'' if lo == hi else f' to {hi}'} points")
-        out.append({"label": str(m.get("label") or "")[:8], "type": typ, "points": pts,
-                    "faceNormal": _vec3(m.get("faceNormal") or [0, 0, 0]),
-                    "part": None if m.get("part") is None else str(m["part"])[:200], "note": str(m.get("note") or "")[:4000]})
-    sid = stamp()
-    model = str(body.get("model") or "")
-    write_json(os.path.join(data_dir(), "inbox", f"{sid}.json"), {
-        "id": sid, "kind": "batch", "model": model, "pin": talk.next_pin(model, note_dirs()), "name": str(body.get("name") or ""),
-        "step": body.get("step") or None,
-        "comment": ("; ".join(f"{m['label']}: {m['note'] or '(no note)'}" for m in out))[:4000],
-        "markers": out, "camera": body.get("camera") if isinstance(body.get("camera"), dict) else None,
-        "parts": [str(p) for p in body.get("parts") or []][:500],
-        "anchor": out[0]["points"][0], "anchorPart": out[0]["part"], "created": time.time()})
-    return sid

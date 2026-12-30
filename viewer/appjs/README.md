@@ -12,11 +12,11 @@ Order matters only for top-level statements; functions are called later from eve
 | 01-core | scene, camera, lights, state, utilities, toast |
 | 02-model | model loading, mesh unpacking, model tabs |
 | 03-view | camera views, rendering, view cube, axis triad |
-| 04-select | selection, drawing |
+| 04-select | selection, the Comment tool (click a place or circle it; the parts seen in the loop) |
 | 05-measure | measurement |
 | 06-parts | section, parts, exploded view, parts list |
 | 07-versions | variants, export, versions, notes and pins |
-| 08-markers-params | markers, paint, parameters |
+| 08-paint-params | paint, parameters |
 | 09-modal | note modal |
 | 10-input | pointer, keyboard, context menu |
 | 11-motion | disassembly, motion |
@@ -32,7 +32,7 @@ Order matters only for top-level statements; functions are called later from eve
 | 21-home | the start page (recent projects), pictures of models and versions, the Versions tab |
 | 22-cage | Shape tab: pull the cage points of an organic body (`subd.Cage.tune`), the surface follows in the page |
 | 23-build | Build window: what to buy, cut and make (`cadtools/bom.py`), a click shows the parts |
-| 26-talk | the bar under the model (what is selected in words, sizes, parameters, one line to write in), what the chat is told about the selection (`/api/pointing`), places Claude points at or asks about, what the last save changed, talk on a pin |
+| 26-talk | the bar under the model (what is selected in words, sizes, parameters, one line to write in), what the chat is told about the selection (`/api/pointing`), places Claude points at or asks about, what the last save changed, talk on a pin, how far a comment got (`delivered.json` of the chat); with the Comment tool the bar is a card at the place |
 | 27-gallery | the design variants side by side in one canvas, turned together; one message with the choice and what was said about each |
 | 28-springs | springs and gas springs between two moving parts: the wire follows them turn by turn (`motion.json` "springs", from `cadtools/spring.py`; the height of a turn is computed as there) |
 | 29-belts | toothed belts running round their wheels (`motion.json` "belts", from `cadtools/belt.py`; the path is computed as there) |

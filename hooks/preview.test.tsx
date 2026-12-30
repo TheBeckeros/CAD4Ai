@@ -121,7 +121,61 @@ test('a confirmed annotation is appended to the draft, never sent', async ($, on
   expect(draft.startsWith('my text\n\nNote 1')).toBe(true)
 })
 
-test('a broken inbox file is skipped, the batch after it is appended exactly once', async ($, on) => {
+// 2026-12-30: the timer that puts notes into the message box did not run in the desktop app; the viewer said "sent" and
+// the note never came
+test('a comment reaches Claude with the next message although the timer never ran, once, and leaves a receipt', async ($, on) => {
+  mock.clock(on) // never advanced: the timer is dead
+  const seen: string[][] = []
+  const receipts: string[] = []
+  const store = new Map<string, unknown>()
+  let files = ['20261230-215843-329.json']
+  on('command.register', () => ({ value: { command: 'CAD4Ai' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.cwd', () => ({ value: '/w' }))
+  on('process.run', () => ({ value: { exitCode: 0, stdout: 'started', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  on('http.fetch', () => ({ value: { status: 200, ok: true, headers: {}, text: '{"ok": true}' } }))
+  on('store.get', (_, e) => ({ value: store.get((e as { key: string }).key) }))
+  on('store.set', (_, e) => {
+    store.set((e as { key: string }).key, (e as { value: unknown }).value)
+    return { value: undefined }
+  })
+  on('fs.list', (_, e) => ({
+    value: /inbox$/.test((e as { path: string }).path) ? files.map(name => ({ name, kind: 'file' as const, size: 10, mtimeMs: 1, isLink: false })) : [],
+  }))
+  on('fs.read', (_, e) => ({
+    value: /inbox/.test((e as { path: string }).path)
+      ? JSON.stringify({
+          id: '20261230-215843-329', pin: 1, model: '/w/m.cad4ai', name: 'm.cad4ai', comment: 'make it from sheet',
+          strokes: [{ index: 1, color: '#ff7a45', closed: true, part: 'BRACKET', pointCount: 2, center: [1, 2, 3], bboxMin: [0, 0, 0], bboxMax: [1, 1, 1], avgNormal: [0, 0, 1],
+            points: [[0, 0, 0], [1, 1, 1]], inside: [{ part: 'BRACKET', share: 70, point: [1, 2, 3] }, { part: 'PLATE', share: 30, point: [4, 5, 6] }] }],
+        })
+      : '{}',
+  }))
+  on('fs.write', (_, e) => {
+    const w = e as { path: string; text: string }
+    if (/delivered\.json$/.test(w.path)) receipts.push(w.text)
+    return { value: undefined }
+  })
+  on('prompt.submit', (_, e) => {
+    seen.push([...((e as { context?: string[] }).context ?? [])])
+    return e
+  })
+
+  await $.session.start({ cwd: '/w', surface: 'desktop', isInteractive: true })
+  await $.prompt.submit({ text: 'udělej to', wait: false })
+  expect(seen[0]!.join()).toContain('make it from sheet')
+  expect(seen[0]!.join()).toContain('circled; the parts seen in the loop: BRACKET 70 % at [1, 2, 3], PLATE 30 %')
+  expect(JSON.parse(receipts.at(-1)!)).toEqual({ '20261230-215843-329': 'claude' })
+  await $.prompt.submit({ text: 'díky', wait: false })
+  expect(seen[1]!.join()).not.toContain('make it from sheet')
+  // one the message box did take: the message itself has it, so it is not added again
+  files = ['20261230-220000-001.json']
+  await $.prompt.submit({ text: 'Note 1: x\nNote ID: 20261230-220000-001', wait: false })
+  expect(seen[2]!.length).toBe(0)
+  expect(JSON.parse(receipts.at(-1)!)['20261230-220000-001']).toBe('claude')
+})
+
+test('a broken inbox file is skipped, the note after it is appended exactly once', async ($, on) => {
   const clock = mock.clock(on)
   let draft = ''
   let fills = 0
@@ -140,7 +194,7 @@ test('a broken inbox file is skipped, the batch after it is appended exactly onc
       value: /inbox$/.test((e as { path: string }).path)
         ? [
             { name: '1-old.json', kind: 'file', size: 10, mtimeMs: 1, isLink: false },
-            { name: '2-batch.json', kind: 'file', size: 10, mtimeMs: 2, isLink: false },
+            { name: '2-note.json',kind: 'file', size: 10, mtimeMs: 2, isLink: false },
           ]
         : [],
     }),
@@ -149,8 +203,7 @@ test('a broken inbox file is skipped, the batch after it is appended exactly onc
     value: /old\.json$/.test((e as { path: string }).path)
       ? '{"model": "/w/cube.step", broken'
       : JSON.stringify({
-          id: '2-batch', kind: 'batch', model: '/w/cube.step', name: 'cube.step', comment: 'A: (no note)',
-          markers: [{ label: 'A', type: 'point', points: [[1, 2, 3]], faceNormal: [0, 0, 1], part: 'cube', note: '' }],
+          id: '2-note', model: '/w/cube.step', name: 'cube.step', comment: 'thinner',
           camera: { viewDir: [0, 0, -1] }, parts: ['cube'],
         }),
   }))
@@ -168,9 +221,7 @@ test('a broken inbox file is skipped, the batch after it is appended exactly onc
   for (let i = 0; i < 5; i++) await clock.advance(1600)
 
   expect(fills).toBe(1)
-  expect(draft.startsWith('Note 1: Several places marked on the model')).toBe(true)
-  expect(draft).toContain('A) point on part cube: [1, 2, 3]; face normal [0, 0, 1]')
-  expect(draft).toContain('   note: (no note)')
+  expect(draft.startsWith('Note 1: thinner')).toBe(true)
 })
 
 test('a chat that never uses CAD starts no server and makes no .CAD4Ai folder; once used, prompts keep it served', async ($, on) => {

@@ -323,7 +323,7 @@ async function loadModel(info, keepCamera) {
   }
   model.keepLook = info.live ? keepVis : null;
   const heldSel = keepCamera && !DASH && model.info?.path === info.path ? holdSelection() : [];
-  clearSelection(); clearStrokes(true); clearMeasurements(true);
+  clearSelection(); dropRegion(); clearMeasurements(true);
   const kept = new Set(model.parts);
   disposeModel(next);
   model.parts = next;
@@ -359,7 +359,7 @@ async function loadModel(info, keepCamera) {
   $('src').textContent = (info.live ? (info.live.over != null ? `REBUILDING, ${info.live.over} part${info.live.over === 1 ? '' : 's'} changed so far, not saved · ` : `LIVE, ${info.live.n} parts, not saved · `) : info.preview ? 'PREVIEW, not saved · ' : '') + source;
   $('loading').classList.remove('on');
   if (!DASH) renderParts();   // loadPartsMeta draws them as well, in a moment
-  renderSelection(); restoreSelection(heldSel); noteChanges(info); loadParams(); loadVersions(); loadNotes(true); loadMotion(); loadVariants(); loadExplode(); loadMarkers(); loadPartsMeta(); loadLooks(true);
+  renderSelection(); restoreSelection(heldSel); noteChanges(info); loadParams(); loadVersions(); loadNotes(true); loadMotion(); loadVariants(); loadExplode(); loadPartsMeta(); loadLooks(true);
   if (ghost.id) loadGhost(ghost.id);
   renderSavedViews(); restoreMeas(); restorePaint();
   if (!DASH) renderCuts();

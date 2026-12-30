@@ -29,8 +29,6 @@ API:
   GET  /api/annotations             notes for the current model with their status
   POST /api/annotations/status      {id, status: open|done|hidden, note?}
   POST /api/annotate                stores a note (JSON + PNG) in <data>/inbox
-  POST /api/annotate-batch          {model, name, step, markers:[{label, type, points, faceNormal, part, note}], camera, parts}
-                                    all viewer markers as one inbox note (kind batch)
   POST /api/screenshot {image}      saves a PNG screenshot to <data>/shots
   POST /api/data {data}             switches the data folder
   POST /api/open {path}             shows an existing .cad4ai folder (or its manifest.json) / .stl / .step
@@ -44,7 +42,7 @@ API:
   POST /api/project/save {state, as?, dest?} saves a parameter preview in place and updates the open project; with
                                       "as" (or dest) saves model, script, exports, history, notes and a viewer
                                       copy into a new folder and opens it
-  GET  /api/project-state           viewer-state.json of a saved project (dimensions, views, paint, markers)
+  GET  /api/project-state           viewer-state.json of a saved project (dimensions, views, paint)
   GET  /vendor/...                  viewer libraries saved with a project (offline)
   GET  /canvas                      AI construction canvas (canvas.html, canvas.js, geo.js); API /api/canvas* is in canvas.py
 
@@ -202,9 +200,6 @@ from srv_history import (  # noqa: E402,F401
     variants_of,
 )
 from srv_notes import (  # noqa: E402,F401
-    MARK_POINTS,
-    _vec3,
-    annotate_batch,
     annotations_for,
     answer_said,
     keep_pointing,
@@ -916,14 +911,6 @@ class Handler(BaseHTTPRequestHandler):
                         os.replace(p, os.path.join(a["dir"], "inbox", "_trash", a["id"] + ".json"))
                         moved += 1
                 return self._send(200, {"ok": True, "moved": moved})
-
-            if url.path == "/api/annotate-batch":
-                if not STATE["data"]:
-                    return self._send(500, {"error": "no data dir"})
-                try:
-                    return self._send(200, {"ok": True, "id": annotate_batch(body)})
-                except (ValueError, TypeError, AttributeError) as exc:
-                    return self._send(400, {"error": str(exc)})
 
             if url.path.startswith("/api/canvas"):
                 res = CV.route("POST", url.path, {}, body, STATE["data"])

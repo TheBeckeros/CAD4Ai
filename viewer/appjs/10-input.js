@@ -3,14 +3,13 @@
 'use strict';
 // ================================================================= input
 function setTool(t) {
-  // picks, strokes and measurements are stored in home-pose model coordinates
+  // picks, circled places and measurements are stored in home-pose model coordinates
   if (t !== 'select' && motion.def && !motionAtHome()) { motionHome(); toast('Motion returned to the home pose'); }
   tool = t;
-  for (const [id, name] of [['tSelect', 'select'], ['tPen', 'pen'], ['tMeasure', 'measure'], ['tMark', 'mark'], ['tPaint', 'paint']]) $(id).classList.toggle('on', t === name);
-  for (const [id, name] of [['ctxSelect', 'select'], ['ctxPen', 'pen'], ['ctxMeasure', 'measure'], ['ctxMark', 'mark'], ['ctxPaint', 'paint']]) $(id).classList.toggle('on', t === name);
-  lockView();
-  renderer.domElement.style.cursor = t === 'pen' || t === 'mark' || t === 'paint' ? 'crosshair' : 'default';
-  if (markDraft) { markDraft = null; drawMarkers(); }
+  for (const [id, name] of [['tSelect', 'select'], ['tComment', 'comment'], ['tMeasure', 'measure'], ['tPaint', 'paint']]) $(id).classList.toggle('on', t === name);
+  for (const [id, name] of [['ctxSelect', 'select'], ['ctxMeasure', 'measure'], ['ctxPaint', 'paint']]) $(id).classList.toggle('on', t === name);
+  renderer.domElement.style.cursor = t === 'comment' || t === 'paint' ? 'crosshair' : 'default';
+  loopCancel(); placeCard();
   for (const mp of measPicks) dropObj(mp.obj);
   measPicks = []; clearMeasTemp();
   setHover(null);
@@ -19,31 +18,24 @@ function setTool(t) {
 function hint() {
   const h = {
     select: 'Middle drag = rotate · right drag = pan · wheel = zoom · ? = all shortcuts',
-    pen: strokes.length ? 'Draw over the view · view locked by the drawing · Enter = write what should change · Ctrl+Z = undo'
-      : 'Left = draw over the view · middle = rotate · right = pan · wheel = zoom (locked once you draw)',
-    mark: markDraft ? (markDraft.type === 'area' ? `Click more points · click the first point or Enter = close the area (${markDraft.pts.length} so far) · Esc = cancel` : 'Click point B · Esc = cancel')
-      : 'Click the model = new marker (type in Options) · click a label = edit · drag = move · Delete = remove',
+    comment: 'Click a place or draw a circle round it, then write what should change · Shift+click adds a place · middle = rotate · Esc = cancel',
     paint: 'Click or drag over faces to paint (Face / Part in Options) · Alt+click = pick a colour · Ctrl+Z = undo · middle = rotate',
     measure: measPicks.length ? ($('measMode').value === 'min' ? 'Click the second part · Esc = cancel' : $('measMode').value === 'pp' ? 'Click the second point (snaps to edge middles and circle centres) · Esc = cancel' : 'Pick the second feature · Esc = cancel') : ({ auto: 'Click a hole (Ø) or the first of two features', pp: 'Click the first point (snaps to vertices/edges)', angle: 'Click the first plane or edge', dia: 'Click a hole, pin or circular edge', one: 'Click a face (area), edge (length) or vertex (coordinates)', min: 'Click the first part' })[$('measMode').value],
   }[tool];
-  $('hint').textContent = h + (strokes.length && tool !== 'pen' ? ' · view locked by the drawing: send the note or clear it 🗑' : '');
+  $('hint').textContent = h;
 }
 $('tSelect').onclick = () => setTool('select');
-$('tPen').onclick = () => setTool('pen');
+$('tComment').onclick = () => setTool(tool === 'comment' ? 'select' : 'comment');
 $('tMeasure').onclick = () => setTool('measure');
-$('tMark').onclick = () => setTool('mark');
-$('markType').onchange = () => setTool('mark');
-$('bMarkSend').onclick = () => openNote();
 $('measMode').onchange = () => { setTool('measure'); };
 $('selFilter').onchange = () => setTool('select');
-document.querySelectorAll('.sw').forEach(b => b.onclick = () => { document.querySelectorAll('.sw').forEach(x => x.classList.remove('on')); b.classList.add('on'); penColor = b.dataset.c; setTool('pen'); });
 
 let downAt = null, rightDownAt = null, midDownAt = null, lastPointer = null, cubeDown = null;
 const cvs = renderer.domElement;
 // middle drag rotates, right drag and Ctrl + middle drag pan. Set before TrackballControls reads the press.
 // Pans (right drag, Ctrl + middle drag) are handled here (startPan / movePan), so the controls get no button for them.
 cvs.addEventListener('pointerdown', ev => {
-  if (model.parts.length && startPartDrag(ev)) {
+  if (model.parts.length && !(tool === 'comment' && ev.button === 0) && startPartDrag(ev)) {   // circling a moving part must not move it
     controls.mouseButtons = { LEFT: -1, MIDDLE: -1, RIGHT: -1 };
     if (ev.button === 2) rightDownAt = { x: ev.clientX, y: ev.clientY };
     return;
@@ -149,23 +141,16 @@ cvs.addEventListener('pointerdown', ev => {
     try { cvs.setPointerCapture(ev.pointerId); } catch { /* synthetic pointer */ }
     return;
   }
-  if (tool === 'pen') {
-    active = { color: penColor, screen: [], hits: [], misses: [] };
-    penPoint(active, ev);
-    strokes.push(active); drawInk(); lockView(); renderStrokeInfo();
-    cvs.setPointerCapture(ev.pointerId);
+  if (tool === 'comment' && model.parts.length) {
+    loopDraw = []; loopMove(ev);
+    try { cvs.setPointerCapture(ev.pointerId); } catch { /* synthetic pointer */ }
   }
 });
 let moveRaf = 0, lastMove = null;
 cvs.addEventListener('pointermove', ev => {
   lastPointer = ev;
   if (painting) { if (ev.buttons & 1) paintAt(ev); else endPaint(); return; }
-  if (active) {
-    const px = eventPx(ev), last = active.screen[active.screen.length - 1];
-    if (Math.hypot(px.x - last[0], px.y - last[1]) < 3) return;
-    penPoint(active, ev); drawInk();
-    return;
-  }
+  if (loopDraw) { loopMove(ev); return; }
   lastMove = ev;
   if (moveRaf) return;
   moveRaf = requestAnimationFrame(() => {
@@ -175,10 +160,10 @@ cvs.addEventListener('pointermove', ev => {
     const cd = cubeDir(e);
     cubeHl.visible = !!cd;
     if (cd) { cubeHl.position.set(...cd).multiplyScalar(0.5); cvs.style.cursor = 'pointer'; setHover(null); $('hover').textContent = 'View cube: click a face, edge or corner'; return; }
-    cvs.style.cursor = tool === 'pen' || tool === 'mark' || tool === 'paint' ? 'crosshair' : 'default';
+    cvs.style.cursor = tool === 'comment' || tool === 'paint' ? 'crosshair' : 'default';
     const filter = tool === 'select' ? $('selFilter').value : 'auto';
     const surface = faceHit(e);
-    const pk = (tool === 'select' || tool === 'measure' || tool === 'mark') ? pickAt(e, filter, surface) : null;
+    const pk = (tool === 'select' || tool === 'measure' || tool === 'comment') ? pickAt(e, filter, surface) : null;
     setHover(pk);
     if (measPicks.length || measPrev.length) measPreview(pk, e);
     const h = pk || surface;
@@ -189,7 +174,6 @@ cvs.addEventListener('pointermove', ev => {
     else $('hover').textContent = '';
   });
 });
-const endStroke = () => { active = null; };
 cvs.addEventListener('pointerup', ev => {
   if (painting) { endPaint(); return; }
   // keep the pivot for the controls' last update (next frame), then drop it so view animations are not corrected
@@ -203,7 +187,10 @@ cvs.addEventListener('pointerup', ev => {
       const n = measurements.length; clearMeasurements(); toast(`Deleted ${n} dimension(s).`);
     }
   }
-  if (active) { endStroke(); return; }
+  if (loopDraw && ev.button === 0) {
+    if (loopEnd()) { if (!ev.shiftKey) clearSelection(); talkFocus(); } else commentHere(ev, ev.shiftKey);
+    return;
+  }
   if (ev.button !== 0 || !downAt || Math.hypot(ev.clientX - downAt.x, ev.clientY - downAt.y) > 5) return;
   if (cubeDown) { const d = cubeDir(ev); cubeDown = null; if (d) setView('', true, d); return; }
   if (tool === 'select') {
@@ -212,9 +199,9 @@ cvs.addEventListener('pointerup', ev => {
     toggleSelect(pk, ev.shiftKey);
   } else if (tool === 'measure') {
     measureClick(pickAt(ev, $('measMode').value === 'min' ? 'part' : 'auto'), ev.shiftKey, ev);
-  } else if (tool === 'mark') markClick(ev);
+  }
 });
-cvs.addEventListener('pointercancel', () => { endStroke(); endPaint(); pivot = null; showPivot(null); });
+cvs.addEventListener('pointercancel', () => { loopCancel(); endPaint(); pivot = null; showPivot(null); });
 cvs.addEventListener('pointerleave', () => { lastPointer = null; cubeHl.visible = false; setHover(null); clearMeasPrev(); $('hover').textContent = ''; });
 // right click (no drag, since right-drag pans) on a part: hide, isolate, transparency, look at the face
 cvs.addEventListener('contextmenu', ev => {
@@ -279,7 +266,7 @@ function hideParts(parts) {
   renderParts(); updateSection();
   toast(`Hidden: ${parts.map(q => q.name).join(', ')} · Shift+H shows all`);
 }
-cvs.addEventListener('dblclick', ev => { if (strokes.length) return; const h = faceHit(ev); if (h) { const s = new THREE.Sphere(h.world, Math.max(model.radius * 0.2, 1)); fitTo(s); } });
+cvs.addEventListener('dblclick', ev => { if (tool === 'comment') return; const h = faceHit(ev); if (h) { const s = new THREE.Sphere(h.world, Math.max(model.radius * 0.2, 1)); fitTo(s); } });
 
 // --- toolbar
 function closeMenus() { document.querySelectorAll('.menu.open').forEach(m => m.classList.remove('open')); }
@@ -335,8 +322,8 @@ $('svSave').onclick = () => {
 $('svName').onkeydown = e => { if (e.key === 'Enter') $('svSave').click(); };
 $('bOrtho').onclick = () => setOrtho(camera !== ortho);
 /**
- * The view as Claude should see it: the 3D render, the pen drawing, the HTML labels (dimensions, markers, pins)
- * and a numbered badge on every selected feature. The numbers and letters match the lists in the note text.
+ * The view as Claude should see it: the 3D render with the circled place, the HTML labels (dimensions, pins)
+ * and a numbered badge on every selected feature. The numbers match the lists in the note text.
  */
 function composeShot() {
   renderer.render(scene, camera);
@@ -344,7 +331,6 @@ function composeShot() {
   c.width = renderer.domElement.width; c.height = renderer.domElement.height;
   const g = c.getContext('2d');
   g.drawImage(renderer.domElement, 0, 0);
-  drawInk(); g.drawImage(ink, 0, 0, c.width, c.height);
   const k = c.width / view.clientWidth;
   const vr = view.getBoundingClientRect();
   g.font = `${12 * k}px Consolas, monospace`; g.textBaseline = 'middle';
@@ -356,8 +342,7 @@ function composeShot() {
       g.fillStyle = getComputedStyle(el).backgroundColor; g.beginPath(); g.arc(x + w / 2, y + h / 2, w / 2, 0, 7); g.fill();
       g.fillStyle = '#111'; g.textAlign = 'center'; g.fillText(el.textContent, x + w / 2, y + h / 2);
     } else {
-      const mark = el.classList.contains('mark');
-      g.fillStyle = 'rgba(20,22,26,.88)'; g.fillRect(x, y, w, h); g.strokeStyle = mark ? '#e0b050' : '#8fb4ff'; g.lineWidth = 1.5 * k; g.strokeRect(x, y, w, h);
+      g.fillStyle = 'rgba(20,22,26,.88)'; g.fillRect(x, y, w, h); g.strokeStyle = '#8fb4ff'; g.lineWidth = 1.5 * k; g.strokeRect(x, y, w, h);
       g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(el.textContent, x + 5 * k, y + h / 2);
     }
   }
@@ -374,9 +359,9 @@ function composeShot() {
   return c;
 }
 // ---- save project: model, script, exports, history, notes and a viewer copy into one folder (project.py)
-// What only this browser keeps (dimensions, saved views, paint, markers) goes along in viewer-state.json and is
+// What only this browser keeps (dimensions, saved views, paint) goes along in viewer-state.json and is
 // loaded back the first time the saved project is opened.
-const STATE_KEYS = ['meas', 'views', 'paint', 'markers', 'cuts'];
+const STATE_KEYS = ['meas', 'views', 'paint', 'cuts'];
 // The scene as it is on screen: hidden / transparent parts and their edge mode, explode, joint positions and
 // the Display menu (part colours go with the paint). Applied back when a saved project opens.
 function sceneState() {
@@ -548,8 +533,8 @@ function applyDisplay() {
 }
 for (const [id, k] of DISP) $(id).onchange = e => { display[k] = e.target.checked; applyDisplay(); };
 document.querySelectorAll('#lookSeg button').forEach(b => b.onclick = () => { display.look = b.dataset.l; applyDisplay(); loadLooks(); });
-$('bUndo').onclick = undoStroke;
-$('bClear').onclick = () => { clearStrokes(); clearSelection(); };
+$('bUndo').onclick = undoPaint;
+$('bClear').onclick = talkClose;
 $('bNote').onclick = () => openNote();
 
 // active version at the right end of the toolbar; a warning colour when a newer install waits for a restart
@@ -704,8 +689,8 @@ addEventListener('keydown', e => {
   // Shift alone over a part: find it in the parts tree (Shift+click still adds to the selection)
   if (e.key === 'Shift') { if (!e.repeat) shiftAlone = !e.ctrlKey && !e.altKey && !e.metaKey; return; }
   shiftAlone = false;
-  if (e.ctrlKey || e.metaKey || e.altKey) { if (k === 'z' && !e.altKey) { if (tool === 'paint') undoPaint(); else undoStroke(); e.preventDefault(); } return; }
-  if (k === 'escape') { closeMenus(); if (measPicks.length) setTool('measure'); else if (markDraft || markSel >= 0) { markDraft = null; markSel = -1; markEdit = false; drawMarkers(); hint(); } else { clearSelection(); $('pinpop').style.display = 'none'; clearNoteOverlay(); activePin = null; renderPins(); } }
+  if (e.ctrlKey || e.metaKey || e.altKey) { if (k === 'z' && !e.altKey) { if (tool === 'paint') undoPaint(); else if (region) talkClose(); e.preventDefault(); } return; }
+  if (k === 'escape') { closeMenus(); if (measPicks.length) setTool('measure'); else if (tool === 'comment' && !region && !selection.length) setTool('select'); else { talkClose(); $('pinpop').style.display = 'none'; clearNoteOverlay(); activePin = null; renderPins(); } }
   else if (k === 'h' && e.shiftKey) { isolated = null; setPartsVisible(() => true); }
   else if (k === 'h') hideParts(targetParts());
   else if (k === 't') { const ps = targetParts(); const next = !ps[0]?.transp; for (const q of ps) { q.transp = next; applyPartLook(q); } renderParts(); }
@@ -714,11 +699,9 @@ addEventListener('keydown', e => {
   else if (e.key === '?') $('help').classList.add('open');
   else if (e.key === '[' || e.key === ']') stepVariant(e.key === ']' ? 1 : -1);
   else if (k === 's') setTool('select');
-  else if (k === 'd') setTool('pen');
+  else if (k === 'c') setTool('comment');
   else if (k === 'm') setTool('measure');
-  else if (k === 'k') setTool('mark');
   else if (k === 'b') setTool('paint');
-  else if ((k === 'delete' || k === 'backspace') && markSel >= 0) deleteMarker(markSel);
   else if ((k === 'delete' || k === 'backspace') && measSel !== null) removeMeasurement(measSel);
   else if (k === 'f') $('bFit').click();
   else if (k === 'r') reloadModel();
@@ -727,7 +710,6 @@ addEventListener('keydown', e => {
   else if (k === 'x') toggleSection(!section.on);
   else if (k === ',' && section.on) moveCut(-1);
   else if (k === '.' && section.on) moveCut(1);
-  else if (k === 'enter' && markDraft?.type === 'area') finishMarkDraft();
   else if (k === 'enter') { if (DASH) openNote(); else talkFocus(); }
   else if (k === '1') setView('iso'); else if (k === '2') setView('front'); else if (k === '3') setView('top'); else if (k === '4') setView('right');
   else return;

@@ -51,6 +51,12 @@ S.keep_pointing({"page": "p2", "gone": True}, script)                           
 assert stored()["text"] == t
 S.keep_pointing({"page": "p1", "gone": True}, script)
 assert stored()["text"] == "" and talk.pointed({"model": model, "features": [], "camera": cam}) == ""
+loop = {"closed": True, "center": [0, 0, 2.5], "inside": [{"part": "PLATE", "share": 80, "point": [1, 2, 2.5]}, {"part": "PIN_1", "share": 20, "point": [0, 0, 13]}]}
+t = talk.pointed({"model": model, "strokes": [loop], "camera": cam})   # circled, not sent as a comment yet
+assert "circled by hand, seen in the loop: PLATE 80 % at (1, 2, 2.5), PIN_1 20 %" in t, t
+assert "beside the model near (0, 0, 2.5)" in talk.pointed({"model": model, "strokes": [{**loop, "inside": []}]})
+import assist  # noqa: E402
+assert assist._note_parts({"strokes": [{"part": "PLATE", **loop}]}) == ["PLATE", "PIN_1"], "all that was circled finds its parameters"
 
 
 # ---- notes: a number that stays, the other chats' notes, a talk under each
@@ -66,6 +72,10 @@ note(one, "20260102-000000-002", "a request without a place", kind="ask")
 rows = S.annotations_for(model)
 assert [(r["comment"], r["number"]) for r in rows] == [("older chat, still open", 1), ("bigger", 7)], [(r["comment"], r["number"]) for r in rows]
 assert talk.next_pin(model, talk.siblings(one)) == 8
+# the viewer claimed "sent" while no message ever carried the note (2026-12-30): each says how far it got
+assert [r.get("reached") for r in rows] == [None, ""], "another chat's note is not promised to this one"
+talk._write(os.path.join(one, "delivered.json"), {"20260102-000000-001": "claude"})
+assert S.annotations_for(model)[1]["reached"] == "claude"
 assert S.annotations_for(None) == []
 
 sid = "20260102-000000-001"

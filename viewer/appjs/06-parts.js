@@ -255,7 +255,7 @@ function applyExplode() {
   else for (const p of model.parts) p.group.position.copy(p.center.clone().sub(c).multiplyScalar(explode * 1.2));
   drawTrails();
   for (const m of measurements) drawMeasurement(m);
-  renderPins(); drawMarkers();
+  renderPins();
   if (section.on) updateSection();
 }
 // ===================================================== parts list (left panel)

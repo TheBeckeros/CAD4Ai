@@ -115,6 +115,7 @@ function drawFrame() {
   renderCube();
   renderTriad();
   labelRenderer.render(scene, camera);
+  if (tool === 'comment') placeCard();   // the card stays at its place while the view turns
 }
 function renderMain() {
   if (section.on) sectionFrame();
