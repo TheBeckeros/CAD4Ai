@@ -100,7 +100,8 @@ async function sendNote(quick) {
     closeNote(); $('mText').value = '';
     if (strokesD.length) { dropRegion(); talkBar(); }
     if (featuresD.length) clearSelection();
-    toast(`Comment ${r.pin} saved ✔ · it goes with your next message in the chat`);
+    TK.sendFailed = false;
+    toast(`Comment ${r.pin} saved ✔ · send it below, or it goes with your next chat message`);
     loadNotes(true);
     return true;
   } catch (e) { toast('Saving the note failed: ' + e.message, true); return false; }

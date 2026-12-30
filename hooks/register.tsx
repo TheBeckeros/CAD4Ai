@@ -673,12 +673,12 @@ function annotationPrompt(a: Annotation, dataPath?: string): string {
 }
 
 // ---- how far a note got: the viewer shows it on the pin ('box' = in the message box, 'claude' = in a sent message)
-const receipts = new Map<string, 'box' | 'claude'>()
-async function receipt($: any, names: string[], state: 'box' | 'claude'): Promise<void> {
+const receipts = new Map<string, '' | 'box' | 'claude'>()
+async function receipt($: any, names: string[], state: '' | 'box' | 'claude'): Promise<void> {
   if (dataDir === undefined || names.length === 0) return
   const file = joinPath(dataDir, 'delivered.json')
   try {
-    if (receipts.size === 0) for (const [k, v] of Object.entries(JSON.parse(await $.fs.read(file)))) receipts.set(k, v === 'claude' ? 'claude' : 'box')
+    if (receipts.size === 0) for (const [k, v] of Object.entries(JSON.parse(await $.fs.read(file)))) receipts.set(k, v === 'claude' || v === 'box' ? v : '')
   } catch {
     // the first receipt of this chat
   }
@@ -729,8 +729,42 @@ function watchInbox($: any): void {
   inboxTick = Date.now()
   inboxTimer = $.clock.every(1500, () => {
     inboxTick = Date.now()
+    void sendNow($).catch((err: unknown) => note($, 'sending the comments', err))
     void checkInbox($)
   })
+}
+
+// "Send to Claude now" in the viewer (send.json, srv_notes.py): the waiting notes become a message of their own. A press
+// counts for a few seconds only: the page says after that that the chat did not answer, and nothing may start later on
+// its own. The message stays the plugin's (no asUser): a press on a web page is no proof of who pressed.
+const SEND_FOR = 12_000
+let sendSeen = ''
+async function sendNow($: any): Promise<void> {
+  if (dataDir === undefined) return
+  let ask: { id?: unknown; time?: unknown }
+  try {
+    ask = JSON.parse(await $.fs.read(joinPath(dataDir, 'send.json')))
+  } catch {
+    return // never pressed
+  }
+  if (typeof ask.id !== 'string' || typeof ask.time !== 'number' || ask.id === sendSeen) return
+  sendSeen = ask.id
+  if (Date.now() - ask.time * 1000 > SEND_FOR) return
+  const waiting = await waitingNotes($, '')
+  if (!waiting?.names.length) return
+  const ids = waiting.names.map(n => joinPath(joinPath(dataDir!, 'inbox'), n))
+  for (const id of ids) inboxSent.add(id)
+  await receipt($, waiting.names, 'claude')
+  try {
+    const res = await $.prompt.submit({ text: `The user pressed "Send to Claude now" in the CAD4Ai viewer.\n\n${waiting.text}` })
+    if (res?.drop !== undefined) throw new Error('the message was not accepted')
+    const done = ((await $.store.get('done')) as string[] | undefined) ?? []
+    await $.store.set('done', [...done, ...ids].slice(-500))
+  } catch (err) {
+    for (const id of ids) inboxSent.delete(id)
+    await receipt($, waiting.names, '')
+    throw err
+  }
 }
 
 async function checkInbox($: any): Promise<void> {
@@ -755,6 +789,7 @@ async function checkInbox($: any): Promise<void> {
       let isPlain: boolean // a reply on a pin or an answer has the pin's number already
       try {
         const a = JSON.parse(await $.fs.read(id)) as Annotation
+        if (a.kind === undefined || a.kind === 'quick') continue // a comment waits for the next message or for sendNow
         isPlain = a.kind === 'ask' && /^(Reply on pin|Answer on the model) /.test(a.comment)
         body = annotationPrompt(a, id)
       } catch (err) {
@@ -768,7 +803,7 @@ async function checkInbox($: any): Promise<void> {
       }
       // Never sent automatically: appended to the draft, the user decides when to send.
       const box = await $.prompt.read()
-      const count = (box.text.match(/^— 3D annotation from CAD4Ai/gm) ?? []).length
+      const count = (box.text.match(/^Note \d+: /gm) ?? []).length
       const head = isPlain ? '' : `Note ${count + 1}: `
       const sep = box.text.trim() === '' ? '' : '\n\n'
       if (inboxSent.has(id)) continue // a message took it along meanwhile
@@ -936,6 +971,7 @@ export const register: Register = on => {
   })
 
   on('tool.call', async ($, e, next) => {
+    if (inUse && Date.now() - inboxTick > 10_000) watchInbox($) // the timer stopped: start it again
     // opening the viewer or POSTing to it (the URL is in the system prompt) is use too: the server must be up first
     const { command, url } = e as { command?: unknown; url?: unknown }
     if (`${command ?? ''} ${url ?? ''}`.includes(VIEWER_URL)) await claimViewer($).catch(err => note($, 'server', err))

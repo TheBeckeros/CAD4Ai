@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.69.0] - 2026-12-30
+
+### Added
+- **Send to Claude now**: the waiting comments become a message of their own and Claude starts on them. The page says "sent" only when the chat has taken
+  them; without an answer in 15 s it says what to do instead, and a late chat does not start on its own.
+
+### Changed
+- A comment is no longer written into the message box: it waits for the button or for your next message.
+
 ## [3.68.0] - 2026-12-30
 
 ### Added

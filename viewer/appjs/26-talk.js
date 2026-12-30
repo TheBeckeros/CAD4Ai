@@ -87,8 +87,22 @@ function renderWaiting() {
   const n = notes.filter(x => x.status === 'open' && x.reached === '').length, el = $('tkWait');
   TK.waiting = n;
   el.style.display = n ? '' : 'none';
-  el.textContent = n ? `${n === 1 ? 'A comment waits' : `${n} comments wait`} for Claude. Write anything in the chat (“do it”) and ${n === 1 ? 'it goes' : 'they go'} along.` : '';
+  if (!n) TK.sending = 0;
+  const say = TK.sending ? 'Sending to Claude…'
+    : TK.sendFailed && n ? `The chat did not answer. Write anything there (“do it”) and ${n === 1 ? 'the comment goes' : 'the comments go'} along.`
+      : `${n === 1 ? 'A comment waits' : `${n} comments wait`} for Claude. ${n === 1 ? 'It goes' : 'They go'} with your next chat message, or`;
+  const html = n ? `<div class="row" style="margin:0"><span class="grow">${say}</span><button class="primary" id="tkNow"${TK.sending ? ' disabled' : ''}>Send to Claude now</button></div>` : '';
+  if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; if (n) $('tkNow').onclick = sendWaiting; }
   $('talk').style.display = n || TK.said || $('tkSel').style.display !== 'none' ? '' : 'none';
+}
+/** Sent is only what the chat has taken (its receipt); when nothing comes back, say so. */
+async function sendWaiting() {
+  TK.sending = 1; TK.sendFailed = false; renderWaiting();
+  try {
+    await api('/api/annotations/send', {});
+    for (let t = 0; t < 15 && TK.sending; t++) { await new Promise(r => setTimeout(r, 1000)); await loadNotes(false); }
+  } catch { /* the server is gone: the same words fit */ }
+  TK.sendFailed = !!TK.sending; TK.sending = 0; renderWaiting();
 }
 /** Sizes that can be typed over: a size goes to Claude as a wish, a parameter rebuilds the model right here. */
 function talkChips() {

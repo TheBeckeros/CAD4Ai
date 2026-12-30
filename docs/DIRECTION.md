@@ -1,6 +1,6 @@
 # CAD4Ai development compass
 
-<!-- reviewed: 3.68.0 -->
+<!-- reviewed: 3.69.0 -->
 Where the plugin goes, what it stands on, how it got here and what comes next. Read it before proposing or starting
 work on the plugin; update it at every minor release (`tests/test_direction.py` fails when it falls more than two minor
 versions behind `.claude-plugin/plugin.json`). The CHANGELOG says what changed; this page says why it fits together.
@@ -68,7 +68,7 @@ Every doubt is decided by four principles:
 | 3.65 | Read as the workshop would | eight trial designs (`benchmark/trials`), every line of the checks read: six kinds of false alarms gone |
 | 3.66 | Boxes from sheet | walls on every side, lips, vents, a cover; strength of the soft sheets and profiles people really buy |
 | 3.67 | A lid that stays up | gas springs found with the places of their studs, telescoping in the motion, felt by the hand and the hinge |
-| 3.68 | A comment arrives | one tool to click or circle a place and write there; every waiting comment goes with the next message, and the pin says how far it got |
+| 3.68 | A comment arrives | one tool to click or circle a place and write there; every waiting comment goes with the next message, and the pin says how far it got; one button starts Claude on them (3.69) |
 
 **Design something with the tools and read all they say** (the night of 2026-12-28): each trial from another trade (clamp, conveyor, cabinet, lamp, gearbox)
 found three to eight faults or gaps within half an hour, more than the tests or a list of ideas. It is the best first step of a session with a free hand:

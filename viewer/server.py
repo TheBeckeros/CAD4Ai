@@ -35,7 +35,8 @@ API:
   GET  /api/variants                design variants <base>@<label>.step next to the model
   POST /api/variants/choose {path}  marks the chosen variant, adds a message for Claude
   POST /api/pointing {features, camera, ...}  what the person points at now (<data>/pointing.json, for the next message)
-  POST /api/annotations/reply {id, text}      the person's answer on a pin; /api/said/answer {label}: on a place Claude asked about
+  POST /api/annotations/send        the waiting notes go to Claude now, as a message of their own (<data>/send.json)
+  POST /api/annotations/reply {id, text}     the person's answer on a pin; /api/said/answer {label}: on a place Claude asked about
   POST /api/ask {text}              a ready request for Claude, appended to the chat draft (Ask Claude buttons)
   GET  /api/export/formats          formats the Export menu offers
   POST /api/export {format, quality} converts the model, asks where to save (native dialog)
@@ -886,6 +887,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not STATE["data"]:
                     return self._send(200, {"ok": False})
                 return self._send(200, {"ok": True, "text": keep_pointing(body, current().get("script"))})
+            if url.path == "/api/annotations/send":   # "Send to Claude now": hooks/register.tsx sees the file and sends the waiting notes
+                if not STATE["data"]:
+                    return self._send(500, {"error": "no data dir"})
+                write_json(os.path.join(STATE["data"], "send.json"), {"id": stamp(), "time": time.time()})
+                return self._send(200, {"ok": True})
             if url.path in ("/api/annotations/reply", "/api/said/answer", "/api/said/clear"):
                 cur = current()
                 try:

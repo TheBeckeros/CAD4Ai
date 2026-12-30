@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 HOME = tempfile.mkdtemp()
 os.environ["CAD4AI_HOME"] = HOME          # the Self-enhance window must read a scratch log, not the real one
@@ -74,6 +75,10 @@ def do_get(self):
         b.add(cq.Workplane("XY").box(20, 20, 9).faces(">Z").workplane().rarray(12, 12, 2, 2).hole(3), name="PLATE")
         b.add(cq.Workplane("XY").cylinder(10, 3).translate((0, 0, 8)), name="PIN_M6x10")
         native.save(b, os.path.join(tmp, "smoke.cad4ai"))
+        return self._send(200, {"ok": True})
+    if self.path == "/test/receipt":   # the chat took the waiting comments (hooks/register.tsx)
+        box = os.path.join(S.STATE["data"], "inbox")
+        S.write_json(os.path.join(S.STATE["data"], "delivered.json"), {n[:-5]: "claude" for n in os.listdir(box)})
         return self._send(200, {"ok": True})
     if self.path == "/test/variants":  # Claude shows two designs side by side
         native.save(cq.Assembly(name="m").add(cq.Workplane("XY").box(30, 20, 5), name="PLATE"), os.path.join(tmp, "smoke@wide.cad4ai"))
@@ -141,6 +146,9 @@ inject.append(r"""
     $('tkText').value = 'one piece'; await $('tkSend').onclick(); await loadNotes(true);
     out.after2 = [!!region, notes.length, notes.at(-1).strokes[0].inside.length, notes.at(-1).comment];
     setTool('select'); out.home = $('tkSel').parentNode.id;
+    // Send now: "sending" until the chat's receipt is there, not before
+    $('tkNow').click(); out.sending = [$('tkNow').disabled, $('tkWait').textContent.includes('Sending')];
+    await fetch('/test/receipt'); out.taken = await wait(() => $('tkWait').style.display === 'none'); out.has = notes.map(noteState);
     await fetch('/test/point'); await checkLatest();
     out.ask = $('tkSaid').textContent; out.labels = TK.saidObjs.filter(o => o.element?.classList.contains('ask')).length;
     await answerSaid('B'); out.after = [TK.said, TK.saidObjs.length];
@@ -174,6 +182,8 @@ assert r["waits"] == ["", "waits for your message"], ("a comment no message carr
 assert r["click"] == [1, True, True, False], r["click"]
 assert r["loop"][:4] == [True, ["PIN_M6x10", "PLATE"], 0, True] and "circled:" in r["loop"][4] and r["card"], r
 assert r["after2"] == [False, 2, 2, "one piece"] and r["home"] == "talk", r
+assert r["sending"] == [True, True] and r["taken"] and r["has"] == ["Claude has it"] * 2, r
+assert abs(json.load(open(os.path.join(S.STATE["data"], "send.json"), encoding="utf-8"))["time"] - time.time()) < 120
 print("comment tool: ok")
 assert "Which one?" in r["ask"] and r["labels"] == 2 and r["after"] == [None, 0], r
 said = [json.load(open(os.path.join(S.STATE["data"], "inbox", n), encoding="utf-8")) for n in os.listdir(os.path.join(S.STATE["data"], "inbox"))]

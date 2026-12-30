@@ -59,7 +59,7 @@ test('a new STL updates the viewer model and never opens the old pane', async ($
   expect(composed.sections.some(sec => sec.id === 'CAD4Ai:viewer' && sec.text.includes('/CAD4Ai'))).toBe(true)
 })
 
-test('a confirmed annotation is appended to the draft, never sent', async ($, on) => {
+test('a request from a viewer button is appended to the draft, never sent', async ($, on) => {
   const clock = mock.clock(on)
   const fills: { text: string; mode?: string }[] = []
   let submits = 0
@@ -86,6 +86,7 @@ test('a confirmed annotation is appended to the draft, never sent', async ($, on
   )
   on('fs.read', (_, e) => ({
     value: JSON.stringify({
+      kind: 'ask',
       model: '/w/cube.stl',
       name: 'cube.stl',
       comment: /a\.json$/.test((e as { path: string }).path) ? 'remove the chamfer' : 'M5 hole',
@@ -175,6 +176,62 @@ test('a comment reaches Claude with the next message although the timer never ra
   expect(JSON.parse(receipts.at(-1)!)['20261230-220000-001']).toBe('claude')
 })
 
+test('"Send to Claude now" sends the waiting comments once; an old press sends nothing; without it they wait', async ($, on) => {
+  const clock = mock.clock(on)
+  const sent: string[] = []
+  let press: { id: string; time: number } | undefined
+  let fills = 0
+  let receipt = ''
+  const store = new Map<string, unknown>()
+  on('command.register', () => ({ value: { command: 'CAD4Ai' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.cwd', () => ({ value: '/w' }))
+  on('process.run', () => ({ value: { exitCode: 0, stdout: 'started', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  on('store.get', (_, e) => ({ value: store.get((e as { key: string }).key) }))
+  on('store.set', (_, e) => {
+    store.set((e as { key: string }).key, (e as { value: unknown }).value)
+    return { value: undefined }
+  })
+  on('fs.list', (_, e) => ({
+    value: /inbox$/.test((e as { path: string }).path) ? [{ name: 'n1.json', kind: 'file' as const, size: 10, mtimeMs: 1, isLink: false }] : [],
+  }))
+  on('fs.read', (_, e) => {
+    const p = (e as { path: string }).path
+    return { value: /send\.json$/.test(p) ? (press ? JSON.stringify(press) : '') : /inbox/.test(p) ? JSON.stringify({ id: 'n1', model: '/w/m.cad4ai', name: 'm.cad4ai', comment: 'fold it' }) : '{}' }
+  })
+  on('fs.write', (_, e) => {
+    const w = e as { path: string; text: string }
+    if (/delivered\.json$/.test(w.path)) receipt = w.text
+    return { value: undefined }
+  })
+  on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
+  on('prompt.fill', () => {
+    fills += 1
+    return { isFilled: true, text: '', cursor: 0 }
+  })
+  on('ui.status', () => ({ value: undefined }))
+  on('ui.toast', () => ({ value: undefined }))
+  on('prompt.submit', (_, e) => {
+    sent.push((e as { text: string }).text)
+    return e
+  })
+
+  await $.session.start({ cwd: '/w', surface: 'desktop', isInteractive: true })
+  await clock.advance(3200)
+  expect(sent.length + fills).toBe(0)
+  press = { id: 'old', time: Date.now() / 1000 - 60 }
+  await clock.advance(3200)
+  expect(sent.length).toBe(0)
+  press = { id: 'new', time: Date.now() / 1000 }
+  await clock.advance(3200)
+  expect(sent.length).toBe(1)
+  expect(sent[0]).toContain('fold it')
+  expect(JSON.parse(receipt)).toEqual({ n1: 'claude' })
+  press = { id: 'again', time: Date.now() / 1000 }
+  await clock.advance(3200)
+  expect(sent.length).toBe(1)
+})
+
 test('a broken inbox file is skipped, the note after it is appended exactly once', async ($, on) => {
   const clock = mock.clock(on)
   let draft = ''
@@ -203,7 +260,7 @@ test('a broken inbox file is skipped, the note after it is appended exactly once
     value: /old\.json$/.test((e as { path: string }).path)
       ? '{"model": "/w/cube.step", broken'
       : JSON.stringify({
-          id: '2-note', model: '/w/cube.step', name: 'cube.step', comment: 'thinner',
+          id: '2-note', kind: 'ask', model: '/w/cube.step', name: 'cube.step', comment: 'thinner',
           camera: { viewDir: [0, 0, -1] }, parts: ['cube'],
         }),
   }))

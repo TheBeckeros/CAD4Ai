@@ -6,7 +6,7 @@
 Claude writes parametric CadQuery models; you inspect, measure, cut, tweak and annotate them in a real B-rep viewer
 next to the chat, and your notes go straight back to Claude with the exact geometry attached.
 
-[![Version](https://img.shields.io/badge/version-3.68.0-d97757)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-3.69.0-d97757)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-8a63d2)
 ![CadQuery](https://img.shields.io/badge/CadQuery-.cad4ai-4c8bf5)
@@ -291,7 +291,7 @@ or anywhere: `python viewer/server.py --port 8766 --data ~/.cad4ai-viewer --open
 
 1. Ask Claude for a part: *"Model a bearing block for a 6204 bearing on a 220 × 100 base plate, M6 screws."*
 2. Type `/CAD4Ai` to open the viewer. It reloads by itself after every export.
-3. Press **Comment**, click a face or circle a place, write *"make this 5 mm thicker"*; it goes with your next chat message.
+3. Press **Comment**, click a face or circle a place, write *"make this 5 mm thicker"* and press **Send to Claude now** (or it goes with your next chat message).
 4. Move a slider in **Params** to try sizes yourself, or open **Checks** to see collisions and `expect()` results.
 5. When the design is settled, ask for motion, an exploded view or a drawing.
 
